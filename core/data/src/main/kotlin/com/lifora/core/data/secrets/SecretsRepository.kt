@@ -89,6 +89,7 @@ data class VaultPackage(
     val wrappedByRecovery: String,
     val exportedAt: Long,
     val items: List<PackedItem>,
+    val vaultId: String? = null,
 )
 
 /** What happened when a package was merged in. */
@@ -103,6 +104,8 @@ private data class VaultMeta(
     val recoverySalt: String,
     val wrappedByRecovery: String,
     val wrappedByBiometric: String? = null,
+    /** Identifies this vault across phones (the same vault key), so sync never mixes two different vaults. */
+    val vaultId: String? = null,
 )
 
 /**
@@ -157,8 +160,10 @@ class SecretsRepository @Inject constructor(
 
     /** Every item (Trash included, so deletions travel too), still encrypted. Needs no unlock. */
     suspend fun exportPackage(): String = withContext(io) {
+        syncHeader() // makes sure the vault has an id
         val meta = checkNotNull(readMeta()) { "No vault" }
         val pkg = VaultPackage(
+            vaultId = meta.vaultId,
             iterations = meta.iterations, salt = meta.salt, wrappedByPassword = meta.wrappedByPassword,
             recoverySalt = meta.recoverySalt, wrappedByRecovery = meta.wrappedByRecovery, exportedAt = clock.millis(),
             items = dao.all().map { PackedItem(it.id, b64e.encodeToString(it.ciphertext), it.createdAt, it.updatedAt, it.deletedAt) },
@@ -180,7 +185,7 @@ class SecretsRepository @Inject constructor(
         kek.fill(0)
         if (theirKey == null) return@withContext null
         if (readMeta() == null) {
-            writeMeta(VaultMeta(1, pkg.iterations, pkg.salt, pkg.wrappedByPassword, pkg.recoverySalt, pkg.wrappedByRecovery))
+            writeMeta(VaultMeta(1, pkg.iterations, pkg.salt, pkg.wrappedByPassword, pkg.recoverySalt, pkg.wrappedByRecovery, vaultId = pkg.vaultId))
             setUp.value = true
             vaultKey.value = theirKey
         }
@@ -217,6 +222,45 @@ class SecretsRepository @Inject constructor(
 
     fun isUnlocked(): Boolean = vaultKey.value != null
 
+    // ---------------------------------------------------------------- cloud sync of the (password-wrapped) vault key
+
+    /**
+     * The vault header for sync: the key wrapped by the master password and by the recovery code, never the
+     * fingerprint-wrapped copy (that one only works on this phone). Null when there is no vault yet.
+     */
+    fun syncHeader(): Pair<String, Long>? {
+        var meta = readMeta() ?: return null
+        if (meta.vaultId == null) {
+            meta = meta.copy(vaultId = Ids.newId(clock.millis()))
+            writeMeta(meta)
+        }
+        return json.encodeToString(VaultMeta.serializer(), meta.copy(wrappedByBiometric = null)) to metaFile.lastModified()
+    }
+
+    /** What happened with a vault header that came from the cloud. */
+    enum class HeaderResult { ADOPTED, UPDATED, SAME, CONFLICT, IGNORED }
+
+    /**
+     * Takes the vault header from another phone. Without a vault here it becomes this phone's vault (locked; it opens
+     * with the same master password). For the same vault, a newer header (e.g. a changed password) replaces ours.
+     * A different vault is never mixed in: that is reported as a conflict.
+     */
+    fun adoptSyncHeader(text: String, updatedAt: Long): HeaderResult {
+        val theirs = runCatching { json.decodeFromString(VaultMeta.serializer(), text) }.getOrNull() ?: return HeaderResult.IGNORED
+        val mine = readMeta()
+        if (mine == null) {
+            writeMeta(theirs.copy(wrappedByBiometric = null))
+            setUp.value = true
+            return HeaderResult.ADOPTED
+        }
+        if (mine.vaultId != null && mine.vaultId != theirs.vaultId) return HeaderResult.CONFLICT
+        if (mine.vaultId == null) return HeaderResult.CONFLICT
+        if (updatedAt <= metaFile.lastModified() || theirs.copy(wrappedByBiometric = null) == mine.copy(wrappedByBiometric = null)) return HeaderResult.SAME
+        // Same vault, newer wrapping (password or recovery code changed elsewhere). The fingerprint copy stays valid.
+        writeMeta(theirs.copy(wrappedByBiometric = mine.wrappedByBiometric))
+        return HeaderResult.UPDATED
+    }
+
     /** Logs without waiting (for screens that are closing). */
     fun logAsync(action: VaultAction, itemId: String?) {
         scope.launch { runCatching { log(action, itemId) } }
@@ -239,6 +283,7 @@ class SecretsRepository @Inject constructor(
                 wrappedByPassword = b64e.encodeToString(VaultCrypto.encrypt(kek, key)),
                 recoverySalt = b64e.encodeToString(rSalt),
                 wrappedByRecovery = b64e.encodeToString(VaultCrypto.encrypt(rKek, key)),
+                vaultId = Ids.newId(clock.millis()),
             ),
         )
         kek.fill(0)

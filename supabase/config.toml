@@ -1,0 +1,2 @@
+# Supabase project settings used by the Supabase CLI (GitHub Actions applies supabase/migrations on push to main).
+project_id = "lifora"

@@ -9,6 +9,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object SettingsRoute
 
+@Serializable
+data object AccountRoute
+
 fun NavController.navigateToSettings() = navigate(SettingsRoute)
 
 fun NavGraphBuilder.settingsScreen(
@@ -19,12 +22,14 @@ fun NavGraphBuilder.settingsScreen(
     onOpenCategories: () -> Unit,
     onOpenRates: () -> Unit,
     onOpenSecrets: () -> Unit,
+    onOpenAccount: () -> Unit = {},
 ) {
     composable<SettingsRoute> {
         SettingsScreen(
             onBack = onBack,
             onPinSetup = onPinSetup,
-            links = SettingsLinks(onOpenAccounts, onOpenBusinessUnits, onOpenCategories, onOpenRates, onOpenSecrets),
+            links = SettingsLinks(onOpenAccounts, onOpenBusinessUnits, onOpenCategories, onOpenRates, onOpenSecrets, onOpenAccount),
         )
     }
+    composable<AccountRoute> { AccountScreen(onBack = onBack) }
 }

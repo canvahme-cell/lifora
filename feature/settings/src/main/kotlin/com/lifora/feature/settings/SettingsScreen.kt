@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockClock
 import androidx.compose.material.icons.outlined.Numbers
@@ -79,6 +80,7 @@ class SettingsLinks(
     val categories: () -> Unit = {},
     val rates: () -> Unit = {},
     val secrets: () -> Unit = {},
+    val account: () -> Unit = {},
 )
 
 @Composable
@@ -89,6 +91,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val accountVm: AccountViewModel = hiltViewModel()
+    val sync by accountVm.status.collectAsStateWithLifecycle()
     val s = state.settings
     val context = LocalContext.current
     val formatter = LocalAppFormatter.current
@@ -108,6 +112,14 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
         ) {
+            SectionHeader(stringResource(R.string.acc_title))
+            Group(5) {
+                ValueRow(
+                    Icons.Outlined.CloudSync, G_BLUE, stringResource(R.string.acc_title),
+                    sync.email.ifBlank { stringResource(R.string.acc_not_signed_in) }, onClick = links.account,
+                )
+            }
+
             SectionHeader(stringResource(R.string.settings_group_general))
             Group(0) {
                 ValueRow(Icons.Outlined.Language, G_BLUE, stringResource(R.string.settings_language), language.label()) {
@@ -243,13 +255,13 @@ fun SettingsScreen(
     }
 }
 
-private val G_BLUE = listOf(Color(0xFF3B82F6), Color(0xFF6366F1))
-private val G_VIOLET = listOf(Color(0xFF8B5CF6), Color(0xFFC084FC))
-private val G_PINK = listOf(Color(0xFFEC4899), Color(0xFFF472B6))
-private val G_TEAL = listOf(Color(0xFF14B8A6), Color(0xFF06B6D4))
-private val G_GREEN = listOf(Color(0xFF22C55E), Color(0xFF14B8A6))
-private val G_AMBER = listOf(Color(0xFFF59E0B), Color(0xFFF97316))
-private val G_SLATE = listOf(Color(0xFF64748B), Color(0xFF94A3B8))
+internal val G_BLUE = listOf(Color(0xFF3B82F6), Color(0xFF6366F1))
+internal val G_VIOLET = listOf(Color(0xFF8B5CF6), Color(0xFFC084FC))
+internal val G_PINK = listOf(Color(0xFFEC4899), Color(0xFFF472B6))
+internal val G_TEAL = listOf(Color(0xFF14B8A6), Color(0xFF06B6D4))
+internal val G_GREEN = listOf(Color(0xFF22C55E), Color(0xFF14B8A6))
+internal val G_AMBER = listOf(Color(0xFFF59E0B), Color(0xFFF97316))
+internal val G_SLATE = listOf(Color(0xFF64748B), Color(0xFF94A3B8))
 
 @Composable
 private fun Group(index: Int, content: @Composable ColumnScope.() -> Unit) {

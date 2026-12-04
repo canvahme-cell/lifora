@@ -50,11 +50,13 @@ class LiforaApplication : Application(), Configuration.Provider {
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
+                    com.lifora.core.sync.SyncRepository.syncNow(this@LiforaApplication)
                     lockManager.onAppForegrounded()
                     secretsRepository.onAppForegrounded()
                 }
 
                 override fun onStop(owner: LifecycleOwner) {
+                    com.lifora.core.sync.SyncRepository.syncNow(this@LiforaApplication)
                     lockManager.onAppBackgrounded()
                     secretsRepository.onAppBackgrounded()
                 }

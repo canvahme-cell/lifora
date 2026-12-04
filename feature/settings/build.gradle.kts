@@ -8,5 +8,6 @@ android {
 
 dependencies {
     implementation(projects.feature.lock)
+    implementation(projects.core.sync)
     implementation(libs.androidx.appcompat)
 }

@@ -287,6 +287,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenCategories = { navController.navigateToCategories() },
                     onOpenRates = { navController.navigateToRates() },
                     onOpenSecrets = { navController.navigateToSecrets() },
+                    onOpenAccount = { navController.navigate(com.lifora.feature.settings.AccountRoute) },
                 )
                 pinSetupScreen(
                     onDone = { navController.popBackStack() },

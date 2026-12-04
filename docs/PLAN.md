@@ -270,7 +270,7 @@ Projects (status, ideas → tasks, checklists, timeline, budget vs spending), Ta
 
 **1H — Autofill + encrypted vault backup** ✅ (0.6.0)
 
-**1E — Cloud** (also: Secrets vault sync, end-to-end encrypted, using the 1H vault package format)
+**1E — Cloud** ✅ part 1 (0.7.0: e-mail account, sync with row level security, end-to-end vault sync, JSON export, keep-alive). Part 2: Google sign-in, Drive files and encrypted Drive backup
 Supabase schema + RLS migrations, sign-in (email + Google), sync engine (push/pull, conflicts, tombstones), sync status UI, Google Drive attachments upload/download, encrypted Drive backup (auto + manual) and restore, JSON/CSV export, keep-alive workflow, `docs/SETUP.md` with step-by-step setup.
 *Test:* sign in on two devices (or reinstall), see data sync; back up, wipe, restore.
 

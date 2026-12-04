@@ -1,5 +1,33 @@
 # Changelog
 
+## 1E: Cloud account and sync (version 0.7.0)
+
+### What was built
+- **Account & sync** (Settings → Account & sync): create an account or sign in with e-mail and password; password reset.
+  The session is stored encrypted on the phone. Sign out keeps your data on the phone.
+- **Sync** to your own Supabase project: every hour, when the app opens or closes, and with "Sync now".
+  Works offline; changes wait and are sent later. Status shows the last sync, waiting changes and any problem.
+  - Every change is caught (also permanent deletes from Trash) and the newer edit wins when two phones changed the same item.
+  - The first sign-in on a phone uploads what is already there and downloads everything from the cloud.
+- **Secrets, end to end**: vault items leave the phone already encrypted; the cloud stores only the vault key wrapped by your
+  master password and recovery code. A new phone gets the vault after sign-in and opens it with the same master password.
+  Two different vaults are never mixed (the app explains how to move one over with the backup file).
+- **Server**: one sync table with row level security (each user sees only their own rows) and a "newer wins" upload
+  function, applied automatically by GitHub Actions from `supabase/migrations`; a keep-alive job stops the free project
+  from pausing.
+- **Export all data (JSON)** in Account & sync.
+- Setup notes in `docs/SETUP.md`.
+
+### Not yet
+- Google sign-in and Google Drive (attachment files and encrypted Drive backup) need a Google Cloud project; next step.
+- AI chats, the search index and the vault activity log stay on each phone.
+
+### How to test
+1. Settings → Account & sync → e-mail + password → Create account → open the confirmation e-mail → Sign in.
+2. Add a transaction; tap Sync now; "waiting" becomes 0.
+3. On a second phone (or after reinstalling), sign in with the same account: your data appears. Secrets open with the same
+   master password.
+
 ## 1G + 1H + 2A + 3A: Finance polish, autofill, Assistant, calendar and habits (version 0.6.0)
 
 ### 1G: Finance polish

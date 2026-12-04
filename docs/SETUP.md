@@ -1,51 +1,41 @@
-# Lifora setup
+# Lifora cloud setup (Supabase)
 
-All steps work from a phone browser. Use **Chrome** and turn on **Desktop site** (⋮ menu → *Desktop site*)
-if a GitHub settings page looks cut off.
+Everything here is done once, from a phone browser.
 
-## 1. Signing key secrets (do this once, now)
+## What is already done
+- Supabase project: `lioerjcgnhovaegtkint` (Singapore).
+- The app knows the project URL and the publishable key (`gradle.properties`). Both are public by design: the data is
+  protected by row level security, so each signed-in user can only reach their own rows.
 
-Android only installs an update over an existing app if both are signed with the **same key**.
-Your release key was generated for you and is given to you separately (it is never stored in this repository).
-GitHub needs two values from it, stored as **repository secrets**:
-
-| Secret name | Value |
+## GitHub repository secrets (Settings → Secrets and variables → Actions)
+| Secret | Where it comes from |
 |---|---|
-| `LIFORA_KEYSTORE_BASE64` | The long text block (the key file, base64-encoded) |
-| `LIFORA_KEYSTORE_PASSWORD` | The password |
+| `SUPABASE_ACCESS_TOKEN` | Supabase → your avatar → Account → Access Tokens → Generate new token |
+| `SUPABASE_DB_PASSWORD` | The database password chosen when the project was created |
+| `SUPABASE_PROJECT_REF` | `lioerjcgnhovaegtkint` |
 
-(Optional: `LIFORA_KEY_ALIAS`. Not needed; it defaults to `lifora`.)
+Never put these in the repository or in a chat.
 
-Steps:
+## How the database is set up
+- `supabase/migrations/*.sql` describes the database. The **Supabase database** workflow applies new migrations when they
+  reach `main` (or run it by hand: GitHub → Actions → Supabase database → Run workflow).
+- The **Keep Supabase awake** workflow calls a tiny function twice a week, so the free project is not paused.
 
-1. Open `https://github.com/canvahme-cell/lifora/settings/secrets/actions`
-   (or: repository → **Settings** → **Secrets and variables** → **Actions**).
-2. Tap **New repository secret**.
-3. **Name:** `LIFORA_KEYSTORE_BASE64`. **Secret:** paste the whole long text block. Tap **Add secret**.
-4. Tap **New repository secret** again.
-5. **Name:** `LIFORA_KEYSTORE_PASSWORD`. **Secret:** paste the password. Tap **Add secret**.
-6. Re-run the build: **Actions** → **Build Android APK** → **Run workflow** → branch `main` → **Run workflow**.
-   The run summary should say *Signed with: release key*.
+## E-mail sign-in
+By default Supabase asks new users to confirm their e-mail. After "Create account", open the e-mail and tap the link
+(the page it opens may not load; that is fine, the account is confirmed), then sign in in the app.
+To skip confirmation: Supabase → Authentication → Sign In / Providers → Email → turn off "Confirm email".
 
-**Keep a private copy of the key file (`lifora-release.jks`) and its password**, for example in your Google Drive
-and a password manager. GitHub never shows secrets again. If the key is lost, future versions cannot be installed
-as updates: you would have to uninstall (and restore from backup) once.
+## How sync works
+- The phone records every change (also permanent deletes) and sends it when online: every hour, and when the app is
+  opened or closed. Changes from other phones come back the same way. If one item was changed on two phones, the later
+  change wins.
+- Secrets: items are encrypted on the phone; only the vault key wrapped by your master password (and by the recovery code)
+  is stored, so the server can never read them. On a new phone, sign in first: the vault appears and opens with the
+  same master password. The fingerprint unlock must be turned on again on each phone.
+- Not synced: AI chats, search index, vault activity log, version history, and attachment files (files come with Google
+  Drive, next step).
 
-If you installed an APK built **before** the secrets were added, uninstall it once before installing a
-correctly signed build. In milestone 1A there is no important data to lose yet.
-
-Signing certificate fingerprints (not secret; needed later for Google sign-in):
-
-```
-SHA-1:   FD:25:B1:1C:B5:76:D1:3A:41:79:AC:9D:FD:24:21:52:C7:71:6B:1D
-SHA-256: 36:6F:F8:84:D8:E9:34:0A:77:FF:6B:DB:2C:83:73:E9:F2:D0:FA:79:29:6E:FD:AA:0A:65:8A:E6:D0:FF:90:2F
-```
-
-## 2. Supabase and Google Drive (milestone 1E)
-
-Step-by-step instructions arrive with milestone 1E. You will create a free Supabase project, run the provided SQL,
-create a Google Cloud OAuth client using the SHA-1 above, and add a few more secrets.
-
-## 3. AI keys (Phase 2)
-
-Entered inside the app (Settings → AI). They are never stored in GitHub.
+## Coming next: Google sign-in and Google Drive
+Needs a Google Cloud project (OAuth client for Android with package `com.lifora.app` and the release key SHA-1, and the
+Drive API). The steps will be added here.

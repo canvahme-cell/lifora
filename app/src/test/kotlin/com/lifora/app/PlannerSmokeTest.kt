@@ -158,4 +158,15 @@ class PlannerSmokeTest {
         wait("AI provider")
         shot("p_08_ai_settings")
     }
+
+    @Test
+    fun accountScreenOpens() {
+        compose.waitForIdle()
+        if (compose.onAllNodes(hasText("Not now")).fetchSemanticsNodes().isNotEmpty()) click("Not now")
+        wait("Total cash")
+        clickDesc("Settings")
+        click("Account & sync")
+        wait("Create account")
+        shot("p_09_account")
+    }
 }

@@ -36,6 +36,7 @@ object DatabaseModule {
         return Room.databaseBuilder(context, LiforaDatabase::class.java, LiforaDatabase.NAME)
             .openHelperFactory(factory)
             .addCallback(SeedCallback)
+            .addCallback(SyncCallback)
             .build()
     }
 
@@ -80,6 +81,11 @@ object DatabaseModule {
 
     @Provides
     fun provideSecretDao(db: LiforaDatabase): SecretDao = db.secretDao()
+
+    /** Change tracking for cloud sync (triggers are created once; this is cheap on later opens). */
+    private object SyncCallback : RoomDatabase.Callback() {
+        override fun onOpen(db: SupportSQLiteDatabase) = com.lifora.core.database.SyncSchema.install(db)
+    }
 
     /** Creates the personal space when the database is first created. */
     private object SeedCallback : RoomDatabase.Callback() {
