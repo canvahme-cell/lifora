@@ -110,6 +110,7 @@ fun VaultSettingsScreen(onBack: () -> Unit, viewModel: VaultSettingsViewModel = 
                 message?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
                 TextButton(onClick = viewModel::lock) { Text(stringResource(R.string.sec_lock_now)) }
             }
+            item { AutofillAndBackup(viewModel) }
             item { SectionHeader(stringResource(R.string.sec_activity)) }
             if (log.isEmpty()) item { Text(stringResource(R.string.sec_no_activity), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(log.take(100), key = { it.at.toString() + it.action + it.itemId }) { e ->
@@ -171,6 +172,83 @@ fun VaultSettingsScreen(onBack: () -> Unit, viewModel: VaultSettingsViewModel = 
                 }
             },
             confirmButton = { TextButton(onClick = viewModel::codeShown) { Text(stringResource(R.string.sec_saved_it)) } },
+        )
+    }
+}
+
+
+/** Turn Lifora on as the phone's autofill, and save / restore the encrypted vault file. */
+@Composable
+private fun AutofillAndBackup(viewModel: VaultSettingsViewModel) {
+    val context = LocalContext.current
+    val imported by viewModel.imported.collectAsStateWithLifecycle()
+    val f = LocalAppFormatter.current
+    var importUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var enabledCheck by remember { mutableStateOf(0) }
+    val afEnabled = remember(enabledCheck) {
+        runCatching { context.getSystemService(android.view.autofill.AutofillManager::class.java)?.hasEnabledAutofillServices() == true }.getOrDefault(false)
+    }
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> uri?.let { viewModel.exportTo(context, it) } }
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri -> importUri = uri?.toString() }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) enabledCheck++ }
+        lifecycle.lifecycle.addObserver(obs)
+        onDispose { lifecycle.lifecycle.removeObserver(obs) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeader(stringResource(R.string.sec_autofill))
+        com.lifora.core.designsystem.component.GlassCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(if (afEnabled) R.string.sec_autofill_on else R.string.sec_autofill_off), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.sec_autofill_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!afEnabled) {
+                TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE)
+                                .setData(android.net.Uri.parse("package:" + context.packageName)),
+                        )
+                    }
+                }) { Text(stringResource(R.string.sec_autofill_turn_on)) }
+            }
+        }
+        SectionHeader(stringResource(R.string.sec_backup))
+        com.lifora.core.designsystem.component.GlassCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.sec_backup_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row {
+                TextButton(onClick = { exportLauncher.launch("lifora-vault-" + java.time.LocalDate.now() + ".lifora") }) { Text(stringResource(R.string.sec_backup_export)) }
+                TextButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.sec_backup_import)) }
+            }
+        }
+    }
+    importUri?.let { uri ->
+        var pw by rememberSaveable { mutableStateOf("") }
+        com.lifora.core.ui.FormSheet(
+            onDismissRequest = { importUri = null },
+            title = { Text(stringResource(R.string.sec_backup_import)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.sec_import_pw_hint), style = MaterialTheme.typography.bodySmall)
+                    SecretTextField(pw, { pw = it }, stringResource(R.string.sec_master_password))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.importFrom(context, android.net.Uri.parse(uri), pw); importUri = null }, enabled = pw.isNotEmpty()) {
+                    Text(stringResource(R.string.sec_backup_import))
+                }
+            },
+            dismissButton = { TextButton(onClick = { importUri = null }) { Text(stringResource(UiR.string.action_cancel)) } },
+        )
+    }
+    imported?.let { r ->
+        com.lifora.core.ui.ConfirmDialog(
+            stringResource(R.string.sec_import_done),
+            stringResource(R.string.sec_import_counts, f.number(r.added.toLong()), f.number(r.updated.toLong()), f.number(r.unchanged.toLong())),
+            stringResource(UiR.string.action_done), { viewModel.importShown() }, { viewModel.importShown() },
         )
     }
 }

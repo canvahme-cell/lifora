@@ -250,4 +250,25 @@ class VaultSettingsViewModel @Inject constructor(private val repo: SecretsReposi
     fun clearMessage() { _message.value = null }
     fun lock() = repo.lock()
     fun copy(label: String, text: String) = repo.copyToClipboard(label, text, null)
+
+    /** Writes the encrypted vault to a file the user saves (Drive, USB…). Items stay encrypted inside. */
+    fun exportTo(context: android.content.Context, uri: android.net.Uri) = viewModelScope.launch {
+        val ok = runCatching {
+            val text = repo.exportPackage()
+            context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } ?: error("no stream")
+        }.isSuccess
+        _message.value = if (ok) R.string.sec_backup_done else R.string.sec_backup_failed
+    }
+
+    fun importFrom(context: android.content.Context, uri: android.net.Uri, password: String) = viewModelScope.launch {
+        val text = runCatching { context.contentResolver.openInputStream(uri)?.use { String(it.readBytes()) } }.getOrNull()
+        val result = text?.let { repo.importPackage(it, password.toCharArray()) }
+        if (result != null) repo.log(com.lifora.core.data.secrets.VaultAction.IMPORTED, null)
+        _imported.value = result
+        if (result == null) _message.value = R.string.sec_import_failed
+    }
+
+    private val _imported = MutableStateFlow<com.lifora.core.data.secrets.ImportResult?>(null)
+    val imported: StateFlow<com.lifora.core.data.secrets.ImportResult?> = _imported.asStateFlow()
+    fun importShown() { _imported.value = null }
 }

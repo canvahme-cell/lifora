@@ -138,6 +138,9 @@ private val actionNames = mapOf(
     VaultAction.PASSWORD_CHANGED to R.string.sec_act_PASSWORD_CHANGED,
     VaultAction.RECOVERED to R.string.sec_act_RECOVERED,
     VaultAction.EXPORTED to R.string.sec_act_EXPORTED,
+    VaultAction.AUTOFILLED to R.string.sec_act_AUTOFILLED,
+    VaultAction.SAVED_FROM_AUTOFILL to R.string.sec_act_SAVED_FROM_AUTOFILL,
+    VaultAction.IMPORTED to R.string.sec_act_IMPORTED,
 )
 
 @Composable fun SecretTemplate.label(): String = stringResource(templateNames.getValue(this))

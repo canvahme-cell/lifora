@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import com.lifora.core.model.secrets.ItemKind
+import com.lifora.core.model.secrets.AutofillMatch
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.Clock
@@ -57,7 +59,7 @@ enum class VaultState { NOT_SET_UP, LOCKED, UNLOCKED }
 
 enum class VaultAutoLock(val millis: Long) { ON_LEAVE(0), MINUTE_1(60_000), MINUTES_5(300_000), MINUTES_15(900_000) }
 
-enum class VaultAction { CREATED, EDITED, VIEWED, REVEALED, COPIED, DELETED, RESTORED, UNLOCKED, UNLOCK_FAILED, BIOMETRIC_UNLOCKED, PASSWORD_CHANGED, RECOVERED, EXPORTED }
+enum class VaultAction { CREATED, EDITED, VIEWED, REVEALED, COPIED, DELETED, RESTORED, UNLOCKED, UNLOCK_FAILED, BIOMETRIC_UNLOCKED, PASSWORD_CHANGED, RECOVERED, EXPORTED, AUTOFILLED, SAVED_FROM_AUTOFILL, IMPORTED }
 
 data class VaultLogEntry(val itemId: String?, val action: VaultAction, val at: Long)
 
@@ -66,6 +68,31 @@ sealed interface UnlockResult {
     data class Wrong(val attemptsLeft: Int) : UnlockResult
     data class LockedOut(val untilMillis: Long) : UnlockResult
 }
+
+/** One encrypted item in a vault package. The server (or a file) only ever sees this ciphertext. */
+@Serializable
+data class PackedItem(val id: String, val ct: String, val createdAt: Long, val updatedAt: Long, val deletedAt: Long? = null)
+
+/**
+ * The end-to-end encrypted vault format, used for backup files now and for cloud sync later.
+ * Items are encrypted with the vault key; the key itself is only stored wrapped by the master password
+ * and the recovery code, so nobody without one of them can read anything.
+ */
+@Serializable
+data class VaultPackage(
+    val format: String = "lifora-vault",
+    val version: Int = 1,
+    val iterations: Int,
+    val salt: String,
+    val wrappedByPassword: String,
+    val recoverySalt: String,
+    val wrappedByRecovery: String,
+    val exportedAt: Long,
+    val items: List<PackedItem>,
+)
+
+/** What happened when a package was merged in. */
+data class ImportResult(val added: Int, val updated: Int, val unchanged: Int)
 
 @Serializable
 private data class VaultMeta(
@@ -125,6 +152,75 @@ class SecretsRepository @Inject constructor(
     }
 
     fun biometricEnabled(): Boolean = readMeta()?.wrappedByBiometric != null
+
+    // ---------------------------------------------------------------- encrypted package (backup now, sync later)
+
+    /** Every item (Trash included, so deletions travel too), still encrypted. Needs no unlock. */
+    suspend fun exportPackage(): String = withContext(io) {
+        val meta = checkNotNull(readMeta()) { "No vault" }
+        val pkg = VaultPackage(
+            iterations = meta.iterations, salt = meta.salt, wrappedByPassword = meta.wrappedByPassword,
+            recoverySalt = meta.recoverySalt, wrappedByRecovery = meta.wrappedByRecovery, exportedAt = clock.millis(),
+            items = dao.all().map { PackedItem(it.id, b64e.encodeToString(it.ciphertext), it.createdAt, it.updatedAt, it.deletedAt) },
+        )
+        log(VaultAction.EXPORTED, null)
+        json.encodeToString(VaultPackage.serializer(), pkg)
+    }
+
+    /**
+     * Merges a package opened with its master [password]. On a phone without a vault, the package becomes the vault
+     * (same password and recovery code). Otherwise the vault must be unlocked; newer versions win item by item.
+     * Returns null when the password does not open the package.
+     */
+    suspend fun importPackage(text: String, password: CharArray): ImportResult? = withContext(io) {
+        val pkg = runCatching { json.decodeFromString(VaultPackage.serializer(), text) }.getOrNull() ?: return@withContext null
+        if (pkg.format != "lifora-vault") return@withContext null
+        val kek = VaultCrypto.deriveKey(password, b64d.decode(pkg.salt), pkg.iterations)
+        val theirKey = runCatching { VaultCrypto.decrypt(kek, b64d.decode(pkg.wrappedByPassword)) }.getOrNull()
+        kek.fill(0)
+        if (theirKey == null) return@withContext null
+        if (readMeta() == null) {
+            writeMeta(VaultMeta(1, pkg.iterations, pkg.salt, pkg.wrappedByPassword, pkg.recoverySalt, pkg.wrappedByRecovery))
+            setUp.value = true
+            vaultKey.value = theirKey
+        }
+        val myKey = checkNotNull(vaultKey.value) { "Vault is locked" }
+        val mine = dao.all().associateBy { it.id }
+        var added = 0
+        var updated = 0
+        var same = 0
+        pkg.items.forEach { p ->
+            val local = mine[p.id]
+            if (local != null && local.updatedAt >= p.updatedAt) {
+                same++
+                return@forEach
+            }
+            val ct = if (theirKey.contentEquals(myKey)) {
+                b64d.decode(p.ct)
+            } else {
+                val plain = runCatching { VaultCrypto.decrypt(theirKey, b64d.decode(p.ct), p.id.toByteArray()) }.getOrNull() ?: return@forEach
+                VaultCrypto.encrypt(myKey, plain, p.id.toByteArray())
+            }
+            dao.upsert(SecretItemEntity(p.id, PERSONAL_SPACE_ID, ct, p.createdAt, p.updatedAt, p.deletedAt))
+            if (local == null) added++ else updated++
+        }
+        theirKey.takeIf { !it.contentEquals(myKey) }?.fill(0)
+        ImportResult(added, updated, same)
+    }
+
+    /** Logins whose website or app matches, for Android autofill. Empty while locked. */
+    suspend fun autofillMatches(packageName: String?, webDomain: String?): List<SecretItem> {
+        val key = vaultKey.value ?: return emptyList()
+        val all = dao.all().filter { it.deletedAt == null }.mapNotNull { decryptOrNull(key, it) }.filter { it.kind == ItemKind.ITEM }
+        return AutofillMatch.rank(all, packageName, webDomain)
+    }
+
+    fun isUnlocked(): Boolean = vaultKey.value != null
+
+    /** Logs without waiting (for screens that are closing). */
+    fun logAsync(action: VaultAction, itemId: String?) {
+        scope.launch { runCatching { log(action, itemId) } }
+    }
 
     // ---------------------------------------------------------------- setup / unlock
 

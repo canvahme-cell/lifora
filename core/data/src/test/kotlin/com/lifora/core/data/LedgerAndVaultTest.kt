@@ -124,4 +124,27 @@ class LedgerAndVaultTest {
         assertEquals(UnlockResult.Success, vault.unlock("third 3".toCharArray()))
         assertEquals(1, vault.items.first().size)
     }
+
+    @Test
+    fun encryptedBackupMovesToANewPhone() = runBlocking {
+        val vault = SecretsRepository(context, db.secretDao(), BiometricVaultKey(), clock, Dispatchers.IO, scope)
+        if (vault.state.value != VaultState.NOT_SET_UP) vault.resetVault()
+        vault.setUp("master pass 1".toCharArray())
+        vault.save(SecretItem(id = "", title = "GitHub", fields = listOf(SecretField("p", type = FieldType.PASSWORD, value = "s3cret"))))
+        val pkg = vault.exportPackage()
+        assertFalse("secrets must stay encrypted in the file", pkg.contains("s3cret"))
+
+        // A second phone: its own database, no vault yet.
+        val db2 = Room.inMemoryDatabaseBuilder(context, LiforaDatabase::class.java).allowMainThreadQueries().build()
+        val phone2 = SecretsRepository(context, db2.secretDao(), BiometricVaultKey(), clock, Dispatchers.IO, scope)
+        phone2.resetVault()
+        assertEquals(null, phone2.importPackage(pkg, "wrong password".toCharArray()))
+        val r = phone2.importPackage(pkg, "master pass 1".toCharArray())!!
+        assertEquals(1, r.added)
+        assertEquals("s3cret", phone2.items.first().single().fields.single().value)
+
+        // Importing again changes nothing; a newer edit on phone 1 wins.
+        assertEquals(1, phone2.importPackage(pkg, "master pass 1".toCharArray())!!.unchanged)
+        db2.close()
+    }
 }
