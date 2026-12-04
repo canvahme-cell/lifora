@@ -1,0 +1,109 @@
+package com.lifora.feature.life
+
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import com.lifora.core.model.records.RecordKind
+import kotlinx.serialization.Serializable
+
+/** Bottom-bar Tasks tab. */
+@Serializable data object TasksHomeRoute
+
+/** Opens the right editor for any record kind (new when id is empty). */
+@Serializable
+data class RecordEditRoute(
+    val id: String = "",
+    val kind: String = "",
+    val projectId: String = "",
+    val parentId: String = "",
+    val collectionId: String = "",
+    val personId: String = "",
+    val title: String = "",
+    val body: String = "",
+)
+
+@Serializable data object ProjectsRoute
+
+@Serializable data class ProjectRoute(val id: String)
+
+@Serializable data object NotesRoute
+
+@Serializable data object HealthRoute
+
+@Serializable data object DocsRoute
+
+@Serializable data object CollectionsRoute
+
+@Serializable data class CollectionRoute(val id: String)
+
+@Serializable data class CollectionDefRoute(val id: String = "")
+
+fun NavController.openRecord(id: String, kind: String) {
+    when (kind) {
+        RecordKind.PROJECT.name -> navigate(ProjectRoute(id))
+        else -> navigate(RecordEditRoute(id = id, kind = kind))
+    }
+}
+
+fun NavController.newRecord(kind: RecordKind, projectId: String = "", personId: String = "", collectionId: String = "", title: String = "", body: String = "") =
+    navigate(RecordEditRoute(kind = kind.name, projectId = projectId, personId = personId, collectionId = collectionId, title = title, body = body))
+
+fun NavGraphBuilder.lifeGraph(nav: NavController) {
+    val back: () -> Unit = { nav.popBackStack() }
+    composable<TasksHomeRoute> {
+        TasksScreen(
+            onOpenTask = { nav.openRecord(it, RecordKind.TASK.name) },
+            onNewTask = { nav.newRecord(RecordKind.TASK) },
+            onProjects = { nav.navigate(ProjectsRoute) },
+        )
+    }
+    composable<RecordEditRoute> { entry ->
+        when (entry.toRoute<RecordEditRoute>().kind) {
+            RecordKind.TASK.name -> TaskEditorScreen(back)
+            RecordKind.PROJECT.name -> ProjectEditorScreen(back)
+            RecordKind.HEALTH.name -> HealthEditorScreen(back)
+            RecordKind.DOCUMENT.name -> DocEditorScreen(back)
+            RecordKind.COLLECTION_ITEM.name -> CollectionItemEditorScreen(back)
+            else -> NoteEditorScreen(back)
+        }
+    }
+    composable<ProjectsRoute> {
+        ProjectsScreen(back, onOpen = { nav.navigate(ProjectRoute(it)) }, onNew = { nav.newRecord(RecordKind.PROJECT) })
+    }
+    composable<ProjectRoute> {
+        ProjectDetailScreen(
+            onBack = back,
+            onEdit = { nav.navigate(RecordEditRoute(id = it, kind = RecordKind.PROJECT.name)) },
+            onOpenTask = { nav.openRecord(it, RecordKind.TASK.name) },
+            onOpenNote = { nav.openRecord(it, RecordKind.NOTE.name) },
+            onNewNote = { nav.newRecord(RecordKind.NOTE, projectId = it) },
+        )
+    }
+    composable<NotesRoute> {
+        NotesScreen(
+            back,
+            onOpen = { id -> nav.navigate(RecordEditRoute(id = id, kind = RecordKind.NOTE.name)) },
+            onNewNote = { nav.newRecord(RecordKind.NOTE) },
+            onNewJournal = { nav.newRecord(RecordKind.JOURNAL) },
+        )
+    }
+    composable<HealthRoute> {
+        HealthScreen(back, onOpen = { nav.openRecord(it, RecordKind.HEALTH.name) }, onNew = { nav.newRecord(RecordKind.HEALTH, personId = it) })
+    }
+    composable<DocsRoute> {
+        DocsScreen(back, onOpen = { nav.openRecord(it, RecordKind.DOCUMENT.name) }, onNew = { nav.newRecord(RecordKind.DOCUMENT) })
+    }
+    composable<CollectionsRoute> {
+        CollectionsScreen(back, onOpen = { nav.navigate(CollectionRoute(it)) }, onNew = { nav.navigate(CollectionDefRoute()) })
+    }
+    composable<CollectionDefRoute> { CollectionDefEditorScreen(back) }
+    composable<CollectionRoute> {
+        CollectionItemsScreen(
+            back,
+            onEditDef = { nav.navigate(CollectionDefRoute(it)) },
+            onOpenItem = { nav.openRecord(it, RecordKind.COLLECTION_ITEM.name) },
+            onNewItem = { nav.newRecord(RecordKind.COLLECTION_ITEM, collectionId = it) },
+        )
+    }
+}

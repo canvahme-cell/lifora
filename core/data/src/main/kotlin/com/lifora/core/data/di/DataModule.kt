@@ -34,4 +34,8 @@ abstract class DataModule {
     @Binds
     @IntoSet
     abstract fun secretTrashSource(repo: SecretsRepository): TrashSource
+
+    @Binds
+    @IntoSet
+    abstract fun recordTrashSource(repo: com.lifora.core.data.records.RecordRepository): TrashSource
 }

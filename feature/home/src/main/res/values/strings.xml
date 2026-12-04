@@ -38,4 +38,5 @@
     <string name="home_today_spent">Spent today: %1$s</string>
     <string name="home_overdue_count">%1$s dues are overdue</string>
     <string name="home_dues_none">No dues with a date coming up.</string>
+    <string name="home_today_no_tasks">No tasks due today. Enjoy the free time.</string>
 </resources>

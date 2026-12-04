@@ -14,4 +14,9 @@
     <string name="inbox_move_to_trash">Move to Trash</string>
     <string name="inbox_moved_to_trash">Moved to Trash</string>
     <string name="inbox_item_actions">More actions</string>
+    <string name="inbox_convert">File it as…</string>
+    <string name="inbox_to_task">Task</string>
+    <string name="inbox_to_note">Note</string>
+    <string name="inbox_to_idea">Idea</string>
+    <string name="inbox_to_expense">Expense / transaction</string>
 </resources>

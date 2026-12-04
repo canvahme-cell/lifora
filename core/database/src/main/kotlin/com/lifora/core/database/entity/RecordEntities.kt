@@ -1,0 +1,112 @@
+package com.lifora.core.database.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/** One life record of any kind (task, project, note, document, product…). */
+@Entity(
+    tableName = "record",
+    indices = [
+        Index("space_id"), Index("kind"), Index("project_id"), Index("parent_id"), Index("collection_id"),
+        Index("person_id"), Index("due_at"), Index("deleted_at"),
+    ],
+)
+data class RecordEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "space_id") val spaceId: String,
+    val kind: String,
+    val title: String = "",
+    val body: String = "",
+    val status: String = "",
+    val priority: Int = 0,
+    @ColumnInfo(name = "parent_id") val parentId: String? = null,
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
+    @ColumnInfo(name = "collection_id") val collectionId: String? = null,
+    @ColumnInfo(name = "person_id") val personId: String? = null,
+    @ColumnInfo(name = "start_at") val startAt: Long? = null,
+    @ColumnInfo(name = "due_at") val dueAt: Long? = null,
+    @ColumnInfo(name = "done_at") val doneAt: Long? = null,
+    @ColumnInfo(name = "amount_minor") val amountMinor: Long? = null,
+    val currency: String? = null,
+    val color: Long? = null,
+    val pinned: Boolean = false,
+    /** Tags stored as "|tag1|tag2|" so a tag can be matched with LIKE '%|tag|%'. */
+    val tags: String = "",
+    val data: String = "{}",
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+    @ColumnInfo(name = "server_rev") val serverRev: Long = 0,
+    val dirty: Boolean = true,
+)
+
+/** Any-to-any link. Stored once; backlinks are the same row read the other way. */
+@Entity(
+    tableName = "link",
+    primaryKeys = ["from_type", "from_id", "to_type", "to_id"],
+    indices = [Index("to_type", "to_id")],
+)
+data class LinkEntity(
+    @ColumnInfo(name = "from_type") val fromType: String,
+    @ColumnInfo(name = "from_id") val fromId: String,
+    @ColumnInfo(name = "to_type") val toType: String,
+    @ColumnInfo(name = "to_id") val toId: String,
+    @ColumnInfo(name = "space_id") val spaceId: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "server_rev") val serverRev: Long = 0,
+    val dirty: Boolean = true,
+)
+
+@Entity(tableName = "attachment", indices = [Index("owner_type", "owner_id")])
+data class AttachmentEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "space_id") val spaceId: String,
+    @ColumnInfo(name = "owner_type") val ownerType: String,
+    @ColumnInfo(name = "owner_id") val ownerId: String,
+    val name: String,
+    val mime: String,
+    val size: Long,
+    /** Path relative to the app's private files folder. */
+    @ColumnInfo(name = "local_path") val localPath: String,
+    val encrypted: Boolean = false,
+    @ColumnInfo(name = "drive_file_id") val driveFileId: String? = null,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+    @ColumnInfo(name = "server_rev") val serverRev: Long = 0,
+    val dirty: Boolean = true,
+)
+
+/** Earlier versions of a record, kept so edits can be undone. */
+@Entity(tableName = "record_version", indices = [Index("record_id")])
+data class RecordVersionEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "record_id") val recordId: String,
+    val snapshot: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
+@Entity(tableName = "collection_def", indices = [Index("space_id")])
+data class CollectionDefEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "space_id") val spaceId: String,
+    val definition: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+    @ColumnInfo(name = "server_rev") val serverRev: Long = 0,
+    val dirty: Boolean = true,
+)
+
+/** Search text for everything in the app, kept up to date by the repositories. Matched with LIKE so Bangla works. */
+@Entity(tableName = "search_entry", primaryKeys = ["entity_type", "entity_id"], indices = [Index("updated_at")])
+data class SearchEntryEntity(
+    @ColumnInfo(name = "entity_type") val entityType: String,
+    @ColumnInfo(name = "entity_id") val entityId: String,
+    val kind: String,
+    val title: String,
+    /** Lower-cased title + body + tags + extra text. */
+    val text: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)

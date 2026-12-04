@@ -54,6 +54,7 @@ class TxnEditorViewModel @Inject constructor(
 ) : ViewModel() {
     private val editId: String? = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
     private val startType: String? = savedState.get<String>("type")
+    private val startNote: String = savedState.get<String>("note").orEmpty()
 
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
 
@@ -97,6 +98,7 @@ class TxnEditorViewModel @Inject constructor(
                 toAccountId = if (type == TxnType.BUSINESS_TRANSFER) account?.id else null,
                 businessUnitId = business,
                 categoryId = if (type.affectsProfit) category else null,
+                description = it.description.ifEmpty { startNote },
                 loaded = true,
             )
         }

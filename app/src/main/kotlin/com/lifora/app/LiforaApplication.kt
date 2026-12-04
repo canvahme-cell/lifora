@@ -29,6 +29,10 @@ class LiforaApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var secretsRepository: SecretsRepository
 
+    @Inject lateinit var attachments: com.lifora.core.data.records.AttachmentRepository
+
+    @Inject lateinit var search: com.lifora.core.data.records.SearchRepository
+
     @Inject
     @ApplicationScope
     lateinit var appScope: CoroutineScope
@@ -55,6 +59,11 @@ class LiforaApplication : Application(), Configuration.Provider {
         TrashPurgeWorker.schedule(this)
         DueReminderWorker.schedule(this)
         appScope.launch { financeRepository.ensureSeeded() }
+        // Decrypted copies opened earlier are removed; the search index is built on first run after updating.
+        appScope.launch {
+            runCatching { attachments.clearOpenCache() }
+            runCatching { search.rebuildIfEmpty() }
+        }
         // Locking the app also locks the Secrets Vault.
         appScope.launch { lockManager.state.collect { if (it == LockState.LOCKED) secretsRepository.lock() } }
     }

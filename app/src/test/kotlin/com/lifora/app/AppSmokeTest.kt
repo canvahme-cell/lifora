@@ -104,8 +104,8 @@ class AppSmokeTest {
         waitText("Trash is empty")
         clickDesc("Back")
 
-        click("Projects")
-        waitText("Coming in milestone 1D")
+        click("Calendar")
+        waitText("Coming in")
         compose.shot("en_09_coming_soon")
         clickDesc("Back")
 

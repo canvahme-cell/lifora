@@ -39,6 +39,17 @@
                 android:value="true" />
         </service>
 
+        <!-- Shares attachments with viewer apps and receives camera photos. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- WorkManager is initialised by the Application so workers can use Hilt. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

@@ -99,4 +99,22 @@ class FinanceDaoTest {
             assertEquals(0, it.getInt(0))
         }
     }
+
+    @Test
+    fun upgradeFrom1BKeepsMoneyData() {
+        migrations.createDatabase("mig2.db", 2).apply {
+            execSQL("INSERT INTO person (id, space_id, name, phone, relationship, note, created_at, updated_at, deleted_at, server_rev, dirty) VALUES ('p','s','Rahim','','','',0,0,NULL,0,1)")
+            close()
+        }
+        val upgraded = migrations.runMigrationsAndValidate("mig2.db", 3, true)
+        upgraded.query("SELECT name, address FROM person").use {
+            it.moveToFirst()
+            assertEquals("Rahim", it.getString(0))
+            assertEquals("", it.getString(1))
+        }
+        upgraded.query("SELECT COUNT(*) FROM record").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
+    }
 }

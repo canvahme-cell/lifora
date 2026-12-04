@@ -1,0 +1,18 @@
+plugins {
+    alias(libs.plugins.lifora.android.library)
+    alias(libs.plugins.lifora.android.compose)
+    alias(libs.plugins.lifora.hilt)
+}
+
+android {
+    namespace = "com.lifora.core.recordui"
+}
+
+dependencies {
+    api(projects.core.ui)
+    api(projects.core.data)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+}

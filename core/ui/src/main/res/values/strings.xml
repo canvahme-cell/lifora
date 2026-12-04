@@ -117,4 +117,22 @@
     <string name="form_no_date">No date</string>
     <string name="form_clear_date">No date</string>
     <string name="form_search">Search</string>
+    <string name="kind_txn">Transaction</string>
+    <string name="kind_person">Person</string>
+    <string name="kind_task">Task</string>
+    <string name="kind_project">Project</string>
+    <string name="kind_idea">Idea</string>
+    <string name="kind_note">Note</string>
+    <string name="kind_journal">Journal</string>
+    <string name="kind_activity">Activity</string>
+    <string name="kind_health">Health record</string>
+    <string name="kind_document">Document</string>
+    <string name="kind_product">Product</string>
+    <string name="kind_place">Shop / place</string>
+    <string name="kind_shopping">Shopping list</string>
+    <string name="kind_collection_item">Collection item</string>
+    <string name="form_add_tag">Add a tag</string>
+    <string name="form_add">Add</string>
+    <string name="form_date">Date</string>
+    <string name="kind_price">Price</string>
 </resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_title">সবকিছুতে খুঁজুন</string>
+    <string name="search_hint">শব্দ, নাম, টাকার অঙ্ক, #ট্যাগ…</string>
+    <string name="search_all">সব</string>
+    <string name="search_empty">টাকা, দেনা-পাওনা, মানুষ, কাজ, নোট, স্বাস্থ্য, কাগজপত্র, দাম ও আপনার কালেকশনে খুঁজতে লিখুন।</string>
+    <string name="search_none">“%1$s”-এর জন্য কিছু পাওয়া যায়নি।</string>
+    <string name="search_g_money">টাকা</string>
+    <string name="search_g_people">মানুষ</string>
+    <string name="search_g_work">কাজ ও প্রকল্প</string>
+    <string name="search_g_notes">নোট</string>
+    <string name="search_g_health">স্বাস্থ্য</string>
+    <string name="search_g_docs">কাগজপত্র</string>
+    <string name="search_g_prices">দাম</string>
+    <string name="search_g_collections">কালেকশন</string>
+    <string name="search_g_inbox">ইনবক্স</string>
+</resources>

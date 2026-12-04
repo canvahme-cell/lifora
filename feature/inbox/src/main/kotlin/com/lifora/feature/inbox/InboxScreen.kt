@@ -12,6 +12,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.MoveToInbox
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.MoreVert
 import com.lifora.core.ui.FormSheet
@@ -63,12 +67,14 @@ import com.lifora.core.ui.R as UiR
 fun InboxScreen(
     onBack: () -> Unit,
     onCapture: () -> Unit,
+    onToExpense: (String) -> Unit = {},
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<InboxItem?>(null) }
+    var converting by remember { mutableStateOf<InboxItem?>(null) }
     val movedMsg = stringResource(R.string.inbox_moved_to_trash)
     val undo = stringResource(UiR.string.action_undo)
 
@@ -101,6 +107,7 @@ fun InboxScreen(
                             InboxCard(
                                 item = item,
                                 onEdit = { editing = item },
+                                onConvert = { converting = item },
                                 onDelete = {
                                     viewModel.moveToTrash(item.id)
                                     scope.launch {
@@ -130,6 +137,29 @@ fun InboxScreen(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 
+    converting?.let { item ->
+        com.lifora.core.ui.PickerSheet(
+            title = stringResource(R.string.inbox_convert),
+            items = listOf(
+                com.lifora.core.ui.PickItem("TASK", stringResource(R.string.inbox_to_task), icon = Icons.Outlined.CheckCircle),
+                com.lifora.core.ui.PickItem("NOTE", stringResource(R.string.inbox_to_note), icon = Icons.Outlined.Edit),
+                com.lifora.core.ui.PickItem("IDEA", stringResource(R.string.inbox_to_idea), icon = Icons.Outlined.Lightbulb),
+                com.lifora.core.ui.PickItem("EXPENSE", stringResource(R.string.inbox_to_expense), icon = Icons.Outlined.Payments),
+            ),
+            selected = null,
+            onPick = { target ->
+                if (target == "EXPENSE") {
+                    onToExpense(item.text)
+                    viewModel.moveToTrash(item.id)
+                } else {
+                    viewModel.convert(item, com.lifora.core.model.records.RecordKind.valueOf(target))
+                }
+            },
+            onDismiss = { converting = null },
+            searchable = false,
+        )
+    }
+
     editing?.let { item ->
         EditDialog(
             initial = item.text,
@@ -143,7 +173,7 @@ fun InboxScreen(
 }
 
 @Composable
-private fun InboxCard(item: InboxItem, onEdit: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+private fun InboxCard(item: InboxItem, onEdit: () -> Unit, onConvert: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val formatter = LocalAppFormatter.current
     var menu by remember { mutableStateOf(false) }
     GlassCard(modifier.fillMaxWidth(), onClick = onEdit, contentPadding = PaddingValues(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 4.dp)) {
@@ -174,6 +204,14 @@ private fun InboxCard(item: InboxItem, onEdit: () -> Unit, onDelete: () -> Unit,
                         onClick = {
                             menu = false
                             onEdit()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.inbox_convert)) },
+                        leadingIcon = { Icon(Icons.Outlined.MoveToInbox, null) },
+                        onClick = {
+                            menu = false
+                            onConvert()
                         },
                     )
                     DropdownMenuItem(

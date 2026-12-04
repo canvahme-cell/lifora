@@ -17,7 +17,7 @@ android {
     defaultConfig {
         applicationId = "com.lifora.app"
         versionCode = providers.environmentVariable("LIFORA_VERSION_CODE").orNull?.toIntOrNull() ?: 1
-        versionName = "0.3.0"
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
         // Phones use ARM; leaving out x86 emulator libraries keeps the APK about 10 MB smaller.
@@ -85,6 +85,10 @@ dependencies {
     implementation(projects.feature.lock)
     implementation(projects.feature.finance)
     implementation(projects.feature.secrets)
+    implementation(projects.core.recordui)
+    implementation(projects.feature.life)
+    implementation(projects.feature.pricebook)
+    implementation(projects.feature.search)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

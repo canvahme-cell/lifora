@@ -256,11 +256,11 @@ Project modules, CI APK build, theme (light/dark), Bangla/English switching, fon
 Business Units, Accounts (opening balances), Categories (seeded tree, editable), Income sources, Transactions (all types, fast-entry screen, filters/sort/search), Ledger (dues, partial payments → auto transaction, remaining, overdue highlighting, per-person/per-business balance), basic due reminders, Reports (period, business, account, category; profit per business; total cash; net worth; trend, pie and business comparison charts), People (basic), Dashboard cards for cash, net worth, dues. **Unit tests** for balances, net worth, ledger remaining, unit price.
 *Test:* create businesses and accounts, record the four example transactions from the brief, give and partially collect a loan, check reports.
 
-**1C — Connections, Price Book, Search**
+**1C — Connections, Price Book, Search** ✅ (built together with 1D in version 0.4.0)
 Universal links/backlinks, tags, attachments (camera/gallery/file, stored locally for now), Price Book (products with duplicate suggestions, places, observations, unit price, product page with stats and history chart, "you paid less before" notice, shopping list, purchase = price + expense in one flow), global search (FTS across all sections with filters), version history, full People page.
 *Test:* record a purchase, compare prices across places/cities, search for it.
 
-**1D — Life sections**
+**1D — Life sections** ✅ (version 0.4.0)
 Projects (status, ideas → tasks, checklists, timeline, budget vs spending), Tasks & Planner (sub-tasks, priority, recurrence, Today/Upcoming/Overdue, Kanban), Notes & Journal (rich text, folders, pin, color, mood, On This Day, activity log), Health (profiles, records, medicines, tests, timeline, linked costs), Vault (documents, expiry reminders, biometric re-lock), Custom Collections (field builder, list/table/cards views, linked transactions), Inbox (manual capture → convert).
 *Test:* walk through each section; build a "Fish Shipments" collection.
 

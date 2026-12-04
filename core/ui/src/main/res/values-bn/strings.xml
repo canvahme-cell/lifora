@@ -117,4 +117,22 @@
     <string name="form_no_date">তারিখ নেই</string>
     <string name="form_clear_date">তারিখ নেই</string>
     <string name="form_search">খুঁজুন</string>
+    <string name="kind_txn">লেনদেন</string>
+    <string name="kind_person">মানুষ</string>
+    <string name="kind_task">কাজ</string>
+    <string name="kind_project">প্রকল্প</string>
+    <string name="kind_idea">আইডিয়া</string>
+    <string name="kind_note">নোট</string>
+    <string name="kind_journal">জার্নাল</string>
+    <string name="kind_activity">কাজের লগ</string>
+    <string name="kind_health">স্বাস্থ্য রেকর্ড</string>
+    <string name="kind_document">কাগজপত্র</string>
+    <string name="kind_product">পণ্য</string>
+    <string name="kind_place">দোকান / জায়গা</string>
+    <string name="kind_shopping">বাজারের তালিকা</string>
+    <string name="kind_collection_item">কালেকশনের আইটেম</string>
+    <string name="form_add_tag">ট্যাগ যোগ করুন</string>
+    <string name="form_add">যোগ</string>
+    <string name="form_date">তারিখ</string>
+    <string name="kind_price">দাম</string>
 </resources>

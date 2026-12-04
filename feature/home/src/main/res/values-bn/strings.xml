@@ -38,4 +38,5 @@
     <string name="home_today_spent">আজ খরচ: %1$s</string>
     <string name="home_overdue_count">%1$sটি দেনা-পাওনার তারিখ পেরিয়ে গেছে</string>
     <string name="home_dues_none">সামনে তারিখসহ কোনো দেনা-পাওনা নেই।</string>
+    <string name="home_today_no_tasks">আজ কোনো কাজ বাকি নেই। সময়টা উপভোগ করুন।</string>
 </resources>

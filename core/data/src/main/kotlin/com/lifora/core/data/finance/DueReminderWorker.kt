@@ -35,6 +35,7 @@ class DueReminderWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val ledger: LedgerRepository,
     private val finance: FinanceRepository,
+    private val recordDao: com.lifora.core.database.dao.RecordDao,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -47,6 +48,7 @@ class DueReminderWorker @AssistedInject constructor(
         val now = System.currentTimeMillis()
         val endOfTomorrow = LocalDate.now(zone).plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
         val open = ledger.dues.first().filter { !it.settled && it.due.dueAt != null && it.due.dueAt!! < endOfTomorrow }
+        notifyTasksAndDocuments(now, zone)
         if (open.isEmpty()) return Result.success()
         val people = finance.people.first().associateBy { it.id }
         val overdue = open.count { it.due.dueAt!! < now }
@@ -76,6 +78,38 @@ class DueReminderWorker @AssistedInject constructor(
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, n) }
         return Result.success()
+    }
+
+    /** Tasks due today or overdue, and documents whose expiry is within their reminder window. */
+    private suspend fun notifyTasksAndDocuments(now: Long, zone: java.time.ZoneId) {
+        val endOfToday = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val tasks = recordDao.openTasksDueBefore(endOfToday)
+        val docs = recordDao.documentsWithExpiry().filter { d ->
+            val days = Regex("\"remindDays\":(\\d+)").find(d.data)?.groupValues?.get(1)?.toIntOrNull() ?: 30
+            d.dueAt!! - now < days * 86_400_000L
+        }
+        if (tasks.isEmpty() && docs.isEmpty()) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        ensureChannel(context)
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val pi = launch?.let { PendingIntent.getActivity(context, 1, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
+        val style = NotificationCompat.InboxStyle()
+        tasks.take(5).forEach { style.addLine("✓ " + it.title) }
+        docs.take(3).forEach { style.addLine("📄 " + it.title) }
+        val title = context.getString(R.string.day_notify_title, tasks.size, docs.size)
+        val n = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle(title)
+            .setStyle(style)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID + 1, n) }
     }
 
     companion object {

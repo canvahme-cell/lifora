@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import javax.inject.Inject
+import javax.inject.Provider
+import com.lifora.core.data.records.SearchRepository
+import com.lifora.core.model.records.EntityTypes
 import javax.inject.Singleton
 
 private val Context.financePrefs: DataStore<Preferences> by preferencesDataStore(name = "finance_prefs")
@@ -39,6 +42,7 @@ class TransactionRepository @Inject constructor(
     private val dao: TxnDao,
     @ApplicationContext private val context: Context,
     private val clock: Clock,
+    private val search: Provider<SearchRepository>,
 ) : TrashSource {
 
     fun observeRange(from: Long, to: Long): Flow<List<Transaction>> = dao.observeRange(from, to).map { l -> l.map { it.toModel() } }
@@ -63,6 +67,7 @@ class TransactionRepository @Inject constructor(
         val existing = dao.get(id)
         dao.upsert(txn.copy(id = id).toEntity(now, existing?.createdAt ?: now))
         rememberLastUsed(txn)
+        runCatching { search.get().refresh(EntityTypes.TXN, id) }
         return id
     }
 

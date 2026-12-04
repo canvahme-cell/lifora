@@ -5,4 +5,5 @@
     <string name="due_notify_title_overdue">%1$d dues are overdue</string>
     <string name="due_notify_receive">to receive ৳</string>
     <string name="due_notify_pay">to pay ৳</string>
+    <string name="day_notify_title">Today: %1$d tasks · %2$d documents to renew</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.lifora.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,8 +98,7 @@ fun HomeScreen(
     var editing by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val searchSoon = stringResource(R.string.home_search_soon)
-    val showSoon: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
+    val todayTasks by viewModel.todayTasks.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -129,7 +129,7 @@ fun HomeScreen(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GlassIconButton(Icons.Outlined.Search, stringResource(R.string.home_search), { showSoon(searchSoon) })
+                        GlassIconButton(Icons.Outlined.Search, stringResource(R.string.home_search), actions.search)
                         GlassIconButton(Icons.Outlined.Settings, stringResource(R.string.home_settings), onOpenSettings)
                     }
                 }
@@ -153,6 +153,8 @@ fun HomeScreen(
                         canMoveDown = index < state.cards.lastIndex,
                         onMove = { viewModel.move(card, it) },
                         actions = actions,
+                        tasks = todayTasks,
+                        onToggleTask = viewModel::toggleTask,
                     )
                     if (index == 0 && !editing) {
                         Spacer(Modifier.height(18.dp))
@@ -231,11 +233,13 @@ private fun DashboardCardView(
     canMoveDown: Boolean,
     onMove: (Int) -> Unit,
     actions: HomeActions,
+    tasks: List<com.lifora.core.model.records.Record> = emptyList(),
+    onToggleTask: (String) -> Unit = {},
 ) {
     when (card) {
         DashboardCard.CASH -> CashHero(state, editing, canMoveUp, canMoveDown, onMove) { actions.openFinanceTab(3) }
         DashboardCard.INBOX -> InboxCard(state, editing, canMoveUp, canMoveDown, onMove, actions.openInbox)
-        else -> SimpleCard(card, state, editing, canMoveUp, canMoveDown, onMove, actions)
+        else -> SimpleCard(card, state, editing, canMoveUp, canMoveDown, onMove, actions, tasks, onToggleTask)
     }
 }
 
@@ -326,6 +330,8 @@ private fun SimpleCard(
     canMoveDown: Boolean,
     onMove: (Int) -> Unit,
     actions: HomeActions,
+    tasks: List<com.lifora.core.model.records.Record>,
+    onToggleTask: (String) -> Unit,
 ) {
     val formatter = LocalAppFormatter.current
     val ext = LiforaThemeExtras.colors
@@ -340,6 +346,7 @@ private fun SimpleCard(
         DashboardCard.DUES -> ({ actions.openFinanceTab(1) })
         DashboardCard.NET_WORTH -> ({ actions.openFinanceTab(2) })
         DashboardCard.RECENT -> ({ actions.openFinanceTab(0) })
+        DashboardCard.TODAY -> actions.openTasks
         else -> null
     }
     GlassCard(Modifier.fillMaxWidth(), onClick = if (editing) null else open) {
@@ -393,7 +400,33 @@ private fun SimpleCard(
                         color = ext.expense,
                     )
                 }
-                Hint(stringResource(R.string.home_today_soon))
+                if (tasks.isEmpty()) {
+                    Hint(stringResource(R.string.home_today_no_tasks))
+                } else {
+                    Spacer(Modifier.height(6.dp))
+                    tasks.forEach { t ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { actions.openTask(t.id) }.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val overdue = (t.dueAt ?: Long.MAX_VALUE) < System.currentTimeMillis()
+                            Box(
+                                Modifier.size(22.dp).clip(RoundedCornerShape(11.dp))
+                                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(11.dp))
+                                    .clickable { onToggleTask(t.id) },
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(t.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            t.dueAt?.let {
+                                Text(
+                                    formatter.date(it, FormatStyle.SHORT),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (overdue) ext.expense else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
             }
             DashboardCard.NET_WORTH -> Hint(
                 "${formatter.money(state.cash)} + ${formatter.money(state.receivable)} − ${formatter.money(state.payable)}",

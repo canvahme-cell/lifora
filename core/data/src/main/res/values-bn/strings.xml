@@ -5,4 +5,5 @@
     <string name="due_notify_title_overdue">%1$dটি দেনা-পাওনার তারিখ পেরিয়ে গেছে</string>
     <string name="due_notify_receive">পাবেন ৳</string>
     <string name="due_notify_pay">দেবেন ৳</string>
+    <string name="day_notify_title">আজ: %1$dটি কাজ · %2$dটি কাগজ নবায়ন</string>
 </resources>

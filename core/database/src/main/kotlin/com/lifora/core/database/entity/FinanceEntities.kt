@@ -71,6 +71,7 @@ data class PersonEntity(
     val phone: String = "",
     val relationship: String = "",
     val note: String = "",
+    @ColumnInfo(defaultValue = "") val address: String = "",
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,

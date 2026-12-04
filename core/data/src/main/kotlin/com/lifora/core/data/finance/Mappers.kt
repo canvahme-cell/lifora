@@ -29,7 +29,7 @@ internal fun AccountEntity.toModel() = Account(
     id, name, systemKey, enumOr(type, AccountType.OTHER), currency, openingBalanceMinor, defaultBusinessUnitId, archived, sort, note,
 )
 internal fun CategoryEntity.toModel() = Category(id, name, systemKey, enumOr(kind, CategoryKind.EXPENSE), parentId, icon, color, archived, sort)
-internal fun PersonEntity.toModel() = Person(id, name, phone, relationship, note)
+internal fun PersonEntity.toModel() = Person(id, name, phone, relationship, note, address)
 internal fun FxRateEntity.toModel() = FxRate(currency, ratePerUnitMicros, updatedAt)
 internal fun TxnEntity.toModel() = Transaction(
     id = id, type = enumOr(type, TxnType.EXPENSE), amountMinor = amountMinor, currency = currency, occurredAt = occurredAt,

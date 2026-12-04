@@ -1,5 +1,72 @@
 # Changelog
 
+## Milestones 1C + 1D: Connections, Price Book, Search and Life sections (version 0.4.0)
+
+### What was built
+**Tasks (bottom bar → কাজ / Tasks)**
+- Quick add for today, full editor: due date and time, priority, repeat (daily / weekly / monthly / yearly),
+  sub-tasks (checklist), project, notes, tags, files and links.
+- Filters: Today, Upcoming, Overdue, All, Done. Finishing a repeating task creates the next one automatically.
+- Home's "Today" card now lists tasks due today and overdue; tick them off from Home.
+
+**Projects (More → Projects)**
+- Stage (Idea → Planning → In progress → On hold → Done), business, goal, budget, start / finish dates.
+- Project page tabs: Tasks, Board (Kanban by status), Ideas (turn an idea into a task in one tap), Notes,
+  Timeline, Files. Budget vs. money actually spent (expenses linked to the project).
+- Quick ideas without a project.
+
+**Notes & Journal (More → Notes & Journal)**
+- Notes with Markdown (bold, italic, lists, checklists you can tick in preview), folders, colours, pin, tags.
+- Journal with mood and "On this day" (entries from the same date in earlier years).
+- Activity log: one-line "what I just did" entries with time.
+
+**Health (More → Health)**
+- Profiles for you and anyone in People. Records with medicines (dose, schedule), tests and results, doctor,
+  notes and files. Add a cost and it becomes a linked expense. A clear "not medical advice" note.
+
+**Document vault (More → Vault)**
+- Passports, NID, certificates, licences… with number, issue and expiry dates, and expiry reminders
+  (you choose how many days before). Files attached here are **encrypted** on the phone.
+  Opening the vault asks for fingerprint / screen lock.
+
+**Custom collections (More → Collections)**
+- Make your own sections (for example "Fish shipments"): build fields (text, number, money, date, yes/no,
+  choice, person, link), choose a list, card or table view. Turn any item into a transaction.
+
+**Price Book (More → Price Book)**
+- Products (brand, variant, size, unit, barcode) with duplicate suggestions; shops and online pages with area / city.
+- Add a price or a purchase: unit price is worked out for you (৳/kg, ৳/L, ৳/piece…), and you are warned if
+  you paid less before. "I bought it" records the expense in the chosen account at the same time.
+- Product page: lowest / average / highest, price history chart, latest price at each shop, city and
+  online-vs-offline comparison, every entry.
+- Shopping list with last price and cheapest shop.
+
+**Connections everywhere**
+- **Files**: camera, gallery or any file on every task, project, note, health record, document and collection item.
+- **Links**: link anything to anything (a task to a transaction, a note to a person…) and open it from either side.
+- **Tags** and **version history** (the last 20 versions of each item can be restored).
+
+**Search (Home → search icon)**
+- One search across tasks, notes, projects, health, documents, products, transactions, dues, people and the Inbox.
+  Works in Bangla and English, with Bangla or Latin digits; filter by type.
+
+**Inbox**
+- "File it as…" turns a captured item into a task, note, idea or an expense.
+
+### Changes from the plan
+- Search uses a simple word index instead of SQLite full-text search, because full-text search splits Bangla words badly.
+- Files are kept on the phone for now; Google Drive upload arrives with 1E (cloud).
+- The full People and Finance redesign is planned separately (see docs/FINANCE_PEOPLE_V2_PLAN.md).
+
+### How to test
+1. Tasks tab: type a task in the quick box and press +. Tap "New task", set a date and repeat "Daily", save, tick it:
+   a new copy appears for tomorrow.
+2. More → Projects → New project, then add tasks and ideas on its page, and look at the Board tab.
+3. More → Price Book → New product "Milk", add two prices at two shops (one with "I bought it" on).
+   Open the product page to see the comparison; check Finance for the expense.
+4. More → Vault: add a document with an expiry date next week and a photo.
+5. Home → search: type "milk" or a person's name.
+
 ## Milestone 1B: Money core + Secrets vault (version 0.3.0)
 
 ### What was built

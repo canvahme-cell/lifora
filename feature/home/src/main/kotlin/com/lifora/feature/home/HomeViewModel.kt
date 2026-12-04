@@ -8,6 +8,10 @@ import com.lifora.core.data.finance.FinanceRepository
 import com.lifora.core.data.finance.LedgerRepository
 import com.lifora.core.data.finance.TransactionRepository
 import com.lifora.core.data.inbox.InboxRepository
+import com.lifora.core.data.records.RecordRepository
+import com.lifora.core.model.records.Record
+import com.lifora.core.model.records.RecordKind
+import kotlinx.coroutines.flow.map
 import com.lifora.core.data.settings.SettingsRepository
 import com.lifora.core.model.DashboardCard
 import com.lifora.core.model.InboxItem
@@ -50,7 +54,17 @@ class HomeViewModel @Inject constructor(
     finance: FinanceRepository,
     ledger: LedgerRepository,
     txns: TransactionRepository,
+    private val records: RecordRepository,
 ) : ViewModel() {
+
+    /** Open tasks due today or overdue, nearest first. */
+    val todayTasks: StateFlow<List<Record>> = records.observeKind(RecordKind.TASK).map { list ->
+        val end = java.time.LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        list.filter { it.doneAt == null && it.status != "DONE" && (it.dueAt ?: Long.MAX_VALUE) < end }.sortedBy { it.dueAt }.take(5)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun toggleTask(id: String) = viewModelScope.launch { records.setTaskDone(id, true) }
+
 
     private val zone = ZoneId.systemDefault()
     private val monthStart = YearMonth.now().atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()

@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 /** The same screen opened on a given tab (e.g. Dues from the All sections screen). */
 @Serializable data class FinanceTabRoute(val tab: Int)
 
-@Serializable data class TxnEditorRoute(val id: String = "", val type: String = "")
+@Serializable data class TxnEditorRoute(val id: String = "", val type: String = "", val note: String = "")
 
 @Serializable data class DueEditorRoute(val id: String = "", val direction: String = "", val personId: String = "")
 

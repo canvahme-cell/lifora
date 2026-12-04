@@ -15,11 +15,8 @@ import com.lifora.app.R
 import com.lifora.feature.finance.FinanceHomeRoute
 import com.lifora.feature.home.HomeRoute
 import com.lifora.feature.more.MoreRoute
-import kotlinx.serialization.Serializable
+import com.lifora.feature.life.TasksHomeRoute
 import kotlin.reflect.KClass
-
-@Serializable
-data object TasksRoute
 
 enum class TopLevelDestination(
     val route: Any,
@@ -30,6 +27,6 @@ enum class TopLevelDestination(
 ) {
     HOME(HomeRoute, HomeRoute::class, Icons.Filled.Home, Icons.Outlined.Home, R.string.nav_home),
     FINANCE(FinanceHomeRoute, FinanceHomeRoute::class, Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, R.string.nav_finance),
-    TASKS(TasksRoute, TasksRoute::class, Icons.Filled.CheckCircle, Icons.Outlined.CheckCircle, R.string.nav_tasks),
+    TASKS(TasksHomeRoute, TasksHomeRoute::class, Icons.Filled.CheckCircle, Icons.Outlined.CheckCircle, R.string.nav_tasks),
     MORE(MoreRoute, MoreRoute::class, Icons.Filled.GridView, Icons.Outlined.GridView, R.string.nav_more),
 }

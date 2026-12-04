@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_title">Search everything</string>
+    <string name="search_hint">Words, names, amounts, #tags…</string>
+    <string name="search_all">All</string>
+    <string name="search_empty">Type to search money, dues, people, tasks, notes, health, documents, prices and your collections.</string>
+    <string name="search_none">Nothing found for “%1$s”.</string>
+    <string name="search_g_money">Money</string>
+    <string name="search_g_people">People</string>
+    <string name="search_g_work">Tasks &amp; projects</string>
+    <string name="search_g_notes">Notes</string>
+    <string name="search_g_health">Health</string>
+    <string name="search_g_docs">Documents</string>
+    <string name="search_g_prices">Prices</string>
+    <string name="search_g_collections">Collections</string>
+    <string name="search_g_inbox">Inbox</string>
+</resources>

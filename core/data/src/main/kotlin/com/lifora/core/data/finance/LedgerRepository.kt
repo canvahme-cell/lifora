@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import javax.inject.Inject
+import javax.inject.Provider
+import com.lifora.core.data.records.SearchRepository
+import com.lifora.core.model.records.EntityTypes
 import javax.inject.Singleton
 
 data class DueState(val due: Due, val paidMinor: Long) {
@@ -39,6 +42,7 @@ class LedgerRepository @Inject constructor(
     private val dueDao: DueDao,
     private val txnDao: TxnDao,
     private val clock: Clock,
+    private val search: Provider<SearchRepository>,
 ) : TrashSource {
 
     val dues: Flow<List<DueState>> = dueDao.observeAll().map { l -> l.map { DueState(it.due.toModel(), it.paid) } }
@@ -84,7 +88,7 @@ class LedgerRepository @Inject constructor(
             ),
         )
         id
-    }
+    }.also { runCatching { search.get().refresh(EntityTypes.DUE, it) } }
 
     /** Records a (partial) payment and, when [accountId] is set, the matching repayment transaction. */
     suspend fun addPayment(dueId: String, amountMinor: Long, paidAt: Long, accountId: String?, note: String): String = db.withTransaction {

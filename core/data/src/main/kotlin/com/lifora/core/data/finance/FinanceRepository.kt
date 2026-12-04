@@ -25,6 +25,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import javax.inject.Inject
+import javax.inject.Provider
+import com.lifora.core.data.records.SearchRepository
+import com.lifora.core.model.records.EntityTypes
 import javax.inject.Singleton
 
 data class AccountWithBalance(val account: Account, val balanceMinor: Long, val balanceBaseMinor: Long?)
@@ -62,6 +65,7 @@ class FinanceRepository @Inject constructor(
     private val dao: FinanceDao,
     private val settings: SettingsRepository,
     private val clock: Clock,
+    private val search: Provider<SearchRepository>,
 ) : TrashSource {
     private val seedLock = Mutex()
 
@@ -151,7 +155,13 @@ class FinanceRepository @Inject constructor(
     suspend fun savePerson(person: Person): String {
         val now = clock.millis()
         val id = person.id.ifEmpty { Ids.newId(now) }
-        dao.upsertPerson(PersonEntity(id, PERSONAL_SPACE_ID, person.name.trim(), person.phone.trim(), person.relationship.trim(), person.note.trim(), now, now))
+        dao.upsertPerson(
+            PersonEntity(
+                id, PERSONAL_SPACE_ID, person.name.trim(), person.phone.trim(), person.relationship.trim(), person.note.trim(),
+                address = person.address.trim(), createdAt = now, updatedAt = now,
+            ),
+        )
+        runCatching { search.get().refresh(EntityTypes.PERSON, id) }
         return id
     }
 

@@ -3,13 +3,23 @@ package com.lifora.core.database
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import com.lifora.core.database.dao.AttachmentDao
 import com.lifora.core.database.dao.DueDao
+import com.lifora.core.database.dao.LinkDao
+import com.lifora.core.database.dao.RecordDao
+import com.lifora.core.database.dao.SearchDao
 import com.lifora.core.database.dao.FinanceDao
 import com.lifora.core.database.dao.InboxDao
 import com.lifora.core.database.dao.SecretDao
 import com.lifora.core.database.dao.SpaceDao
 import com.lifora.core.database.dao.TxnDao
 import com.lifora.core.database.entity.AccountEntity
+import com.lifora.core.database.entity.AttachmentEntity
+import com.lifora.core.database.entity.CollectionDefEntity
+import com.lifora.core.database.entity.LinkEntity
+import com.lifora.core.database.entity.RecordEntity
+import com.lifora.core.database.entity.RecordVersionEntity
+import com.lifora.core.database.entity.SearchEntryEntity
 import com.lifora.core.database.entity.BusinessUnitEntity
 import com.lifora.core.database.entity.CategoryEntity
 import com.lifora.core.database.entity.DueEntity
@@ -28,10 +38,12 @@ import com.lifora.core.database.entity.TxnEntity
         BusinessUnitEntity::class, AccountEntity::class, CategoryEntity::class, PersonEntity::class,
         TxnEntity::class, DueEntity::class, DuePaymentEntity::class, FxRateEntity::class,
         SecretItemEntity::class, SecretLogEntity::class,
+        RecordEntity::class, LinkEntity::class, AttachmentEntity::class, RecordVersionEntity::class,
+        CollectionDefEntity::class, SearchEntryEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class LiforaDatabase : RoomDatabase() {
     abstract fun spaceDao(): SpaceDao
@@ -40,6 +52,10 @@ abstract class LiforaDatabase : RoomDatabase() {
     abstract fun txnDao(): TxnDao
     abstract fun dueDao(): DueDao
     abstract fun secretDao(): SecretDao
+    abstract fun recordDao(): RecordDao
+    abstract fun linkDao(): LinkDao
+    abstract fun attachmentDao(): AttachmentDao
+    abstract fun searchDao(): SearchDao
 
     companion object {
         const val NAME = "lifora.db"

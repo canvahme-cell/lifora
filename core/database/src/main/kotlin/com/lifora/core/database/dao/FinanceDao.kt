@@ -74,6 +74,15 @@ interface FinanceDao {
     @Query("SELECT * FROM person WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE")
     fun observePeople(): Flow<List<PersonEntity>>
 
+    @Query("SELECT * FROM person WHERE id = :id")
+    suspend fun getPerson(id: String): PersonEntity?
+
+    @Query("SELECT * FROM person WHERE deleted_at IS NULL")
+    suspend fun allPeople(): List<PersonEntity>
+
+    @Query("SELECT * FROM category")
+    suspend fun allCategories(): List<CategoryEntity>
+
     @Query("SELECT * FROM person WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC")
     fun observeTrashedPeople(): Flow<List<PersonEntity>>
 
@@ -144,6 +153,9 @@ interface TxnDao {
     @Query("DELETE FROM txn WHERE deleted_at IS NOT NULL AND deleted_at < :cutoff")
     suspend fun purge(cutoff: Long): Int
 
+    @Query("SELECT * FROM txn WHERE deleted_at IS NULL")
+    suspend fun allActive(): List<TxnEntity>
+
     @Query("SELECT MIN(occurred_at) FROM txn WHERE deleted_at IS NULL")
     suspend fun firstDate(): Long?
 }
@@ -165,6 +177,9 @@ interface DueDao {
 
     @Query("SELECT * FROM due WHERE id = :id")
     suspend fun get(id: String): DueEntity?
+
+    @Query("SELECT * FROM due WHERE deleted_at IS NULL")
+    suspend fun allActive(): List<DueEntity>
 
     @Query("SELECT * FROM due_payment WHERE due_id = :dueId AND deleted_at IS NULL ORDER BY paid_at DESC")
     fun observePayments(dueId: String): Flow<List<DuePaymentEntity>>

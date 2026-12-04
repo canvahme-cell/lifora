@@ -14,4 +14,9 @@
     <string name="inbox_move_to_trash">ট্র্যাশে পাঠান</string>
     <string name="inbox_moved_to_trash">ট্র্যাশে পাঠানো হয়েছে</string>
     <string name="inbox_item_actions">আরও অপশন</string>
+    <string name="inbox_convert">রূপান্তর করুন…</string>
+    <string name="inbox_to_task">কাজ</string>
+    <string name="inbox_to_note">নোট</string>
+    <string name="inbox_to_idea">আইডিয়া</string>
+    <string name="inbox_to_expense">খরচ / লেনদেন</string>
 </resources>

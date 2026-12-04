@@ -20,7 +20,23 @@ sealed interface InboxUiState {
 @HiltViewModel
 class InboxViewModel @Inject constructor(
     private val repo: InboxRepository,
+    private val records: com.lifora.core.data.records.RecordRepository,
 ) : ViewModel() {
+
+    /** Files a captured item as a task, note or idea, then removes it from the Inbox (it goes to Trash). */
+    fun convert(item: InboxItem, kind: com.lifora.core.model.records.RecordKind) = viewModelScope.launch {
+        val lines = item.text.lines()
+        val title = lines.first().take(120)
+        val body = if (lines.size > 1 || item.text.length > 120) item.text else ""
+        records.save(
+            com.lifora.core.model.records.Record(
+                id = "", kind = kind, title = title, body = body,
+                status = if (kind == com.lifora.core.model.records.RecordKind.TASK) "TODO" else "",
+            ),
+        )
+        repo.moveToTrash(item.id)
+    }
+
 
     val state: StateFlow<InboxUiState> = repo.items
         .map<List<InboxItem>, InboxUiState> { InboxUiState.Ready(it) }

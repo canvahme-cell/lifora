@@ -17,6 +17,9 @@ class HomeActions(
     val openFinanceTab: (Int) -> Unit,
     val openTxn: (String) -> Unit,
     val openDue: (String) -> Unit,
+    val search: () -> Unit = {},
+    val openTask: (String) -> Unit = {},
+    val openTasks: () -> Unit = {},
 )
 
 fun NavGraphBuilder.homeScreen(
@@ -28,8 +31,11 @@ fun NavGraphBuilder.homeScreen(
     onOpenFinanceTab: (Int) -> Unit,
     onOpenTxn: (String) -> Unit,
     onOpenDue: (String) -> Unit,
+    onSearch: () -> Unit = {},
+    onOpenTask: (String) -> Unit = {},
+    onOpenTasks: () -> Unit = {},
 ) {
     composable<HomeRoute> {
-        HomeScreen(HomeActions(onOpenInbox, onOpenSettings, onCapture, onNewTxn, onNewDue, onOpenFinanceTab, onOpenTxn, onOpenDue))
+        HomeScreen(HomeActions(onOpenInbox, onOpenSettings, onCapture, onNewTxn, onNewDue, onOpenFinanceTab, onOpenTxn, onOpenDue, onSearch, onOpenTask, onOpenTasks))
     }
 }

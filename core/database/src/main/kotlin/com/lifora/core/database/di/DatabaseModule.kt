@@ -40,6 +40,18 @@ object DatabaseModule {
     }
 
     @Provides
+    fun provideRecordDao(db: LiforaDatabase): com.lifora.core.database.dao.RecordDao = db.recordDao()
+
+    @Provides
+    fun provideLinkDao(db: LiforaDatabase): com.lifora.core.database.dao.LinkDao = db.linkDao()
+
+    @Provides
+    fun provideAttachmentDao(db: LiforaDatabase): com.lifora.core.database.dao.AttachmentDao = db.attachmentDao()
+
+    @Provides
+    fun provideSearchDao(db: LiforaDatabase): com.lifora.core.database.dao.SearchDao = db.searchDao()
+
+    @Provides
     fun provideInboxDao(db: LiforaDatabase): InboxDao = db.inboxDao()
 
     @Provides

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extras_files">Photos &amp; files</string>
+    <string name="extras_camera">Camera</string>
+    <string name="extras_gallery">Gallery</string>
+    <string name="extras_file">File</string>
+    <string name="extras_too_big">That file is larger than 25 MB.</string>
+    <string name="extras_links">Linked</string>
+    <string name="extras_unlink">Remove link</string>
+    <string name="extras_link_add">Link something</string>
+    <string name="extras_link_search">Search anything to link</string>
+    <string name="extras_history">Earlier versions</string>
+    <string name="extras_restore">Restore</string>
+    <string name="extras_delete_file">Delete this file?</string>
+    <string name="extras_delete">Delete</string>
+    <string name="extras_save_first">Save to add photos, files and links</string>
+</resources>

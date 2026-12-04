@@ -14,6 +14,12 @@ interface InboxDao {
     @Query("SELECT * FROM inbox_item WHERE deleted_at IS NULL ORDER BY created_at DESC")
     fun observeActive(): Flow<List<InboxItemEntity>>
 
+    @Query("SELECT * FROM inbox_item WHERE id = :id")
+    suspend fun get(id: String): InboxItemEntity?
+
+    @Query("SELECT * FROM inbox_item WHERE deleted_at IS NULL")
+    suspend fun allActive(): List<InboxItemEntity>
+
     @Query("SELECT COUNT(*) FROM inbox_item WHERE deleted_at IS NULL")
     fun observeActiveCount(): Flow<Int>
 

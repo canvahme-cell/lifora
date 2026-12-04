@@ -86,6 +86,7 @@ data class Person(
     val phone: String = "",
     val relationship: String = "",
     val note: String = "",
+    val address: String = "",
 )
 
 data class Transaction(

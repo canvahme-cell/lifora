@@ -11,12 +11,16 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import javax.inject.Inject
+import javax.inject.Provider
+import com.lifora.core.data.records.SearchRepository
+import com.lifora.core.model.records.EntityTypes
 import javax.inject.Singleton
 
 @Singleton
 class InboxRepository @Inject constructor(
     private val dao: InboxDao,
     private val clock: Clock,
+    private val search: Provider<SearchRepository>,
 ) : TrashSource {
 
     val items: Flow<List<InboxItem>> = dao.observeActive().map { list -> list.map { it.toModel() } }
@@ -37,12 +41,16 @@ class InboxRepository @Inject constructor(
                 updatedAt = now,
             ),
         )
+        runCatching { search.get().refresh(EntityTypes.INBOX, id) }
         return id
     }
 
     suspend fun updateText(id: String, text: String) {
         val trimmed = text.trim()
-        if (trimmed.isNotEmpty()) dao.updateText(id, trimmed, clock.millis())
+        if (trimmed.isNotEmpty()) {
+            dao.updateText(id, trimmed, clock.millis())
+            runCatching { search.get().refresh(EntityTypes.INBOX, id) }
+        }
     }
 
     suspend fun moveToTrash(id: String) = dao.moveToTrash(id, clock.millis())

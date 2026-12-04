@@ -128,7 +128,7 @@ private fun TrashRow(item: TrashedItem, onRestore: () -> Unit, onDelete: () -> U
     GlassCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(entityLabel(item.entityType), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text(entityLabel(item), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 Text(displayTitle(item), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     stringResource(R.string.trash_deleted_on, formatter.date(item.deletedAt), formatter.number(daysLeft.toLong())),
@@ -147,7 +147,8 @@ private fun TrashRow(item: TrashedItem, onRestore: () -> Unit, onDelete: () -> U
 }
 
 @Composable
-private fun entityLabel(type: String): String = when (type) {
+private fun entityLabel(item: TrashedItem): String = when (val type = item.entityType) {
+    "record" -> stringResource(com.lifora.core.ui.kindStyle(type, item.title.substringBefore('|')).label)
     "inbox_item" -> stringResource(UiR.string.section_inbox)
     "txn" -> stringResource(UiR.string.section_finance)
     "due" -> stringResource(UiR.string.section_ledger)
@@ -171,6 +172,7 @@ private fun displayTitle(item: TrashedItem): String {
             listOf(stringResource(kind.labelRes()), f.money(p[1].toLongOrNull() ?: 0, p[2]), p[3]).filter { it.isNotBlank() }.joinToString(" · ")
         }
         "secret" -> item.title.ifBlank { "🔒" }
+        "record" -> item.title.substringAfter('|').ifBlank { "—" }
         else -> item.title
     }
 }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extras_files">ছবি ও ফাইল</string>
+    <string name="extras_camera">ক্যামেরা</string>
+    <string name="extras_gallery">গ্যালারি</string>
+    <string name="extras_file">ফাইল</string>
+    <string name="extras_too_big">ফাইলটি ২৫ MB-এর বেশি বড়।</string>
+    <string name="extras_links">যুক্ত</string>
+    <string name="extras_unlink">সংযোগ সরান</string>
+    <string name="extras_link_add">কিছু যুক্ত করুন</string>
+    <string name="extras_link_search">যুক্ত করতে যেকোনো কিছু খুঁজুন</string>
+    <string name="extras_history">আগের সংস্করণ</string>
+    <string name="extras_restore">ফিরিয়ে আনুন</string>
+    <string name="extras_delete_file">এই ফাইল মুছবেন?</string>
+    <string name="extras_delete">মুছুন</string>
+    <string name="extras_save_first">ছবি, ফাইল ও লিংক যোগ করতে সংরক্ষণ করুন</string>
+</resources>

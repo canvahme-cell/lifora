@@ -70,13 +70,30 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.lifora.app.navigation.TasksRoute
 import com.lifora.app.navigation.TopLevelDestination
 import com.lifora.core.designsystem.component.gloss
 import com.lifora.core.designsystem.component.glass
 import com.lifora.core.designsystem.component.springClick
 import com.lifora.core.designsystem.theme.LiforaThemeExtras
-import com.lifora.core.ui.ComingSoonScreen
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.lifora.core.model.records.EntityTypes
+import com.lifora.core.model.records.RecordKind
+import com.lifora.core.ui.EntityRef
+import com.lifora.core.ui.LocalEntityOpener
+import com.lifora.feature.finance.PersonRoute
+import com.lifora.feature.life.CollectionsRoute
+import com.lifora.feature.life.DocsRoute
+import com.lifora.feature.life.HealthRoute
+import com.lifora.feature.life.NotesRoute
+import com.lifora.feature.life.ProjectsRoute
+import com.lifora.feature.life.lifeGraph
+import com.lifora.feature.life.openRecord
+import com.lifora.feature.pricebook.PriceBookRoute
+import com.lifora.feature.pricebook.ProductRoute
+import com.lifora.feature.pricebook.priceBookGraph
+import com.lifora.feature.search.SearchRoute
+import com.lifora.feature.search.searchScreen
 import com.lifora.core.ui.Section
 import com.lifora.feature.finance.DueDetailRoute
 import com.lifora.feature.finance.FinanceTabs
@@ -154,6 +171,25 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val showBottomBar = TopLevelDestination.entries.any { destination.isRoute(it) }
+    val shell: ShellViewModel = hiltViewModel()
+    val opener: (EntityRef) -> Unit = remember(navController) {
+        { ref ->
+            when (ref.type) {
+                EntityTypes.TXN -> navController.navigate(TxnEditorRoute(id = ref.id))
+                EntityTypes.DUE -> navController.navigate(DueDetailRoute(ref.id))
+                EntityTypes.PERSON -> navController.navigate(PersonRoute(ref.id))
+                EntityTypes.INBOX -> navController.navigateToInbox()
+                else -> when (ref.kind) {
+                    RecordKind.PRODUCT.name -> navController.navigate(ProductRoute(ref.id))
+                    RecordKind.PRICE.name -> scope.launch {
+                        shell.parentOf(ref.id)?.let { navController.navigate(ProductRoute(it)) }
+                    }
+                    RecordKind.PLACE.name, RecordKind.SHOPPING.name -> navController.navigate(PriceBookRoute)
+                    else -> navController.openRecord(ref.id, ref.kind)
+                }
+            }
+        }
+    }
 
     LaunchedEffect(openPinSetup) {
         if (openPinSetup) {
@@ -162,6 +198,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
         }
     }
 
+    CompositionLocalProvider(LocalEntityOpener provides opener) {
     Box(Modifier.fillMaxSize()) {
         Scaffold(
             modifier = if (locked) Modifier.clearAndSetSemantics { } else Modifier,
@@ -198,10 +235,15 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenFinanceTab = { navController.navigateToFinanceTab(it) },
                     onOpenTxn = { navController.navigate(TxnEditorRoute(id = it)) },
                     onOpenDue = { navController.navigate(DueDetailRoute(it)) },
+                    onSearch = { navController.navigate(SearchRoute) },
+                    onOpenTask = { navController.openRecord(it, RecordKind.TASK.name) },
+                    onOpenTasks = { navController.navigateTopLevel(TopLevelDestination.TASKS) },
                 )
                 financeGraph(navController)
                 secretsGraph(navController)
-                composable<TasksRoute> { ComingSoonScreen(Section.TASKS, onBack = null) }
+                lifeGraph(navController)
+                priceBookGraph(navController)
+                searchScreen(onBack = navController::popBackStack)
                 moreScreen(
                     onOpen = { section ->
                         when (section) {
@@ -212,11 +254,22 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                             Section.LEDGER -> navController.navigateToFinanceTab(FinanceTabs.DUES)
                             Section.PEOPLE -> navController.navigateToPeople()
                             Section.SECRETS -> navController.navigateToSecrets()
+                            Section.TASKS -> navController.navigateTopLevel(TopLevelDestination.TASKS)
+                            Section.PROJECTS -> navController.navigate(ProjectsRoute)
+                            Section.NOTES -> navController.navigate(NotesRoute)
+                            Section.HEALTH -> navController.navigate(HealthRoute)
+                            Section.PRICE_BOOK -> navController.navigate(PriceBookRoute)
+                            Section.VAULT -> navController.navigate(DocsRoute)
+                            Section.COLLECTIONS -> navController.navigate(CollectionsRoute)
                             else -> navController.navigateToComingSoon(section)
                         }
                     },
                 )
-                inboxScreen(onBack = navController::popBackStack, onCapture = { showCapture = true })
+                inboxScreen(
+                    onBack = navController::popBackStack,
+                    onCapture = { showCapture = true },
+                    onToExpense = { navController.navigate(TxnEditorRoute(type = "EXPENSE", note = it.take(200))) },
+                )
                 trashScreen(onBack = navController::popBackStack)
                 comingSoonScreen(onBack = navController::popBackStack)
                 settingsScreen(
@@ -248,6 +301,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
         if (locked) {
             LockScreen()
         }
+    }
     }
 }
 

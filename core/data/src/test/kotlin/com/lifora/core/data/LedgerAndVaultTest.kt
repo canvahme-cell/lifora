@@ -43,9 +43,13 @@ class LedgerAndVaultTest {
     private val clock = Clock.systemUTC()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val settings = SettingsRepository(context)
-    private val finance = FinanceRepository(db.financeDao(), settings, clock)
-    private val txns = TransactionRepository(db.txnDao(), context, clock)
-    private val ledger = LedgerRepository(db, db.dueDao(), db.txnDao(), clock)
+    private val indexer = com.lifora.core.data.records.SearchIndexer(db.searchDao())
+    private val recordRepo = com.lifora.core.data.records.RecordRepository(db, db.recordDao(), indexer, clock)
+    private val searchRepo = com.lifora.core.data.records.SearchRepository(db.searchDao(), indexer, recordRepo, db.recordDao(), db.financeDao(), db.txnDao(), db.dueDao(), db.inboxDao())
+    private val searchProvider = javax.inject.Provider { searchRepo }
+    private val finance = FinanceRepository(db.financeDao(), settings, clock, searchProvider)
+    private val txns = TransactionRepository(db.txnDao(), context, clock, searchProvider)
+    private val ledger = LedgerRepository(db, db.dueDao(), db.txnDao(), clock, searchProvider)
 
     @After
     fun close() = db.close()
