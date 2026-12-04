@@ -25,6 +25,8 @@ data class LockUiState(
     val lockoutUntil: Long = 0L,
     val biometricEnabled: Boolean = false,
     val checking: Boolean = false,
+    /** Increments on every wrong attempt so the screen can shake each time. */
+    val errorCount: Int = 0,
 )
 
 sealed interface LockError {
@@ -86,10 +88,10 @@ class LockViewModel @Inject constructor(
                     lockManager.unlock()
                 }
                 is PinCheck.Wrong -> input.update {
-                    it.copy(entered = "", error = LockError.Wrong(result.attemptsLeft), checking = false)
+                    it.copy(entered = "", error = LockError.Wrong(result.attemptsLeft), checking = false, errorCount = it.errorCount + 1)
                 }
                 is PinCheck.LockedOut -> input.update {
-                    it.copy(entered = "", error = LockError.LockedOut, checking = false)
+                    it.copy(entered = "", error = LockError.LockedOut, checking = false, errorCount = it.errorCount + 1)
                 }
             }
         }

@@ -41,6 +41,7 @@ class SettingsViewModel @Inject constructor(
     fun setBiometric(enabled: Boolean) = launch { repo.setBiometricEnabled(enabled) }
     fun setAutoLock(timeout: AutoLockTimeout) = launch { repo.setAutoLockTimeout(timeout) }
     fun setSecureScreen(enabled: Boolean) = launch { repo.setSecureScreen(enabled) }
+    fun setReduceMotion(enabled: Boolean) = launch { repo.setReduceMotion(enabled) }
     fun finishOnboarding() = launch { repo.setOnboardingDone(true) }
 
     private fun launch(block: suspend () -> Unit) {

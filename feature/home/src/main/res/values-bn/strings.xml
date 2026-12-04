@@ -26,4 +26,13 @@
     <string name="home_money_soon">এটা দেখতে মাইলস্টোন ১B-তে আপনার ব্যবসা ও অ্যাকাউন্ট যোগ করুন।</string>
     <string name="home_dues_soon">কে আপনার কাছে কত পাবে আর আপনি কার কাছে কত পাবেন, মাইলস্টোন ১B থেকে এখানে দেখাবে।</string>
     <string name="home_recent_empty">আপনি যা যোগ করবেন তা এখানে দেখাবে।</string>
+    <string name="home_card_cash_all">মোট নগদ · সব অ্যাকাউন্ট</string>
+    <string name="home_cash_setup_hint">মাইলস্টোন ১B-তে অ্যাকাউন্ট যোগ করুন</string>
+    <string name="home_quick_expense">খরচ</string>
+    <string name="home_quick_income">আয়</string>
+    <string name="home_quick_due">পাওনা</string>
+    <string name="home_quick_note">নোট</string>
+    <string name="home_action_soon">টাকার হিসাব আসছে মাইলস্টোন ১B-তে।</string>
+    <string name="home_dues_get">পাবো</string>
+    <string name="home_dues_give">দেবো</string>
 </resources>

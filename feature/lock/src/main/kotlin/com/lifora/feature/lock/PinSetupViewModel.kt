@@ -30,6 +30,7 @@ data class PinSetupUiState(
     val error: PinSetupError? = null,
     val finished: Boolean = false,
     val busy: Boolean = false,
+    val errorCount: Int = 0,
 )
 
 enum class PinSetupError { WRONG_CURRENT, MISMATCH, LOCKED_OUT }
@@ -92,10 +93,10 @@ class PinSetupViewModel @Inject constructor(
                     }
                 }
                 is PinCheck.Wrong -> _state.update {
-                    it.copy(busy = false, entered = "", error = PinSetupError.WRONG_CURRENT)
+                    it.copy(busy = false, entered = "", error = PinSetupError.WRONG_CURRENT, errorCount = it.errorCount + 1)
                 }
                 is PinCheck.LockedOut -> _state.update {
-                    it.copy(busy = false, entered = "", error = PinSetupError.LOCKED_OUT)
+                    it.copy(busy = false, entered = "", error = PinSetupError.LOCKED_OUT, errorCount = it.errorCount + 1)
                 }
             }
         }
@@ -104,7 +105,7 @@ class PinSetupViewModel @Inject constructor(
     private fun confirm(pin: String) {
         val s = _state.value
         if (pin != s.newPin) {
-            _state.update { it.copy(step = PinStep.NEW, entered = "", newPin = "", error = PinSetupError.MISMATCH) }
+            _state.update { it.copy(step = PinStep.NEW, entered = "", newPin = "", error = PinSetupError.MISMATCH, errorCount = it.errorCount + 1) }
             return
         }
         _state.update { it.copy(busy = true) }

@@ -27,11 +27,11 @@ private fun style(size: Int, line: Int, weight: FontWeight, tracking: Double = 0
 // Line heights are a little taller than Material defaults so Bangla vowel signs are not clipped.
 val LiforaTypography = Typography(
     displayLarge = style(54, 66, FontWeight.Normal),
-    displayMedium = style(44, 54, FontWeight.Normal),
-    displaySmall = style(36, 46, FontWeight.Normal),
-    headlineLarge = style(32, 42, FontWeight.SemiBold),
-    headlineMedium = style(28, 38, FontWeight.SemiBold),
-    headlineSmall = style(24, 34, FontWeight.SemiBold),
+    displayMedium = style(44, 56, FontWeight.Bold, -0.5),
+    displaySmall = style(36, 48, FontWeight.Bold, -0.5),
+    headlineLarge = style(32, 42, FontWeight.Bold),
+    headlineMedium = style(28, 38, FontWeight.Bold),
+    headlineSmall = style(24, 34, FontWeight.Bold),
     titleLarge = style(22, 30, FontWeight.SemiBold),
     titleMedium = style(16, 26, FontWeight.SemiBold, 0.1),
     titleSmall = style(14, 22, FontWeight.SemiBold, 0.1),

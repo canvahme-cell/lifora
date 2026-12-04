@@ -4,13 +4,31 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Animation
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.lifora.core.designsystem.component.GlassCard
+import com.lifora.core.designsystem.component.GradientIcon
+import com.lifora.core.designsystem.component.LiforaTopBar
+import com.lifora.core.designsystem.component.reveal
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -23,16 +41,9 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Pin
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +52,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -58,7 +68,6 @@ import com.lifora.core.ui.R as UiR
 
 private enum class SettingsDialog { LANGUAGE, THEME, DIGITS, CURRENCY, AUTOLOCK }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -72,105 +81,110 @@ fun SettingsScreen(
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val language = remember(dialog) { AppLanguage.current() }
     val biometricHardware = remember { canUseBiometric(context) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            androidx.compose.material3.LargeTopAppBar(
-                title = { Text(stringResource(UiR.string.section_settings)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.action_back))
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { padding ->
+    Column(Modifier.fillMaxSize()) {
+        LiforaTopBar(
+            title = stringResource(UiR.string.section_settings),
+            onBack = onBack,
+            backDescription = stringResource(UiR.string.action_back),
+        )
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
         ) {
             SectionHeader(stringResource(R.string.settings_group_general))
-            ValueRow(Icons.Outlined.Language, stringResource(R.string.settings_language), language.label()) {
-                dialog = SettingsDialog.LANGUAGE
-            }
-            ValueRow(Icons.Outlined.DarkMode, stringResource(R.string.settings_theme), s.themeMode.label()) {
-                dialog = SettingsDialog.THEME
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Group(0) {
+                ValueRow(Icons.Outlined.Language, G_BLUE, stringResource(R.string.settings_language), language.label()) {
+                    dialog = SettingsDialog.LANGUAGE
+                }
+                ValueRow(Icons.Outlined.DarkMode, G_VIOLET, stringResource(R.string.settings_theme), s.themeMode.label()) {
+                    dialog = SettingsDialog.THEME
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    SwitchRow(
+                        Icons.Outlined.Palette, G_PINK,
+                        stringResource(R.string.settings_dynamic_color),
+                        stringResource(R.string.settings_dynamic_color_desc),
+                        s.dynamicColor,
+                        viewModel::setDynamicColor,
+                    )
+                }
                 SwitchRow(
-                    Icons.Outlined.Palette,
-                    stringResource(R.string.settings_dynamic_color),
-                    stringResource(R.string.settings_dynamic_color_desc),
-                    s.dynamicColor,
-                    viewModel::setDynamicColor,
+                    Icons.Outlined.Animation, G_AMBER,
+                    stringResource(R.string.settings_reduce_motion),
+                    stringResource(R.string.settings_reduce_motion_desc),
+                    s.reduceMotion,
+                    viewModel::setReduceMotion,
                 )
             }
 
             SectionHeader(stringResource(R.string.settings_group_numbers))
-            ValueRow(Icons.Outlined.Numbers, stringResource(R.string.settings_digits), s.digitStyle.label()) {
-                dialog = SettingsDialog.DIGITS
-            }
-            SwitchRow(
-                Icons.Outlined.Pin,
-                stringResource(R.string.settings_grouping),
-                stringResource(R.string.settings_grouping_example, formatter.number(1_234_567)),
-                s.southAsianGrouping,
-                viewModel::setSouthAsianGrouping,
-            )
-            ValueRow(
-                Icons.Outlined.CurrencyExchange,
-                stringResource(R.string.settings_base_currency),
-                currencyLabel(s.baseCurrency),
-                supporting = stringResource(R.string.settings_base_currency_desc),
-            ) { dialog = SettingsDialog.CURRENCY }
-
-            SectionHeader(stringResource(R.string.settings_group_security))
-            SwitchRow(
-                Icons.Outlined.Lock,
-                stringResource(R.string.settings_app_lock),
-                stringResource(R.string.settings_app_lock_desc),
-                state.lockOn,
-                onChange = { enable -> onPinSetup(if (enable) PinSetupMode.CREATE else PinSetupMode.DISABLE) },
-            )
-            if (state.lockOn) {
-                ValueRow(Icons.Outlined.Password, stringResource(R.string.settings_change_pin), null) {
-                    onPinSetup(PinSetupMode.CHANGE)
+            Group(1) {
+                ValueRow(Icons.Outlined.Numbers, G_TEAL, stringResource(R.string.settings_digits), s.digitStyle.label()) {
+                    dialog = SettingsDialog.DIGITS
                 }
                 SwitchRow(
-                    Icons.Outlined.Fingerprint,
-                    stringResource(R.string.settings_biometric),
-                    stringResource(
-                        if (biometricHardware) R.string.settings_biometric_desc else R.string.settings_biometric_unavailable,
-                    ),
-                    s.biometricEnabled && biometricHardware,
-                    viewModel::setBiometric,
-                    enabled = biometricHardware,
+                    Icons.Outlined.Pin, G_GREEN,
+                    stringResource(R.string.settings_grouping),
+                    stringResource(R.string.settings_grouping_example, formatter.number(1_234_567)),
+                    s.southAsianGrouping,
+                    viewModel::setSouthAsianGrouping,
                 )
-                ValueRow(Icons.Outlined.LockClock, stringResource(R.string.settings_autolock), s.autoLockTimeout.label()) {
-                    dialog = SettingsDialog.AUTOLOCK
-                }
+                ValueRow(
+                    Icons.Outlined.CurrencyExchange, G_AMBER,
+                    stringResource(R.string.settings_base_currency),
+                    currencyLabel(s.baseCurrency),
+                    supporting = stringResource(R.string.settings_base_currency_desc),
+                ) { dialog = SettingsDialog.CURRENCY }
             }
-            SwitchRow(
-                Icons.Outlined.VisibilityOff,
-                stringResource(R.string.settings_secure_screen),
-                stringResource(R.string.settings_secure_screen_desc),
-                s.secureScreen,
-                viewModel::setSecureScreen,
-            )
+
+            SectionHeader(stringResource(R.string.settings_group_security))
+            Group(2) {
+                SwitchRow(
+                    Icons.Outlined.Lock, G_VIOLET,
+                    stringResource(R.string.settings_app_lock),
+                    stringResource(R.string.settings_app_lock_desc),
+                    state.lockOn,
+                    onChange = { enable -> onPinSetup(if (enable) PinSetupMode.CREATE else PinSetupMode.DISABLE) },
+                )
+                if (state.lockOn) {
+                    ValueRow(Icons.Outlined.Password, G_BLUE, stringResource(R.string.settings_change_pin), null) {
+                        onPinSetup(PinSetupMode.CHANGE)
+                    }
+                    SwitchRow(
+                        Icons.Outlined.Fingerprint, G_PINK,
+                        stringResource(R.string.settings_biometric),
+                        stringResource(
+                            if (biometricHardware) R.string.settings_biometric_desc else R.string.settings_biometric_unavailable,
+                        ),
+                        s.biometricEnabled && biometricHardware,
+                        viewModel::setBiometric,
+                        enabled = biometricHardware,
+                    )
+                    ValueRow(Icons.Outlined.LockClock, G_TEAL, stringResource(R.string.settings_autolock), s.autoLockTimeout.label()) {
+                        dialog = SettingsDialog.AUTOLOCK
+                    }
+                }
+                SwitchRow(
+                    Icons.Outlined.VisibilityOff, G_SLATE,
+                    stringResource(R.string.settings_secure_screen),
+                    stringResource(R.string.settings_secure_screen_desc),
+                    s.secureScreen,
+                    viewModel::setSecureScreen,
+                )
+            }
 
             SectionHeader(stringResource(R.string.settings_group_about))
-            ValueRow(
-                Icons.Outlined.Info,
-                stringResource(R.string.settings_version),
-                formatter.digits(appVersion(context)),
-                onClick = null,
-            )
-            HorizontalDivider()
+            Group(3) {
+                ValueRow(
+                    Icons.Outlined.Info, G_SLATE,
+                    stringResource(R.string.settings_version),
+                    formatter.digits(appVersion(context)),
+                    onClick = null,
+                )
+            }
         }
     }
 
@@ -203,43 +217,84 @@ fun SettingsScreen(
     }
 }
 
+private val G_BLUE = listOf(Color(0xFF3B82F6), Color(0xFF6366F1))
+private val G_VIOLET = listOf(Color(0xFF8B5CF6), Color(0xFFC084FC))
+private val G_PINK = listOf(Color(0xFFEC4899), Color(0xFFF472B6))
+private val G_TEAL = listOf(Color(0xFF14B8A6), Color(0xFF06B6D4))
+private val G_GREEN = listOf(Color(0xFF22C55E), Color(0xFF14B8A6))
+private val G_AMBER = listOf(Color(0xFFF59E0B), Color(0xFFF97316))
+private val G_SLATE = listOf(Color(0xFF64748B), Color(0xFF94A3B8))
+
+@Composable
+private fun Group(index: Int, content: @Composable ColumnScope.() -> Unit) {
+    GlassCard(
+        Modifier.fillMaxWidth().reveal(index),
+        contentPadding = PaddingValues(vertical = 6.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun RowShell(
+    icon: ImageVector,
+    colors: List<Color>,
+    title: String,
+    supporting: String?,
+    onClick: (() -> Unit)?,
+    enabled: Boolean = true,
+    role: Role = Role.Button,
+    trailing: @Composable () -> Unit = {},
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = role, onClick = onClick) else Modifier)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GradientIcon(icon, colors, size = 38.dp, iconSize = 20.dp, shape = RoundedCornerShape(12.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (supporting != null) {
+                Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        trailing()
+    }
+}
+
 @Composable
 private fun ValueRow(
     icon: ImageVector,
+    colors: List<Color>,
     title: String,
     value: String?,
     supporting: String? = null,
     onClick: (() -> Unit)?,
 ) {
-    ListItem(
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-        leadingContent = { Icon(icon, null) },
-        headlineContent = { Text(title) },
-        supportingContent = when {
-            value != null && supporting != null -> ({ Text("$value\n$supporting") })
-            value != null -> ({ Text(value) })
-            supporting != null -> ({ Text(supporting) })
-            else -> null
-        },
-    )
+    val text = listOfNotNull(value, supporting).joinToString("\n").ifEmpty { null }
+    RowShell(icon, colors, title, text, onClick) {
+        if (onClick != null) {
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable
 private fun SwitchRow(
     icon: ImageVector,
+    colors: List<Color>,
     title: String,
     supporting: String?,
     checked: Boolean,
     onChange: (Boolean) -> Unit,
     enabled: Boolean = true,
 ) {
-    ListItem(
-        modifier = Modifier.clickable(enabled = enabled) { onChange(!checked) },
-        leadingContent = { Icon(icon, null) },
-        headlineContent = { Text(title) },
-        supportingContent = supporting?.let { { Text(it) } },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
-    )
+    RowShell(icon, colors, title, supporting, onClick = { onChange(!checked) }, enabled = enabled, role = Role.Switch) {
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
 }
 
 private fun appVersion(context: Context): String = runCatching {

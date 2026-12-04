@@ -25,9 +25,9 @@ class ModelTest {
 
     @Test
     fun `dashboard order keeps user order and appends new cards`() {
-        val stored = listOf(DashboardCard.CASH, DashboardCard.TODAY, DashboardCard.CASH)
+        val stored = listOf(DashboardCard.DUES, DashboardCard.TODAY, DashboardCard.DUES)
         val result = normalizeDashboardOrder(stored)
-        assertEquals(DashboardCard.CASH, result[0])
+        assertEquals(DashboardCard.DUES, result[0])
         assertEquals(DashboardCard.TODAY, result[1])
         assertEquals(DashboardCard.entries.size, result.size)
     }

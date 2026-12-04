@@ -46,4 +46,6 @@
     <string name="welcome_point_ai">An AI assistant for your own data is coming soon.</string>
     <string name="welcome_set_pin">Protect with a PIN</string>
     <string name="welcome_later">Not now</string>
+    <string name="settings_reduce_motion">Reduce motion</string>
+    <string name="settings_reduce_motion_desc">Turn off moving backgrounds and animations</string>
 </resources>

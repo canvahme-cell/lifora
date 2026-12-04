@@ -57,6 +57,9 @@ class SettingsRepository @Inject constructor(
     suspend fun setSecureScreen(enabled: Boolean) {
         store.edit { it[SECURE_SCREEN] = enabled }
     }
+    suspend fun setReduceMotion(enabled: Boolean) {
+        store.edit { it[REDUCE_MOTION] = enabled }
+    }
     suspend fun setOnboardingDone(done: Boolean) {
         store.edit { it[ONBOARDING_DONE] = done }
     }
@@ -77,6 +80,7 @@ class SettingsRepository @Inject constructor(
             autoLockTimeout = enumOr(this[TIMEOUT], d.autoLockTimeout),
             secureScreen = this[SECURE_SCREEN] ?: d.secureScreen,
             onboardingDone = this[ONBOARDING_DONE] ?: d.onboardingDone,
+            reduceMotion = this[REDUCE_MOTION] ?: d.reduceMotion,
             dashboardOrder = this[DASHBOARD_ORDER]
                 ?.split(',')
                 ?.mapNotNull { name -> DashboardCard.entries.firstOrNull { it.name == name } }
@@ -99,6 +103,7 @@ class SettingsRepository @Inject constructor(
         val TIMEOUT = stringPreferencesKey("auto_lock_timeout")
         val SECURE_SCREEN = booleanPreferencesKey("secure_screen")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
         val DASHBOARD_ORDER = stringPreferencesKey("dashboard_order")
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
@@ -28,23 +29,29 @@ enum class Section(
     @StringRes val title: Int,
     @StringRes val description: Int,
     val milestone: String?,
+    private val from: Long,
+    private val to: Long,
 ) {
-    FINANCE("finance", Icons.Outlined.AccountBalanceWallet, R.string.section_finance, R.string.section_finance_desc, "1B"),
-    LEDGER("ledger", Icons.Outlined.Handshake, R.string.section_ledger, R.string.section_ledger_desc, "1B"),
-    TASKS("tasks", Icons.Outlined.CheckCircle, R.string.section_tasks, R.string.section_tasks_desc, "1D"),
-    PROJECTS("projects", Icons.Outlined.Folder, R.string.section_projects, R.string.section_projects_desc, "1D"),
-    NOTES("notes", Icons.AutoMirrored.Outlined.MenuBook, R.string.section_notes, R.string.section_notes_desc, "1D"),
-    HEALTH("health", Icons.Outlined.MonitorHeart, R.string.section_health, R.string.section_health_desc, "1D"),
-    PRICE_BOOK("price_book", Icons.Outlined.Sell, R.string.section_price_book, R.string.section_price_book_desc, "1C"),
-    VAULT("vault", Icons.Outlined.Shield, R.string.section_vault, R.string.section_vault_desc, "1D"),
-    PEOPLE("people", Icons.Outlined.People, R.string.section_people, R.string.section_people_desc, "1B"),
-    CALENDAR("calendar", Icons.Outlined.CalendarMonth, R.string.section_calendar, R.string.section_calendar_desc, "3A"),
-    COLLECTIONS("collections", Icons.Outlined.ViewModule, R.string.section_collections, R.string.section_collections_desc, "1D"),
-    ASSISTANT("assistant", Icons.Outlined.AutoAwesome, R.string.section_assistant, R.string.section_assistant_desc, "2A"),
-    INBOX("inbox", Icons.Outlined.Inbox, R.string.section_inbox, R.string.section_inbox_desc, null),
-    TRASH("trash", Icons.Outlined.Delete, R.string.section_trash, R.string.section_trash_desc, null),
-    SETTINGS("settings", Icons.Outlined.Settings, R.string.section_settings, R.string.section_settings_desc, null),
+
+    FINANCE("finance", Icons.Outlined.AccountBalanceWallet, R.string.section_finance, R.string.section_finance_desc, "1B", 0xFF10B981, 0xFF06B6D4),
+    LEDGER("ledger", Icons.Outlined.Handshake, R.string.section_ledger, R.string.section_ledger_desc, "1B", 0xFFF59E0B, 0xFFF97316),
+    TASKS("tasks", Icons.Outlined.CheckCircle, R.string.section_tasks, R.string.section_tasks_desc, "1D", 0xFF6366F1, 0xFF8B5CF6),
+    PROJECTS("projects", Icons.Outlined.Folder, R.string.section_projects, R.string.section_projects_desc, "1D", 0xFF3B82F6, 0xFF6366F1),
+    NOTES("notes", Icons.AutoMirrored.Outlined.MenuBook, R.string.section_notes, R.string.section_notes_desc, "1D", 0xFFF59E0B, 0xFFEAB308),
+    HEALTH("health", Icons.Outlined.MonitorHeart, R.string.section_health, R.string.section_health_desc, "1D", 0xFFF43F5E, 0xFFEC4899),
+    PRICE_BOOK("price_book", Icons.Outlined.Sell, R.string.section_price_book, R.string.section_price_book_desc, "1C", 0xFF14B8A6, 0xFF22C55E),
+    VAULT("vault", Icons.Outlined.Shield, R.string.section_vault, R.string.section_vault_desc, "1D", 0xFF7C3AED, 0xFFC026D3),
+    PEOPLE("people", Icons.Outlined.People, R.string.section_people, R.string.section_people_desc, "1B", 0xFF0EA5E9, 0xFF6366F1),
+    CALENDAR("calendar", Icons.Outlined.CalendarMonth, R.string.section_calendar, R.string.section_calendar_desc, "3A", 0xFFEF4444, 0xFFF97316),
+    COLLECTIONS("collections", Icons.Outlined.ViewModule, R.string.section_collections, R.string.section_collections_desc, "1D", 0xFF8B5CF6, 0xFFEC4899),
+    ASSISTANT("assistant", Icons.Outlined.AutoAwesome, R.string.section_assistant, R.string.section_assistant_desc, "2A", 0xFF6366F1, 0xFFEC4899),
+    INBOX("inbox", Icons.Outlined.Inbox, R.string.section_inbox, R.string.section_inbox_desc, null, 0xFF818CF8, 0xFFC084FC),
+    TRASH("trash", Icons.Outlined.Delete, R.string.section_trash, R.string.section_trash_desc, null, 0xFF64748B, 0xFF94A3B8),
+    SETTINGS("settings", Icons.Outlined.Settings, R.string.section_settings, R.string.section_settings_desc, null, 0xFF475569, 0xFF6366F1),
     ;
+
+    /** Each section has its own gradient so it is recognisable at a glance. */
+    val gradient: List<Color> get() = listOf(Color(from), Color(to))
 
     companion object {
         fun fromKey(key: String): Section = entries.firstOrNull { it.key == key } ?: SETTINGS

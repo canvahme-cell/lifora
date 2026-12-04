@@ -1,6 +1,7 @@
 package com.lifora.feature.more
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -8,24 +9,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.lifora.core.designsystem.component.GlassCard
+import com.lifora.core.designsystem.component.GradientIcon
+import com.lifora.core.designsystem.component.LiforaTopBar
+import com.lifora.core.designsystem.component.Pill
+import com.lifora.core.designsystem.component.reveal
 import com.lifora.core.ui.LocalAppFormatter
 import com.lifora.core.ui.Section
 
@@ -36,55 +36,53 @@ val MoreSections = listOf(
     Section.TRASH, Section.SETTINGS,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreScreen(onOpen: (Section) -> Unit) {
-    Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.more_title)) }) },
-    ) { padding ->
+    Column(Modifier.fillMaxSize()) {
+        LiforaTopBar(title = stringResource(R.string.more_title))
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 104.dp),
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(MoreSections, key = { it.key }) { section -> SectionTile(section) { onOpen(section) } }
+            itemsIndexed(MoreSections, key = { _, s -> s.key }) { index, section ->
+                SectionTile(section, Modifier.reveal(index)) { onOpen(section) }
+            }
         }
     }
 }
 
 @Composable
-private fun SectionTile(section: Section, onClick: () -> Unit) {
+private fun SectionTile(section: Section, modifier: Modifier, onClick: () -> Unit) {
     val formatter = LocalAppFormatter.current
-    val available = section.milestone == null
-    Card(
+    GlassCard(
+        modifier.fillMaxWidth(),
         onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = if (available) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-        ),
+        shape = RoundedCornerShape(24.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 16.dp),
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(section.icon, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(8.dp))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            GradientIcon(section.icon, section.gradient, size = 50.dp, iconSize = 26.dp, shape = RoundedCornerShape(17.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 stringResource(section.title),
                 style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
             )
-            Text(
-                if (available) " " else formatter.digits(section.milestone ?: ""),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+                section.milestone?.let {
+                    Pill(
+                        formatter.digits(it),
+                        container = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                        content = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
         }
     }
 }
+

@@ -12,9 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +25,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.lifora.core.designsystem.component.GradientIcon
+import com.lifora.core.designsystem.component.LiforaBackground
+import com.lifora.core.designsystem.component.reveal
+import com.lifora.core.designsystem.theme.LiforaThemeExtras
 import com.lifora.core.designsystem.component.PinDots
 import com.lifora.core.designsystem.component.PinPad
 import com.lifora.core.ui.LocalAppFormatter
@@ -56,7 +61,11 @@ fun LockScreen(viewModel: LockViewModel = hiltViewModel()) {
         if (biometricAvailable) launchBiometric?.invoke()
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(state.errorCount) {
+        if (state.errorCount > 0) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+    LiforaBackground(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -66,8 +75,15 @@ fun LockScreen(viewModel: LockViewModel = hiltViewModel()) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(Icons.Outlined.Lock, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(12.dp))
+            GradientIcon(
+                Icons.Outlined.Lock,
+                LiforaThemeExtras.colors.heroGradient,
+                size = 76.dp,
+                iconSize = 36.dp,
+                shape = RoundedCornerShape(26.dp),
+                modifier = Modifier.reveal(),
+            )
+            Spacer(Modifier.height(18.dp))
             Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(4.dp))
             Text(
@@ -76,7 +92,12 @@ fun LockScreen(viewModel: LockViewModel = hiltViewModel()) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(28.dp))
-            PinDots(length = state.pinLength, filled = state.entered.length, isError = state.error != null)
+            PinDots(
+                length = state.pinLength,
+                filled = state.entered.length,
+                isError = state.error != null,
+                errorKey = state.errorCount.takeIf { it > 0 },
+            )
             Spacer(Modifier.height(12.dp))
             val message = when {
                 lockoutRemaining > 0 -> stringResource(

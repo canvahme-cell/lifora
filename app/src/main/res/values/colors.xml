@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="lifora_primary">#006A60</color>
-    <color name="lifora_background">#F5FBF8</color>
-    <color name="ic_launcher_background">#006A60</color>
+    <color name="lifora_primary">#6366F1</color>
+    <color name="lifora_background">#F4F6FD</color>
+    <color name="lifora_splash">#8B7CF6</color>
 </resources>

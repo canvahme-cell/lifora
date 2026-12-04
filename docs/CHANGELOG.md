@@ -1,5 +1,27 @@
 # Changelog
 
+## Redesign: "Frosted Pastel" (version 0.2.0)
+
+You picked design 02 from ten mockups. Every 1A screen was rebuilt in that style; features are unchanged.
+
+### What changed
+- **Look:** soft pastel background with slowly drifting colour clouds; frosted-glass cards with a bright edge,
+  glossy sheen and soft coloured shadow; indigo → violet → pink gradients; bold large type for amounts.
+- **Matching dark mode** (glass on deep navy with violet glow).
+- **Each section has its own gradient icon** (Finance green-teal, Ledger amber, Health pink, Vault purple, …).
+- **Motion:** cards fade and rise in one after another; buttons press in and spring back with a light vibration;
+  numbers count up; the hero chart draws itself; screens slide and fade between each other; the floating
+  glass bottom bar bounces the selected icon; empty-state icons float gently; a wrong PIN shakes the dots.
+- **Home:** gradient "Total cash" card with chart first (like the mockup), quick buttons
+  (Expense, Income, Due, Note), glass Inbox card, dues card with To receive / To pay boxes.
+  "Arrange cards" moved to the bottom of Home.
+- **New setting:** Settings → General → *Reduce motion* turns off moving backgrounds and animations.
+- New app icon and splash screen colours.
+
+### How to test on your phone
+Install the new APK over the old one (your data stays). Open each screen; try light and dark theme, Bangla and
+English, a wrong PIN on the lock screen, and *Reduce motion*.
+
 ## Milestone 1A: Foundation skeleton (version 0.1.0)
 
 ### What was built

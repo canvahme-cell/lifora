@@ -1,19 +1,40 @@
 package com.lifora.app
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFloatingActionButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -28,9 +49,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -43,6 +73,10 @@ import androidx.navigation.compose.rememberNavController
 import com.lifora.app.navigation.FinanceRoute
 import com.lifora.app.navigation.TasksRoute
 import com.lifora.app.navigation.TopLevelDestination
+import com.lifora.core.designsystem.component.gloss
+import com.lifora.core.designsystem.component.glass
+import com.lifora.core.designsystem.component.springClick
+import com.lifora.core.designsystem.theme.LiforaThemeExtras
 import com.lifora.core.ui.ComingSoonScreen
 import com.lifora.core.ui.Section
 import com.lifora.feature.home.HomeRoute
@@ -80,6 +114,21 @@ fun LiforaApp(showWelcome: Boolean, locked: Boolean) {
     }
 }
 
+private const val NAV_MS = 380
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(): EnterTransition =
+    fadeIn(tween(NAV_MS)) + slideInHorizontally(tween(NAV_MS, easing = FastOutSlowInEasing)) { it / 6 } +
+        scaleIn(tween(NAV_MS), initialScale = 0.97f)
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(): ExitTransition =
+    fadeOut(tween(NAV_MS / 2)) + scaleOut(tween(NAV_MS), targetScale = 0.97f)
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter(): EnterTransition =
+    fadeIn(tween(NAV_MS)) + scaleIn(tween(NAV_MS), initialScale = 0.97f)
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(): ExitTransition =
+    fadeOut(tween(NAV_MS / 2)) + slideOutHorizontally(tween(NAV_MS, easing = FastOutSlowInEasing)) { it / 6 }
+
 @Composable
 private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: () -> Unit) {
     val navController = rememberNavController()
@@ -87,6 +136,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val savedMsg = stringResource(InboxR.string.capture_saved)
+    val still = LiforaThemeExtras.reduceMotion
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
@@ -102,11 +152,12 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
             modifier = if (locked) Modifier.clearAndSetSemantics { } else Modifier,
+            containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 if (showBottomBar) {
-                    LiforaBottomBar(
+                    FloatingNavBar(
                         destination = destination,
                         onNavigate = { navController.navigateTopLevel(it) },
                         onCapture = { showCapture = true },
@@ -120,10 +171,15 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 modifier = Modifier
                     .padding(padding)
                     .consumeWindowInsets(padding),
+                enterTransition = { if (still) EnterTransition.None else enter() },
+                exitTransition = { if (still) ExitTransition.None else exit() },
+                popEnterTransition = { if (still) EnterTransition.None else popEnter() },
+                popExitTransition = { if (still) ExitTransition.None else popExit() },
             ) {
                 homeScreen(
                     onOpenInbox = { navController.navigateToInbox() },
                     onOpenSettings = { navController.navigateToSettings() },
+                    onCapture = { showCapture = true },
                 )
                 composable<FinanceRoute> { ComingSoonScreen(Section.FINANCE, onBack = null) }
                 composable<TasksRoute> { ComingSoonScreen(Section.TASKS, onBack = null) }
@@ -167,43 +223,102 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
     }
 }
 
+/** Floating frosted-glass pill with a raised gradient Quick Capture button in the middle. */
 @Composable
-private fun LiforaBottomBar(
+private fun FloatingNavBar(
     destination: NavDestination?,
     onNavigate: (TopLevelDestination) -> Unit,
     onCapture: () -> Unit,
 ) {
-    NavigationBar {
-        val items = TopLevelDestination.entries
-        items.take(2).forEach { item -> TopLevelItem(item, destination.isRoute(item), onNavigate) }
-        // Centre: Quick Capture, reachable from every main screen.
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            LargeFloatingActionButton(
-                onClick = onCapture,
-                modifier = Modifier.size(56.dp),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-            ) {
-                Icon(Icons.Filled.Add, stringResource(R.string.nav_capture), Modifier.size(30.dp))
-            }
+    val items = TopLevelDestination.entries
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp, top = 22.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .glass(RoundedCornerShape(28.dp), strong = true, elevation = 22.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceAround,
+        ) {
+            items.take(2).forEach { NavItem(it, destination.isRoute(it), onNavigate) }
+            Box(Modifier.weight(1f))
+            items.drop(2).forEach { NavItem(it, destination.isRoute(it), onNavigate) }
         }
-        items.drop(2).forEach { item -> TopLevelItem(item, destination.isRoute(item), onNavigate) }
+        CaptureFab(onCapture, Modifier.align(Alignment.TopCenter).offset(y = (-6).dp))
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.TopLevelItem(
+private fun CaptureFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = LiforaThemeExtras.colors
+    val shape = RoundedCornerShape(22.dp)
+    val description = stringResource(R.string.nav_capture)
+    Box(
+        modifier
+            .size(64.dp)
+            .springClick(onClick = onClick)
+            .semantics { contentDescription = description }
+            .shadow(18.dp, shape, ambientColor = c.accentGradient.first(), spotColor = c.accentGradient.first())
+            .clip(shape)
+            .background(Brush.linearGradient(c.accentGradient))
+            .gloss(Color.White.copy(alpha = 0.3f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.Add, null, tint = Color.White, modifier = Modifier.size(32.dp))
+    }
+}
+
+@Composable
+private fun RowScope.NavItem(
     item: TopLevelDestination,
     selected: Boolean,
     onNavigate: (TopLevelDestination) -> Unit,
 ) {
-    NavigationBarItem(
-        selected = selected,
-        onClick = { onNavigate(item) },
-        icon = { Icon(if (selected) item.selectedIcon else item.icon, null) },
-        label = { Text(stringResource(item.label), maxLines = 1) },
+    val primary = MaterialTheme.colorScheme.primary
+    val tint by animateColorAsState(if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant, label = "navTint")
+    val pillAlpha by animateFloatAsState(if (selected) 1f else 0f, tween(260), label = "navPill")
+    val bounce by animateFloatAsState(
+        if (selected) 1.12f else 1f,
+        spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMediumLow),
+        label = "navBounce",
     )
+    val label = stringResource(item.label)
+    Column(
+        Modifier
+            .weight(1f)
+            .springClick(role = Role.Tab) { onNavigate(item) }
+            .semantics { contentDescription = label }
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(primary.copy(alpha = 0.13f * pillAlpha))
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (selected) item.selectedIcon else item.icon,
+                null,
+                tint = tint,
+                modifier = Modifier
+                    .size(24.dp)
+                    .graphicsLayer {
+                        scaleX = bounce
+                        scaleY = bounce
+                    },
+            )
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
+    }
 }
 
 private fun NavDestination?.isRoute(item: TopLevelDestination): Boolean =

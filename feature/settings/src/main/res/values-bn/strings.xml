@@ -46,4 +46,6 @@
     <string name="welcome_point_ai">আপনার নিজের ডেটার জন্য এআই সহকারী শীঘ্রই আসছে।</string>
     <string name="welcome_set_pin">পিন দিয়ে সুরক্ষিত করুন</string>
     <string name="welcome_later">এখন না</string>
+    <string name="settings_reduce_motion">অ্যানিমেশন কমান</string>
+    <string name="settings_reduce_motion_desc">চলমান পটভূমি ও অ্যানিমেশন বন্ধ রাখুন</string>
 </resources>

@@ -14,7 +14,7 @@ enum class AutoLockTimeout(val millis: Long) {
 }
 
 /** Cards on the Home dashboard. Order is user-defined. */
-enum class DashboardCard { TODAY, INBOX, CASH, NET_WORTH, DUES, RECENT }
+enum class DashboardCard { CASH, INBOX, TODAY, DUES, NET_WORTH, RECENT }
 
 data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -27,6 +27,7 @@ data class UserSettings(
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.SECONDS_30,
     val secureScreen: Boolean = true,
     val onboardingDone: Boolean = false,
+    val reduceMotion: Boolean = false,
     val dashboardOrder: List<DashboardCard> = DashboardCard.entries,
 )
 

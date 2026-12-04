@@ -8,16 +8,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,13 +20,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.lifora.core.designsystem.component.GradientButton
+import com.lifora.core.designsystem.component.LiforaTopBar
 import com.lifora.core.designsystem.component.PinDots
 import com.lifora.core.designsystem.component.PinPad
 import com.lifora.core.security.PinHasher
 import com.lifora.core.ui.LocalAppFormatter
 import com.lifora.core.ui.R as UiR
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PinSetupScreen(
     onDone: () -> Unit,
@@ -68,38 +62,36 @@ fun PinSetupScreen(
         PinStep.NEW -> state.entered.length.coerceIn(4, 8)
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.action_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    Column(Modifier.fillMaxSize()) {
+        LiforaTopBar(
+            title = stringResource(title),
+            onBack = onBack,
+            backDescription = stringResource(UiR.string.action_back),
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(stringResource(prompt), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Text(stringResource(prompt), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             if (state.step == PinStep.NEW) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.pin_setup_length_hint, formatter.digits("4"), formatter.digits("8")),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.height(24.dp))
-            PinDots(length = dotCount, filled = state.entered.length, isError = state.error != null)
+            PinDots(
+                length = dotCount,
+                filled = state.entered.length,
+                isError = state.error != null,
+                errorKey = state.errorCount.takeIf { it > 0 },
+            )
             Spacer(Modifier.height(12.dp))
             Text(
                 error,
@@ -117,9 +109,12 @@ fun PinSetupScreen(
             )
             Spacer(Modifier.height(24.dp))
             if (state.step == PinStep.NEW) {
-                Button(onClick = viewModel::onNext, enabled = PinHasher.isValidPin(state.entered)) {
-                    Text(stringResource(UiR.string.action_continue))
-                }
+                GradientButton(
+                    stringResource(UiR.string.action_continue),
+                    onClick = viewModel::onNext,
+                    enabled = PinHasher.isValidPin(state.entered),
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

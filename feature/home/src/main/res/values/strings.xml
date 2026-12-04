@@ -26,4 +26,13 @@
     <string name="home_money_soon">Add your businesses and accounts in milestone 1B to see this.</string>
     <string name="home_dues_soon">Money people owe you, and money you owe, appears here from milestone 1B.</string>
     <string name="home_recent_empty">Things you add will show up here.</string>
+    <string name="home_card_cash_all">Total cash · all accounts</string>
+    <string name="home_cash_setup_hint">Add accounts in milestone 1B</string>
+    <string name="home_quick_expense">Expense</string>
+    <string name="home_quick_income">Income</string>
+    <string name="home_quick_due">Due</string>
+    <string name="home_quick_note">Note</string>
+    <string name="home_action_soon">Money entries arrive in milestone 1B.</string>
+    <string name="home_dues_get">To receive</string>
+    <string name="home_dues_give">To pay</string>
 </resources>

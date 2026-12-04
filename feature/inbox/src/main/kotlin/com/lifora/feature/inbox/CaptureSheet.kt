@@ -16,7 +16,9 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.lifora.core.designsystem.component.GradientButton
+import com.lifora.core.designsystem.theme.LiforaThemeExtras
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +60,12 @@ fun CaptureSheet(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = LiforaThemeExtras.colors.glassFillStrong,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -66,7 +73,7 @@ fun CaptureSheet(
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
-            Text(stringResource(R.string.capture_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.capture_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.size(12.dp))
             OutlinedTextField(
                 value = text,
@@ -74,8 +81,9 @@ fun CaptureSheet(
                 placeholder = { Text(stringResource(R.string.capture_hint)) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 120.dp)
+                    .heightIn(min = 130.dp)
                     .focusRequester(focus),
+                shape = RoundedCornerShape(20.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             Spacer(Modifier.size(12.dp))
@@ -92,14 +100,15 @@ fun CaptureSheet(
             Spacer(Modifier.size(16.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
-                Button(
+                GradientButton(
+                    stringResource(R.string.capture_save),
                     onClick = {
                         viewModel.capture(text)
                         text = ""
                         onSaved()
                     },
                     enabled = text.isNotBlank(),
-                ) { Text(stringResource(R.string.capture_save)) }
+                )
             }
             Spacer(Modifier.size(16.dp))
         }

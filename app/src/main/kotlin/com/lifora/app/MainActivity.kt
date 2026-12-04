@@ -17,6 +17,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.lifora.core.designsystem.component.LiforaBackground
 import com.lifora.core.designsystem.theme.LiforaTheme
 import com.lifora.core.model.ThemeMode
 import com.lifora.core.ui.LocalAppFormatter
@@ -64,8 +65,9 @@ class MainActivity : AppCompatActivity() {
                 )
                 onDispose {}
             }
-            LiforaTheme(darkTheme = dark, dynamicColor = settings.dynamicColor) {
+            LiforaTheme(darkTheme = dark, dynamicColor = settings.dynamicColor, reduceMotion = settings.reduceMotion) {
                 CompositionLocalProvider(LocalAppFormatter provides rememberAppFormatter(settings)) {
+                  LiforaBackground {
                     LiforaApp(
                         showWelcome = !settings.onboardingDone,
                         locked = ready.locked,
@@ -73,6 +75,7 @@ class MainActivity : AppCompatActivity() {
                     if (!ready.locked) {
                         CrashReportDialog()
                     }
+                  }
                 }
             }
         }
