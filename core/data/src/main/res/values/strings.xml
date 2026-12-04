@@ -8,4 +8,7 @@
     <string name="day_notify_title">Today: %1$d tasks · %2$d documents to renew</string>
     <string name="bills_notify_title">Bills: %1$d due soon · Budgets: %2$d near the limit</string>
     <string name="budget_all">All spending</string>
+    <string name="rem_task">Task reminder</string>
+    <string name="rem_habit">Keep your streak going today</string>
+    <string name="rem_channel">Reminders (tasks, medicines, habits)</string>
 </resources>

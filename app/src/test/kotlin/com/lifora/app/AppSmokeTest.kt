@@ -1,5 +1,7 @@
 package com.lifora.app
 
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasContentDescription
@@ -104,11 +106,13 @@ class AppSmokeTest {
         waitText("Trash is empty")
         clickDesc("Back")
 
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(hasText("Calendar"))
         click("Calendar")
-        waitText("Coming in")
-        compose.shot("en_09_coming_soon")
+        waitText("Task on this day")
+        compose.shot("en_09_calendar")
         clickDesc("Back")
 
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(hasText("Settings"))
         click("Settings")
         waitText("App lock")
         compose.shot("en_10_settings")

@@ -68,6 +68,8 @@ fun kindStyle(type: String, kind: String): KindStyle = when {
         "PRODUCT" -> KindStyle(R.string.kind_product, Icons.Outlined.Sell, Section.PRICE_BOOK.gradient)
         "PLACE" -> KindStyle(R.string.kind_place, Icons.Outlined.Store, Section.PRICE_BOOK.gradient)
         "SHOPPING" -> KindStyle(R.string.kind_shopping, Icons.Outlined.ShoppingCart, Section.PRICE_BOOK.gradient)
+        "HABIT" -> KindStyle(R.string.section_habits, Section.HABITS.icon, Section.HABITS.gradient)
+        "GOAL" -> KindStyle(R.string.section_goals, Section.GOALS.icon, Section.GOALS.gradient)
         else -> KindStyle(R.string.kind_collection_item, Icons.Outlined.ViewModule, Section.COLLECTIONS.gradient)
     }
 }

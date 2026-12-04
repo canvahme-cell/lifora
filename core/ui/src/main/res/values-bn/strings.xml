@@ -137,4 +137,8 @@
     <string name="kind_price">দাম</string>
     <string name="txn_adjust_in">ব্যালান্স সমন্বয় (+)</string>
     <string name="txn_adjust_out">ব্যালান্স সমন্বয় (−)</string>
+    <string name="section_habits">অভ্যাস</string>
+    <string name="section_habits_desc">প্রতিদিনের অভ্যাস, ধারাবাহিকতা, হিট-ম্যাপ আর রিমাইন্ডার।</string>
+    <string name="section_goals">লক্ষ্য</string>
+    <string name="section_goals_desc">সঞ্চয় আর জীবনের লক্ষ্য, অগ্রগতি সহ।</string>
 </resources>

@@ -6,6 +6,8 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Folder
@@ -43,7 +45,9 @@ enum class Section(
     PRICE_BOOK("price_book", Icons.Outlined.Sell, R.string.section_price_book, R.string.section_price_book_desc, null, 0xFF14B8A6, 0xFF22C55E),
     VAULT("vault", Icons.Outlined.Shield, R.string.section_vault, R.string.section_vault_desc, null, 0xFF7C3AED, 0xFFC026D3),
     PEOPLE("people", Icons.Outlined.People, R.string.section_people, R.string.section_people_desc, null, 0xFF0EA5E9, 0xFF6366F1),
-    CALENDAR("calendar", Icons.Outlined.CalendarMonth, R.string.section_calendar, R.string.section_calendar_desc, "3A", 0xFFEF4444, 0xFFF97316),
+    CALENDAR("calendar", Icons.Outlined.CalendarMonth, R.string.section_calendar, R.string.section_calendar_desc, null, 0xFFEF4444, 0xFFF97316),
+    HABITS("habits", Icons.Outlined.LocalFireDepartment, R.string.section_habits, R.string.section_habits_desc, null, 0xFF10B981, 0xFF84CC16),
+    GOALS("goals", Icons.Outlined.Flag, R.string.section_goals, R.string.section_goals_desc, null, 0xFFF59E0B, 0xFFEF4444),
     COLLECTIONS("collections", Icons.Outlined.ViewModule, R.string.section_collections, R.string.section_collections_desc, null, 0xFF8B5CF6, 0xFFEC4899),
     ASSISTANT("assistant", Icons.Outlined.AutoAwesome, R.string.section_assistant, R.string.section_assistant_desc, null, 0xFF6366F1, 0xFFEC4899),
     SECRETS("secrets", Icons.Outlined.Key, R.string.section_secrets, R.string.section_secrets_desc, null, 0xFF7C3AED, 0xFFEC4899),

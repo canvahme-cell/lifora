@@ -137,4 +137,8 @@
     <string name="kind_price">Price</string>
     <string name="txn_adjust_in">Balance correction (+)</string>
     <string name="txn_adjust_out">Balance correction (−)</string>
+    <string name="section_habits">Habits</string>
+    <string name="section_habits_desc">Daily habits with streaks, a heat-map and reminders.</string>
+    <string name="section_goals">Goals</string>
+    <string name="section_goals_desc">Savings and life goals with progress.</string>
 </resources>

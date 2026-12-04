@@ -1,5 +1,7 @@
 package com.lifora.app
 
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasContentDescription
@@ -82,6 +84,7 @@ class AppSmokeTestBangla {
         click("আরও")
         waitText("সব বিভাগ")
         compose.shot("bn_03_more")
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(hasText("সেটিংস"))
         click("সেটিংস")
         waitText("অ্যাপ লক")
         compose.shot("bn_04_settings")

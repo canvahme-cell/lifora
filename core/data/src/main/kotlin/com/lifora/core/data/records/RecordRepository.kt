@@ -71,7 +71,10 @@ class RecordRepository @Inject constructor(
         dao.upsert(saved.toEntity(now, old?.createdAt ?: now))
         index(saved.copy(updatedAt = now))
         id
-    }
+    }.also { if (record.kind in TIMED_KINDS) onTimedChange?.invoke() }
+
+    /** Set by the app: called when a task, health record or habit changes, so reminders are planned again. */
+    var onTimedChange: (() -> Unit)? = null
 
     suspend fun restoreVersion(version: RecordVersion) {
         val r = get(version.recordId) ?: return
@@ -137,6 +140,8 @@ class RecordRepository @Inject constructor(
     override suspend fun purgeTrashedBefore(cutoff: Long): Int = dao.purge(cutoff)
 
     companion object {
+        private val TIMED_KINDS = setOf(RecordKind.TASK, RecordKind.HEALTH, RecordKind.HABIT)
+
         /** Ids and enum codes inside a record's JSON are not useful search text. */
         private val ID_LIKE = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
         private val CODES = setOf("NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY", "PIECE", "LIST", "CARDS", "TABLE")

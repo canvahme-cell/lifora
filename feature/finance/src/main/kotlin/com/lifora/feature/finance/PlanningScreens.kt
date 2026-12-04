@@ -118,7 +118,8 @@ fun RecurringScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Rec
     val f = LocalAppFormatter.current
     val ext = LiforaThemeExtras.colors
     var paying by rememberSaveable { mutableStateOf<String?>(null) }
-    val now = System.currentTimeMillis()
+    // Overdue means the date has passed, not just the time of day.
+    val now = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     val monthTotal = items.filter { !it.paused && it.type == TxnType.EXPENSE }.sumOf { r ->
         val perMonth = when (r.rule) {
             RepeatRule.DAILY -> r.amountMinor * 30 / r.intervalN
@@ -310,11 +311,11 @@ fun RecurringEditorScreen(onBack: () -> Unit, viewModel: RecurringEditorViewMode
                 if (form.type == TxnType.INCOME) 1 else 0,
                 { i -> viewModel.update { it.copy(type = if (i == 1) TxnType.INCOME else TxnType.EXPENSE, categoryId = null) } },
             )
-            LiforaTextField(form.name, { v -> viewModel.update { it.copy(name = v) } }, stringResource(R.string.fin_recurring_name), isError = form.error && form.name.isBlank())
             GlassCard(Modifier.fillMaxWidth()) {
                 AmountField(form.amount, { v -> viewModel.update { it.copy(amount = v) } }, currency.symbol)
                 if (form.error) ErrorText(stringResource(R.string.fin_err_amount))
             }
+            LiforaTextField(form.name, { v -> viewModel.update { it.copy(name = v) } }, stringResource(R.string.fin_recurring_name), isError = form.error && form.name.isBlank())
             Label(stringResource(R.string.fin_business))
             ChipSelector(businessChips(cat, form.businessUnitId), form.businessUnitId, viewModel::setBusiness)
             Label(stringResource(if (form.type == TxnType.INCOME) R.string.fin_received_into else R.string.fin_paid_from))

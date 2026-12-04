@@ -177,6 +177,19 @@ fun HealthEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hi
                             LiforaTextField(m.frequency, { upd(m.copy(frequency = it)) }, stringResource(R.string.health_med_freq), Modifier.weight(1f))
                         }
                         LiforaTextField(m.days, { upd(m.copy(days = it)) }, stringResource(R.string.health_med_days))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.health_med_remind), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            androidx.compose.material3.Switch(m.remind, { upd(m.copy(remind = it, times = if (it && m.times.isEmpty()) listOf("08:00", "20:00") else m.times)) })
+                        }
+                        if (m.remind) {
+                            LiforaTextField(
+                                m.times.joinToString(", "),
+                                { v -> upd(m.copy(times = v.split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() })) },
+                                stringResource(R.string.health_med_times),
+                                supporting = stringResource(R.string.health_med_times_hint),
+                            )
+                            com.lifora.core.ui.DateRow(stringResource(R.string.health_med_until), m.until, { upd(m.copy(until = it)) }, clearable = true)
+                        }
                     }
                 }
             }

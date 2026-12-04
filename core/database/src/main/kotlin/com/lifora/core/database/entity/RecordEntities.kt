@@ -135,3 +135,11 @@ data class ChatMessageEntity(
     val error: Boolean = false,
     val at: Long,
 )
+
+/** One day a habit was done. [day] is the epoch day. */
+@Entity(tableName = "habit_check", primaryKeys = ["habit_id", "day"])
+data class HabitCheckEntity(
+    @ColumnInfo(name = "habit_id") val habitId: String,
+    val day: Long,
+    val at: Long,
+)

@@ -13,6 +13,7 @@ enum class RecordKind {
     HEALTH, DOCUMENT,
     PRODUCT, PLACE, PRICE, SHOPPING,
     COLLECTION_ITEM,
+    HABIT, GOAL,
 }
 
 enum class TaskStatus { TODO, DOING, DONE }
@@ -62,7 +63,28 @@ data class ProjectData(val businessUnitId: String? = null, val goal: String = ""
 data class JournalData(val mood: Int = 0)
 
 @Serializable
-data class Medicine(val name: String, val dose: String = "", val frequency: String = "", val days: String = "")
+data class Medicine(
+    val name: String,
+    val dose: String = "",
+    val frequency: String = "",
+    val days: String = "",
+    /** Reminder times as "08:00". */
+    val times: List<String> = emptyList(),
+    val remind: Boolean = false,
+    /** Last day to take it (start of day millis); null = no end. */
+    val until: Long? = null,
+)
+
+/** A habit to keep: how many days a week, and an optional daily reminder time ("21:00"). */
+@Serializable
+data class HabitData(val perWeek: Int = 7, val remindTime: String = "", val color: Long = 0xFF10B981)
+
+/**
+ * A goal. The target is the record's amountMinor (money, in minor units) or a plain number when [money] is false.
+ * Progress is [current], or the balance of [accountId] for a savings goal.
+ */
+@Serializable
+data class GoalData(val current: Long = 0, val accountId: String? = null, val money: Boolean = true, val unit: String = "")
 
 @Serializable
 data class LabTest(val name: String, val result: String = "", val date: Long? = null)
@@ -168,3 +190,34 @@ data class Attachment(
 data class SearchHit(val entityType: String, val entityId: String, val kind: String, val title: String, val snippet: String, val updatedAt: Long)
 
 data class RecordVersion(val id: String, val recordId: String, val title: String, val body: String, val createdAt: Long)
+
+
+/** Streaks and completion for habits; days are epoch days. */
+object HabitMath {
+    /** Consecutive days up to today (or up to yesterday when today is not done yet). */
+    fun currentStreak(days: Set<Long>, today: Long): Int {
+        var d = if (today in days) today else today - 1
+        var n = 0
+        while (d in days) { n++; d-- }
+        return n
+    }
+
+    fun bestStreak(days: Set<Long>): Int {
+        var best = 0
+        var run = 0
+        var prev = Long.MIN_VALUE
+        days.sorted().forEach { d ->
+            run = if (d == prev + 1) run + 1 else 1
+            best = maxOf(best, run)
+            prev = d
+        }
+        return best
+    }
+
+    /** Share of the target met over the last [weeks] weeks (0..1). */
+    fun score(days: Set<Long>, today: Long, perWeek: Int, weeks: Int = 4): Float {
+        val done = days.count { it in (today - weeks * 7 + 1)..today }
+        val target = perWeek.coerceIn(1, 7) * weeks
+        return (done.toFloat() / target).coerceIn(0f, 1f)
+    }
+}

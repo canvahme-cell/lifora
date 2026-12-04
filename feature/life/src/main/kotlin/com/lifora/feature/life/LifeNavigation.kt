@@ -21,7 +21,14 @@ data class RecordEditRoute(
     val personId: String = "",
     val title: String = "",
     val body: String = "",
+    val dueAt: Long = 0,
 )
+
+@Serializable data object CalendarRoute
+
+@Serializable data object HabitsRoute
+
+@Serializable data object GoalsRoute
 
 @Serializable data object ProjectsRoute
 
@@ -49,7 +56,16 @@ fun NavController.openRecord(id: String, kind: String) {
 fun NavController.newRecord(kind: RecordKind, projectId: String = "", personId: String = "", collectionId: String = "", title: String = "", body: String = "") =
     navigate(RecordEditRoute(kind = kind.name, projectId = projectId, personId = personId, collectionId = collectionId, title = title, body = body))
 
-fun NavGraphBuilder.lifeGraph(nav: NavController) {
+fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> Unit = {}) {
+    composable<CalendarRoute> {
+        CalendarScreen(
+            onBack = { nav.popBackStack() },
+            onNewTask = { at -> nav.navigate(RecordEditRoute(kind = RecordKind.TASK.name, dueAt = at)) },
+            onOpenRecurring = onOpenRecurring,
+        )
+    }
+    composable<HabitsRoute> { HabitsScreen(onBack = { nav.popBackStack() }) }
+    composable<GoalsRoute> { GoalsScreen(onBack = { nav.popBackStack() }) }
     val back: () -> Unit = { nav.popBackStack() }
     composable<TasksHomeRoute> {
         TasksScreen(

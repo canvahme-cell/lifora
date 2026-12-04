@@ -266,18 +266,22 @@ Projects (status, ideas → tasks, checklists, timeline, budget vs spending), Ta
 
 **1F — Finance & People V2** ✅ (version 0.5.0, see docs/FINANCE_PEOPLE_V2_PLAN.md)
 
-**1E — Cloud** (also: Secrets vault sync, end-to-end encrypted)
+**1G — Finance polish** ✅ (0.6.0: payment edit, filters, recurring bills, budgets, comparison, rate history)
+
+**1H — Autofill + encrypted vault backup** ✅ (0.6.0)
+
+**1E — Cloud** (also: Secrets vault sync, end-to-end encrypted, using the 1H vault package format)
 Supabase schema + RLS migrations, sign-in (email + Google), sync engine (push/pull, conflicts, tombstones), sync status UI, Google Drive attachments upload/download, encrypted Drive backup (auto + manual) and restore, JSON/CSV export, keep-alive workflow, `docs/SETUP.md` with step-by-step setup.
 *Test:* sign in on two devices (or reinstall), see data sync; back up, wipe, restore.
 
 ### Phase 2 — Intelligence
-2A AI provider settings (encrypted keys, model picker, usage counter) + Assistant chat with local tools, citations and save-answer-as-record.
+2A ✅ (0.6.0) AI provider settings (encrypted keys, model picker, usage counter) + Assistant chat with local tools, citations and save-answer-as-record.
 2B Quick Capture AI classification → proposals in the Inbox; Bangla/English voice input + voice notes with transcripts.
 2C OCR on attachments (searchable), receipt scanning → transaction + price entries, web clipper via the share target, semantic search.
 2D Daily briefing and weekly review notifications.
 
 ### Phase 3 — Automation and extras
-3A Unified calendar, reminders polish, recurring bills (mark paid → transaction), medicine reminders, habits + heat-map, goals.
+3A ✅ (0.6.0) Unified calendar, reminders polish, recurring bills (mark paid → transaction), medicine reminders, habits + heat-map, goals.
 3B Prayer times (location, method, madhab, adhan, Hijri, sehri/iftar) + Smart Phone Modes (DND/silent/vibrate around prayers, meetings, time ranges, places; restores the previous mode; guided permission).
 3C bKash/Nagad/Rocket/bank notification capture (NotificationListenerService → proposal, never silent), budgets + alerts, zakat calculator, assets & warranty UI.
 3D Home-screen widgets (quick expense, quick note, today summary), Android share target polish, PDF/Excel export.

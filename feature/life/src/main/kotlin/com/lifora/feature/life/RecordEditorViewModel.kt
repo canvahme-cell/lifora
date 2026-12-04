@@ -84,6 +84,7 @@ class RecordEditorViewModel @Inject constructor(
                     startAt = if (argKind == RecordKind.JOURNAL || argKind == RecordKind.HEALTH || argKind == RecordKind.ACTIVITY) System.currentTimeMillis() else null,
                     title = savedState.get<String>("title").orEmpty(),
                     body = savedState.get<String>("body").orEmpty(),
+                    dueAt = savedState.get<Long>("dueAt")?.takeIf { it > 0 },
                 )
             }
         }

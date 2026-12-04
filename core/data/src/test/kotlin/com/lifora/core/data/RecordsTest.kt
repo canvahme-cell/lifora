@@ -100,4 +100,46 @@ class RecordsTest {
         assertEquals(-20_00L, finance.catalog.first().accounts.first().balanceMinor)
         assertEquals(1, search.search("spa water").count { it.entityType == EntityTypes.RECORD && it.kind == "PRODUCT" })
     }
+
+    @Test
+    fun remindersForTimedTasksMedicinesAndHabits() = runBlocking {
+        val habits = com.lifora.core.data.records.HabitRepository(db.habitDao(), clock)
+        val scheduler = com.lifora.core.data.reminders.ReminderScheduler(context, records, habits)
+        val now = clock.millis()
+        val inTwoHours = now + 2 * 3_600_000L
+        records.save(
+            com.lifora.core.model.records.Record(
+                id = "", kind = RecordKind.TASK, title = "Call bank", dueAt = inTwoHours,
+                data = com.lifora.core.model.records.RecordJson.encodeToString(com.lifora.core.model.records.TaskData.serializer(), com.lifora.core.model.records.TaskData(remindAtTime = true)),
+            ),
+        )
+        records.save(com.lifora.core.model.records.Record(id = "", kind = RecordKind.TASK, title = "No time", dueAt = inTwoHours))
+        records.save(
+            com.lifora.core.model.records.Record(
+                id = "", kind = RecordKind.HEALTH, title = "Fever",
+                data = com.lifora.core.model.records.RecordJson.encodeToString(
+                    com.lifora.core.model.records.HealthData.serializer(),
+                    com.lifora.core.model.records.HealthData(medicines = listOf(com.lifora.core.model.records.Medicine("Napa", "1 tab", times = listOf("08:00", "20:00"), remind = true))),
+                ),
+            ),
+        )
+        val habitId = records.save(
+            com.lifora.core.model.records.Record(
+                id = "", kind = RecordKind.HABIT, title = "Walk",
+                data = com.lifora.core.model.records.RecordJson.encodeToString(com.lifora.core.model.records.HabitData.serializer(), com.lifora.core.model.records.HabitData(remindTime = "07:00")),
+            ),
+        )
+        val plan = scheduler.plan(now, java.time.ZoneOffset.UTC)
+        assertTrue(plan.any { it.title.contains("Call bank") })
+        assertTrue(plan.none { it.title.contains("No time") })
+        assertTrue(plan.count { it.title.contains("Napa") } >= 2)
+        assertTrue(plan.any { it.title.contains("Walk") })
+        assertTrue(plan.all { it.at > now })
+
+        // A habit already done that day gets no reminder for that day.
+        plan.filter { it.title.contains("Walk") }.forEach { r ->
+            habits.toggle(habitId, java.time.Instant.ofEpochMilli(r.at).atZone(java.time.ZoneOffset.UTC).toLocalDate().toEpochDay())
+        }
+        assertTrue(scheduler.plan(now, java.time.ZoneOffset.UTC).none { it.title.contains("Walk") })
+    }
 }

@@ -1,5 +1,52 @@
 # Changelog
 
+## 1G + 1H + 2A + 3A: Finance polish, autofill, Assistant, calendar and habits (version 0.6.0)
+
+### 1G: Finance polish
+- **Edit a due payment** (tap it): amount, date, account and note; its transaction follows.
+- **Transaction filters**: type, account, category (with its sub-categories), person, minimum / maximum amount.
+- **Recurring bills and income** (Finance → Accounts → Recurring bills): rent, salary, internet, school fees…
+  "Mark paid" records the transaction (change the amount if it differed) and moves to the next date; "Skip" for a month
+  without it; reminders some days before; "Record automatically" for fixed salary or rent; pause or end date.
+- **Budgets** (Finance → Accounts → Budgets): a monthly limit per category and/or business, with a warning at the level
+  you choose (once a month).
+- **Reports**: comparison with the previous period (▲▼ %), cash flow per account, this month's budgets.
+- **Exchange rate history**: earlier rates are listed under each currency.
+
+### 1H: Autofill and vault backup
+- **Lifora fills passwords in other apps and websites** (Secrets → settings → Autofill → turn on in phone settings).
+  Matching logins are suggested; the vault always asks for fingerprint or master password first; new logins can be
+  saved with one tap; every fill is in the vault activity log. Lifora never fills into itself.
+- **Encrypted vault backup**: save the whole vault as one encrypted file and import it on another phone (newer versions
+  win). It opens only with the master password; cloud sync (1E) will use the same end-to-end format.
+
+### 2A: Assistant
+- Ask about your money, dues, tasks and notes in Bangla or English (More → Assistant).
+- Bring your own key: **Claude** (default model claude-opus-5-5; Sonnet and Haiku available), **OpenAI**, **Gemini** or
+  **OpenRouter**. Keys are encrypted on the phone. Token usage this month (and a cost estimate for Claude) is shown.
+- The Assistant reads your data through tools on the phone (search, finance overview, transactions, dues, tasks, item
+  details) and cites what it used — tap a citation to open the item. It can only read. Secrets, document numbers and
+  files are never sent.
+- Copy an answer or save it as a note; chat history; suggested questions.
+
+### 3A: Calendar, reminders, habits, goals
+- **Calendar** (More → Calendar): tasks, project start/finish, dues, recurring bills, document expiries, goal deadlines
+  and journal entries on one month view (week starts on Saturday). Add a task on any day.
+- **Timed reminders**: tasks with a time, **medicine times** (Health → medicine → Remind me, e.g. 08:00, 20:00, until a
+  date) and habits ring at the exact time, also after a restart.
+- **Habits** (More → Habits): tick each day, streak, best streak, 4-week score, an 18-week heat-map (tap a day to fix it),
+  days per week and a reminder time.
+- **Goals** (More → Goals): money goals linked to an account fill up by themselves; others you update; deadlines appear
+  on the calendar.
+
+### How to test
+1. Finance → Accounts → Recurring bills → New: "House rent", 8000, monthly → Mark paid → a transaction appears.
+2. Finance → Accounts → Budgets → New: Food 5000 → Reports shows the bar.
+3. Secrets → settings (gear) → Autofill → turn on → open any app's login screen → tap "Lifora" above the keyboard.
+4. More → Assistant → Add an API key (Claude key from platform.claude.com) → ask "এই মাসে কত খরচ হলো?".
+5. Health → a record → medicine → Remind me → 1–2 minutes from now → wait for the notification.
+6. More → Habits → New habit → tick it; More → Calendar.
+
 ## Finance & People V2 (version 0.5.0)
 
 ### What was built

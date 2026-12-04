@@ -8,4 +8,7 @@
     <string name="day_notify_title">আজ: %1$dটি কাজ · %2$dটি কাগজ নবায়ন</string>
     <string name="bills_notify_title">বিল: %1$dটা আসছে · বাজেট: %2$dটা সীমার কাছে</string>
     <string name="budget_all">সব খরচ</string>
+    <string name="rem_task">কাজের রিমাইন্ডার</string>
+    <string name="rem_habit">আজও ধারাবাহিকতা ধরে রাখুন</string>
+    <string name="rem_channel">রিমাইন্ডার (কাজ, ওষুধ, অভ্যাস)</string>
 </resources>

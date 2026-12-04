@@ -32,7 +32,7 @@ import com.lifora.core.ui.Section
 /** Sections that are not on the bottom bar. */
 val MoreSections = listOf(
     Section.INBOX, Section.LEDGER, Section.PEOPLE, Section.SECRETS, Section.PROJECTS, Section.NOTES, Section.HEALTH, Section.PRICE_BOOK,
-    Section.VAULT, Section.CALENDAR, Section.COLLECTIONS, Section.ASSISTANT,
+    Section.VAULT, Section.CALENDAR, Section.HABITS, Section.GOALS, Section.COLLECTIONS, Section.ASSISTANT,
     Section.TRASH, Section.SETTINGS,
 )
 

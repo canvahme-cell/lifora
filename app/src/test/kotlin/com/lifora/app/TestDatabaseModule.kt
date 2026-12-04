@@ -23,6 +23,9 @@ object TestDatabaseModule {
         Room.inMemoryDatabaseBuilder(context, LiforaDatabase::class.java).allowMainThreadQueries().build()
 
     @Provides
+    fun pHabitDao(db: LiforaDatabase): com.lifora.core.database.dao.HabitDao = db.habitDao()
+
+    @Provides
     fun pChatDao(db: LiforaDatabase): com.lifora.core.database.dao.ChatDao = db.chatDao()
 
     @Provides

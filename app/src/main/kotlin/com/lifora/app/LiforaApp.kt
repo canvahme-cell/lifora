@@ -243,7 +243,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 )
                 financeGraph(navController)
                 secretsGraph(navController)
-                lifeGraph(navController)
+                lifeGraph(navController, onOpenRecurring = { navController.navigate(com.lifora.feature.finance.RecurringEditorRoute(it)) })
                 priceBookGraph(navController)
                 searchScreen(onBack = navController::popBackStack)
                 assistantGraph(navController)
@@ -265,6 +265,9 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                             Section.VAULT -> navController.navigate(DocsRoute)
                             Section.COLLECTIONS -> navController.navigate(CollectionsRoute)
                             Section.ASSISTANT -> navController.navigate(AssistantRoute())
+                            Section.CALENDAR -> navController.navigate(com.lifora.feature.life.CalendarRoute)
+                            Section.HABITS -> navController.navigate(com.lifora.feature.life.HabitsRoute)
+                            Section.GOALS -> navController.navigate(com.lifora.feature.life.GoalsRoute)
                             else -> navController.navigateToComingSoon(section)
                         }
                     },

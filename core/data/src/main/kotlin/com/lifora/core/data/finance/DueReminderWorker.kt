@@ -39,11 +39,13 @@ class DueReminderWorker @AssistedInject constructor(
     private val recordDao: com.lifora.core.database.dao.RecordDao,
     private val planning: PlanningRepository,
     private val txns: TransactionRepository,
+    private val reminders: com.lifora.core.data.reminders.ReminderScheduler,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         // Bills set to "record automatically" are posted even when notifications are off.
         runCatching { planning.postDueAutomatic() }
+        runCatching { reminders.reschedule() }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
