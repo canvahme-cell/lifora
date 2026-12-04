@@ -1,5 +1,14 @@
 package com.lifora.feature.finance
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import com.lifora.core.model.finance.TxnType
+import com.lifora.core.ui.labelRes
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +56,8 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
     val businessChips = listOf(ChipOption<String?>(null, stringResource(R.string.fin_all))) +
         state.catalog.businessUnits.filter { !it.archived }.map { ChipOption<String?>(it.id, it.label(), FinanceIcons.of(it.icon), it.color) }
 
+    var showFilters by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (showFilters) FilterSheet(state, vm::setExtraFilters) { showFilters = false }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
@@ -82,7 +93,13 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
             item(key = "biz") { ChipSelector(businessChips, state.filter.businessId, vm::setBusinessFilter) }
         }
         item(key = "search") {
-            LiforaTextField(state.filter.query, vm::setQuery, stringResource(R.string.fin_search), leading = Icons.Outlined.Search)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LiforaTextField(state.filter.query, vm::setQuery, stringResource(R.string.fin_search), Modifier.weight(1f), leading = Icons.Outlined.Search)
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.BadgedBox(badge = { if (state.filter.extraCount > 0) androidx.compose.material3.Badge { Text(f.number(state.filter.extraCount.toLong())) } }) {
+                    GlassIconButton(Icons.Outlined.FilterList, stringResource(R.string.fin_filters), { showFilters = true })
+                }
+            }
         }
         if (state.monthTxns.isEmpty()) {
             item(key = "empty") {
@@ -120,3 +137,70 @@ internal fun SummaryCell(label: String, value: String, color: androidx.compose.u
     }
 }
 
+
+
+/** Account, type, category, person and amount filters for the month's transactions. */
+@Composable
+private fun FilterSheet(state: FinanceHomeState, onApply: (TxnFilter) -> Unit, onDismiss: () -> Unit) {
+    val cat = state.catalog
+    val start = state.filter
+    var f by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(start) }
+    var min by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(start.minMinor?.let { com.lifora.core.common.MoneyInput.fromMinor(it) }.orEmpty()) }
+    var max by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(start.maxMinor?.let { com.lifora.core.common.MoneyInput.fromMinor(it) }.orEmpty()) }
+    var pick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    com.lifora.core.ui.FormSheet(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.fin_filters)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Label(stringResource(R.string.fin_type))
+                ChipSelector(
+                    listOf(ChipOption<TxnType?>(null, stringResource(R.string.fin_all))) +
+                        listOf(TxnType.EXPENSE, TxnType.INCOME, TxnType.TRANSFER, TxnType.LOAN_GIVEN, TxnType.LOAN_TAKEN).map { ChipOption<TxnType?>(it, stringResource(it.labelRes())) },
+                    f.type, { f = f.copy(type = it) },
+                )
+                Label(stringResource(R.string.fin_account))
+                ChipSelector(
+                    listOf(ChipOption<String?>(null, stringResource(R.string.fin_all))) +
+                        cat.accounts.filter { !it.account.archived }.map { ChipOption<String?>(it.account.id, it.account.label(), FinanceIcons.of(it.account.type), FinanceIcons.accountColor(it.account.type)) },
+                    f.accountId, { f = f.copy(accountId = it) },
+                )
+                com.lifora.core.ui.PickerRow(
+                    stringResource(R.string.fin_category),
+                    f.categoryId?.let { cat.categoryById[it]?.label() } ?: stringResource(R.string.fin_all),
+                    Icons.Outlined.Category, onClick = { pick = "cat" },
+                )
+                com.lifora.core.ui.PickerRow(
+                    stringResource(R.string.fin_person),
+                    f.personId?.let { cat.personById[it]?.name } ?: stringResource(R.string.fin_all),
+                    Icons.Outlined.Person, onClick = { pick = "person" },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LiforaTextField(min, { min = com.lifora.core.common.MoneyInput.sanitize(it) }, stringResource(R.string.fin_min_amount), Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                    LiforaTextField(max, { max = com.lifora.core.common.MoneyInput.sanitize(it) }, stringResource(R.string.fin_max_amount), Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                onApply(f.copy(minMinor = com.lifora.core.common.MoneyInput.toMinor(min), maxMinor = com.lifora.core.common.MoneyInput.toMinor(max)))
+                onDismiss()
+            }) { Text(stringResource(R.string.fin_apply)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = { onApply(TxnFilter()); onDismiss() }) { Text(stringResource(R.string.fin_clear_filters)) }
+        },
+    )
+    when (pick) {
+        "cat" -> com.lifora.core.ui.PickerSheet(
+            stringResource(R.string.fin_category),
+            listOf(com.lifora.core.ui.PickItem("", stringResource(R.string.fin_all))) + categoryItems(cat, com.lifora.core.model.finance.CategoryKind.EXPENSE) + categoryItems(cat, com.lifora.core.model.finance.CategoryKind.INCOME),
+            f.categoryId ?: "", { f = f.copy(categoryId = it.ifEmpty { null }) }, { pick = null },
+        )
+        "person" -> com.lifora.core.ui.PickerSheet(
+            stringResource(R.string.fin_person),
+            listOf(com.lifora.core.ui.PickItem("", stringResource(R.string.fin_all))) + personItems(cat),
+            f.personId ?: "", { f = f.copy(personId = it.ifEmpty { null }) }, { pick = null },
+        )
+    }
+}

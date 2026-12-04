@@ -1,5 +1,9 @@
 package com.lifora.feature.finance
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -82,6 +86,39 @@ internal fun ReportsTab(state: FinanceHomeState, vm: FinanceHomeViewModel) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+        item(key = "compare") {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.fin_compare_prev), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                CompareRow(stringResource(R.string.fin_income), r.summary.incomeMinor, r.previous.incomeMinor, goodWhenUp = true)
+                CompareRow(stringResource(R.string.fin_expense), r.summary.expenseMinor, r.previous.expenseMinor, goodWhenUp = false)
+                CompareRow(stringResource(R.string.fin_profit), r.summary.profitMinor, r.previous.profitMinor, goodWhenUp = true)
+            }
+        }
+        if (r.budgets.isNotEmpty()) {
+            item(key = "budgets") {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.fin_budgets_this_month), style = MaterialTheme.typography.titleMedium)
+                    r.budgets.forEach { u -> BudgetBar(u, cat) }
+                }
+            }
+        }
+        if (r.cashFlow.isNotEmpty()) {
+            item(key = "cashflow") {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.fin_cash_flow), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(6.dp))
+                    r.cashFlow.forEach { a ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                            Text(cat.accountById[a.accountId]?.label().orEmpty(), Modifier.weight(1f), maxLines = 1)
+                            Text("+" + f.money(a.inMinor), color = ext.income, style = MaterialTheme.typography.bodyMedium)
+                            Spacer(Modifier.width(10.dp))
+                            Text("−" + f.money(a.outMinor), color = ext.expense, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
             }
         }
@@ -168,5 +205,57 @@ internal fun Line(label: String, value: String, color: Color = MaterialTheme.col
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text(value, style = if (bold) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, color = color)
+    }
+}
+
+
+@Composable
+private fun CompareRow(label: String, now: Long, before: Long, goodWhenUp: Boolean) {
+    val f = com.lifora.core.ui.LocalAppFormatter.current
+    val ext = com.lifora.core.designsystem.theme.LiforaThemeExtras.colors
+    val diff = now - before
+    val pct = if (before != 0L) (diff * 100 / kotlin.math.abs(before)) else null
+    val good = (diff >= 0) == goodWhenUp
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Text(label, Modifier.weight(1f))
+        Text(f.money(before), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text("  →  ", style = MaterialTheme.typography.bodySmall)
+        Text(f.money(now), style = MaterialTheme.typography.bodyMedium)
+        if (diff != 0L) {
+            Text(
+                "  " + (if (diff > 0) "▲" else "▼") + (pct?.let { " " + f.number(kotlin.math.abs(it)) + "%" } ?: ""),
+                color = if (good) ext.income else ext.expense, style = MaterialTheme.typography.labelMedium,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun BudgetBar(u: com.lifora.core.data.finance.BudgetUse, cat: com.lifora.core.data.finance.FinanceCatalog, onClick: (() -> Unit)? = null) {
+    val f = com.lifora.core.ui.LocalAppFormatter.current
+    val ext = com.lifora.core.designsystem.theme.LiforaThemeExtras.colors
+    val b = u.budget
+    val name = listOfNotNull(
+        b.categoryId?.let { cat.categoryById[it]?.label() },
+        b.businessUnitId?.let { cat.businessById[it]?.label() },
+    ).joinToString(" · ").ifEmpty { stringResource(R.string.fin_all_spending) }
+    val color = when {
+        u.ratio >= 1f -> ext.expense
+        u.ratio * 100 >= b.alertPct -> androidx.compose.ui.graphics.Color(0xFFF59E0B)
+        else -> ext.income
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    ) {
+        Row {
+            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Text("${f.money(u.spentMinor)} / ${f.money(b.amountMinor)}", style = MaterialTheme.typography.bodySmall, color = color)
+        }
+        Spacer(Modifier.height(4.dp))
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxWidth().height(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+        ) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(u.ratio.coerceIn(0f, 1f)).height(8.dp).background(color))
+        }
     }
 }

@@ -41,10 +41,12 @@ import com.lifora.core.database.entity.TxnEntity
         RecordEntity::class, LinkEntity::class, AttachmentEntity::class, RecordVersionEntity::class,
         CollectionDefEntity::class, SearchEntryEntity::class,
         com.lifora.core.database.entity.ItemEntity::class, com.lifora.core.database.entity.TxnLineEntity::class,
+        com.lifora.core.database.entity.RecurringEntity::class, com.lifora.core.database.entity.BudgetEntity::class,
+        com.lifora.core.database.entity.FxHistoryEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
 )
 abstract class LiforaDatabase : RoomDatabase() {
     abstract fun spaceDao(): SpaceDao
@@ -58,6 +60,7 @@ abstract class LiforaDatabase : RoomDatabase() {
     abstract fun attachmentDao(): AttachmentDao
     abstract fun searchDao(): SearchDao
     abstract fun salesDao(): com.lifora.core.database.dao.SalesDao
+    abstract fun planningDao(): com.lifora.core.database.dao.PlanningDao
 
     companion object {
         const val NAME = "lifora.db"

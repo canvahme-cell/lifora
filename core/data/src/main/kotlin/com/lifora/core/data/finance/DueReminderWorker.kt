@@ -22,6 +22,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -36,9 +37,13 @@ class DueReminderWorker @AssistedInject constructor(
     private val ledger: LedgerRepository,
     private val finance: FinanceRepository,
     private val recordDao: com.lifora.core.database.dao.RecordDao,
+    private val planning: PlanningRepository,
+    private val txns: TransactionRepository,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        // Bills set to "record automatically" are posted even when notifications are off.
+        runCatching { planning.postDueAutomatic() }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -49,6 +54,7 @@ class DueReminderWorker @AssistedInject constructor(
         val endOfTomorrow = LocalDate.now(zone).plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
         val open = ledger.dues.first().filter { !it.settled && it.due.dueAt != null && it.due.dueAt!! < endOfTomorrow }
         notifyTasksAndDocuments(now, zone)
+        runCatching { notifyBillsAndBudgets(now, zone) }
         if (open.isEmpty()) return Result.success()
         val people = finance.people.first().associateBy { it.id }
         val overdue = open.count { it.due.dueAt!! < now }
@@ -78,6 +84,49 @@ class DueReminderWorker @AssistedInject constructor(
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, n) }
         return Result.success()
+    }
+
+    /** Bills within their reminder window, and budgets that passed their warning level this month (once a month each). */
+    private suspend fun notifyBillsAndBudgets(now: Long, zone: ZoneId) {
+        val today = LocalDate.now(zone)
+        val bills = planning.activeRecurring().filter { r ->
+            val start = Instant.ofEpochMilli(r.nextDueAt).atZone(zone).toLocalDate().minusDays(r.remindDays.toLong())
+            !today.isBefore(start)
+        }
+        val cat = finance.catalog.first()
+        val month = today.year * 100 + today.monthValue
+        val monthStart = today.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val monthTxns = txns.observeRange(monthStart, Long.MAX_VALUE).first()
+        val warn = planning.budgetEntities().filter { e ->
+            if (e.alertedMonth == month) return@filter false
+            val b = com.lifora.core.model.finance.Budget(e.id, e.categoryId, e.businessUnitId, e.amountMinor, e.alertPct)
+            val spent = BudgetMath.spent(b, monthTxns, { cat.topCategoryOf(it) }) { cat.toBase(it.amountMinor, it.currency) ?: 0 }
+            e.amountMinor > 0 && spent * 100 >= e.amountMinor * e.alertPct
+        }
+        if (bills.isEmpty() && warn.isEmpty()) return
+        ensureChannel(context)
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val pi = launch?.let { PendingIntent.getActivity(context, 2, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
+        val style = NotificationCompat.InboxStyle()
+        bills.sortedBy { it.nextDueAt }.take(5).forEach { style.addLine("🧾 ${it.name} · ${it.amountMinor / 100}") }
+        warn.take(3).forEach { e ->
+            val name = e.categoryId?.let { cat.categoryById[it] }?.let { it.name ?: it.systemKey } ?: context.getString(R.string.budget_all)
+            style.addLine("⚠ $name")
+        }
+        val n = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle(context.getString(R.string.bills_notify_title, bills.size, warn.size))
+            .setStyle(style)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .build()
+        if (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID + 2, n) }
+        }
+        warn.forEach { planning.markBudgetAlerted(it, month) }
     }
 
     /** Tasks due today or overdue, and documents whose expiry is within their reminder window. */

@@ -121,6 +121,31 @@ class LedgerRepository @Inject constructor(
         paymentId
     }
 
+    /** Changes a payment and keeps its repayment transaction in step (created, updated or removed). */
+    suspend fun updatePayment(paymentId: String, amountMinor: Long, paidAt: Long, accountId: String?, note: String) = db.withTransaction {
+        require(amountMinor > 0) { "Amount must be positive" }
+        val p = requireNotNull(dueDao.getPayment(paymentId))
+        val due = requireNotNull(dueDao.get(p.dueId)).toModel()
+        val now = clock.millis()
+        var txnId = p.txnId
+        if (accountId != null) {
+            val id = txnId ?: Ids.newId(now)
+            val txn = Transaction(
+                id = id,
+                type = if (due.direction == DueDirection.RECEIVABLE) TxnType.REPAYMENT_RECEIVED else TxnType.REPAYMENT_PAID,
+                amountMinor = amountMinor, currency = due.currency, occurredAt = paidAt, accountId = accountId,
+                businessUnitId = due.businessUnitId, personId = due.personId, description = note.ifBlank { due.reason },
+                dueId = due.id, duePaymentId = paymentId,
+            )
+            txnDao.upsert(txn.toEntity(now, txnDao.get(id)?.createdAt ?: now))
+            txnId = id
+        } else if (txnId != null) {
+            txnDao.setDeleted(txnId, now, now)
+            txnId = null
+        }
+        dueDao.upsertPayment(p.copy(amountMinor = amountMinor, paidAt = paidAt, accountId = accountId, txnId = txnId, note = note.trim(), updatedAt = now, dirty = true))
+    }
+
     /** Removes a payment (and its transaction). Payments are small, so this asks for confirmation instead of using Trash. */
     suspend fun deletePayment(paymentId: String) = db.withTransaction {
         val now = clock.millis()

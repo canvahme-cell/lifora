@@ -183,6 +183,7 @@ fun DueDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Due
     var paySheet by rememberSaveable { mutableStateOf(false) }
     var confirmTrash by rememberSaveable { mutableStateOf(false) }
     var deletePayment by rememberSaveable { mutableStateOf<String?>(null) }
+    var editPayment by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(trashed) { if (trashed) onBack() }
 
     val d = due
@@ -262,7 +263,7 @@ fun DueDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Due
                     item(key = "none") { Text(stringResource(R.string.fin_no_payments), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp)) }
                 }
                 items(payments, key = { it.id }) { p ->
-                    GlassCard(Modifier.fillMaxWidth().animateItem(), contentPadding = PaddingValues(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp)) {
+                    GlassCard(Modifier.fillMaxWidth().animateItem(), onClick = { editPayment = p.id }, contentPadding = PaddingValues(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(f.money(p.amountMinor, d.currency), style = MaterialTheme.typography.titleMedium, color = if (receivable) ext.income else ext.expense)
@@ -288,6 +289,10 @@ fun DueDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Due
     if (paySheet && d != null) {
         PaymentSheet(viewModel, d.currency, FinanceMath.remaining(d, payments), d.accountId, onDismiss = { paySheet = false })
     }
+    editPayment?.let { pid ->
+        val p = payments.firstOrNull { it.id == pid }
+        if (p != null && d != null) PaymentSheet(viewModel, d.currency, 0, d.accountId, onDismiss = { editPayment = null }, editing = p)
+    }
     if (confirmTrash) {
         ConfirmDialog(stringResource(R.string.fin_delete_due), stringResource(R.string.fin_delete_due_msg), stringResource(R.string.fin_delete), viewModel::moveToTrash, { confirmTrash = false })
     }
@@ -298,14 +303,26 @@ fun DueDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Due
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PaymentSheet(vm: DueDetailViewModel, currency: String, remaining: Long, defaultAccount: String?, onDismiss: () -> Unit) {
+private fun PaymentSheet(
+    vm: DueDetailViewModel,
+    currency: String,
+    remaining: Long,
+    defaultAccount: String?,
+    onDismiss: () -> Unit,
+    editing: com.lifora.core.model.finance.DuePayment? = null,
+) {
     val cat by vm.catalog.collectAsStateWithLifecycle()
     val digits = Currencies.byCode(currency).minorDigits
-    var amount by rememberSaveable { mutableStateOf(if (remaining > 0) com.lifora.core.common.MoneyInput.fromMinor(remaining, digits) else "") }
-    var date by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
-    var record by rememberSaveable { mutableStateOf(true) }
-    var account by rememberSaveable { mutableStateOf(defaultAccount ?: cat.accounts.firstOrNull { !it.account.archived }?.account?.id) }
-    var note by rememberSaveable { mutableStateOf("") }
+    var amount by rememberSaveable {
+        mutableStateOf(
+            editing?.let { com.lifora.core.common.MoneyInput.fromMinor(it.amountMinor, digits) }
+                ?: if (remaining > 0) com.lifora.core.common.MoneyInput.fromMinor(remaining, digits) else "",
+        )
+    }
+    var date by rememberSaveable { mutableStateOf(editing?.paidAt ?: System.currentTimeMillis()) }
+    var record by rememberSaveable { mutableStateOf(editing?.let { it.accountId != null } ?: true) }
+    var account by rememberSaveable { mutableStateOf(editing?.accountId ?: defaultAccount ?: cat.accounts.firstOrNull { !it.account.archived }?.account?.id) }
+    var note by rememberSaveable { mutableStateOf(editing?.note.orEmpty()) }
     var error by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -317,7 +334,7 @@ private fun PaymentSheet(vm: DueDetailViewModel, currency: String, remaining: Lo
             Modifier.padding(horizontal = 18.dp).navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.fin_add_payment), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(if (editing == null) R.string.fin_add_payment else R.string.fin_edit_payment), style = MaterialTheme.typography.headlineSmall)
             AmountField(amount, { amount = it; error = false }, Currencies.byCode(currency).symbol)
             if (error) ErrorText(stringResource(R.string.fin_err_amount))
             DateRow(stringResource(R.string.fin_date), date, { v -> v?.let { date = it } })
@@ -330,7 +347,12 @@ private fun PaymentSheet(vm: DueDetailViewModel, currency: String, remaining: Lo
             GradientButton(
                 stringResource(R.string.fin_save),
                 onClick = {
-                    if (vm.addPayment(amount, date, if (record) account else null, note)) onDismiss() else error = true
+                    val ok = if (editing == null) {
+                        vm.addPayment(amount, date, if (record) account else null, note)
+                    } else {
+                        vm.updatePayment(editing.id, amount, date, if (record) account else null, note)
+                    }
+                    if (ok) onDismiss() else error = true
                 },
                 modifier = Modifier.fillMaxWidth(),
             )

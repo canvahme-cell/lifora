@@ -35,11 +35,25 @@ data class TxnFilter(
     val businessId: String? = null,
     val accountId: String? = null,
     val query: String = "",
-)
+    val categoryId: String? = null,
+    val personId: String? = null,
+    val type: TxnType? = null,
+    val minMinor: Long? = null,
+    val maxMinor: Long? = null,
+) {
+    /** How many of the extra filters (behind the Filters button) are on. */
+    val extraCount: Int get() = listOfNotNull(accountId, categoryId, personId, type, minMinor, maxMinor).size
+}
 
 data class LedgerTotals(val receivableBase: Long, val payableBase: Long)
 
+/** Money in / out of one account during the report period (transfers included). */
+data class AccountFlow(val accountId: String, val inMinor: Long, val outMinor: Long)
+
 data class ReportData(
+    val previous: PeriodSummary = PeriodSummary(0, 0, 0, 0, 0),
+    val cashFlow: List<AccountFlow> = emptyList(),
+    val budgets: List<com.lifora.core.data.finance.BudgetUse> = emptyList(),
     val summary: PeriodSummary = PeriodSummary(0, 0, 0, 0, 0),
     val byBusiness: List<BusinessTotal> = emptyList(),
     val byCategory: List<CategoryTotal> = emptyList(),
@@ -80,6 +94,7 @@ class FinanceHomeViewModel @Inject constructor(
     private val finance: FinanceRepository,
     private val txns: TransactionRepository,
     ledger: LedgerRepository,
+    planning: com.lifora.core.data.finance.PlanningRepository,
 ) : ViewModel() {
 
     /** Writes every transaction to a CSV file (opens in Excel / Google Sheets) and shares it. */
@@ -122,12 +137,16 @@ class FinanceHomeViewModel @Inject constructor(
     private val period = MutableStateFlow(ReportPeriod.THIS_MONTH)
     private val reportBusiness = MutableStateFlow<String?>(null)
 
+    /** This calendar month's transactions, for budgets. */
+    private fun monthRowsForBudget() = YearMonth.now().range().let { (a, b) -> txns.observeRange(a, b) }
+
     private val monthRows = month.flatMapLatest { m -> m.range().let { (a, b) -> txns.observeRange(a, b) } }
 
     // Report rows: the chosen period, or the last 6 months for the trend chart, whichever starts earlier.
     private val reportRows = period.flatMapLatest { p ->
         val (from, to) = p.months()
-        val start = minOf(from, YearMonth.now().minusMonths(5))
+        val length = (to.year - from.year) * 12L + (to.monthValue - from.monthValue) + 1
+        val start = minOf(from.minusMonths(length), YearMonth.now().minusMonths(5))
         txns.observeRange(start.range().first, to.range().second)
     }
 
@@ -135,12 +154,18 @@ class FinanceHomeViewModel @Inject constructor(
         finance.catalog,
         combine(month, filter, monthRows) { m, f, rows -> Triple(m, f, rows) },
         ledger.dues,
-        combine(period, reportBusiness) { p, b -> p to b },
+        combine(period, reportBusiness, planning.budgets, monthRowsForBudget()) { p, b, bs, cur -> Triple(p to b, bs, cur) },
         reportRows,
-    ) { cat, (m, f, rows), dues, (p, bu), repRows ->
+    ) { cat, (m, f, rows), dues, (pb, budgets, curMonth), repRows ->
+        val (p, bu) = pb
         val filtered = rows.filter { t ->
             (f.businessId == null || t.businessUnitId == f.businessId || t.toBusinessUnitId == f.businessId) &&
                 (f.accountId == null || t.accountId == f.accountId || t.toAccountId == f.accountId) &&
+                (f.categoryId == null || t.categoryId == f.categoryId || t.categoryId?.let { c -> cat.categoryById[c]?.parentId } == f.categoryId) &&
+                (f.personId == null || t.personId == f.personId) &&
+                (f.type == null || t.type == f.type || (f.type == TxnType.TRANSFER && t.type.isTransfer)) &&
+                (f.minMinor == null || cat.base(t) >= f.minMinor) &&
+                (f.maxMinor == null || cat.base(t) <= f.maxMinor) &&
                 (f.query.isBlank() || matches(t, f.query, cat))
         }
         val receivable = dues.filter { it.due.direction == DueDirection.RECEIVABLE }.sumOf { cat.toBase(it.remainingMinor, it.due.currency) ?: 0 }
@@ -169,6 +194,23 @@ class FinanceHomeViewModel @Inject constructor(
                 byBusiness = Reports.byBusiness(inPeriod) { cat.base(it) },
                 byCategory = Reports.byCategory(scoped, TxnType.EXPENSE, parentOf = { cat.topCategoryOf(it) }) { cat.base(it) },
                 trend = trend,
+                previous = run {
+                    val len = (to.year - from.year) * 12L + (to.monthValue - from.monthValue) + 1
+                    val ps = from.minusMonths(len).range().first
+                    val pe = from.range().first
+                    val prev = repRows.filter { it.occurredAt in ps until pe }
+                    Reports.summary(if (bu == null) prev else prev.filter { it.businessUnitId == bu || it.toBusinessUnitId == bu }, bu) { cat.base(it) }
+                },
+                cashFlow = cat.accounts.filter { !it.account.archived }.mapNotNull { a ->
+                    val effects = scoped.map { FinanceMath.accountEffect(it, a.account.id) }.filter { it != 0L }
+                    if (effects.isEmpty()) null
+                    else AccountFlow(a.account.id, effects.filter { it > 0 }.sum(), -effects.filter { it < 0 }.sum())
+                },
+                budgets = budgets.map { b ->
+                    com.lifora.core.data.finance.BudgetUse(
+                        b, com.lifora.core.data.finance.BudgetMath.spent(b, curMonth, { cat.topCategoryOf(it) }) { cat.base(it) },
+                    )
+                },
             ),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FinanceHomeState())
@@ -190,6 +232,7 @@ class FinanceHomeViewModel @Inject constructor(
     fun setBusinessFilter(id: String?) = filter.update { it.copy(businessId = id) }
     fun setAccountFilter(id: String?) = filter.update { it.copy(accountId = id) }
     fun setQuery(q: String) = filter.update { it.copy(query = q) }
+    fun setExtraFilters(f: TxnFilter) = filter.update { it.copy(accountId = f.accountId, categoryId = f.categoryId, personId = f.personId, type = f.type, minMinor = f.minMinor, maxMinor = f.maxMinor) }
     fun setPeriod(p: ReportPeriod) { period.value = p }
     fun setReportBusiness(id: String?) { reportBusiness.value = id }
 }

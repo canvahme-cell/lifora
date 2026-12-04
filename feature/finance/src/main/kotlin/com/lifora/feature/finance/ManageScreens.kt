@@ -358,6 +358,7 @@ private fun CategoryDialog(existing: Category?, kind: CategoryKind, parents: Lis
 @Composable
 fun ExchangeRatesScreen(onBack: () -> Unit, viewModel: CatalogViewModel = hiltViewModel()) {
     val cat by viewModel.catalog.collectAsStateWithLifecycle()
+    val history by viewModel.fxHistory.collectAsStateWithLifecycle()
     val f = LocalAppFormatter.current
     var adding by rememberSaveable { mutableStateOf<String?>(null) }
     var pickCurrency by rememberSaveable { mutableStateOf(false) }
@@ -378,6 +379,16 @@ fun ExchangeRatesScreen(onBack: () -> Unit, viewModel: CatalogViewModel = hiltVi
                                 modifier = Modifier.weight(1f),
                             )
                             IconButton(onClick = { viewModel.deleteRate(r.currency) }) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.fin_delete)) }
+                        }
+                        val past = history.filter { it.currency == r.currency }.drop(1).take(5)
+                        if (past.isNotEmpty()) {
+                            Text(stringResource(R.string.fin_rate_history), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            past.forEach { h ->
+                                Text(
+                                    f.date(h.at) + " · " + f.digits(BigDecimal.valueOf(h.ratePerUnitMicros).movePointLeft(6).stripTrailingZeros().toPlainString()) + " " + cat.baseCurrency,
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }

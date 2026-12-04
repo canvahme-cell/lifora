@@ -6,4 +6,6 @@
     <string name="due_notify_receive">পাবেন ৳</string>
     <string name="due_notify_pay">দেবেন ৳</string>
     <string name="day_notify_title">আজ: %1$dটি কাজ · %2$dটি কাগজ নবায়ন</string>
+    <string name="bills_notify_title">বিল: %1$dটা আসছে · বাজেট: %2$dটা সীমার কাছে</string>
+    <string name="budget_all">সব খরচ</string>
 </resources>

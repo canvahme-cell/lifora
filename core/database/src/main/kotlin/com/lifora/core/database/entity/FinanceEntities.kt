@@ -224,3 +224,58 @@ data class SecretLogEntity(
     val action: String,
     val at: Long,
 )
+
+/** A bill or income that comes back on a schedule (rent, salary, internet…). Marking it paid creates the transaction. */
+@Entity(tableName = "recurring", indices = [Index("space_id"), Index("next_due_at")])
+data class RecurringEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "space_id") val spaceId: String,
+    val name: String,
+    val type: String,
+    @ColumnInfo(name = "amount_minor") val amountMinor: Long,
+    val currency: String,
+    @ColumnInfo(name = "account_id") val accountId: String?,
+    @ColumnInfo(name = "business_unit_id") val businessUnitId: String?,
+    @ColumnInfo(name = "category_id") val categoryId: String?,
+    @ColumnInfo(name = "person_id") val personId: String?,
+    val rule: String,
+    @ColumnInfo(name = "interval_n") val intervalN: Int = 1,
+    @ColumnInfo(name = "next_due_at") val nextDueAt: Long,
+    @ColumnInfo(name = "end_at") val endAt: Long? = null,
+    @ColumnInfo(name = "remind_days") val remindDays: Int = 1,
+    @ColumnInfo(name = "auto_post") val autoPost: Boolean = false,
+    val paused: Boolean = false,
+    val note: String = "",
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+    @ColumnInfo(name = "server_rev") val serverRev: Long = 0,
+    val dirty: Boolean = true,
+)
+
+/** Monthly spending limit for a category and/or business. */
+@Entity(tableName = "budget", indices = [Index("space_id")])
+data class BudgetEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "space_id") val spaceId: String,
+    @ColumnInfo(name = "category_id") val categoryId: String?,
+    @ColumnInfo(name = "business_unit_id") val businessUnitId: String?,
+    @ColumnInfo(name = "amount_minor") val amountMinor: Long,
+    @ColumnInfo(name = "alert_pct") val alertPct: Int = 80,
+    /** yyyymm of the last alert, so each month warns once. */
+    @ColumnInfo(name = "alerted_month") val alertedMonth: Int = 0,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+    @ColumnInfo(name = "server_rev") val serverRev: Long = 0,
+    val dirty: Boolean = true,
+)
+
+/** Every exchange rate you entered, so old reports can be understood. */
+@Entity(tableName = "fx_history", indices = [Index("currency")])
+data class FxHistoryEntity(
+    @PrimaryKey val id: String,
+    val currency: String,
+    @ColumnInfo(name = "rate_per_unit_micros") val ratePerUnitMicros: Long,
+    val at: Long,
+)

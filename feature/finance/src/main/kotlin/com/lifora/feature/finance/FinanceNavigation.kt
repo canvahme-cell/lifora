@@ -34,6 +34,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class ItemsRoute(val businessId: String = "")
 
+@Serializable data object RecurringRoute
+
+@Serializable data class RecurringEditorRoute(val id: String = "")
+
+@Serializable data object BudgetsRoute
+
 @Serializable data object BusinessUnitsRoute
 
 @Serializable data object CategoriesRoute
@@ -72,6 +78,8 @@ private fun NavController.actions() = object : FinanceActions {
     override fun rates() = navigate(RatesRoute)
     override fun people() = navigate(PeopleRoute)
     override fun openBusiness(id: String) = navigate(BusinessRoute(id))
+    override fun recurring() = navigate(RecurringRoute)
+    override fun budgets() = navigate(BudgetsRoute)
 }
 
 fun NavGraphBuilder.financeGraph(nav: NavController) {
@@ -116,6 +124,9 @@ fun NavGraphBuilder.financeGraph(nav: NavController) {
     }
     composable<DocEditorRoute> { DocEditorScreen(onBack = { nav.popBackStack() }) }
     composable<ItemsRoute> { ItemsScreen(onBack = { nav.popBackStack() }) }
+    composable<RecurringRoute> { RecurringScreen(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate(RecurringEditorRoute(id)) }) }
+    composable<RecurringEditorRoute> { RecurringEditorScreen(onBack = { nav.popBackStack() }) }
+    composable<BudgetsRoute> { BudgetsScreen(onBack = { nav.popBackStack() }) }
     composable<BusinessUnitsRoute> { BusinessUnitsScreen(onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate(BusinessRoute(id)) }) }
     composable<CategoriesRoute> { CategoriesScreen(onBack = { nav.popBackStack() }) }
     composable<RatesRoute> { ExchangeRatesScreen(onBack = { nav.popBackStack() }) }
@@ -130,3 +141,6 @@ fun NavGraphBuilder.financeGraph(nav: NavController) {
         )
     }
 }
+
+fun NavController.navigateToRecurring() = navigate(RecurringRoute)
+fun NavController.navigateToBudgets() = navigate(BudgetsRoute)

@@ -184,3 +184,51 @@ data class DuePayment(
 
 /** Exchange rate entered by the user: how many base-currency units one unit of [currency] is worth, ×1,000,000. */
 data class FxRate(val currency: String, val ratePerUnitMicros: Long, val updatedAt: Long)
+
+enum class RepeatRule { DAILY, WEEKLY, MONTHLY, YEARLY }
+
+/** A bill or income that repeats. [type] is EXPENSE or INCOME. */
+data class Recurring(
+    val id: String,
+    val name: String,
+    val type: TxnType = TxnType.EXPENSE,
+    val amountMinor: Long,
+    val currency: String,
+    val accountId: String? = null,
+    val businessUnitId: String? = null,
+    val categoryId: String? = null,
+    val personId: String? = null,
+    val rule: RepeatRule = RepeatRule.MONTHLY,
+    val intervalN: Int = 1,
+    val nextDueAt: Long,
+    val endAt: Long? = null,
+    val remindDays: Int = 1,
+    val autoPost: Boolean = false,
+    val paused: Boolean = false,
+    val note: String = "",
+)
+
+data class Budget(
+    val id: String,
+    val categoryId: String?,
+    val businessUnitId: String?,
+    val amountMinor: Long,
+    val alertPct: Int = 80,
+)
+
+data class FxHistory(val currency: String, val ratePerUnitMicros: Long, val at: Long)
+
+object Schedules {
+    /** The next date after [fromMillis] for a rule, keeping the day of month where possible (31st → last day). */
+    fun next(fromMillis: Long, rule: RepeatRule, interval: Int, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long {
+        val n = interval.coerceAtLeast(1).toLong()
+        val dt = java.time.Instant.ofEpochMilli(fromMillis).atZone(zone)
+        val next = when (rule) {
+            RepeatRule.DAILY -> dt.plusDays(n)
+            RepeatRule.WEEKLY -> dt.plusWeeks(n)
+            RepeatRule.MONTHLY -> dt.plusMonths(n)
+            RepeatRule.YEARLY -> dt.plusYears(n)
+        }
+        return next.toInstant().toEpochMilli()
+    }
+}

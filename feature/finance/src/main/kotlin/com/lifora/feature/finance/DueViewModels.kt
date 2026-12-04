@@ -135,6 +135,14 @@ class DueDetailViewModel @Inject constructor(
         return true
     }
 
+    fun updatePayment(id: String, amountText: String, paidAt: Long, accountId: String?, note: String): Boolean {
+        val d = due.value ?: return false
+        val amount = MoneyInput.toMinor(amountText, Currencies.byCode(d.currency).minorDigits) ?: return false
+        if (amount <= 0) return false
+        viewModelScope.launch { ledger.updatePayment(id, amount, paidAt, accountId, note) }
+        return true
+    }
+
     fun deletePayment(id: String) = viewModelScope.launch { ledger.deletePayment(id) }
 
     fun moveToTrash() = viewModelScope.launch {

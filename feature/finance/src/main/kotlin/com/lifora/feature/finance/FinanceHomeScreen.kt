@@ -49,6 +49,8 @@ interface FinanceActions {
     fun people()
     fun openBusiness(id: String) {}
     fun exportCsv() {}
+    fun recurring() {}
+    fun budgets() {}
 }
 
 @Composable

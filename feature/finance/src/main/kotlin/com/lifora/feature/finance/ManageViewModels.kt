@@ -99,7 +99,13 @@ class AccountEditorViewModel @Inject constructor(
 }
 
 @HiltViewModel
-class CatalogViewModel @Inject constructor(private val finance: FinanceRepository) : ViewModel() {
+class CatalogViewModel @Inject constructor(
+    private val finance: FinanceRepository,
+    private val planning: com.lifora.core.data.finance.PlanningRepository,
+) : ViewModel() {
+    val fxHistory: StateFlow<List<com.lifora.core.model.finance.FxHistory>> =
+        planning.fxHistory.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
 
     fun saveBusiness(b: BusinessUnit) = viewModelScope.launch {
@@ -113,7 +119,10 @@ class CatalogViewModel @Inject constructor(private val finance: FinanceRepositor
         val clean = com.lifora.core.common.MoneyInput.sanitize(rateText, minorDigits = 6).trimEnd('.')
         val micros = runCatching { BigDecimal(clean).movePointRight(6).longValueExact() }.getOrNull() ?: return false
         if (micros <= 0) return false
-        viewModelScope.launch { finance.saveRate(currency, micros) }
+        viewModelScope.launch {
+            finance.saveRate(currency, micros)
+            planning.recordFx(currency, micros)
+        }
         return true
     }
 
