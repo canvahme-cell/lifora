@@ -42,7 +42,7 @@ class RecordsTest {
     private val search = SearchRepository(db.searchDao(), indexer, records, db.recordDao(), db.financeDao(), db.txnDao(), db.dueDao(), db.inboxDao())
     private val provider = javax.inject.Provider { search }
     private val finance = FinanceRepository(db.financeDao(), SettingsRepository(context), clock, provider)
-    private val txns = TransactionRepository(db.txnDao(), context, clock, provider)
+    private val txns = TransactionRepository(db.txnDao(), db.dueDao(), context, clock, provider)
     private val links = LinkRepository(db.linkDao(), clock)
 
     @After

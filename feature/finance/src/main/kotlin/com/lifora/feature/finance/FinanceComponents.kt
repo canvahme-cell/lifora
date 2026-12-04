@@ -32,8 +32,8 @@ import com.lifora.core.ui.labelRes
 
 /** +1 money in, -1 money out, 0 a move between your own accounts or businesses. */
 internal fun TxnType.sign(): Int = when (this) {
-    TxnType.INCOME, TxnType.LOAN_TAKEN, TxnType.REPAYMENT_RECEIVED -> 1
-    TxnType.EXPENSE, TxnType.LOAN_GIVEN, TxnType.REPAYMENT_PAID -> -1
+    TxnType.INCOME, TxnType.LOAN_TAKEN, TxnType.REPAYMENT_RECEIVED, TxnType.ADJUST_IN -> 1
+    TxnType.EXPENSE, TxnType.LOAN_GIVEN, TxnType.REPAYMENT_PAID, TxnType.ADJUST_OUT -> -1
     TxnType.TRANSFER, TxnType.BUSINESS_TRANSFER -> 0
 }
 

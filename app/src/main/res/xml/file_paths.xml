@@ -3,4 +3,5 @@
     <files-path name="attachments" path="attachments/" />
     <cache-path name="open" path="open/" />
     <cache-path name="camera" path="camera/" />
+    <cache-path name="share" path="share/" />
 </paths>

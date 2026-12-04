@@ -34,12 +34,13 @@ internal fun Transaction.toEntity(now: Long, createdAt: Long = now) = TxnEntity(
     id = id, spaceId = PERSONAL_SPACE_ID, type = type.name, amountMinor = amountMinor, currency = currency, occurredAt = occurredAt,
     accountId = accountId, toAccountId = toAccountId, toAmountMinor = toAmountMinor, businessUnitId = businessUnitId,
     toBusinessUnitId = toBusinessUnitId, categoryId = categoryId, personId = personId, description = description.trim(),
-    dueId = dueId, duePaymentId = duePaymentId, createdAt = createdAt, updatedAt = now,
+    dueId = dueId, duePaymentId = duePaymentId, docKind = docKind?.name, refDueId = refDueId, createdAt = createdAt, updatedAt = now,
 )
 
 @Singleton
 class TransactionRepository @Inject constructor(
     private val dao: TxnDao,
+    private val dueDao: com.lifora.core.database.dao.DueDao,
     @ApplicationContext private val context: Context,
     private val clock: Clock,
     private val search: Provider<SearchRepository>,
@@ -53,11 +54,33 @@ class TransactionRepository @Inject constructor(
 
     fun observeForAccount(accountId: String): Flow<List<Transaction>> = dao.observeForAccount(accountId).map { l -> l.map { it.toModel() } }
 
+    fun observeForBusiness(businessUnitId: String): Flow<List<Transaction>> = dao.observeForBusiness(businessUnitId).map { l -> l.map { it.toModel() } }
+
+    /** Sales and purchases (transactions with item lines). */
+    fun observeDocs(): Flow<List<Transaction>> = dao.observeDocs().map { l -> l.map { it.toModel() } }
+
+    /**
+     * Records the difference between what the app shows and the real balance as a visible correction.
+     * It changes the balance only; it is never counted as income or expense. Returns null when nothing changes.
+     */
+    suspend fun adjustBalance(accountId: String, currency: String, currentMinor: Long, realMinor: Long, at: Long, note: String): String? {
+        val diff = realMinor - currentMinor
+        if (diff == 0L) return null
+        return save(
+            Transaction(
+                id = "", type = if (diff > 0) TxnType.ADJUST_IN else TxnType.ADJUST_OUT, amountMinor = kotlin.math.abs(diff),
+                currency = currency, occurredAt = at, accountId = accountId, description = note,
+            ),
+        )
+    }
+
     fun observe(id: String): Flow<Transaction?> = dao.observe(id).map { it?.toModel() }
 
     suspend fun get(id: String): Transaction? = dao.get(id)?.toModel()
 
     suspend fun firstDate(): Long? = dao.firstDate()
+
+    suspend fun allActive(): List<Transaction> = dao.allActive().map { it.toModel() }.sortedBy { it.occurredAt }
 
     /** Creates or updates a transaction. Ledger-generated rows are edited through the ledger instead. */
     suspend fun save(txn: Transaction): String {
@@ -71,7 +94,15 @@ class TransactionRepository @Inject constructor(
         return id
     }
 
-    suspend fun moveToTrash(id: String) = dao.setDeleted(id, clock.millis(), clock.millis())
+    /** A sale / purchase on credit takes its due (and the due's transactions) to Trash with it. */
+    suspend fun moveToTrash(id: String) {
+        val now = clock.millis()
+        dao.get(id)?.refDueId?.let { dueId ->
+            dueDao.setDeleted(dueId, now, now)
+            dao.setDeletedForDue(dueId, now, now)
+        }
+        dao.setDeleted(id, now, now)
+    }
 
     suspend fun lastUsed(type: TxnType): LastUsed {
         val p = context.financePrefs.data.first()
@@ -93,7 +124,14 @@ class TransactionRepository @Inject constructor(
     override fun observeTrashed(): Flow<List<TrashedItem>> = dao.observeTrashed().map { l ->
         l.map { TrashedItem(entityType, it.id, "${it.type}|${it.amountMinor}|${it.currency}|${it.description}", it.deletedAt ?: it.updatedAt) }
     }
-    override suspend fun restore(id: String) = dao.setDeleted(id, null, clock.millis())
+    override suspend fun restore(id: String) {
+        val now = clock.millis()
+        dao.get(id)?.refDueId?.let { dueId ->
+            dueDao.setDeleted(dueId, null, now)
+            dao.restoreForDue(dueId, now)
+        }
+        dao.setDeleted(id, null, now)
+    }
     override suspend fun deleteForever(id: String) = dao.deleteForever(id)
     override suspend fun purgeTrashedBefore(cutoff: Long): Int = dao.purge(cutoff)
 }

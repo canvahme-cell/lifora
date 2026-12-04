@@ -158,7 +158,8 @@ class FinanceRepository @Inject constructor(
         dao.upsertPerson(
             PersonEntity(
                 id, PERSONAL_SPACE_ID, person.name.trim(), person.phone.trim(), person.relationship.trim(), person.note.trim(),
-                address = person.address.trim(), createdAt = now, updatedAt = now,
+                address = person.address.trim(), altPhone = person.altPhone.trim(), roles = person.roles.encode(),
+                createdAt = dao.getPerson(id)?.createdAt ?: now, updatedAt = now,
             ),
         )
         runCatching { search.get().refresh(EntityTypes.PERSON, id) }

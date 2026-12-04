@@ -264,7 +264,9 @@ Universal links/backlinks, tags, attachments (camera/gallery/file, stored locall
 Projects (status, ideas → tasks, checklists, timeline, budget vs spending), Tasks & Planner (sub-tasks, priority, recurrence, Today/Upcoming/Overdue, Kanban), Notes & Journal (rich text, folders, pin, color, mood, On This Day, activity log), Health (profiles, records, medicines, tests, timeline, linked costs), Vault (documents, expiry reminders, biometric re-lock), Custom Collections (field builder, list/table/cards views, linked transactions), Inbox (manual capture → convert).
 *Test:* walk through each section; build a "Fish Shipments" collection.
 
-**1E — Cloud**
+**1F — Finance & People V2** ✅ (version 0.5.0, see docs/FINANCE_PEOPLE_V2_PLAN.md)
+
+**1E — Cloud** (also: Secrets vault sync, end-to-end encrypted)
 Supabase schema + RLS migrations, sign-in (email + Google), sync engine (push/pull, conflicts, tombstones), sync status UI, Google Drive attachments upload/download, encrypted Drive backup (auto + manual) and restore, JSON/CSV export, keep-alive workflow, `docs/SETUP.md` with step-by-step setup.
 *Test:* sign in on two devices (or reinstall), see data sync; back up, wipe, restore.
 

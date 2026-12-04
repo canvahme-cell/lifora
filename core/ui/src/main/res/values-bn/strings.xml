@@ -135,4 +135,6 @@
     <string name="form_add">যোগ</string>
     <string name="form_date">তারিখ</string>
     <string name="kind_price">দাম</string>
+    <string name="txn_adjust_in">ব্যালান্স সমন্বয় (+)</string>
+    <string name="txn_adjust_out">ব্যালান্স সমন্বয় (−)</string>
 </resources>

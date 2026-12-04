@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,7 +39,7 @@ class FinanceDaoTest {
     private fun acc(id: String, opening: Long) = AccountEntity(id, "s", id, null, "CASH", "BDT", opening, null, createdAt = 0, updatedAt = 0)
 
     private fun txn(id: String, type: TxnType, amount: Long, acc: String, to: String? = null, toAmount: Long? = null, deleted: Long? = null) =
-        TxnEntity(id, "s", type.name, amount, "BDT", 1, acc, to, toAmount, null, null, null, null, "", null, null, 0, 0, deleted)
+        TxnEntity(id, "s", type.name, amount, "BDT", 1, acc, to, toAmount, null, null, null, null, "", null, null, createdAt = 0, updatedAt = 0, deletedAt = deleted)
 
     @Test
     fun balanceSqlMatchesFinanceMath() = runBlocking {
@@ -115,6 +116,30 @@ class FinanceDaoTest {
         upgraded.query("SELECT COUNT(*) FROM record").use {
             it.moveToFirst()
             assertEquals(0, it.getInt(0))
+        }
+    }
+
+    @Test
+    fun upgradeFrom1DKeepsPeopleAndTransactions() {
+        migrations.createDatabase("mig3.db", 3).apply {
+            execSQL("INSERT INTO person (id, space_id, name, phone, relationship, note, address, created_at, updated_at, deleted_at, server_rev, dirty) VALUES ('p','s','Rahim','017','','','Khulna',0,0,NULL,0,1)")
+            execSQL(
+                "INSERT INTO txn (id, space_id, type, amount_minor, currency, occurred_at, account_id, description, created_at, updated_at, server_rev, dirty) " +
+                    "VALUES ('t','s','INCOME',500,'BDT',1,'a','',0,0,0,1)",
+            )
+            close()
+        }
+        val upgraded = migrations.runMigrationsAndValidate("mig3.db", 4, true)
+        upgraded.query("SELECT address, roles, alt_phone FROM person").use {
+            it.moveToFirst()
+            assertEquals("Khulna", it.getString(0))
+            assertEquals("", it.getString(1))
+            assertEquals("", it.getString(2))
+        }
+        upgraded.query("SELECT amount_minor, doc_kind FROM txn").use {
+            it.moveToFirst()
+            assertEquals(500, it.getInt(0))
+            assertTrue(it.isNull(1))
         }
     }
 }

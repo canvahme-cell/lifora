@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.time.YearMonth
 import java.time.ZoneId
 import javax.inject.Inject
@@ -76,10 +77,45 @@ internal fun FinanceCatalog.base(t: Transaction): Long = toBase(t.amountMinor, t
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class FinanceHomeViewModel @Inject constructor(
-    finance: FinanceRepository,
+    private val finance: FinanceRepository,
     private val txns: TransactionRepository,
     ledger: LedgerRepository,
 ) : ViewModel() {
+
+    /** Writes every transaction to a CSV file (opens in Excel / Google Sheets) and shares it. */
+    fun exportCsv(context: android.content.Context) {
+        viewModelScope.launch {
+            val cat = state.value.catalog
+            val rows = txns.allActive()
+            fun q(v: String?) = "\"" + v.orEmpty().replace("\"", "\"\"") + "\""
+            fun acc(id: String?) = id?.let { cat.accountById[it] }?.let { it.name ?: it.systemKey }
+            val csv = buildString {
+                appendLine("date,type,amount,currency,account,to_account,business,to_business,category,person,note")
+                rows.forEach { t ->
+                    val digits = com.lifora.core.model.Currencies.byCode(t.currency).minorDigits
+                    appendLine(
+                        listOf(
+                            q(java.time.Instant.ofEpochMilli(t.occurredAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()),
+                            q(t.type.name),
+                            java.math.BigDecimal.valueOf(t.amountMinor).movePointLeft(digits).toPlainString(),
+                            q(t.currency), q(acc(t.accountId)), q(acc(t.toAccountId)),
+                            q(t.businessUnitId?.let { cat.businessById[it] }?.let { it.name ?: it.systemKey }),
+                            q(t.toBusinessUnitId?.let { cat.businessById[it] }?.let { it.name ?: it.systemKey }),
+                            q(t.categoryId?.let { cat.categoryById[it] }?.let { it.name ?: it.systemKey }),
+                            q(t.personId?.let { cat.personById[it]?.name }), q(t.description),
+                        ).joinToString(","),
+                    )
+                }
+            }
+            val dir = java.io.File(context.cacheDir, "share").apply { mkdirs() }
+            val file = java.io.File(dir, "lifora-transactions.csv")
+            file.writeText("\uFEFF" + csv) // BOM so Excel shows Bangla correctly
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/csv")
+                .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            runCatching { context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
 
     private val month = MutableStateFlow(YearMonth.now())
     private val filter = MutableStateFlow(TxnFilter())

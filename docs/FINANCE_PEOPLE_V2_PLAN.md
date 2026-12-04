@@ -1,6 +1,13 @@
 # Finance & People V2: plan (milestone 1F)
 
-Status: **proposal, not started.** Waiting for your OK before any code changes.
+Status: **built in version 0.5.0** (except the items listed as "later" in section 7).
+
+Your decisions:
+- Business is chosen first; the account list shows only that business's accounts (plus shared ones).
+- Paying a business expense from personal money: yes → "Other account…" in the form.
+- Stock tracking: not needed (items keep prices only).
+- Statement sharing: all ways (WhatsApp/text, image, PDF).
+- Secrets: sync 100% end-to-end encrypted (with 1E), and Lifora becomes the phone's autofill service (own milestone).
 
 ## 1. What changes for you, in one sentence each
 
@@ -92,6 +99,8 @@ For your businesses (Fish, Chador, Shop…):
 - Existing income/expense entries keep working; sales/purchases simply create them (plus dues) automatically.
 
 ## 7. Remaining 1B updates (polish list)
+
+Done in 0.5.0: 1 (detail pages), 6 (CSV export). Payment delete already existed. Later: 2 (edit a payment), 3, 4, 5, 7, 8.
 
 1. Account / business / category detail pages (above).
 2. Edit and delete of a due payment (today a payment can only be removed with the whole due).

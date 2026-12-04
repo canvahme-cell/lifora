@@ -46,7 +46,7 @@ interface FinanceDao {
         """
         SELECT a.id AS accountId,
           a.opening_balance_minor
-          + COALESCE((SELECT SUM(CASE WHEN t.type IN ('INCOME','LOAN_TAKEN','REPAYMENT_RECEIVED') THEN t.amount_minor ELSE -t.amount_minor END)
+          + COALESCE((SELECT SUM(CASE WHEN t.type IN ('INCOME','LOAN_TAKEN','REPAYMENT_RECEIVED','ADJUST_IN') THEN t.amount_minor ELSE -t.amount_minor END)
                       FROM txn t WHERE t.account_id = a.id AND t.deleted_at IS NULL), 0)
           + COALESCE((SELECT SUM(COALESCE(t.to_amount_minor, t.amount_minor))
                       FROM txn t WHERE t.to_account_id = a.id AND t.deleted_at IS NULL
@@ -127,6 +127,12 @@ interface TxnDao {
     @Query("SELECT * FROM txn WHERE deleted_at IS NULL AND (account_id = :accountId OR to_account_id = :accountId) ORDER BY occurred_at DESC LIMIT 200")
     fun observeForAccount(accountId: String): Flow<List<TxnEntity>>
 
+    @Query("SELECT * FROM txn WHERE deleted_at IS NULL AND (business_unit_id = :buId OR to_business_unit_id = :buId) ORDER BY occurred_at DESC, created_at DESC")
+    fun observeForBusiness(buId: String): Flow<List<TxnEntity>>
+
+    @Query("SELECT * FROM txn WHERE deleted_at IS NULL AND doc_kind IS NOT NULL ORDER BY occurred_at DESC")
+    fun observeDocs(): Flow<List<TxnEntity>>
+
     @Query("SELECT * FROM txn WHERE deleted_at IS NOT NULL AND due_id IS NULL ORDER BY deleted_at DESC")
     fun observeTrashed(): Flow<List<TxnEntity>>
 
@@ -183,6 +189,12 @@ interface DueDao {
 
     @Query("SELECT * FROM due_payment WHERE due_id = :dueId AND deleted_at IS NULL ORDER BY paid_at DESC")
     fun observePayments(dueId: String): Flow<List<DuePaymentEntity>>
+
+    @Query(
+        """SELECT p.* FROM due_payment p JOIN due d ON d.id = p.due_id
+           WHERE d.person_id = :personId AND p.deleted_at IS NULL AND d.deleted_at IS NULL ORDER BY p.paid_at""",
+    )
+    fun observePaymentsForPerson(personId: String): Flow<List<DuePaymentEntity>>
 
     @Query("SELECT * FROM due_payment WHERE id = :id")
     suspend fun getPayment(id: String): DuePaymentEntity?

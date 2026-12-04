@@ -49,6 +49,9 @@ class LedgerRepository @Inject constructor(
 
     fun observeDue(id: String): Flow<Due?> = dueDao.observe(id).map { it?.toModel() }
 
+    fun observePaymentsForPerson(personId: String): Flow<List<DuePayment>> =
+        dueDao.observePaymentsForPerson(personId).map { l -> l.map { it.toModel() } }
+
     fun observePayments(dueId: String): Flow<List<DuePayment>> = dueDao.observePayments(dueId).map { l -> l.map { it.toModel() } }
 
     /**

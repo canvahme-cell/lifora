@@ -22,6 +22,12 @@ enum class TxnType {
 
     /** You paid back what you owed. */
     REPAYMENT_PAID,
+
+    /** Balance correction upwards (counted cash was more than the app showed). Never income. */
+    ADJUST_IN,
+
+    /** Balance correction downwards. Never an expense. */
+    ADJUST_OUT,
     ;
 
     val affectsProfit: Boolean get() = this == INCOME || this == EXPENSE
@@ -29,7 +35,8 @@ enum class TxnType {
     val isLedger: Boolean get() = this == LOAN_GIVEN || this == LOAN_TAKEN || this == REPAYMENT_RECEIVED || this == REPAYMENT_PAID
 
     /** Money comes into [Transaction.accountId] for these types. */
-    val isInflow: Boolean get() = this == INCOME || this == LOAN_TAKEN || this == REPAYMENT_RECEIVED
+    val isInflow: Boolean get() = this == INCOME || this == LOAN_TAKEN || this == REPAYMENT_RECEIVED || this == ADJUST_IN
+    val isAdjustment: Boolean get() = this == ADJUST_IN || this == ADJUST_OUT
 }
 
 enum class AccountType { CASH, BKASH, NAGAD, ROCKET, BANK, CARD, OTHER }
@@ -80,6 +87,9 @@ data class Category(
     val sort: Int = 0,
 )
 
+/** What a person is to you; a person can have several roles. */
+enum class PersonRole { CUSTOMER, SUPPLIER, FAMILY, FRIEND, STAFF, OTHER }
+
 data class Person(
     val id: String,
     val name: String,
@@ -87,7 +97,38 @@ data class Person(
     val relationship: String = "",
     val note: String = "",
     val address: String = "",
+    val altPhone: String = "",
+    val roles: Set<PersonRole> = emptySet(),
 )
+
+/** Sale or purchase document behind an income / expense transaction. */
+enum class DocKind { SALE, PURCHASE }
+
+/** Something a business sells or buys, with its usual prices. No stock is tracked. */
+data class Item(
+    val id: String,
+    val businessUnitId: String?,
+    val name: String,
+    val unit: String = "",
+    val salePriceMinor: Long = 0,
+    val costPriceMinor: Long = 0,
+    val archived: Boolean = false,
+)
+
+/** One line of a sale or purchase. Quantity is in thousandths (1.5 kg = 1500). */
+data class TxnLine(
+    val id: String,
+    val txnId: String,
+    val itemId: String?,
+    val name: String,
+    val quantityMilli: Long,
+    val unit: String,
+    val unitPriceMinor: Long,
+    val unitCostMinor: Long = 0,
+) {
+    val totalMinor: Long get() = Math.multiplyExact(unitPriceMinor, quantityMilli) / 1000
+    val costMinor: Long get() = Math.multiplyExact(unitCostMinor, quantityMilli) / 1000
+}
 
 data class Transaction(
     val id: String,
@@ -110,6 +151,10 @@ data class Transaction(
     val duePaymentId: String? = null,
     val createdAt: Long = occurredAt,
     val updatedAt: Long = occurredAt,
+    /** Set when this income / expense is a sale or purchase with item lines. */
+    val docKind: DocKind? = null,
+    /** For a sale / purchase partly on credit: the due holding the unpaid part. */
+    val refDueId: String? = null,
 )
 
 data class Due(

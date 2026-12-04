@@ -437,8 +437,8 @@ private fun SimpleCard(
                 state.recentTxns.forEach { t ->
                     val label = t.categoryId?.let { cat.categoryById[it] }?.label() ?: stringResource(t.type.labelRes())
                     val sign = when (t.type) {
-                        TxnType.INCOME, TxnType.LOAN_TAKEN, TxnType.REPAYMENT_RECEIVED -> 1
-                        TxnType.EXPENSE, TxnType.LOAN_GIVEN, TxnType.REPAYMENT_PAID -> -1
+                        TxnType.INCOME, TxnType.LOAN_TAKEN, TxnType.REPAYMENT_RECEIVED, TxnType.ADJUST_IN -> 1
+                        TxnType.EXPENSE, TxnType.LOAN_GIVEN, TxnType.REPAYMENT_PAID, TxnType.ADJUST_OUT -> -1
                         else -> 0
                     }
                     Row(

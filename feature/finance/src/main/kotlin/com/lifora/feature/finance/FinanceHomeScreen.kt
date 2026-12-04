@@ -47,6 +47,8 @@ interface FinanceActions {
     fun categories()
     fun rates()
     fun people()
+    fun openBusiness(id: String) {}
+    fun exportCsv() {}
 }
 
 @Composable
@@ -54,6 +56,7 @@ fun FinanceHomeScreen(actions: FinanceActions, initialTab: Int = 0, viewModel: F
     val state by viewModel.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     val f = LocalAppFormatter.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             LiforaTopBar(title = stringResource(R.string.fin_title))
@@ -88,7 +91,7 @@ fun FinanceHomeScreen(actions: FinanceActions, initialTab: Int = 0, viewModel: F
                     0 -> TransactionsTab(state, viewModel, actions)
                     1 -> LedgerTab(state, actions)
                     2 -> ReportsTab(state, viewModel)
-                    else -> AccountsTab(state, actions)
+                    else -> AccountsTab(state, actions, onExport = { viewModel.exportCsv(context) })
                 }
             }
         }

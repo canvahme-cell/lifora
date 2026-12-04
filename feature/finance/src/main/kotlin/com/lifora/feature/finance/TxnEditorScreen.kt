@@ -50,13 +50,24 @@ import com.lifora.core.ui.SegmentedTabs
 import com.lifora.core.ui.label
 import com.lifora.core.ui.labelRes
 import com.lifora.core.ui.R as UiR
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material3.Icon
+import com.lifora.core.data.finance.FinanceCatalog
+import com.lifora.core.model.finance.DocKind
+import com.lifora.core.model.finance.TxnLine
+import com.lifora.core.ui.ChipOption
+import com.lifora.core.ui.LocalAppFormatter
 
-private val EditorTypes = listOf(TxnType.EXPENSE, TxnType.INCOME, TxnType.TRANSFER, TxnType.BUSINESS_TRANSFER)
+private val EditorTypes = listOf(TxnType.EXPENSE, TxnType.INCOME, TxnType.TRANSFER)
+private const val OTHER = "__other__"
 
 @Composable
 fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: TxnEditorViewModel = hiltViewModel()) {
     val form by viewModel.form.collectAsStateWithLifecycle()
     val cat by viewModel.catalog.collectAsStateWithLifecycle()
+    val lines by viewModel.lines.collectAsStateWithLifecycle()
     val ext = LiforaThemeExtras.colors
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     var addPerson by rememberSaveable { mutableStateOf(false) }
@@ -68,10 +79,18 @@ fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: 
     val currency = Currencies.byCode(account?.currency ?: cat.baseCurrency)
     val toAccount = form.toAccountId?.let { cat.accountById[it] }
     val ledgerOwned = form.dueId != null
+    val isDoc = form.docKind != null
 
     Column(Modifier.fillMaxSize().imePadding()) {
         LiforaTopBar(
-            title = stringResource(if (form.id.isEmpty()) R.string.fin_new_txn else R.string.fin_edit_txn),
+            title = stringResource(
+                when {
+                    isDoc && form.docKind == DocKind.SALE -> R.string.fin_sale
+                    isDoc -> R.string.fin_purchase
+                    form.id.isEmpty() -> R.string.fin_new_txn
+                    else -> R.string.fin_edit_txn
+                },
+            ),
             onBack = onBack,
             backDescription = stringResource(UiR.string.action_back),
         ) {
@@ -90,6 +109,10 @@ fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: 
             }
             return@Column
         }
+        if (isDoc) {
+            DocSummary(form, lines, cat, onOpenDue)
+            return@Column
+        }
         Column(
             Modifier
                 .weight(1f)
@@ -98,8 +121,8 @@ fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: 
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SegmentedTabs(
-                EditorTypes.map { stringResource(it.labelRes()) },
-                EditorTypes.indexOf(form.type).coerceAtLeast(0),
+                listOf(stringResource(TxnType.EXPENSE.labelRes()), stringResource(TxnType.INCOME.labelRes()), stringResource(R.string.fin_move_money)),
+                if (form.type.isTransfer) 2 else EditorTypes.indexOf(form.type).coerceAtLeast(0),
                 { viewModel.setType(EditorTypes[it]) },
             )
             val amountColor = when (form.type) {
@@ -111,18 +134,24 @@ fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: 
                 AmountField(form.amount, { v -> viewModel.update { it.copy(amount = v) } }, currency.symbol, color = amountColor)
                 if (form.error == TxnError.AMOUNT) ErrorText(stringResource(R.string.fin_err_amount))
             }
-            if (form.type == TxnType.BUSINESS_TRANSFER) {
-                Text(stringResource(R.string.fin_owner_draw_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            Label(stringResource(if (form.type.isTransfer) R.string.fin_from_account else R.string.fin_account))
-            ChipSelector(accountChips(cat, form.accountId), form.accountId, viewModel::setAccount)
-            if (form.error == TxnError.ACCOUNT) ErrorText(stringResource(R.string.fin_err_account))
 
             if (form.type.isTransfer) {
-                Label(stringResource(R.string.fin_to_account))
-                ChipSelector(accountChips(cat, form.toAccountId), form.toAccountId, { id -> viewModel.update { it.copy(toAccountId = id) } })
-                if (form.error == TxnError.SAME_ACCOUNT) ErrorText(stringResource(R.string.fin_err_same_account))
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.fin_move_from), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(6.dp))
+                    ChipSelector(businessChips(cat, form.businessUnitId), form.businessUnitId, viewModel::setBusiness)
+                    Spacer(Modifier.height(6.dp))
+                    AccountChooser(cat, form.businessUnitId, form.accountId, { viewModel.setAccount(it) }, { sheet = "from_other" })
+                    if (form.error == TxnError.ACCOUNT) ErrorText(stringResource(R.string.fin_err_account))
+                }
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.fin_move_to), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(6.dp))
+                    ChipSelector(businessChips(cat, form.toBusinessUnitId), form.toBusinessUnitId, viewModel::setToBusiness)
+                    Spacer(Modifier.height(6.dp))
+                    AccountChooser(cat, form.toBusinessUnitId, form.toAccountId, { id -> viewModel.update { it.copy(toAccountId = id) } }, { sheet = "to_other" })
+                    if (form.error == TxnError.SAME_ACCOUNT) ErrorText(stringResource(R.string.fin_err_same_account))
+                }
                 if (toAccount != null && account != null && toAccount.currency != account.currency) {
                     LiforaTextField(
                         form.toAmount,
@@ -131,19 +160,23 @@ fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: 
                         keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
                     )
                 }
-            }
-
-            if (form.type != TxnType.TRANSFER) {
-                Label(stringResource(if (form.type == TxnType.BUSINESS_TRANSFER) R.string.fin_from_business else R.string.fin_business))
-                ChipSelector(businessChips(cat, form.businessUnitId), form.businessUnitId, { id -> viewModel.update { it.copy(businessUnitId = id) } })
-            }
-            if (form.type == TxnType.BUSINESS_TRANSFER) {
-                Label(stringResource(R.string.fin_to_business))
-                ChipSelector(businessChips(cat, form.toBusinessUnitId), form.toBusinessUnitId, { id -> viewModel.update { it.copy(toBusinessUnitId = id) } })
-                if (form.error == TxnError.BUSINESS) ErrorText(stringResource(R.string.fin_err_business))
-            }
-
-            if (form.type.affectsProfit) {
+                MoveExplanation(cat, form.businessUnitId, form.toBusinessUnitId)
+            } else {
+                Label(stringResource(R.string.fin_business))
+                ChipSelector(businessChips(cat, form.businessUnitId), form.businessUnitId, viewModel::setBusiness)
+                Label(stringResource(if (form.type == TxnType.INCOME) R.string.fin_received_into else R.string.fin_paid_from))
+                AccountChooser(cat, form.businessUnitId, form.accountId, { viewModel.setAccount(it) }, { sheet = "from_other" })
+                if (form.error == TxnError.ACCOUNT) ErrorText(stringResource(R.string.fin_err_account))
+                val owner = account?.defaultBusinessUnitId
+                if (account != null && owner != null && form.businessUnitId != null && owner != form.businessUnitId) {
+                    InfoCard(
+                        stringResource(
+                            if (form.type == TxnType.INCOME) R.string.fin_other_account_income else R.string.fin_other_account_expense,
+                            cat.businessById[form.businessUnitId]?.label().orEmpty(),
+                            cat.businessById[owner]?.label().orEmpty(),
+                        ),
+                    )
+                }
                 val c = form.categoryId?.let { cat.categoryById[it] }
                 PickerRow(
                     stringResource(R.string.fin_category),
@@ -152,13 +185,13 @@ fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: 
                     onClick = { sheet = "category" },
                     colors = c?.let { FinanceIcons.gradient(it.color) },
                 )
+                PickerRow(
+                    stringResource(R.string.fin_person),
+                    form.personId?.let { cat.personById[it]?.name } ?: stringResource(R.string.fin_no_person),
+                    Icons.Outlined.Person,
+                    onClick = { if (cat.people.isEmpty()) addPerson = true else sheet = "person" },
+                )
             }
-            PickerRow(
-                stringResource(R.string.fin_person),
-                form.personId?.let { cat.personById[it]?.name } ?: stringResource(R.string.fin_no_person),
-                Icons.Outlined.Person,
-                onClick = { if (cat.people.isEmpty()) addPerson = true else sheet = "person" },
-            )
             DateRow(stringResource(R.string.fin_date), form.occurredAt, { v -> v?.let { m -> viewModel.update { it.copy(occurredAt = m) } } })
             LiforaTextField(form.description, { v -> viewModel.update { it.copy(description = v) } }, stringResource(R.string.fin_note), singleLine = false)
             Spacer(Modifier.height(8.dp))
@@ -188,18 +221,127 @@ fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: 
             },
             addLabel = stringResource(R.string.fin_add_person),
         )
+        "from_other", "to_other" -> PickerSheet(
+            title = stringResource(R.string.fin_all_accounts),
+            items = allAccountItems(cat),
+            selected = if (sheet == "from_other") form.accountId else form.toAccountId,
+            onPick = { id -> if (sheet == "from_other") viewModel.setAccount(id) else viewModel.update { it.copy(toAccountId = id) } },
+            onDismiss = { sheet = null },
+        )
     }
     if (addPerson) AddPersonDialog(onSave = viewModel::addPerson, onDismiss = { addPerson = false })
     if (confirmDelete) {
         ConfirmDialog(
             title = stringResource(R.string.fin_delete) + "?",
-            message = stringResource(com.lifora.core.ui.R.string.section_trash_desc),
+            message = stringResource(if (form.refDueId != null) R.string.fin_delete_sale_msg else com.lifora.core.ui.R.string.section_trash_desc),
             confirmLabel = stringResource(R.string.fin_delete),
             onConfirm = viewModel::delete,
             onDismiss = { confirmDelete = false },
         )
     }
 }
+
+/** The business's accounts as chips, plus "Other account…" for money from another business or personal money. */
+@Composable
+private fun AccountChooser(cat: FinanceCatalog, businessId: String?, selected: String?, onPick: (String) -> Unit, onOther: () -> Unit) {
+    val own = accountsOf(cat, businessId, keep = selected).map {
+        ChipOption(it.id, it.label(), FinanceIcons.of(it.type), FinanceIcons.accountColor(it.type))
+    }
+    val other = ChipOption(OTHER, stringResource(R.string.fin_other_account), Icons.Outlined.MoreHoriz, null)
+    ChipSelector(own + other, selected, { id -> if (id == OTHER) onOther() else onPick(id) })
+    if (own.isEmpty()) {
+        Text(stringResource(R.string.fin_no_accounts_for_business), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
+@Composable
+internal fun allAccountItems(cat: FinanceCatalog): List<PickItem<String>> =
+    cat.accounts.filter { !it.account.archived }.map { a ->
+        PickItem(
+            a.account.id, a.account.label(),
+            subtitle = a.account.defaultBusinessUnitId?.let { cat.businessById[it]?.label() } ?: stringResource(R.string.fin_shared_account),
+            icon = FinanceIcons.of(a.account.type), colors = FinanceIcons.gradient(FinanceIcons.accountColor(a.account.type)),
+        )
+    }
+
+/** Explains what a move does to cash, capital and profit, so owner draws are never mistaken for income or expense. */
+@Composable
+private fun MoveExplanation(cat: FinanceCatalog, from: String?, to: String?) {
+    val fromB = from?.let { cat.businessById[it] }
+    val toB = to?.let { cat.businessById[it] }
+    val text = when {
+        fromB == null || toB == null || fromB.id == toB.id -> stringResource(R.string.fin_move_same)
+        toB.systemKey == "personal" -> stringResource(R.string.fin_move_draw, fromB.label())
+        fromB.systemKey == "personal" -> stringResource(R.string.fin_move_invest, toB.label())
+        else -> stringResource(R.string.fin_move_between, fromB.label(), toB.label())
+    }
+    InfoCard(text)
+}
+
+@Composable
+internal fun InfoCard(text: String) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row {
+            Icon(Icons.Outlined.Info, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 10.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** Read-only view of a sale / purchase: lines, totals, the credit part, and delete. */
+@Composable
+private fun DocSummary(form: TxnForm, lines: List<TxnLine>, cat: FinanceCatalog, onOpenDue: (String) -> Unit) {
+    val f = LocalAppFormatter.current
+    val account = form.accountId?.let { cat.accountById[it] }
+    val cur = account?.currency ?: cat.baseCurrency
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text(
+                listOfNotNull(form.businessUnitId?.let { cat.businessById[it]?.label() }, form.personId?.let { cat.personById[it]?.name }, f.date(form.occurredAt))
+                    .joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            lines.forEach { l ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(l.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "${f.digits(qtyText(l.quantityMilli))} ${l.unit} × ${f.money(l.unitPriceMinor, cur)}",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(f.money(l.totalMinor, cur), style = MaterialTheme.typography.titleSmall)
+                }
+            }
+            val gross = lines.sumOf { it.totalMinor }
+            if (gross != form.amount.let { com.lifora.core.common.MoneyInput.toMinor(it, Currencies.byCode(cur).minorDigits) ?: gross }) {
+                Text(stringResource(R.string.fin_discount) + ": " + f.money(gross - (com.lifora.core.common.MoneyInput.toMinor(form.amount, Currencies.byCode(cur).minorDigits) ?: gross), cur), style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.height(6.dp))
+            Row {
+                Text(stringResource(R.string.fin_total), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(f.money(com.lifora.core.common.MoneyInput.toMinor(form.amount, Currencies.byCode(cur).minorDigits) ?: 0, cur), style = MaterialTheme.typography.titleLarge)
+            }
+            if (form.docKind == DocKind.SALE && lines.any { it.unitCostMinor > 0 }) {
+                val total = com.lifora.core.common.MoneyInput.toMinor(form.amount, Currencies.byCode(cur).minorDigits) ?: 0
+                Text(stringResource(R.string.fin_margin) + ": " + f.money(total - lines.sumOf { it.costMinor }, cur), style = MaterialTheme.typography.bodyMedium, color = LiforaThemeExtras.colors.income)
+            }
+            account?.let { Text(stringResource(R.string.fin_account) + ": " + it.label(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        form.refDueId?.let { dueId ->
+            GlassCard(Modifier.fillMaxWidth(), onClick = { onOpenDue(dueId) }) {
+                Text(stringResource(R.string.fin_doc_credit_note), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.fin_open_due), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+            }
+        }
+        if (form.description.isNotBlank()) Text(form.description, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+internal fun qtyText(milli: Long): String =
+    java.math.BigDecimal.valueOf(milli).movePointLeft(3).stripTrailingZeros().toPlainString()
 
 @Composable
 internal fun Label(text: String) {

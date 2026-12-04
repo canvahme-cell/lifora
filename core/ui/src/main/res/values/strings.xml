@@ -135,4 +135,6 @@
     <string name="form_add">Add</string>
     <string name="form_date">Date</string>
     <string name="kind_price">Price</string>
+    <string name="txn_adjust_in">Balance correction (+)</string>
+    <string name="txn_adjust_out">Balance correction (−)</string>
 </resources>

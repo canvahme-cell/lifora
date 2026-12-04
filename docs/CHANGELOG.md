@@ -1,5 +1,57 @@
 # Changelog
 
+## Finance & People V2 (version 0.5.0)
+
+### What was built
+**Business first, then its accounts**
+- In the transaction form the business is chosen first; the account list shows only that business's accounts
+  (plus accounts not tied to any business). So two "bKash" accounts of two businesses never get mixed up.
+- "Other account…" lets you pay a business cost from personal money (or receive business income into a personal
+  account). It still counts as that business's expense / income, and the form says so.
+- Opening the form from an account or business page fills both in.
+
+**Move money (replaces Transfer / Business transfer)**
+- Choose From (business + account) and To (business + account). Lifora decides what it is and explains it:
+  - same business → transfer: cash, profit and capital unchanged;
+  - business → Personal → owner draw: the business's capital goes down, never an expense or income;
+  - Personal → business → owner investment: capital goes up, never income;
+  - business → business → capital moves from one to the other.
+
+**Account page** (tap an account): balance, opening balance (locked), money in / out this month, transactions with
+the balance after each one, and Expense / Income / Move money / **Adjust balance**. Editing is behind the pencil.
+- Once an account has transactions, its opening balance can no longer be edited. Corrections are made with
+  **Adjust balance**: type the real balance and the difference is saved as a visible correction (not income/expense).
+
+**Business page** (tap a business): profit / income / expense for this month, this year or all time, cash in its
+accounts, to receive / to pay, owner money in / out, sales and purchases with estimated margin, top customers,
+top items, its accounts (add one here), and its transactions. Actions: New sale, New purchase, Income, Expense,
+Move money, Items.
+
+**Sales and purchases (light CRM)**
+- Items with sale price and cost price per business (remembered automatically from sales / purchases; no stock).
+- Sale / purchase form: customer or supplier, item lines (quantity, unit, price, cost), discount, total, paid now.
+  The unpaid part becomes a due for that person automatically ("Rahim owes ৳2,000 for Rui fish"),
+  so profit counts the whole sale while the account only shows what was really received.
+- Deleting a sale also takes its credit due to Trash (and Restore brings both back).
+
+**People V2**
+- Roles (customer, supplier, family, friend, staff, other) with a filter, second phone, address.
+- Call / WhatsApp / SMS buttons; New sale, New purchase, Add due and **Statement** on the person page.
+- Statement of who owes whom and why, with the running balance: share as WhatsApp / text, an image, or a PDF.
+- Sales and purchases with that person are listed on their page.
+
+**Also**
+- Accounts tab grouped by business with totals; tap the business for its page.
+- Export all transactions as CSV (Accounts tab → Export), opens in Excel / Google Sheets with Bangla intact.
+
+### How to test
+1. Finance → Accounts → Business units → New business "Fish" → tap Fish → Add account "bKash Fish".
+2. On the Fish page: New sale → Add item → "Rui fish", 20, price 250, cost 180 → Received now 3000 → Customer "Rahim"
+   → Save. The Fish page shows ৳5,000 income, ৳2,000 to receive and the margin; bKash Fish shows ৳3,000.
+3. Rahim's page → Statement → WhatsApp / Image / PDF.
+4. Fish page → Move money → To: Personal / Cash in hand → read the explanation; profit stays the same.
+5. Open bKash Fish → Adjust balance → type a different amount → a correction appears; Edit shows the opening balance locked.
+
 ## Milestones 1C + 1D: Connections, Price Book, Search and Life sections (version 0.4.0)
 
 ### What was built

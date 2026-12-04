@@ -85,7 +85,7 @@ class SearchRepository @Inject constructor(
         records.reindexAll()
         val people = financeDao.allPeople().associateBy { it.id }
         val cats = financeDao.allCategories().associateBy { it.id }
-        people.values.forEach { indexPerson(it.id, it.name, it.phone, it.relationship, it.note, it.address, it.updatedAt) }
+        people.values.forEach { indexPerson(it.id, it.name, it.phone + " " + it.altPhone, it.relationship, it.note, it.address, it.updatedAt) }
         txnDao.allActive().forEach { t ->
             val c = t.categoryId?.let { cats[it] }
             indexTxn(t.id, t.type, t.amountMinor, t.description, t.personId?.let { people[it]?.name }, c?.name ?: c?.systemKey, t.updatedAt)
@@ -97,7 +97,7 @@ class SearchRepository @Inject constructor(
     /** Re-indexes one finance or Inbox item after it was saved. */
     suspend fun refresh(type: String, id: String) {
         when (type) {
-            EntityTypes.PERSON -> financeDao.getPerson(id)?.let { indexPerson(it.id, it.name, it.phone, it.relationship, it.note, it.address, it.updatedAt) }
+            EntityTypes.PERSON -> financeDao.getPerson(id)?.let { indexPerson(it.id, it.name, it.phone + " " + it.altPhone, it.relationship, it.note, it.address, it.updatedAt) }
             EntityTypes.TXN -> txnDao.get(id)?.let { t ->
                 val person = t.personId?.let { financeDao.getPerson(it)?.name }
                 val cat = t.categoryId?.let { cid -> financeDao.allCategories().firstOrNull { it.id == cid } }

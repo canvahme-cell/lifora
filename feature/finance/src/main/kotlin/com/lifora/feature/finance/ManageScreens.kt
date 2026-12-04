@@ -115,13 +115,23 @@ fun AccountEditorScreen(onBack: () -> Unit, onOpenTxn: (String) -> Unit, viewMod
                 { t -> viewModel.update { it.copy(type = t) } },
             )
             PickerRow(stringResource(R.string.fin_currency), "${form.currency} (${Currencies.byCode(form.currency).symbol})", Icons.Outlined.CurrencyExchange, { pickCurrency = true })
-            LiforaTextField(
-                form.opening,
-                { v -> viewModel.update { it.copy(opening = com.lifora.core.common.MoneyInput.sanitize(v)) } },
-                stringResource(R.string.fin_opening_balance),
-                keyboardType = KeyboardType.Decimal,
-            )
-            Label(stringResource(R.string.fin_default_business))
+            if (form.inUse) {
+                // Changing the opening balance later would silently rewrite every total; corrections go through "Adjust balance".
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.fin_opening_balance) + ": " + LocalAppFormatter.current.money(
+                        com.lifora.core.common.MoneyInput.toMinor(form.opening.ifEmpty { "0" }, Currencies.byCode(form.currency).minorDigits) ?: 0, form.currency,
+                    ), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.fin_opening_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                LiforaTextField(
+                    form.opening,
+                    { v -> viewModel.update { it.copy(opening = com.lifora.core.common.MoneyInput.sanitize(v)) } },
+                    stringResource(R.string.fin_opening_balance),
+                    keyboardType = KeyboardType.Decimal,
+                )
+            }
+            Label(stringResource(R.string.fin_account_business))
             ChipSelector(businessChips(cat, form.defaultBusinessUnitId), form.defaultBusinessUnitId, { id -> viewModel.update { it.copy(defaultBusinessUnitId = id) } })
             LiforaTextField(form.note, { v -> viewModel.update { it.copy(note = v) } }, stringResource(R.string.fin_note))
             GlassCard(Modifier.fillMaxWidth()) {
@@ -191,7 +201,7 @@ internal fun ColorIconPicker(color: Long, icon: String, onColor: (Long) -> Unit,
 // ------------------------------------------------------------------ Business units
 
 @Composable
-fun BusinessUnitsScreen(onBack: () -> Unit, viewModel: CatalogViewModel = hiltViewModel()) {
+fun BusinessUnitsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: CatalogViewModel = hiltViewModel()) {
     val cat by viewModel.catalog.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize()) {
@@ -199,7 +209,7 @@ fun BusinessUnitsScreen(onBack: () -> Unit, viewModel: CatalogViewModel = hiltVi
             LiforaTopBar(stringResource(R.string.fin_manage_business), onBack = onBack, backDescription = stringResource(UiR.string.action_back))
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(cat.businessUnits, key = { it.id }) { b ->
-                    GlassCard(Modifier.fillMaxWidth().reveal(cat.businessUnits.indexOf(b)), onClick = { editing = b.id }) {
+                    GlassCard(Modifier.fillMaxWidth().reveal(cat.businessUnits.indexOf(b)), onClick = { onOpen(b.id) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             GradientIcon(FinanceIcons.of(b.icon), FinanceIcons.gradient(b.color), size = 42.dp, iconSize = 21.dp)
                             Spacer(Modifier.width(12.dp))
@@ -219,7 +229,7 @@ fun BusinessUnitsScreen(onBack: () -> Unit, viewModel: CatalogViewModel = hiltVi
 }
 
 @Composable
-private fun BusinessDialog(existing: BusinessUnit?, onSave: (BusinessUnit) -> Unit, onDismiss: () -> Unit) {
+internal fun BusinessDialog(existing: BusinessUnit?, onSave: (BusinessUnit) -> Unit, onDismiss: () -> Unit) {
     val shownName = existing?.label().orEmpty()
     var name by rememberSaveable { mutableStateOf(existing?.name ?: if (existing?.systemKey != null) shownName else "") }
     var color by rememberSaveable { mutableLongStateOf(existing?.color ?: FinanceIcons.colors.first()) }

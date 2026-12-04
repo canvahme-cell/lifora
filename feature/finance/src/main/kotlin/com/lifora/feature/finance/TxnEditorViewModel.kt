@@ -39,6 +39,8 @@ data class TxnForm(
     val occurredAt: Long = System.currentTimeMillis(),
     val description: String = "",
     val dueId: String? = null,
+    val docKind: com.lifora.core.model.finance.DocKind? = null,
+    val refDueId: String? = null,
     val createdAt: Long = 0,
     val error: TxnError? = null,
     val loaded: Boolean = false,
@@ -51,12 +53,20 @@ class TxnEditorViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val finance: FinanceRepository,
     private val txns: TransactionRepository,
+    sales: com.lifora.core.data.finance.SalesRepository,
 ) : ViewModel() {
     private val editId: String? = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
     private val startType: String? = savedState.get<String>("type")
     private val startNote: String = savedState.get<String>("note").orEmpty()
+    private val startAccount: String? = savedState.get<String>("accountId")?.takeIf { it.isNotEmpty() }
+    private val startBusiness: String? = savedState.get<String>("businessId")?.takeIf { it.isNotEmpty() }
 
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
+
+    /** Item lines when this transaction is a sale or purchase. */
+    val lines: StateFlow<List<com.lifora.core.model.finance.TxnLine>> =
+        (editId?.let { sales.observeLines(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList()))
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _form = MutableStateFlow(TxnForm())
     val form: StateFlow<TxnForm> = _form.asStateFlow()
@@ -73,8 +83,19 @@ class TxnEditorViewModel @Inject constructor(
                         toAmount = t.toAmountMinor?.let { MoneyInput.fromMinor(it, digits) }.orEmpty(),
                         accountId = t.accountId, toAccountId = t.toAccountId, businessUnitId = t.businessUnitId,
                         toBusinessUnitId = t.toBusinessUnitId, categoryId = t.categoryId, personId = t.personId,
-                        occurredAt = t.occurredAt, description = t.description, dueId = t.dueId, createdAt = t.createdAt, loaded = true,
+                        occurredAt = t.occurredAt, description = t.description, dueId = t.dueId, docKind = t.docKind, refDueId = t.refDueId,
+                        createdAt = t.createdAt, loaded = true,
                     )
+                    // Older transfers had no business: take it from the accounts.
+                    if (t.type == TxnType.TRANSFER) {
+                        _form.update {
+                            it.copy(
+                                businessUnitId = it.businessUnitId ?: cat.accountById[t.accountId]?.defaultBusinessUnitId,
+                                toBusinessUnitId = cat.accountById[t.toAccountId ?: ""]?.defaultBusinessUnitId ?: it.businessUnitId
+                                    ?: cat.accountById[t.accountId]?.defaultBusinessUnitId,
+                            )
+                        }
+                    }
                     return@launch
                 }
             }
@@ -85,18 +106,22 @@ class TxnEditorViewModel @Inject constructor(
 
     private suspend fun applyDefaults(type: TxnType, cat: FinanceCatalog) {
         val last = txns.lastUsed(type)
-        val active = cat.accounts.filter { !it.account.archived }.map { it.account }
-        val account = active.firstOrNull { it.id == last.accountId } ?: active.firstOrNull()
-        val business = last.businessUnitId?.takeIf { id -> cat.businessUnits.any { it.id == id && !it.archived } }
-            ?: account?.defaultBusinessUnitId ?: cat.businessUnits.firstOrNull { !it.archived }?.id
+        val given = startAccount?.let { cat.accountById[it] }
+        val business = startBusiness?.takeIf { id -> cat.businessById.containsKey(id) }
+            ?: given?.defaultBusinessUnitId
+            ?: last.businessUnitId?.takeIf { id -> cat.businessUnits.any { it.id == id && !it.archived } }
+            ?: cat.businessUnits.firstOrNull { !it.archived }?.id
+        val choices = accountsOf(cat, business)
+        val account = given ?: choices.firstOrNull { it.id == last.accountId } ?: choices.firstOrNull()
         val kind = if (type == TxnType.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
         val category = last.categoryId?.takeIf { id -> cat.categoryById[id]?.kind == kind }
         _form.update {
             it.copy(
                 type = type,
                 accountId = account?.id,
-                toAccountId = if (type == TxnType.BUSINESS_TRANSFER) account?.id else null,
+                toAccountId = null,
                 businessUnitId = business,
+                toBusinessUnitId = if (type.isTransfer) business else null,
                 categoryId = if (type.affectsProfit) category else null,
                 description = it.description.ifEmpty { startNote },
                 loaded = true,
@@ -112,12 +137,8 @@ class TxnEditorViewModel @Inject constructor(
             it.copy(
                 type = type,
                 categoryId = if (kindChanged || !type.affectsProfit) null else it.categoryId,
-                toAccountId = when (type) {
-                    TxnType.BUSINESS_TRANSFER -> it.toAccountId ?: it.accountId
-                    TxnType.TRANSFER -> it.toAccountId?.takeIf { t -> t != it.accountId }
-                    else -> null
-                },
-                toBusinessUnitId = if (type == TxnType.BUSINESS_TRANSFER) it.toBusinessUnitId else null,
+                toAccountId = if (type.isTransfer) it.toAccountId?.takeIf { t -> t != it.accountId } else null,
+                toBusinessUnitId = if (type.isTransfer) (it.toBusinessUnitId ?: it.businessUnitId) else null,
                 error = null,
             )
         }
@@ -133,13 +154,18 @@ class TxnEditorViewModel @Inject constructor(
 
     fun update(block: (TxnForm) -> TxnForm) = _form.update { block(it).copy(error = null) }
 
-    fun setAccount(id: String) = update {
-        val acc = catalog.value.accountById[id]
-        it.copy(
-            accountId = id,
-            businessUnitId = if (it.id.isEmpty() && it.businessUnitId == null) acc?.defaultBusinessUnitId else it.businessUnitId,
-            toAccountId = if (it.type == TxnType.BUSINESS_TRANSFER && it.toAccountId == it.accountId) id else it.toAccountId,
-        )
+    /** Picking an account from the business's own list never changes the business. */
+    fun setAccount(id: String) = update { it.copy(accountId = id) }
+
+    /** Choosing a business shows only its accounts; the account follows if it does not belong to the new business. */
+    fun setBusiness(id: String) = update {
+        val list = accountsOf(catalog.value, id)
+        it.copy(businessUnitId = id, accountId = it.accountId?.takeIf { a -> list.any { x -> x.id == a } } ?: list.firstOrNull()?.id)
+    }
+
+    fun setToBusiness(id: String) = update {
+        val list = accountsOf(catalog.value, id)
+        it.copy(toBusinessUnitId = id, toAccountId = it.toAccountId?.takeIf { a -> list.any { x -> x.id == a } } ?: list.firstOrNull { x -> x.id != it.accountId }?.id)
     }
 
     fun addPerson(name: String, phone: String) {
@@ -160,8 +186,8 @@ class TxnEditorViewModel @Inject constructor(
         val error = when {
             amount == null || amount <= 0 -> TxnError.AMOUNT
             account == null -> TxnError.ACCOUNT
-            f.type == TxnType.TRANSFER && (f.toAccountId == null || f.toAccountId == f.accountId) -> TxnError.SAME_ACCOUNT
-            f.type == TxnType.BUSINESS_TRANSFER && (f.businessUnitId == null || f.toBusinessUnitId == null || f.businessUnitId == f.toBusinessUnitId) -> TxnError.BUSINESS
+            f.type.isTransfer && f.toAccountId == null -> TxnError.SAME_ACCOUNT
+            f.type.isTransfer && f.toAccountId == f.accountId && f.businessUnitId == f.toBusinessUnitId -> TxnError.SAME_ACCOUNT
             else -> null
         }
         if (error != null) {
@@ -174,11 +200,17 @@ class TxnEditorViewModel @Inject constructor(
         } else {
             null
         }
+        // Moving money inside one business is a transfer; between businesses it is an owner draw / investment.
+        val type = if (f.type.isTransfer) {
+            if (f.businessUnitId != null && f.toBusinessUnitId != null && f.businessUnitId != f.toBusinessUnitId) TxnType.BUSINESS_TRANSFER else TxnType.TRANSFER
+        } else {
+            f.type
+        }
         viewModelScope.launch {
             txns.save(
                 Transaction(
                     id = f.id,
-                    type = f.type,
+                    type = type,
                     amountMinor = amount!!,
                     currency = currency,
                     occurredAt = f.occurredAt,
@@ -186,11 +218,13 @@ class TxnEditorViewModel @Inject constructor(
                     toAccountId = if (f.type.isTransfer) (f.toAccountId ?: account.id) else null,
                     toAmountMinor = toAmount,
                     businessUnitId = f.businessUnitId,
-                    toBusinessUnitId = if (f.type == TxnType.BUSINESS_TRANSFER) f.toBusinessUnitId else null,
+                    toBusinessUnitId = if (type.isTransfer) f.toBusinessUnitId ?: f.businessUnitId else null,
                     categoryId = if (f.type.affectsProfit) f.categoryId else null,
                     personId = f.personId,
                     description = f.description,
                     createdAt = f.createdAt,
+                    docKind = f.docKind,
+                    refDueId = f.refDueId,
                 ),
             )
             _form.update { it.copy(saved = true) }
@@ -205,3 +239,10 @@ class TxnEditorViewModel @Inject constructor(
         }
     }
 }
+
+
+/** Accounts shown for a business: its own accounts plus shared accounts that belong to no business. */
+internal fun accountsOf(cat: FinanceCatalog, businessId: String?, keep: String? = null): List<com.lifora.core.model.finance.Account> =
+    cat.accounts.map { it.account }.filter { a ->
+        (!a.archived && (a.defaultBusinessUnitId == null || a.defaultBusinessUnitId == businessId)) || a.id == keep
+    }

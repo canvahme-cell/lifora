@@ -72,6 +72,9 @@ data class PersonEntity(
     val relationship: String = "",
     val note: String = "",
     @ColumnInfo(defaultValue = "") val address: String = "",
+    @ColumnInfo(name = "alt_phone", defaultValue = "") val altPhone: String = "",
+    /** Roles as "|CUSTOMER|SUPPLIER|". */
+    @ColumnInfo(defaultValue = "") val roles: String = "",
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
@@ -103,6 +106,8 @@ data class TxnEntity(
     val description: String = "",
     @ColumnInfo(name = "due_id") val dueId: String?,
     @ColumnInfo(name = "due_payment_id") val duePaymentId: String?,
+    @ColumnInfo(name = "doc_kind") val docKind: String? = null,
+    @ColumnInfo(name = "ref_due_id") val refDueId: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
@@ -142,6 +147,42 @@ data class DuePaymentEntity(
     @ColumnInfo(name = "account_id") val accountId: String?,
     @ColumnInfo(name = "txn_id") val txnId: String?,
     val note: String = "",
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+    @ColumnInfo(name = "server_rev") val serverRev: Long = 0,
+    val dirty: Boolean = true,
+)
+
+@Entity(tableName = "item", indices = [Index("space_id"), Index("business_unit_id")])
+data class ItemEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "space_id") val spaceId: String,
+    @ColumnInfo(name = "business_unit_id") val businessUnitId: String?,
+    val name: String,
+    val unit: String = "",
+    @ColumnInfo(name = "sale_price_minor") val salePriceMinor: Long = 0,
+    @ColumnInfo(name = "cost_price_minor") val costPriceMinor: Long = 0,
+    val archived: Boolean = false,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+    @ColumnInfo(name = "server_rev") val serverRev: Long = 0,
+    val dirty: Boolean = true,
+)
+
+@Entity(tableName = "txn_line", indices = [Index("space_id"), Index("txn_id"), Index("item_id")])
+data class TxnLineEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "space_id") val spaceId: String,
+    @ColumnInfo(name = "txn_id") val txnId: String,
+    @ColumnInfo(name = "item_id") val itemId: String?,
+    val name: String,
+    @ColumnInfo(name = "quantity_milli") val quantityMilli: Long,
+    val unit: String = "",
+    @ColumnInfo(name = "unit_price_minor") val unitPriceMinor: Long,
+    @ColumnInfo(name = "unit_cost_minor") val unitCostMinor: Long = 0,
+    val sort: Int = 0,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,

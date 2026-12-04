@@ -57,6 +57,7 @@ class AccountEditorViewModel @Inject constructor(
     txns: TransactionRepository,
 ) : ViewModel() {
     private val editId: String? = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
+    private val startBusiness: String? = savedState.get<String>("businessId")?.takeIf { it.isNotEmpty() }
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
     private val _form = MutableStateFlow(AccountForm())
     val form: StateFlow<AccountForm> = _form.asStateFlow()
@@ -74,7 +75,7 @@ class AccountEditorViewModel @Inject constructor(
                     a.defaultBusinessUnitId, a.archived, a.note, a.sort, loaded = true, inUse = finance.accountHasTransactions(a.id),
                 )
             } else {
-                AccountForm(currency = cat.baseCurrency, defaultBusinessUnitId = cat.businessUnits.firstOrNull()?.id, loaded = true)
+                AccountForm(currency = cat.baseCurrency, defaultBusinessUnitId = startBusiness ?: cat.businessUnits.firstOrNull()?.id, loaded = true)
             }
         }
     }
@@ -137,8 +138,13 @@ class PersonDetailViewModel @Inject constructor(
     private val finance: FinanceRepository,
     ledger: LedgerRepository,
     txns: TransactionRepository,
+    sales: com.lifora.core.data.finance.SalesRepository,
 ) : ViewModel() {
     val personId: String = checkNotNull(savedState.get<String>("id"))
+    val payments: StateFlow<List<com.lifora.core.model.finance.DuePayment>> =
+        ledger.observePaymentsForPerson(personId).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val docs: StateFlow<List<com.lifora.core.data.finance.Doc>> = sales.docs.map { l -> l.filter { it.txn.personId == personId } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
     val dues: StateFlow<List<DueState>> = ledger.dues.map { l -> l.filter { it.due.personId == personId } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

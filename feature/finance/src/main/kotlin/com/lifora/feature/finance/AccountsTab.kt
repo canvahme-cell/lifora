@@ -18,6 +18,8 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,9 +41,13 @@ import com.lifora.core.ui.label
 import com.lifora.core.ui.labelRes
 
 @Composable
-internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions) {
+internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions, onExport: () -> Unit = {}) {
     val f = LocalAppFormatter.current
     val cat = state.catalog
+    // Accounts grouped under their business; tapping a business opens its page.
+    val groups = cat.businessUnits.filter { !it.archived }.map { b -> b to cat.accounts.filter { it.account.defaultBusinessUnitId == b.id && !it.account.archived } } +
+        listOf(null to cat.accounts.filter { a -> !a.account.archived && (a.account.defaultBusinessUnitId == null || cat.businessById[a.account.defaultBusinessUnitId]?.archived != false) })
+    val archived = cat.accounts.filter { it.account.archived }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
@@ -54,26 +60,26 @@ internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions) {
                 }
             }
         }
-        itemsIndexed(cat.accounts.sortedBy { it.account.archived }, key = { _, a -> a.account.id }) { i, a ->
-            val acc = a.account
-            GlassCard(Modifier.fillMaxWidth().reveal(i), onClick = { actions.openAccount(acc.id) }, contentPadding = PaddingValues(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    GradientIcon(FinanceIcons.of(acc.type), FinanceIcons.gradient(FinanceIcons.accountColor(acc.type)), size = 44.dp, iconSize = 22.dp, shape = RoundedCornerShape(14.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(acc.label(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val sub = listOfNotNull(
-                            stringResource(acc.type.labelRes()),
-                            acc.defaultBusinessUnitId?.let { cat.businessById[it]?.label() },
-                            acc.currency.takeIf { it != cat.baseCurrency },
-                        ).joinToString(" · ")
-                        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        groups.forEachIndexed { gi, (b, list) ->
+            if (b == null && list.isEmpty()) return@forEachIndexed
+            item(key = "g" + (b?.id ?: "shared")) {
+                GlassCard(Modifier.fillMaxWidth().reveal(gi), onClick = b?.let { { actions.openBusiness(it.id) } }, contentPadding = PaddingValues(14.dp), strong = true) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (b != null) GradientIcon(FinanceIcons.of(b.icon), FinanceIcons.gradient(b.color), size = 40.dp, iconSize = 20.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(b?.label() ?: stringResource(R.string.fin_shared_account), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(f.money(list.sumOf { it.balanceBaseMinor ?: 0 }), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        if (b != null) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(
-                        f.money(a.balanceMinor, acc.currency),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (acc.archived) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    )
+                    list.forEach { a -> AccountLine(a, cat) { actions.openAccount(a.account.id) } }
+                }
+            }
+        }
+        if (archived.isNotEmpty()) {
+            item(key = "archived") {
+                GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+                    Text(stringResource(R.string.fin_archived).substringBefore(" ("), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    archived.forEach { a -> AccountLine(a, cat) { actions.openAccount(a.account.id) } }
                 }
             }
         }
@@ -83,8 +89,28 @@ internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions) {
                 ManageRow(Icons.Outlined.Category, listOf(Color(0xFFF59E0B), Color(0xFFF97316)), stringResource(R.string.fin_manage_categories), actions::categories)
                 ManageRow(Icons.Outlined.People, listOf(Color(0xFF0EA5E9), Color(0xFF6366F1)), stringResource(R.string.fin_people), actions::people)
                 ManageRow(Icons.Outlined.CurrencyExchange, listOf(Color(0xFF8B5CF6), Color(0xFFC084FC)), stringResource(R.string.fin_manage_rates), actions::rates)
+                ManageRow(Icons.Outlined.FileDownload, listOf(Color(0xFF64748B), Color(0xFF94A3B8)), stringResource(R.string.fin_export_csv), onExport)
             }
         }
+    }
+}
+
+@Composable
+private fun AccountLine(a: com.lifora.core.data.finance.AccountWithBalance, cat: com.lifora.core.data.finance.FinanceCatalog, onClick: () -> Unit) {
+    val f = LocalAppFormatter.current
+    val acc = a.account
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 6.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GradientIcon(FinanceIcons.of(acc.type), FinanceIcons.gradient(FinanceIcons.accountColor(acc.type)), size = 36.dp, iconSize = 18.dp, shape = RoundedCornerShape(12.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(acc.label(), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sub = listOfNotNull(stringResource(acc.type.labelRes()), acc.currency.takeIf { it != cat.baseCurrency }).joinToString(" · ")
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(f.money(a.balanceMinor, acc.currency), style = MaterialTheme.typography.titleSmall)
     }
 }
 

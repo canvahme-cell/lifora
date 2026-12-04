@@ -177,4 +177,6 @@ fun TxnType.labelRes(): Int = when (this) {
     TxnType.LOAN_TAKEN -> R.string.txn_loan_taken
     TxnType.REPAYMENT_RECEIVED -> R.string.txn_repayment_received
     TxnType.REPAYMENT_PAID -> R.string.txn_repayment_paid
+    TxnType.ADJUST_IN -> R.string.txn_adjust_in
+    TxnType.ADJUST_OUT -> R.string.txn_adjust_out
 }
