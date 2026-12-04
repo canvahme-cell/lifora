@@ -2,13 +2,7 @@
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# Anthropic SDK (Assistant): its JSON models are read and written by Jackson through reflection.
--keep class com.anthropic.** { *; }
--keepclassmembers class com.anthropic.** { *; }
--keep class com.fasterxml.jackson.** { *; }
--keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,KotlinMetadata
--keep class kotlin.Metadata { *; }
--keep class kotlin.reflect.** { *; }
+# Anthropic SDK (Assistant): the SDK ships its own R8 rules for Jackson; these only silence optional classes it never uses here.
 -dontwarn com.fasterxml.jackson.**
 -dontwarn com.github.victools.**
 -dontwarn java.beans.**
@@ -18,3 +12,6 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 -dontwarn kotlin.reflect.jvm.internal.**
+-dontwarn com.google.auto.value.AutoValue
+-dontwarn java.lang.reflect.AnnotatedType
+-dontwarn io.opentelemetry.**
