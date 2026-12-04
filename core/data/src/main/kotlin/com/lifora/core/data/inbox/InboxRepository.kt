@@ -1,0 +1,68 @@
+package com.lifora.core.data.inbox
+
+import com.lifora.core.common.Ids
+import com.lifora.core.data.trash.TrashSource
+import com.lifora.core.database.dao.InboxDao
+import com.lifora.core.database.entity.InboxItemEntity
+import com.lifora.core.database.entity.SpaceEntity
+import com.lifora.core.model.InboxItem
+import com.lifora.core.model.TrashedItem
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.time.Clock
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class InboxRepository @Inject constructor(
+    private val dao: InboxDao,
+    private val clock: Clock,
+) : TrashSource {
+
+    val items: Flow<List<InboxItem>> = dao.observeActive().map { list -> list.map { it.toModel() } }
+
+    val count: Flow<Int> = dao.observeActiveCount()
+
+    suspend fun capture(text: String): String? {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return null
+        val now = clock.millis()
+        val id = Ids.newId(now)
+        dao.insert(
+            InboxItemEntity(
+                id = id,
+                spaceId = SpaceEntity.PERSONAL_SPACE_ID,
+                text = trimmed,
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+        return id
+    }
+
+    suspend fun updateText(id: String, text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isNotEmpty()) dao.updateText(id, trimmed, clock.millis())
+    }
+
+    suspend fun moveToTrash(id: String) = dao.moveToTrash(id, clock.millis())
+
+    // TrashSource
+    override val entityType: String = ENTITY_TYPE
+
+    override fun observeTrashed(): Flow<List<TrashedItem>> = dao.observeTrashed().map { list ->
+        list.map { TrashedItem(ENTITY_TYPE, it.id, it.text, it.deletedAt ?: it.updatedAt) }
+    }
+
+    override suspend fun restore(id: String) = dao.restore(id, clock.millis())
+
+    override suspend fun deleteForever(id: String) = dao.deleteForever(id)
+
+    override suspend fun purgeTrashedBefore(cutoff: Long): Int = dao.purgeTrashedBefore(cutoff)
+
+    private fun InboxItemEntity.toModel() = InboxItem(id = id, text = text, createdAt = createdAt, updatedAt = updatedAt)
+
+    companion object {
+        const val ENTITY_TYPE = "inbox_item"
+    }
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_title">দ্রুত লিখুন</string>
+    <string name="capture_hint">যেকোনো কিছু: একটা আইডিয়া, একটা লেনদেন, একটা রিমাইন্ডার…</string>
+    <string name="capture_save">ইনবক্সে রাখুন</string>
+    <string name="capture_voice">ভয়েস</string>
+    <string name="capture_photo">ছবি</string>
+    <string name="capture_file">ফাইল</string>
+    <string name="capture_more_soon">ছবি ও ফাইল আসবে মাইলস্টোন ১C-তে, ভয়েস ও এআই দিয়ে সাজানো আসবে দ্বিতীয় ধাপে।</string>
+    <string name="capture_saved">ইনবক্সে রাখা হয়েছে</string>
+
+    <string name="inbox_empty_title">আপনার ইনবক্স খালি</string>
+    <string name="inbox_empty_message">যেকোনো স্ক্রিনের নিচের + বোতাম চেপে কয়েক সেকেন্ডে যেকোনো ভাবনা লিখে রাখুন। পরে সঠিক বিভাগে সাজিয়ে নিতে পারবেন।</string>
+    <string name="inbox_move_to_trash">ট্র্যাশে পাঠান</string>
+    <string name="inbox_moved_to_trash">ট্র্যাশে পাঠানো হয়েছে</string>
+    <string name="inbox_item_actions">আরও অপশন</string>
+</resources>

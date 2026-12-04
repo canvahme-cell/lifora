@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">লাইফোরা</string>
+    <string name="nav_home">হোম</string>
+    <string name="nav_finance">হিসাব</string>
+    <string name="nav_capture">লিখুন</string>
+    <string name="nav_tasks">কাজ</string>
+    <string name="nav_more">আরও</string>
+    <string name="crash_title">লাইফোরা হঠাৎ বন্ধ হয়ে গিয়েছিল</string>
+    <string name="crash_message">দুঃখিত। নিচের প্রযুক্তিগত রিপোর্টে কোনো ব্যক্তিগত তথ্য নেই। এটি শেয়ার করলে সমস্যা ঠিক করতে সাহায্য হবে।</string>
+    <string name="crash_share">রিপোর্ট শেয়ার করুন</string>
+    <string name="crash_share_title">ক্র্যাশ রিপোর্ট শেয়ার করুন</string>
+    <string name="crash_dismiss">বাদ দিন</string>
+</resources>

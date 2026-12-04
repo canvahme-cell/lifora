@@ -1,0 +1,36 @@
+package com.lifora.feature.inbox
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.lifora.core.data.inbox.InboxRepository
+import com.lifora.core.model.InboxItem
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+sealed interface InboxUiState {
+    data object Loading : InboxUiState
+    data class Ready(val items: List<InboxItem>) : InboxUiState
+}
+
+@HiltViewModel
+class InboxViewModel @Inject constructor(
+    private val repo: InboxRepository,
+) : ViewModel() {
+
+    val state: StateFlow<InboxUiState> = repo.items
+        .map<List<InboxItem>, InboxUiState> { InboxUiState.Ready(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState.Loading)
+
+    fun capture(text: String) = viewModelScope.launch { repo.capture(text) }
+
+    fun update(id: String, text: String) = viewModelScope.launch { repo.updateText(id, text) }
+
+    fun moveToTrash(id: String) = viewModelScope.launch { repo.moveToTrash(id) }
+
+    fun undoTrash(id: String) = viewModelScope.launch { repo.restore(id) }
+}

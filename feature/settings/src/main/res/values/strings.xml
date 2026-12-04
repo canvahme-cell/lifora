@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_general">General</string>
+    <string name="settings_group_numbers">Numbers &amp; money</string>
+    <string name="settings_group_security">Security &amp; privacy</string>
+    <string name="settings_group_about">About</string>
+
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">Phone language</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">Same as phone</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Wallpaper colors</string>
+    <string name="settings_dynamic_color_desc">Use colors from your wallpaper instead of Lifora\'s colors</string>
+
+    <string name="settings_digits">Digits</string>
+    <string name="settings_digits_auto">Bangla digits when the app is in Bangla</string>
+    <string name="settings_digits_latin">Always 0 1 2 3</string>
+    <string name="settings_digits_bangla">Always ০ ১ ২ ৩</string>
+    <string name="settings_grouping">Lakh / crore grouping</string>
+    <string name="settings_grouping_example">Example: %1$s</string>
+    <string name="settings_base_currency">Base currency</string>
+    <string name="settings_base_currency_desc">Totals and net worth are shown in this currency. Other currencies use exchange rates you enter.</string>
+
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_desc">Ask for a PIN when Lifora opens</string>
+    <string name="settings_change_pin">Change PIN</string>
+    <string name="settings_biometric">Fingerprint or face</string>
+    <string name="settings_biometric_desc">Unlock without typing the PIN</string>
+    <string name="settings_biometric_unavailable">No fingerprint or face is set up on this phone</string>
+    <string name="settings_autolock">Lock again after</string>
+    <string name="settings_autolock_immediately">Immediately when I leave the app</string>
+    <string name="settings_autolock_seconds">%1$s seconds in the background</string>
+    <string name="settings_autolock_minutes">%1$s min in the background</string>
+    <string name="settings_secure_screen">Hide content in recent apps</string>
+    <string name="settings_secure_screen_desc">Blanks Lifora in the app switcher and blocks screenshots</string>
+
+    <string name="settings_version">Version</string>
+
+    <string name="welcome_title">Lifora</string>
+    <string name="welcome_subtitle">Your second brain: money, dues, projects, notes, health and more, in one secure place.</string>
+    <string name="welcome_point_connected">Everything is connected: link any record to any other.</string>
+    <string name="welcome_point_offline">Works fully offline. Sync is optional.</string>
+    <string name="welcome_point_private">Private: data on this phone is encrypted.</string>
+    <string name="welcome_point_ai">An AI assistant for your own data is coming soon.</string>
+    <string name="welcome_set_pin">Protect with a PIN</string>
+    <string name="welcome_later">Not now</string>
+</resources>

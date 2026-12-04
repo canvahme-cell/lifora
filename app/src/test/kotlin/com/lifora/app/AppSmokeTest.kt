@@ -1,0 +1,140 @@
+package com.lifora.app
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.lifora.core.data.lock.AppLockManager
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import javax.inject.Inject
+
+/**
+ * Starts the real app on a simulated phone, walks through every 1A screen and saves screenshots
+ * to app/build/screens. Catches crashes that only happen at runtime.
+ */
+@OptIn(ExperimentalTestApi::class)
+@HiltAndroidTest
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = HiltTestApplication::class, qualifiers = "w400dp-h860dp-xxhdpi")
+class AppSmokeTest {
+
+    @get:Rule(order = 0)
+    val hilt = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Inject lateinit var lockManager: AppLockManager
+
+    @Before
+    fun setUp() = hilt.inject()
+
+    private fun SemanticsNodeInteractionsProvider.shot(name: String) {
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screens/$name.png")
+    }
+
+    private fun waitText(text: String) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), 10_000)
+
+    private fun click(text: String) {
+        waitText(text)
+        compose.onNode(hasText(text).and(androidx.compose.ui.test.hasClickAction()), useUnmergedTree = false).performClick()
+    }
+
+    private fun clickDesc(desc: String) {
+        compose.waitUntilAtLeastOneExists(hasContentDescription(desc), 10_000)
+        compose.onNode(hasContentDescription(desc)).performClick()
+    }
+
+    private fun typePin(pin: String) = pin.forEach { clickDesc(it.toString()) }
+
+    @Test
+    fun walkThroughEnglish() {
+        waitText("Protect with a PIN")
+        compose.shot("en_01_welcome")
+        click("Not now")
+
+        waitText("Total cash")
+        compose.shot("en_02_home")
+
+        clickDesc("Capture")
+        compose.waitUntilAtLeastOneExists(hasSetTextAction(), 10_000)
+        compose.onNode(hasSetTextAction()).performTextInput("Gave Rahim 5000 tk, he will return on the 15th")
+        compose.shot("en_03_capture")
+        click("Save to Inbox")
+        waitText("1 waiting")
+        compose.shot("en_04_home_after_capture")
+
+        click("More")
+        waitText("All sections")
+        compose.shot("en_05_more")
+
+        click("Inbox")
+        waitText("Gave Rahim")
+        compose.shot("en_06_inbox")
+        clickDesc("More actions")
+        click("Move to Trash")
+        waitText("Your Inbox is empty")
+        compose.shot("en_07_inbox_empty")
+        clickDesc("Back")
+
+        click("Trash")
+        waitText("days left")
+        compose.shot("en_08_trash")
+        clickDesc("Restore")
+        waitText("Trash is empty")
+        clickDesc("Back")
+
+        click("Ledger")
+        waitText("Coming in milestone 1B")
+        compose.shot("en_09_coming_soon")
+        clickDesc("Back")
+
+        click("Settings")
+        waitText("App lock")
+        compose.shot("en_10_settings")
+        click("App lock")
+        waitText("Choose a new PIN")
+        typePin("2580")
+        compose.shot("en_11_pin_setup")
+        click("Continue")
+        waitText("Enter the new PIN again")
+        typePin("2580")
+        waitText("Change PIN")
+        compose.shot("en_12_settings_lock_on")
+
+        compose.runOnIdle { lockManager.lockNow() }
+        waitText("Lifora is locked")
+        compose.shot("en_13_lock")
+        typePin("1111")
+        waitText("Wrong PIN")
+        compose.shot("en_14_lock_wrong")
+        typePin("2580")
+        waitText("Change PIN")
+
+        click("Theme")
+        click("Dark")
+        waitText("Change PIN")
+        compose.shot("en_15_settings_dark")
+        clickDesc("Back")
+        click("Home")
+        waitText("Total cash")
+        compose.shot("en_16_home_dark")
+    }
+}

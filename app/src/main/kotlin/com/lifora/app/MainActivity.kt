@@ -1,0 +1,85 @@
+package com.lifora.app
+
+import android.graphics.Color
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.lifora.core.designsystem.theme.LiforaTheme
+import com.lifora.core.model.ThemeMode
+import com.lifora.core.ui.LocalAppFormatter
+import com.lifora.core.ui.rememberAppFormatter
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+
+@AndroidEntryPoint
+class MainActivity : AppCompatActivity() {
+
+    private val viewModel: MainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
+        super.onCreate(savedInstanceState)
+        splash.setKeepOnScreenCondition { viewModel.uiState.value is MainUiState.Loading }
+
+        // Hide content from the app switcher and screenshots when the user wants that.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.CREATED) {
+                viewModel.uiState.collect { state ->
+                    val secure = (state as? MainUiState.Ready)?.settings?.secureScreen ?: true
+                    if (secure) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                }
+            }
+        }
+
+        setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val ready = state as? MainUiState.Ready ?: return@setContent
+            val settings = ready.settings
+            val dark = when (settings.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            DisposableEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+                )
+                onDispose {}
+            }
+            LiforaTheme(darkTheme = dark, dynamicColor = settings.dynamicColor) {
+                CompositionLocalProvider(LocalAppFormatter provides rememberAppFormatter(settings)) {
+                    LiforaApp(
+                        showWelcome = !settings.onboardingDone,
+                        locked = ready.locked,
+                    )
+                    if (!ready.locked) {
+                        CrashReportDialog()
+                    }
+                }
+            }
+        }
+    }
+
+    private companion object {
+        val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+    }
+}

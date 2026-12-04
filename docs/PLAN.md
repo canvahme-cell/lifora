@@ -1,6 +1,6 @@
 # Lifora — Implementation Plan
 
-Status: **DRAFT, waiting for approval.** Nothing gets built until you approve this plan and answer the open questions in §12.
+Status: **APPROVED on 2026-12-04.** Decisions are recorded in §12. Milestone 1A is built; see `docs/CHANGELOG.md`.
 
 ---
 
@@ -301,15 +301,20 @@ Supabase schema + RLS migrations, sign-in (email + Google), sync engine (push/pu
 
 ---
 
-## 12. Open questions (please answer before I start)
+## 12. Decisions (approved 2026-12-04)
 
-1. **Native Kotlin/Compose OK?** (Recommended. The alternative, Flutter, would also give iOS later but means less native Android integration for DND, notification listener and widgets.)
-2. **Milestones:** OK to deliver Phase 1 as 1A → 1E (money core before the other sections, cloud sync last), each with its own APK?
-3. **Drive storage location:** a visible **"Lifora" folder** in your Drive (recommended: you can see and download your files and backups) or the hidden app-data folder (invisible, deleted if you remove the app's Drive access)?
-4. **What Supabase sees:** data synced to Supabase is protected by login + RLS but is readable by the server owner (you). Full end-to-end encryption of synced data would block server-side role permissions and sharing (Phase 3). I recommend RLS + encrypted Drive backups + encrypted on-device DB. OK?
-5. **Bangla OCR:** accept the bigger APK (+10–15 MB) for offline Bangla OCR, or use AI vision for Bangla (needs internet + API key)?
-6. **Sign-in required?** I plan to allow full local-only use with optional sign-in. OK?
-7. **Base currency** fixed to BDT for net worth totals, with other currencies converted using rates you enter (no automatic live rates, to stay offline and free)?
+1. **Native Kotlin + Jetpack Compose.**
+2. **Phase 1 is delivered as milestones 1A → 1E**, each with its own APK.
+3. **Google Drive:** a visible **"Lifora"** folder in your Drive (`drive.file` scope).
+4. **Sync security:** login + server-side permissions (RLS). In addition, **Vault files are encrypted on the phone before upload** (AES-256-GCM, key kept in the Android Keystore and included in the password-protected backup so a restore can open them).
+5. **OCR:** on-device ML Kit for English/Latin text (works offline); **AI vision for Bangla** text when an AI key is set (Phase 2). No Tesseract, so the APK stays smaller.
+6. **No sign-in required.** The app works fully offline and local-only; sync is optional.
+7. **Base currency BDT**, other currencies converted with exchange rates you enter manually.
+
+Small changes made while building 1A (no change to scope):
+- A minimal **Inbox + Quick Capture (text only)** was built in 1A instead of 1D. It exercises the encrypted database, Trash and empty states end to end and gives you something real to test. AI filing is still Phase 2.
+- **Signing:** one release key signs both the release and debug APKs, so either installs over the other. The key alias defaults to `lifora`, so only two GitHub secrets are needed.
+- The APK contains only ARM native libraries (all real phones), which keeps it about 10 MB smaller.
 
 ## 13. Setup you will need to do (step-by-step guides come in `docs/SETUP.md`)
 - **Before 1A:** nothing. The first APK builds without any secrets. Only add the stable debug keystore secret (I will provide a workflow that generates it for you).

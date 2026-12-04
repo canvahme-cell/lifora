@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_back">Back</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_done">Done</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_close">Close</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_skip">Skip</string>
+
+    <string name="coming_soon_title">Coming in milestone %1$s</string>
+
+    <string name="section_finance">Finance</string>
+    <string name="section_finance_desc">Income, expenses and transfers across every business and account, with reports, total cash and net worth.</string>
+    <string name="section_ledger">Ledger</string>
+    <string name="section_ledger_desc">Who owes you and whom you owe, by business, with partial payments and due-date reminders.</string>
+    <string name="section_tasks">Tasks</string>
+    <string name="section_tasks_desc">Tasks with sub-tasks, priorities, due dates, reminders and Today / Upcoming / Overdue views.</string>
+    <string name="section_projects">Projects</string>
+    <string name="section_projects_desc">Projects with ideas, notes, checklists, tasks, files and spending, from idea to done.</string>
+    <string name="section_notes">Notes &amp; Journal</string>
+    <string name="section_notes_desc">Rich notes, a daily journal with mood, an activity log and On This Day.</string>
+    <string name="section_health">Health</string>
+    <string name="section_health_desc">Medical history for you and your family: problems, doctors, medicines, tests and reports.</string>
+    <string name="section_price_book">Price Book</string>
+    <string name="section_price_book_desc">What every product costs, at which shop, online or offline, and how its price changes.</string>
+    <string name="section_vault">Vault</string>
+    <string name="section_vault_desc">Important documents with expiry and renewal reminders, behind an extra lock.</string>
+    <string name="section_people">People</string>
+    <string name="section_people_desc">Everyone you deal with, and everything linked to each person in one place.</string>
+    <string name="section_calendar">Calendar</string>
+    <string name="section_calendar_desc">One calendar for tasks, dues, bills, medicines, expiries and journal entries.</string>
+    <string name="section_collections">Collections</string>
+    <string name="section_collections_desc">Create your own sections with your own fields, such as Fish Shipments.</string>
+    <string name="section_assistant">Assistant</string>
+    <string name="section_assistant_desc">An AI assistant that searches, understands and discusses all your records.</string>
+    <string name="section_inbox">Inbox</string>
+    <string name="section_inbox_desc">Everything you capture quickly lands here until you file it.</string>
+    <string name="section_trash">Trash</string>
+    <string name="section_trash_desc">Deleted items stay here for 30 days and can be restored.</string>
+    <string name="section_settings">Settings</string>
+    <string name="section_settings_desc">Language, theme, numbers, currency and security.</string>
+</resources>

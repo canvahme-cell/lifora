@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_back">পেছনে</string>
+    <string name="action_save">সংরক্ষণ</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_delete">মুছুন</string>
+    <string name="action_done">সম্পন্ন</string>
+    <string name="action_undo">ফিরিয়ে আনুন</string>
+    <string name="action_restore">পুনরুদ্ধার</string>
+    <string name="action_edit">সম্পাদনা</string>
+    <string name="action_close">বন্ধ করুন</string>
+    <string name="action_continue">এগিয়ে যান</string>
+    <string name="action_skip">এড়িয়ে যান</string>
+
+    <string name="coming_soon_title">মাইলস্টোন %1$s-এ আসছে</string>
+
+    <string name="section_finance">হিসাব</string>
+    <string name="section_finance_desc">সব ব্যবসা ও অ্যাকাউন্টের আয়, খরচ ও লেনদেন, রিপোর্ট, মোট নগদ ও নিট সম্পদসহ।</string>
+    <string name="section_ledger">দেনা-পাওনা</string>
+    <string name="section_ledger_desc">কে আপনার কাছে পাবে আর আপনি কার কাছে পাবেন, ব্যবসা অনুযায়ী, আংশিক পরিশোধ ও নির্ধারিত তারিখের রিমাইন্ডারসহ।</string>
+    <string name="section_tasks">কাজ</string>
+    <string name="section_tasks_desc">উপ-কাজ, অগ্রাধিকার, নির্ধারিত তারিখ, রিমাইন্ডার এবং আজ / আসন্ন / বিলম্বিত তালিকাসহ কাজ।</string>
+    <string name="section_projects">প্রকল্প</string>
+    <string name="section_projects_desc">আইডিয়া, নোট, চেকলিস্ট, কাজ, ফাইল ও খরচসহ প্রকল্প—আইডিয়া থেকে সম্পন্ন পর্যন্ত।</string>
+    <string name="section_notes">নোট ও জার্নাল</string>
+    <string name="section_notes_desc">নোট, মেজাজসহ দৈনিক জার্নাল, কাজের লগ এবং ‘এই দিনে’।</string>
+    <string name="section_health">স্বাস্থ্য</string>
+    <string name="section_health_desc">আপনার ও পরিবারের চিকিৎসার ইতিহাস: সমস্যা, ডাক্তার, ওষুধ, পরীক্ষা ও রিপোর্ট।</string>
+    <string name="section_price_book">দামের খাতা</string>
+    <string name="section_price_book_desc">প্রতিটি পণ্যের দাম কোন দোকানে কত, অনলাইন বা অফলাইনে, এবং দাম কীভাবে বদলায়।</string>
+    <string name="section_vault">ভল্ট</string>
+    <string name="section_vault_desc">মেয়াদ ও নবায়নের রিমাইন্ডারসহ গুরুত্বপূর্ণ কাগজপত্র, অতিরিক্ত লকের আড়ালে।</string>
+    <string name="section_people">মানুষ</string>
+    <string name="section_people_desc">যাদের সাথে আপনার লেনদেন, এবং প্রত্যেকের সাথে যুক্ত সবকিছু এক জায়গায়।</string>
+    <string name="section_calendar">ক্যালেন্ডার</string>
+    <string name="section_calendar_desc">কাজ, পাওনা, বিল, ওষুধ, মেয়াদ ও জার্নালের জন্য একটিই ক্যালেন্ডার।</string>
+    <string name="section_collections">কালেকশন</string>
+    <string name="section_collections_desc">নিজের ঘর ও নিজের ফিল্ড দিয়ে নিজের বিভাগ তৈরি করুন, যেমন মাছের চালান।</string>
+    <string name="section_assistant">সহকারী</string>
+    <string name="section_assistant_desc">এআই সহকারী, যে আপনার সব রেকর্ড খুঁজে, বুঝে এবং আলোচনা করতে পারে।</string>
+    <string name="section_inbox">ইনবক্স</string>
+    <string name="section_inbox_desc">দ্রুত যা কিছু লিখে রাখেন, সাজিয়ে রাখার আগ পর্যন্ত এখানে থাকে।</string>
+    <string name="section_trash">ট্র্যাশ</string>
+    <string name="section_trash_desc">মুছে ফেলা জিনিস ৩০ দিন এখানে থাকে এবং ফিরিয়ে আনা যায়।</string>
+    <string name="section_settings">সেটিংস</string>
+    <string name="section_settings_desc">ভাষা, থিম, সংখ্যা, মুদ্রা ও নিরাপত্তা।</string>
+</resources>

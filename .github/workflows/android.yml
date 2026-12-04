@@ -1,0 +1,96 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, "ccr-**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LIFORA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.LIFORA_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/lifora.jks"
+            echo "LIFORA_KEYSTORE_FILE=$RUNNER_TEMP/lifora.jks" >> "$GITHUB_ENV"
+            echo "SIGNING=release key" >> "$GITHUB_ENV"
+          else
+            echo "::warning title=Signing key missing::Add the LIFORA_KEYSTORE_BASE64 and LIFORA_KEYSTORE_PASSWORD repository secrets. This APK uses a temporary key: a later APK signed with your real key will not install over it."
+            echo "SIGNING=TEMPORARY key (secrets missing)" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run unit tests
+        run: ./gradlew --console=plain testDebugUnitTest :core:common:test :core:model:test
+
+      - name: Build APKs
+        env:
+          LIFORA_KEYSTORE_PASSWORD: ${{ secrets.LIFORA_KEYSTORE_PASSWORD }}
+          LIFORA_KEY_ALIAS: ${{ secrets.LIFORA_KEY_ALIAS || 'lifora' }}
+          LIFORA_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew --console=plain assembleRelease assembleDebug
+
+      - name: Name APK files
+        id: names
+        run: |
+          VERSION=$(grep -E 'versionName = "' app/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          BASE="lifora-v${VERSION}-build${{ github.run_number }}"
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/${BASE}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "out/${BASE}-debug.apk"
+          echo "base=${BASE}" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Lifora ${VERSION}, build ${{ github.run_number }}"
+            echo ""
+            echo "Signed with: **${SIGNING}**"
+            echo ""
+            echo "Download **${BASE}** under *Artifacts* below, unzip it, and open the \`.apk\` to install."
+            echo "The \`-debug\` artifact is only needed when investigating a problem."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.names.outputs.base }}
+          path: out/${{ steps.names.outputs.base }}.apk
+          retention-days: 60
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.names.outputs.base }}-debug
+          path: out/${{ steps.names.outputs.base }}-debug.apk
+          retention-days: 14
+
+      - name: Upload R8 mapping (to read release crash reports)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.names.outputs.base }}-mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
+          if-no-files-found: ignore

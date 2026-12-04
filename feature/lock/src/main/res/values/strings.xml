@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_title">Lifora is locked</string>
+    <string name="lock_enter_pin">Enter your PIN to continue</string>
+    <string name="lock_wrong_pin">Wrong PIN. %1$s tries left before a short wait.</string>
+    <string name="lock_locked_out">Too many wrong tries. Try again in %1$s seconds.</string>
+    <string name="lock_biometric_title">Unlock Lifora</string>
+    <string name="lock_biometric_subtitle">Use your fingerprint or face</string>
+    <string name="lock_use_pin">Use PIN</string>
+    <string name="lock_backspace">Delete last digit</string>
+    <string name="lock_forgot_hint">Forgot your PIN? The only way back in is to clear Lifora\'s app data in Android settings, which erases data stored on this phone. Keep backups once sync and backup are available.</string>
+
+    <string name="pin_setup_title_create">Set PIN</string>
+    <string name="pin_setup_title_change">Change PIN</string>
+    <string name="pin_setup_title_disable">Turn off app lock</string>
+    <string name="pin_setup_enter_current">Enter your current PIN</string>
+    <string name="pin_setup_enter_new">Choose a new PIN</string>
+    <string name="pin_setup_confirm_new">Enter the new PIN again</string>
+    <string name="pin_setup_length_hint">%1$s to %2$s digits</string>
+    <string name="pin_setup_wrong_current">That is not your current PIN.</string>
+    <string name="pin_setup_mismatch">The PINs did not match. Choose a new PIN again.</string>
+    <string name="pin_setup_locked_out">Too many wrong tries. Wait a little and try again.</string>
+</resources>

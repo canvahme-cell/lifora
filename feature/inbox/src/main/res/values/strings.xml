@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_title">Quick capture</string>
+    <string name="capture_hint">Anything: an idea, a payment, a reminder…</string>
+    <string name="capture_save">Save to Inbox</string>
+    <string name="capture_voice">Voice</string>
+    <string name="capture_photo">Photo</string>
+    <string name="capture_file">File</string>
+    <string name="capture_more_soon">Photos and files come in milestone 1C, voice and AI filing in Phase 2.</string>
+    <string name="capture_saved">Saved to Inbox</string>
+
+    <string name="inbox_empty_title">Your Inbox is empty</string>
+    <string name="inbox_empty_message">Tap the + button at the bottom of any screen to capture a thought in seconds. You can file it into the right section later.</string>
+    <string name="inbox_move_to_trash">Move to Trash</string>
+    <string name="inbox_moved_to_trash">Moved to Trash</string>
+    <string name="inbox_item_actions">More actions</string>
+</resources>

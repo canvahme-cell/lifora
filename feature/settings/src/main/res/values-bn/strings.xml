@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_general">সাধারণ</string>
+    <string name="settings_group_numbers">সংখ্যা ও টাকা</string>
+    <string name="settings_group_security">নিরাপত্তা ও গোপনীয়তা</string>
+    <string name="settings_group_about">সম্পর্কে</string>
+
+    <string name="settings_language">ভাষা</string>
+    <string name="settings_language_system">ফোনের ভাষা</string>
+    <string name="settings_theme">থিম</string>
+    <string name="settings_theme_system">ফোনের মতো</string>
+    <string name="settings_theme_light">হালকা</string>
+    <string name="settings_theme_dark">গাঢ়</string>
+    <string name="settings_dynamic_color">ওয়ালপেপারের রং</string>
+    <string name="settings_dynamic_color_desc">লাইফোরার রঙের বদলে আপনার ওয়ালপেপারের রং ব্যবহার করুন</string>
+
+    <string name="settings_digits">অঙ্ক</string>
+    <string name="settings_digits_auto">অ্যাপ বাংলায় থাকলে বাংলা অঙ্ক</string>
+    <string name="settings_digits_latin">সবসময় 0 1 2 3</string>
+    <string name="settings_digits_bangla">সবসময় ০ ১ ২ ৩</string>
+    <string name="settings_grouping">লাখ / কোটি অনুযায়ী কমা</string>
+    <string name="settings_grouping_example">উদাহরণ: %1$s</string>
+    <string name="settings_base_currency">মূল মুদ্রা</string>
+    <string name="settings_base_currency_desc">মোট হিসাব ও নিট সম্পদ এই মুদ্রায় দেখানো হয়। অন্য মুদ্রা আপনার দেওয়া বিনিময় হারে হিসাব হয়।</string>
+
+    <string name="settings_app_lock">অ্যাপ লক</string>
+    <string name="settings_app_lock_desc">লাইফোরা খোলার সময় পিন চাইবে</string>
+    <string name="settings_change_pin">পিন বদলান</string>
+    <string name="settings_biometric">আঙুলের ছাপ বা মুখ</string>
+    <string name="settings_biometric_desc">পিন না লিখেই আনলক করুন</string>
+    <string name="settings_biometric_unavailable">এই ফোনে আঙুলের ছাপ বা মুখ সেট করা নেই</string>
+    <string name="settings_autolock">আবার লক হবে</string>
+    <string name="settings_autolock_immediately">অ্যাপ থেকে বের হলেই সাথে সাথে</string>
+    <string name="settings_autolock_seconds">ব্যাকগ্রাউন্ডে %1$s সেকেন্ড পর</string>
+    <string name="settings_autolock_minutes">ব্যাকগ্রাউন্ডে %1$s মিনিট পর</string>
+    <string name="settings_secure_screen">সাম্প্রতিক অ্যাপে বিষয়বস্তু লুকান</string>
+    <string name="settings_secure_screen_desc">অ্যাপ সুইচারে লাইফোরা ফাঁকা দেখাবে এবং স্ক্রিনশট বন্ধ থাকবে</string>
+
+    <string name="settings_version">ভার্সন</string>
+
+    <string name="welcome_title">লাইফোরা</string>
+    <string name="welcome_subtitle">আপনার দ্বিতীয় মস্তিষ্ক: টাকা, দেনা-পাওনা, প্রকল্প, নোট, স্বাস্থ্য ও আরও অনেক কিছু, এক নিরাপদ জায়গায়।</string>
+    <string name="welcome_point_connected">সবকিছু যুক্ত: যেকোনো রেকর্ড অন্য যেকোনো রেকর্ডের সাথে জুড়ে দিন।</string>
+    <string name="welcome_point_offline">ইন্টারনেট ছাড়াই পুরোপুরি চলে। সিঙ্ক ঐচ্ছিক।</string>
+    <string name="welcome_point_private">গোপনীয়: এই ফোনের ডেটা এনক্রিপ্ট করা থাকে।</string>
+    <string name="welcome_point_ai">আপনার নিজের ডেটার জন্য এআই সহকারী শীঘ্রই আসছে।</string>
+    <string name="welcome_set_pin">পিন দিয়ে সুরক্ষিত করুন</string>
+    <string name="welcome_later">এখন না</string>
+</resources>

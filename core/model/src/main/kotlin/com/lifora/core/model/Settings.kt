@@ -1,0 +1,37 @@
+package com.lifora.core.model
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** How digits are shown. AUTO uses Bangla digits when the app language is Bangla. */
+enum class DigitStyle { AUTO, LATIN, BANGLA }
+
+enum class AutoLockTimeout(val millis: Long) {
+    IMMEDIATELY(0L),
+    SECONDS_30(30_000L),
+    MINUTE_1(60_000L),
+    MINUTES_5(5 * 60_000L),
+    MINUTES_15(15 * 60_000L),
+}
+
+/** Cards on the Home dashboard. Order is user-defined. */
+enum class DashboardCard { TODAY, INBOX, CASH, NET_WORTH, DUES, RECENT }
+
+data class UserSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = false,
+    val digitStyle: DigitStyle = DigitStyle.AUTO,
+    val southAsianGrouping: Boolean = true,
+    val baseCurrency: String = Currencies.BASE_CODE,
+    val appLockEnabled: Boolean = false,
+    val biometricEnabled: Boolean = true,
+    val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.SECONDS_30,
+    val secureScreen: Boolean = true,
+    val onboardingDone: Boolean = false,
+    val dashboardOrder: List<DashboardCard> = DashboardCard.entries,
+)
+
+/** Reconciles a stored order with the cards that exist now (new cards are appended). */
+fun normalizeDashboardOrder(stored: List<DashboardCard>): List<DashboardCard> {
+    val distinct = stored.distinct()
+    return distinct + DashboardCard.entries.filter { it !in distinct }
+}

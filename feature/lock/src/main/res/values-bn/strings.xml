@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_title">লাইফোরা লক করা আছে</string>
+    <string name="lock_enter_pin">চালিয়ে যেতে আপনার পিন দিন</string>
+    <string name="lock_wrong_pin">ভুল পিন। কিছুক্ষণ অপেক্ষার আগে আর %1$s বার চেষ্টা করতে পারবেন।</string>
+    <string name="lock_locked_out">অনেকবার ভুল হয়েছে। %1$s সেকেন্ড পরে আবার চেষ্টা করুন।</string>
+    <string name="lock_biometric_title">লাইফোরা আনলক করুন</string>
+    <string name="lock_biometric_subtitle">আঙুলের ছাপ বা মুখ ব্যবহার করুন</string>
+    <string name="lock_use_pin">পিন ব্যবহার করুন</string>
+    <string name="lock_backspace">শেষ সংখ্যা মুছুন</string>
+    <string name="lock_forgot_hint">পিন ভুলে গেছেন? ঢোকার একমাত্র উপায় হলো অ্যান্ড্রয়েড সেটিংসে লাইফোরার অ্যাপ ডেটা মুছে ফেলা, এতে এই ফোনে রাখা ডেটা মুছে যাবে। সিঙ্ক ও ব্যাকআপ চালু হলে ব্যাকআপ রাখুন।</string>
+
+    <string name="pin_setup_title_create">পিন সেট করুন</string>
+    <string name="pin_setup_title_change">পিন বদলান</string>
+    <string name="pin_setup_title_disable">অ্যাপ লক বন্ধ করুন</string>
+    <string name="pin_setup_enter_current">আপনার বর্তমান পিন দিন</string>
+    <string name="pin_setup_enter_new">নতুন পিন বেছে নিন</string>
+    <string name="pin_setup_confirm_new">নতুন পিন আবার দিন</string>
+    <string name="pin_setup_length_hint">%1$s থেকে %2$s সংখ্যা</string>
+    <string name="pin_setup_wrong_current">এটি আপনার বর্তমান পিন নয়।</string>
+    <string name="pin_setup_mismatch">পিন দুটি মেলেনি। আবার নতুন পিন বেছে নিন।</string>
+    <string name="pin_setup_locked_out">অনেকবার ভুল হয়েছে। একটু অপেক্ষা করে আবার চেষ্টা করুন।</string>
+</resources>

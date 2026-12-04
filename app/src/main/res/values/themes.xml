@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Lifora" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/lifora_background</item>
+        <item name="colorPrimary">@color/lifora_primary</item>
+        <item name="colorAccent">@color/lifora_primary</item>
+    </style>
+
+    <style name="Theme.Lifora.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/lifora_primary</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Lifora</item>
+    </style>
+</resources>

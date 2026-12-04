@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="more_title">সব বিভাগ</string>
+    <string name="trash_empty_title">ট্র্যাশ খালি</string>
+    <string name="trash_empty_message">কিছু মুছলে সেটা ৩০ দিন এখানে থাকে, যাতে ফিরিয়ে আনতে পারেন। এরপর চিরতরে মুছে যায়।</string>
+    <string name="trash_note">এখানে আসার ৩০ দিন পর জিনিসগুলো চিরতরে মুছে যায়।</string>
+    <string name="trash_deleted_on">মুছেছেন %1$s · আর %2$s দিন বাকি</string>
+    <string name="trash_empty_action">খালি করুন</string>
+    <string name="trash_delete_forever">চিরতরে মুছুন</string>
+    <string name="trash_confirm_one_title">চিরতরে মুছবেন?</string>
+    <string name="trash_confirm_all_title">ট্র্যাশ খালি করবেন?</string>
+    <string name="trash_confirm_message">এটি আর ফেরানো যাবে না।</string>
+</resources>
