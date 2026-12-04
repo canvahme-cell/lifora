@@ -27,4 +27,16 @@ object TestDatabaseModule {
 
     @Provides
     fun space(db: LiforaDatabase): SpaceDao = db.spaceDao()
+
+    @Provides
+    fun finance(db: LiforaDatabase): com.lifora.core.database.dao.FinanceDao = db.financeDao()
+
+    @Provides
+    fun txn(db: LiforaDatabase): com.lifora.core.database.dao.TxnDao = db.txnDao()
+
+    @Provides
+    fun due(db: LiforaDatabase): com.lifora.core.database.dao.DueDao = db.dueDao()
+
+    @Provides
+    fun secret(db: LiforaDatabase): com.lifora.core.database.dao.SecretDao = db.secretDao()
 }

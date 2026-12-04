@@ -1,6 +1,6 @@
 # Lifora — Implementation Plan
 
-Status: **APPROVED on 2026-12-04.** Decisions are recorded in §12. Milestone 1A is built; see `docs/CHANGELOG.md`.
+Status: **APPROVED on 2026-12-04.** Decisions are recorded in §12. Milestones 1A and 1B (plus the Secrets vault and the redesign) are built; see `docs/CHANGELOG.md`.
 
 ---
 
@@ -315,6 +315,12 @@ Small changes made while building 1A (no change to scope):
 - A minimal **Inbox + Quick Capture (text only)** was built in 1A instead of 1D. It exercises the encrypted database, Trash and empty states end to end and gives you something real to test. AI filing is still Phase 2.
 - **Signing:** one release key signs both the release and debug APKs, so either installs over the other. The key alias defaults to `lifora`, so only two GitHub secrets are needed.
 - The APK contains only ARM native libraries (all real phones), which keeps it about 10 MB smaller.
+
+Additions approved later:
+- **Redesign "Frosted Pastel"** (design 02 of 10) before 1B. See `docs/REDESIGN_AND_SECRETS_PLAN.md`.
+- **Secrets vault** section (built with 1B): encrypted on the phone with a separate master password. Its sync (always end-to-end
+  encrypted) arrives with 1E; Android autofill and encrypted attachments later. Open questions: sync on/off, autofill wanted?
+- Builds: several sections are implemented and verified locally, then pushed once, to save CI time.
 
 ## 13. Setup you will need to do (step-by-step guides come in `docs/SETUP.md`)
 - **Before 1A:** nothing. The first APK builds without any secrets. Only add the stable debug keystore secret (I will provide a workflow that generates it for you).

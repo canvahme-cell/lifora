@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.lifora.android.library)
     alias(libs.plugins.lifora.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -17,5 +18,10 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.room.ktx)
     testImplementation(libs.turbine)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
 }

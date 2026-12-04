@@ -20,7 +20,7 @@
     <string name="home_card_dues">Upcoming dues &amp; bills</string>
     <string name="home_card_recent">Recent</string>
 
-    <string name="home_today_soon">Today\'s tasks, prayer times and your daily briefing will appear here.</string>
+    <string name="home_today_soon">Tasks, prayer times and your daily briefing will join this card later.</string>
     <string name="home_inbox_count">%1$s waiting</string>
     <string name="home_open_inbox">Open Inbox</string>
     <string name="home_money_soon">Add your businesses and accounts in milestone 1B to see this.</string>
@@ -35,4 +35,7 @@
     <string name="home_action_soon">Money entries arrive in milestone 1B.</string>
     <string name="home_dues_get">To receive</string>
     <string name="home_dues_give">To pay</string>
+    <string name="home_today_spent">Spent today: %1$s</string>
+    <string name="home_overdue_count">%1$s dues are overdue</string>
+    <string name="home_dues_none">No dues with a date coming up.</string>
 </resources>

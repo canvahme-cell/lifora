@@ -71,7 +71,12 @@ import com.lifora.core.designsystem.component.springClick
 import com.lifora.core.designsystem.theme.LiforaThemeExtras
 import com.lifora.core.model.DashboardCard
 import com.lifora.core.ui.LocalAppFormatter
+import com.lifora.core.ui.MoneyText
 import com.lifora.core.ui.Section
+import com.lifora.core.ui.label
+import com.lifora.core.ui.labelRes
+import com.lifora.core.model.finance.TxnType
+import androidx.compose.foundation.clickable
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.time.format.FormatStyle
@@ -81,18 +86,18 @@ private val HeroWave = listOf(0.15f, 0.28f, 0.22f, 0.4f, 0.34f, 0.52f, 0.47f, 0.
 
 @Composable
 fun HomeScreen(
-    onOpenInbox: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onCapture: () -> Unit,
+    actions: HomeActions,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
+    val onOpenInbox = actions.openInbox
+    val onOpenSettings = actions.openSettings
+    val onCapture = actions.capture
     val state by viewModel.state.collectAsStateWithLifecycle()
     val formatter = LocalAppFormatter.current
     var editing by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val searchSoon = stringResource(R.string.home_search_soon)
-    val moneySoon = stringResource(R.string.home_action_soon)
     val showSoon: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
 
     Box(Modifier.fillMaxSize()) {
@@ -147,14 +152,14 @@ fun HomeScreen(
                         canMoveUp = index > 0,
                         canMoveDown = index < state.cards.lastIndex,
                         onMove = { viewModel.move(card, it) },
-                        onOpenInbox = onOpenInbox,
+                        actions = actions,
                     )
                     if (index == 0 && !editing) {
                         Spacer(Modifier.height(18.dp))
                         QuickActions(
-                            onExpense = { showSoon(moneySoon) },
-                            onIncome = { showSoon(moneySoon) },
-                            onDue = { showSoon(moneySoon) },
+                            onExpense = { actions.newTxn("EXPENSE") },
+                            onIncome = { actions.newTxn("INCOME") },
+                            onDue = actions.newDue,
                             onNote = onCapture,
                         )
                     }
@@ -225,20 +230,20 @@ private fun DashboardCardView(
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMove: (Int) -> Unit,
-    onOpenInbox: () -> Unit,
+    actions: HomeActions,
 ) {
     when (card) {
-        DashboardCard.CASH -> CashHero(editing, canMoveUp, canMoveDown, onMove)
-        DashboardCard.INBOX -> InboxCard(state, editing, canMoveUp, canMoveDown, onMove, onOpenInbox)
-        else -> SimpleCard(card, state, editing, canMoveUp, canMoveDown, onMove)
+        DashboardCard.CASH -> CashHero(state, editing, canMoveUp, canMoveDown, onMove) { actions.openFinanceTab(3) }
+        DashboardCard.INBOX -> InboxCard(state, editing, canMoveUp, canMoveDown, onMove, actions.openInbox)
+        else -> SimpleCard(card, state, editing, canMoveUp, canMoveDown, onMove, actions)
     }
 }
 
 @Composable
-private fun CashHero(editing: Boolean, canMoveUp: Boolean, canMoveDown: Boolean, onMove: (Int) -> Unit) {
+private fun CashHero(state: HomeUiState, editing: Boolean, canMoveUp: Boolean, canMoveDown: Boolean, onMove: (Int) -> Unit, onOpen: () -> Unit) {
     val formatter = LocalAppFormatter.current
-    val amount = animatedLong(0)
-    GradientCard(Modifier.fillMaxWidth().height(206.dp), contentPadding = PaddingValues(0.dp)) {
+    val amount = animatedLong(state.cash)
+    GradientCard(Modifier.fillMaxWidth().height(206.dp), contentPadding = PaddingValues(0.dp), onClick = if (editing) null else onOpen) {
         Sparkline(HeroWave, Modifier.fillMaxWidth().height(46.dp).align(Alignment.BottomCenter))
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -250,13 +255,20 @@ private fun CashHero(editing: Boolean, canMoveUp: Boolean, canMoveDown: Boolean,
                 )
                 if (editing) ArrangeArrows(canMoveUp, canMoveDown, onMove)
             }
-            Text(formatter.money(amount * 100), style = MaterialTheme.typography.displayMedium)
+            Text(formatter.money(amount), style = MaterialTheme.typography.displayMedium, maxLines = 1)
             Spacer(Modifier.height(4.dp))
-            Pill(
-                stringResource(R.string.home_cash_setup_hint),
-                container = Color.White.copy(alpha = 0.22f),
-                content = Color.White,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(
+                    "▲ " + formatter.money(state.monthIncome),
+                    container = Color.White.copy(alpha = 0.22f),
+                    content = Color.White,
+                )
+                Pill(
+                    "▼ " + formatter.money(state.monthExpense),
+                    container = Color.White.copy(alpha = 0.22f),
+                    content = Color.White,
+                )
+            }
         }
     }
 }
@@ -290,17 +302,16 @@ private fun InboxCard(
                 Text(stringResource(R.string.home_open_inbox), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
-        if (!editing && state.recent.isNotEmpty()) {
+        if (!editing && state.recentInbox.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            state.recent.forEach { item ->
-                Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "•  " + item.text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            state.recentInbox.forEach { item ->
+                Text(
+                    "•  " + item.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(vertical = 3.dp),
+                )
             }
         }
     }
@@ -314,46 +325,98 @@ private fun SimpleCard(
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMove: (Int) -> Unit,
+    actions: HomeActions,
 ) {
     val formatter = LocalAppFormatter.current
     val ext = LiforaThemeExtras.colors
+    val cat = state.catalog
     val (icon, title, gradient) = when (card) {
         DashboardCard.TODAY -> Triple(Icons.Outlined.WbSunny, R.string.home_card_today, listOf(Color(0xFFF59E0B), Color(0xFFF472B6)))
         DashboardCard.NET_WORTH -> Triple(Icons.Outlined.AccountBalance, R.string.home_card_net_worth, Section.FINANCE.gradient)
         DashboardCard.DUES -> Triple(Icons.Outlined.Handshake, R.string.home_card_dues, Section.LEDGER.gradient)
         else -> Triple(Icons.Outlined.History, R.string.home_card_recent, Section.PEOPLE.gradient)
     }
-    GlassCard(Modifier.fillMaxWidth()) {
+    val open: (() -> Unit)? = when (card) {
+        DashboardCard.DUES -> ({ actions.openFinanceTab(1) })
+        DashboardCard.NET_WORTH -> ({ actions.openFinanceTab(2) })
+        DashboardCard.RECENT -> ({ actions.openFinanceTab(0) })
+        else -> null
+    }
+    GlassCard(Modifier.fillMaxWidth(), onClick = if (editing) null else open) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GradientIcon(icon, gradient)
             Spacer(Modifier.width(12.dp))
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (editing) ArrangeArrows(canMoveUp, canMoveDown, onMove)
+            if (!editing && card == DashboardCard.NET_WORTH) {
+                Text(formatter.money(animatedLong(state.netWorth)), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            }
         }
-        if (!editing) {
-            Spacer(Modifier.height(10.dp))
-            when (card) {
-                DashboardCard.DUES -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        DueBox(stringResource(R.string.home_dues_get), formatter.money(0), ext.incomeContainer, ext.income, Modifier.weight(1f))
-                        DueBox(stringResource(R.string.home_dues_give), formatter.money(0), ext.expenseContainer, ext.expense, Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Hint(stringResource(R.string.home_dues_soon))
+        if (editing) return@GlassCard
+        Spacer(Modifier.height(10.dp))
+        when (card) {
+            DashboardCard.DUES -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DueBox(stringResource(R.string.home_dues_get), formatter.money(state.receivable), ext.incomeContainer, ext.income, Modifier.weight(1f))
+                    DueBox(stringResource(R.string.home_dues_give), formatter.money(state.payable), ext.expenseContainer, ext.expense, Modifier.weight(1f))
                 }
-                DashboardCard.TODAY -> Hint(stringResource(R.string.home_today_soon))
-                DashboardCard.NET_WORTH -> Hint(stringResource(R.string.home_money_soon))
-                else -> if (state.recent.isEmpty()) {
-                    Hint(stringResource(R.string.home_recent_empty))
+                if (state.upcomingDues.isEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Hint(stringResource(R.string.home_dues_none))
                 } else {
-                    state.recent.forEach {
-                        Text(
-                            it.text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(vertical = 2.dp),
-                        )
+                    Spacer(Modifier.height(6.dp))
+                    val now = System.currentTimeMillis()
+                    state.upcomingDues.forEach { d ->
+                        val rec = d.due.direction == com.lifora.core.model.finance.DueDirection.RECEIVABLE
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { actions.openDue(d.due.id) }.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(cat.personById[d.due.personId]?.name.orEmpty(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1)
+                            Text(
+                                d.due.dueAt?.let { formatter.date(it, FormatStyle.SHORT) }.orEmpty(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (d.overdue(now)) ext.expense else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(end = 10.dp),
+                            )
+                            Text(formatter.money(d.remainingMinor, d.due.currency), style = MaterialTheme.typography.titleSmall, color = if (rec) ext.income else ext.expense)
+                        }
+                    }
+                }
+            }
+            DashboardCard.TODAY -> {
+                Text(stringResource(R.string.home_today_spent, formatter.money(state.todayExpense)), style = MaterialTheme.typography.titleMedium)
+                if (state.overdueCount > 0) {
+                    Text(
+                        stringResource(R.string.home_overdue_count, formatter.number(state.overdueCount.toLong())),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ext.expense,
+                    )
+                }
+                Hint(stringResource(R.string.home_today_soon))
+            }
+            DashboardCard.NET_WORTH -> Hint(
+                "${formatter.money(state.cash)} + ${formatter.money(state.receivable)} − ${formatter.money(state.payable)}",
+            )
+            else -> if (state.recentTxns.isEmpty()) {
+                Hint(stringResource(R.string.home_recent_empty))
+            } else {
+                state.recentTxns.forEach { t ->
+                    val label = t.categoryId?.let { cat.categoryById[it] }?.label() ?: stringResource(t.type.labelRes())
+                    val sign = when (t.type) {
+                        TxnType.INCOME, TxnType.LOAN_TAKEN, TxnType.REPAYMENT_RECEIVED -> 1
+                        TxnType.EXPENSE, TxnType.LOAN_GIVEN, TxnType.REPAYMENT_PAID -> -1
+                        else -> 0
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { actions.openTxn(t.id) }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(formatter.date(t.occurredAt, FormatStyle.MEDIUM), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        MoneyText(t.amountMinor, t.currency, sign = sign, style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }
@@ -370,7 +433,7 @@ private fun DueBox(label: String, value: String, container: Color, content: Colo
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = content)
-        Text(value, style = MaterialTheme.typography.titleLarge, color = content)
+        Text(value, style = MaterialTheme.typography.titleLarge, color = content, maxLines = 1)
     }
 }
 

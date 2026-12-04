@@ -5,7 +5,11 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.lifora.core.database.LiforaDatabase
+import com.lifora.core.database.dao.DueDao
+import com.lifora.core.database.dao.FinanceDao
 import com.lifora.core.database.dao.InboxDao
+import com.lifora.core.database.dao.SecretDao
+import com.lifora.core.database.dao.TxnDao
 import com.lifora.core.database.dao.SpaceDao
 import com.lifora.core.database.entity.SpaceEntity
 import com.lifora.core.security.DatabasePassphrase
@@ -40,6 +44,18 @@ object DatabaseModule {
 
     @Provides
     fun provideSpaceDao(db: LiforaDatabase): SpaceDao = db.spaceDao()
+
+    @Provides
+    fun provideFinanceDao(db: LiforaDatabase): FinanceDao = db.financeDao()
+
+    @Provides
+    fun provideTxnDao(db: LiforaDatabase): TxnDao = db.txnDao()
+
+    @Provides
+    fun provideDueDao(db: LiforaDatabase): DueDao = db.dueDao()
+
+    @Provides
+    fun provideSecretDao(db: LiforaDatabase): SecretDao = db.secretDao()
 
     /** Creates the personal space when the database is first created. */
     private object SeedCallback : RoomDatabase.Callback() {

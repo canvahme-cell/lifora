@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -54,7 +55,9 @@ class AppSmokeTest {
 
     private fun click(text: String) {
         waitText(text)
-        compose.onNode(hasText(text).and(androidx.compose.ui.test.hasClickAction()), useUnmergedTree = false).performClick()
+        val node = compose.onNode(hasText(text).and(androidx.compose.ui.test.hasClickAction()), useUnmergedTree = false)
+        runCatching { node.performScrollTo() }
+        node.performClick()
     }
 
     private fun clickDesc(desc: String) {
@@ -101,8 +104,8 @@ class AppSmokeTest {
         waitText("Trash is empty")
         clickDesc("Back")
 
-        click("Ledger")
-        waitText("Coming in milestone 1B")
+        click("Projects")
+        waitText("Coming in milestone 1D")
         compose.shot("en_09_coming_soon")
         clickDesc("Back")
 

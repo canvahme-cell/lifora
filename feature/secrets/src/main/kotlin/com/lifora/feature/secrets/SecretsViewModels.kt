@@ -1,0 +1,253 @@
+package com.lifora.feature.secrets
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.lifora.core.common.Ids
+import com.lifora.core.data.secrets.SecretsRepository
+import com.lifora.core.data.secrets.UnlockResult
+import com.lifora.core.data.secrets.VaultAction
+import com.lifora.core.data.secrets.VaultAutoLock
+import com.lifora.core.data.secrets.VaultLogEntry
+import com.lifora.core.data.secrets.VaultState
+import com.lifora.core.model.secrets.FieldType
+import com.lifora.core.model.secrets.ItemKind
+import com.lifora.core.model.secrets.SecretField
+import com.lifora.core.model.secrets.SecretItem
+import com.lifora.core.model.secrets.SecretTemplate
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+sealed interface GateEvent {
+    data class ShowRecovery(val code: String) : GateEvent
+    data class Wrong(val attemptsLeft: Int) : GateEvent
+    data class LockedOut(val until: Long) : GateEvent
+    data object RecoverFailed : GateEvent
+    data object BiometricChanged : GateEvent
+}
+
+@HiltViewModel
+class VaultViewModel @Inject constructor(private val repo: SecretsRepository) : ViewModel() {
+    val state: StateFlow<VaultState> = repo.state
+
+    val items: StateFlow<List<SecretItem>> = repo.items.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+    private val _event = MutableStateFlow<GateEvent?>(null)
+    val event: StateFlow<GateEvent?> = _event.asStateFlow()
+
+    /** Recovery code waiting to be confirmed after setup. Kept here so rotation does not lose it. */
+    private val _pendingRecovery = MutableStateFlow<String?>(null)
+    val pendingRecovery: StateFlow<String?> = _pendingRecovery.asStateFlow()
+
+    fun biometricEnabled() = repo.biometricEnabled()
+
+    fun setUp(password: String) = work {
+        _pendingRecovery.value = repo.setUp(password.toCharArray())
+    }
+
+    fun recoveryAcknowledged() {
+        _pendingRecovery.value = null
+    }
+
+    fun unlock(password: String) = work {
+        _event.value = when (val r = repo.unlock(password.toCharArray())) {
+            UnlockResult.Success -> null
+            is UnlockResult.Wrong -> GateEvent.Wrong(r.attemptsLeft)
+            is UnlockResult.LockedOut -> GateEvent.LockedOut(r.untilMillis)
+        }
+    }
+
+    fun unlockWithBiometric() = work {
+        if (!repo.unlockWithBiometric()) _event.value = GateEvent.BiometricChanged
+    }
+
+    fun recover(code: String, newPassword: String) = work {
+        if (!repo.recover(code, newPassword.toCharArray())) _event.value = GateEvent.RecoverFailed
+    }
+
+    fun reset() = work { repo.resetVault() }
+
+    fun lock() = repo.lock()
+
+    fun clearEvent() {
+        _event.value = null
+    }
+
+    fun copy(label: String, text: String, itemId: String?) = repo.copyToClipboard(label, text, itemId)
+
+    private fun work(block: suspend () -> Unit) {
+        if (_busy.value) return
+        _busy.value = true
+        viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+}
+
+data class EditorState(
+    val item: SecretItem = SecretItem(""),
+    val loaded: Boolean = false,
+    val titleError: Boolean = false,
+    val done: Boolean = false,
+    val templateSaved: Boolean = false,
+)
+
+@HiltViewModel
+class ItemEditorViewModel @Inject constructor(
+    savedState: SavedStateHandle,
+    private val repo: SecretsRepository,
+) : ViewModel() {
+    private val editId: String? = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
+    private val template: String = savedState.get<String>("template").orEmpty()
+    private val customTemplateId: String? = savedState.get<String>("customTemplateId")?.takeIf { it.isNotEmpty() }
+
+    val allItems: StateFlow<List<SecretItem>> = repo.items.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val _state = MutableStateFlow(EditorState())
+    val state: StateFlow<EditorState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val items = repo.items.first()
+            val existing = editId?.let { id -> items.firstOrNull { it.id == id } }
+            val item = when {
+                existing != null -> existing
+                customTemplateId != null -> {
+                    val t = items.firstOrNull { it.id == customTemplateId }
+                    SecretItem(
+                        id = "",
+                        template = t?.template ?: SecretTemplate.CUSTOM.name,
+                        customTemplateId = customTemplateId,
+                        fields = t?.fields.orEmpty().map { it.copy(id = Ids.newId(), value = "") },
+                        tags = t?.tags.orEmpty(),
+                    )
+                }
+                else -> {
+                    val t = SecretTemplate.entries.firstOrNull { it.name == template } ?: SecretTemplate.CUSTOM
+                    SecretItem(id = "", template = t.name, fields = t.fields.map { (key, type) -> SecretField(Ids.newId(), key, type = type) })
+                }
+            }
+            _state.value = EditorState(item, loaded = true)
+        }
+    }
+
+    fun update(block: (SecretItem) -> SecretItem) = _state.update { it.copy(item = block(it.item), titleError = false) }
+
+    fun setField(id: String, value: String) = update { i -> i.copy(fields = i.fields.map { if (it.id == id) it.copy(value = value) else it }) }
+
+    fun renameField(id: String, label: String) = update { i -> i.copy(fields = i.fields.map { if (it.id == id) it.copy(label = label) else it }) }
+
+    fun addField(label: String, type: FieldType) = update { it.copy(fields = it.fields + SecretField(Ids.newId(), label = label, type = type)) }
+
+    fun removeField(id: String) = update { i -> i.copy(fields = i.fields.filterNot { it.id == id }) }
+
+    fun moveField(id: String, delta: Int) = update { i ->
+        val list = i.fields.toMutableList()
+        val from = list.indexOfFirst { it.id == id }
+        val to = from + delta
+        if (from < 0 || to !in list.indices) return@update i
+        list.add(to, list.removeAt(from))
+        i.copy(fields = list)
+    }
+
+    fun toggleLink(id: String) = update { i -> i.copy(links = if (id in i.links) i.links - id else i.links + id) }
+
+    fun save() {
+        val i = _state.value.item
+        if (i.title.isBlank()) {
+            _state.update { it.copy(titleError = true) }
+            return
+        }
+        viewModelScope.launch {
+            repo.save(i.copy(title = i.title.trim(), fields = i.fields.filter { it.value.isNotEmpty() || it.labelKey != null || it.label.isNotBlank() }))
+            _state.update { it.copy(done = true) }
+        }
+    }
+
+    /** Stores the current layout (fields without values) as a reusable template. */
+    fun saveAsTemplate() {
+        val i = _state.value.item
+        if (i.title.isBlank()) {
+            _state.update { it.copy(titleError = true) }
+            return
+        }
+        viewModelScope.launch {
+            repo.save(
+                SecretItem(
+                    id = "", kind = ItemKind.TEMPLATE, template = i.template, title = i.title.trim(),
+                    fields = i.fields.map { it.copy(value = "") }, tags = i.tags,
+                ),
+            )
+            _state.update { it.copy(templateSaved = true) }
+        }
+    }
+}
+
+@HiltViewModel
+class ItemDetailViewModel @Inject constructor(
+    savedState: SavedStateHandle,
+    private val repo: SecretsRepository,
+) : ViewModel() {
+    val id: String = checkNotNull(savedState.get<String>("id"))
+    val items: StateFlow<List<SecretItem>> = repo.items.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val history: StateFlow<List<VaultLogEntry>> = combine(repo.log, MutableStateFlow(id)) { l, i -> l.filter { it.itemId == i }.take(30) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val state: StateFlow<VaultState> = repo.state
+    private val _gone = MutableStateFlow(false)
+    val gone: StateFlow<Boolean> = _gone.asStateFlow()
+
+    init {
+        viewModelScope.launch { repo.log(VaultAction.VIEWED, id) }
+    }
+
+    fun revealed() = viewModelScope.launch { repo.log(VaultAction.REVEALED, id) }
+    fun copy(label: String, text: String) = repo.copyToClipboard(label, text, id)
+    fun toggleFavorite(item: SecretItem) = viewModelScope.launch { repo.save(item.copy(favorite = !item.favorite)) }
+    fun moveToTrash() = viewModelScope.launch {
+        repo.moveToTrash(id)
+        _gone.value = true
+    }
+}
+
+@HiltViewModel
+class VaultSettingsViewModel @Inject constructor(private val repo: SecretsRepository) : ViewModel() {
+    val autoLock: StateFlow<VaultAutoLock> = repo.autoLock.stateIn(viewModelScope, SharingStarted.Eagerly, VaultAutoLock.MINUTE_1)
+    val log: StateFlow<List<VaultLogEntry>> = repo.log.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val items: StateFlow<List<SecretItem>> = repo.items.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val state: StateFlow<VaultState> = repo.state
+    private val _bio = MutableStateFlow(repo.biometricEnabled())
+    val biometric: StateFlow<Boolean> = _bio.asStateFlow()
+    private val _message = MutableStateFlow<Int?>(null)
+    val message: StateFlow<Int?> = _message.asStateFlow()
+    private val _newCode = MutableStateFlow<String?>(null)
+    val newCode: StateFlow<String?> = _newCode.asStateFlow()
+
+    fun setAutoLock(v: VaultAutoLock) = viewModelScope.launch { repo.setAutoLock(v) }
+    fun enableBiometricAfterPrompt() = viewModelScope.launch { _bio.value = repo.enableBiometric() }
+    fun disableBiometric() = viewModelScope.launch {
+        repo.disableBiometric()
+        _bio.value = false
+    }
+    fun changePassword(current: String, new: String) = viewModelScope.launch {
+        _message.value = if (repo.changePassword(current.toCharArray(), new.toCharArray())) R.string.sec_pw_changed else R.string.sec_pw_change_failed
+    }
+    fun makeRecoveryCode() = viewModelScope.launch { _newCode.value = repo.newRecoveryCode() }
+    fun codeShown() { _newCode.value = null }
+    fun clearMessage() { _message.value = null }
+    fun lock() = repo.lock()
+    fun copy(label: String, text: String) = repo.copyToClipboard(label, text, null)
+}

@@ -14,7 +14,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.AlertDialog
+import com.lifora.core.ui.FormSheet
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -193,7 +193,7 @@ private fun InboxCard(item: InboxItem, onEdit: () -> Unit, onDelete: () -> Unit,
 @Composable
 private fun EditDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
+    FormSheet(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(UiR.string.action_edit)) },
         text = { OutlinedTextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth()) },

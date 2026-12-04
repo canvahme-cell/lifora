@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -53,7 +54,9 @@ class AppSmokeTestBangla {
 
     private fun click(text: String) {
         waitText(text)
-        compose.onNode(hasText(text).and(androidx.compose.ui.test.hasClickAction()), useUnmergedTree = false).performClick()
+        val node = compose.onNode(hasText(text).and(androidx.compose.ui.test.hasClickAction()), useUnmergedTree = false)
+        runCatching { node.performScrollTo() }
+        node.performClick()
     }
 
     private fun clickDesc(desc: String) {
@@ -70,6 +73,12 @@ class AppSmokeTestBangla {
         click("এখন না")
         waitText("মোট নগদ")
         compose.shot("bn_02_home")
+        click("হিসাব")
+        waitText("লেনদেন")
+        compose.shot("bn_02b_finance")
+        click("রিপোর্ট")
+        waitText("এই মাস")
+        compose.shot("bn_02c_reports")
         click("আরও")
         waitText("সব বিভাগ")
         compose.shot("bn_03_more")

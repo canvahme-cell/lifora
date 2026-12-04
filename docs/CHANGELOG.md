@@ -1,5 +1,70 @@
 # Changelog
 
+## Milestone 1B: Money core + Secrets vault (version 0.3.0)
+
+### What was built
+**Finance (bottom bar → হিসাব / Finance)**
+- **Business units** (Personal is created for you; add Fish, Chador, Shop…), each with colour and icon; archive instead of delete.
+- **Accounts & wallets**: cash, bKash, Nagad, Rocket, bank, card, other; opening balance, currency, default business.
+  A "Cash in hand" account is created for you.
+- **Categories**: ready-made Bangla/English tree (Food → Groceries, Transport → Rickshaw/CNG/Bus, Utilities → Electricity…,
+  Business → Stock purchase…, and income: Sales, Commission, Rent, Salary…). Rename, add, nest, recolour, archive.
+  Income "sources" are income categories.
+- **Transactions**: expense, income, transfer between accounts (different currencies supported), and business-to-business
+  transfer (owner draw / investment). Each keeps business, account, category, person, date and note.
+  The form remembers what you used last for each type.
+- **Month view** with income / expense / net, business filter and search.
+- **Dues (Ledger)**: they owe me / I owe them, by person and business, with given date, due date, reason.
+  "Money moved now" records the lending/borrowing in an account; switch it off for credit sales or old dues.
+  **Partial payments** each create the matching repayment transaction. Remaining amount, progress bar, overdue badge,
+  per-business totals. Loans and repayments change balances but are never counted as income or expense.
+- **Due reminders**: a daily notification (about 9 AM) for dues due today/tomorrow and overdue ones.
+- **Reports**: this month / last month / this year / last 12 months, per business; income, expense, profit/loss;
+  6-month income-vs-expense chart; profit by business; spending by category (donut); net-worth breakdown.
+- **Total cash and net worth** (cash + receivables − payables) on Finance and Home. Foreign currencies are converted
+  with **exchange rates you enter** (Accounts → Exchange rates).
+- **People**: list with what each person owes / is owed, person page with dues by business and transactions.
+- **Home** now shows real numbers: total cash with this month's income/expense, quick Expense / Income / Due buttons,
+  today's spending and overdue count, upcoming dues, net worth, recent transactions.
+- Trash now also holds transactions, dues (with their payments) and people.
+
+**Secrets vault (All sections → সিক্রেটস / Secrets)**
+- Separate **master password** (never stored), **recovery code** shown once, optional **fingerprint/face** unlock
+  (strong biometrics only), auto-lock (on leaving / 1 / 5 / 15 min) and locking together with the app lock.
+- Everything is **encrypted on the phone** (AES-256-GCM; key from your password with PBKDF2, 600,000 rounds).
+  Even titles are encrypted; nothing readable is stored.
+- **15 templates** (login, email, GitHub, database, API key, server/SSH, domain & hosting, app signing key,
+  app/project, bank card, mobile banking, Wi-Fi, secure note, recovery codes, custom), every one extendable with
+  your own fields of 12 types; save your own layouts as templates.
+- **Apps & projects map**: link an app to its GitHub account, database, API keys…; each item shows "Linked items"
+  and "Used by".
+- **2FA codes** (TOTP) shown live, **password generator** with strength meter, copy with automatic clipboard clearing
+  after 30 s, show/hide, favourites, groups, search (never searches secret values), activity log, change password,
+  new recovery code, delete vault.
+
+**Design**
+- Every form pop-up is now a bottom sheet; pickers close with an animation and hide the keyboard first.
+
+### How to test on your phone
+1. **Finance → Accounts**: open "Cash in hand", set an opening balance. Add a bKash account. Open *Business units* and
+   add "মাছের ব্যবসা".
+2. **Finance → + Add transaction**: an expense of 850 for Groceries from bKash (Personal). An income of 2,000 (Sales)
+   for the fish business. A *Business transfer* of 500 from the fish business to Personal.
+3. **Dues → + Add due**: Rahim, 5,000, "আমি পাবো", due date in two days, money moved from cash. Open it,
+   *Add payment* 2,000. Check the remaining 3,000, the cash balance and that Reports do not count it as expense.
+4. **Reports**: switch periods and businesses.
+5. **More → মানুষ**: open Rahim.
+6. **More → সিক্রেটস**: create the vault, **write the recovery code on paper**, add a GitHub account and an
+   App/project, link them, lock and unlock, try fingerprint in *Vault settings*.
+
+### Setup you must do
+- None. On Android 13+, allow notifications when asked (for due reminders).
+
+### Known limits / next
+- Budgets, PDF/Excel export, recurring bills, notification capture and zakat are Phase 3 as planned.
+- Secrets: sync to other devices (1E), autofill in other apps and encrypted file attachments come later
+  (waiting for your answers on sync and autofill).
+
 ## Redesign: "Frosted Pastel" (version 0.2.0)
 
 You picked design 02 from ten mockups. Every 1A screen was rebuilt in that style; features are unchanged.

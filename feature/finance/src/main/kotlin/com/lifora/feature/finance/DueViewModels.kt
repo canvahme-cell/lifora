@@ -1,0 +1,144 @@
+package com.lifora.feature.finance
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.lifora.core.common.MoneyInput
+import com.lifora.core.data.finance.FinanceCatalog
+import com.lifora.core.data.finance.FinanceRepository
+import com.lifora.core.data.finance.LedgerRepository
+import com.lifora.core.data.finance.TransactionRepository
+import com.lifora.core.model.Currencies
+import com.lifora.core.model.finance.Due
+import com.lifora.core.model.finance.DueDirection
+import com.lifora.core.model.finance.DuePayment
+import com.lifora.core.model.finance.Person
+import com.lifora.core.model.finance.TxnType
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class DueForm(
+    val id: String = "",
+    val direction: DueDirection = DueDirection.RECEIVABLE,
+    val personId: String? = null,
+    val amount: String = "",
+    val currency: String = "BDT",
+    val businessUnitId: String? = null,
+    val givenAt: Long = System.currentTimeMillis(),
+    val dueAt: Long? = null,
+    val reason: String = "",
+    val note: String = "",
+    val moneyMoved: Boolean = true,
+    val accountId: String? = null,
+    val errorPerson: Boolean = false,
+    val errorAmount: Boolean = false,
+    val loaded: Boolean = false,
+    val savedId: String? = null,
+)
+
+@HiltViewModel
+class DueEditorViewModel @Inject constructor(
+    savedState: SavedStateHandle,
+    private val finance: FinanceRepository,
+    private val ledger: LedgerRepository,
+    private val txns: TransactionRepository,
+) : ViewModel() {
+    private val editId: String? = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
+    private val startDirection: String? = savedState.get<String>("direction")
+    private val startPerson: String? = savedState.get<String>("personId")?.takeIf { it.isNotEmpty() }
+
+    val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
+    private val _form = MutableStateFlow(DueForm())
+    val form: StateFlow<DueForm> = _form.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val cat = finance.catalog.first()
+            val existing = editId?.let { ledger.observeDue(it).first() }
+            if (existing != null) {
+                _form.value = DueForm(
+                    id = existing.id, direction = existing.direction, personId = existing.personId,
+                    amount = MoneyInput.fromMinor(existing.principalMinor, Currencies.byCode(existing.currency).minorDigits),
+                    currency = existing.currency, businessUnitId = existing.businessUnitId, givenAt = existing.givenAt,
+                    dueAt = existing.dueAt, reason = existing.reason, note = existing.note,
+                    moneyMoved = existing.accountId != null,
+                    accountId = existing.accountId ?: cat.accounts.firstOrNull { !it.account.archived }?.account?.id,
+                    loaded = true,
+                )
+            } else {
+                val dir = DueDirection.entries.firstOrNull { it.name == startDirection } ?: DueDirection.RECEIVABLE
+                val last = txns.lastUsed(if (dir == DueDirection.RECEIVABLE) TxnType.LOAN_GIVEN else TxnType.LOAN_TAKEN)
+                val acc = cat.accounts.map { it.account }.filter { !it.archived }.let { l -> l.firstOrNull { it.id == last.accountId } ?: l.firstOrNull() }
+                _form.value = DueForm(
+                    direction = dir, personId = startPerson, currency = acc?.currency ?: cat.baseCurrency,
+                    accountId = acc?.id, businessUnitId = last.businessUnitId ?: acc?.defaultBusinessUnitId, loaded = true,
+                )
+            }
+        }
+    }
+
+    fun update(block: (DueForm) -> DueForm) = _form.update { block(it).copy(errorAmount = false, errorPerson = false) }
+
+    fun setAccount(id: String) = update { it.copy(accountId = id, currency = catalog.value.accountById[id]?.currency ?: it.currency) }
+
+    fun addPerson(name: String, phone: String) {
+        viewModelScope.launch {
+            val id = finance.savePerson(Person("", name, phone))
+            update { it.copy(personId = id) }
+        }
+    }
+
+    fun save() {
+        val f = _form.value
+        val amount = MoneyInput.toMinor(f.amount, Currencies.byCode(f.currency).minorDigits)
+        if (f.personId == null || amount == null || amount <= 0) {
+            _form.update { it.copy(errorPerson = f.personId == null, errorAmount = amount == null || amount <= 0) }
+            return
+        }
+        viewModelScope.launch {
+            val id = ledger.saveDue(
+                Due(f.id, f.personId, f.businessUnitId, f.direction, amount, f.currency, f.givenAt, f.dueAt, f.reason, f.note),
+                accountId = if (f.moneyMoved) f.accountId else null,
+            )
+            _form.update { it.copy(savedId = id) }
+        }
+    }
+}
+
+@HiltViewModel
+class DueDetailViewModel @Inject constructor(
+    savedState: SavedStateHandle,
+    finance: FinanceRepository,
+    private val ledger: LedgerRepository,
+) : ViewModel() {
+    val dueId: String = checkNotNull(savedState.get<String>("id"))
+    val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
+    val due: StateFlow<Due?> = ledger.observeDue(dueId).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val payments: StateFlow<List<DuePayment>> = ledger.observePayments(dueId).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _trashed = MutableStateFlow(false)
+    val trashed: StateFlow<Boolean> = _trashed.asStateFlow()
+
+    fun addPayment(amountText: String, paidAt: Long, accountId: String?, note: String): Boolean {
+        val d = due.value ?: return false
+        val amount = MoneyInput.toMinor(amountText, Currencies.byCode(d.currency).minorDigits) ?: return false
+        if (amount <= 0) return false
+        viewModelScope.launch { ledger.addPayment(dueId, amount, paidAt, accountId, note) }
+        return true
+    }
+
+    fun deletePayment(id: String) = viewModelScope.launch { ledger.deletePayment(id) }
+
+    fun moveToTrash() = viewModelScope.launch {
+        ledger.moveToTrash(dueId)
+        _trashed.value = true
+    }
+}

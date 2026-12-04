@@ -2,36 +2,84 @@ package com.lifora.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lifora.core.data.finance.DueState
+import com.lifora.core.data.finance.FinanceCatalog
+import com.lifora.core.data.finance.FinanceRepository
+import com.lifora.core.data.finance.LedgerRepository
+import com.lifora.core.data.finance.TransactionRepository
 import com.lifora.core.data.inbox.InboxRepository
 import com.lifora.core.data.settings.SettingsRepository
 import com.lifora.core.model.DashboardCard
 import com.lifora.core.model.InboxItem
+import com.lifora.core.model.finance.DueDirection
+import com.lifora.core.model.finance.FinanceMath
+import com.lifora.core.model.finance.Transaction
+import com.lifora.core.model.finance.TxnType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.YearMonth
+import java.time.ZoneId
 import javax.inject.Inject
 
 data class HomeUiState(
     val cards: List<DashboardCard> = DashboardCard.entries,
     val inboxCount: Int = 0,
-    val recent: List<InboxItem> = emptyList(),
-)
+    val recentInbox: List<InboxItem> = emptyList(),
+    val catalog: FinanceCatalog = FinanceCatalog(),
+    val receivable: Long = 0,
+    val payable: Long = 0,
+    val upcomingDues: List<DueState> = emptyList(),
+    val overdueCount: Int = 0,
+    val recentTxns: List<Transaction> = emptyList(),
+    val monthIncome: Long = 0,
+    val monthExpense: Long = 0,
+    val todayExpense: Long = 0,
+) {
+    val cash: Long get() = catalog.totalCashBase
+    val netWorth: Long get() = FinanceMath.netWorth(cash, receivable, payable)
+}
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     inboxRepository: InboxRepository,
+    finance: FinanceRepository,
+    ledger: LedgerRepository,
+    txns: TransactionRepository,
 ) : ViewModel() {
+
+    private val zone = ZoneId.systemDefault()
+    private val monthStart = YearMonth.now().atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    private val todayStart = java.time.LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
 
     val state: StateFlow<HomeUiState> = combine(
         settingsRepository.settings,
-        inboxRepository.count,
-        inboxRepository.items,
-    ) { settings, count, items ->
-        HomeUiState(cards = settings.dashboardOrder, inboxCount = count, recent = items.take(3))
+        combine(inboxRepository.count, inboxRepository.items) { c, i -> c to i.take(3) },
+        finance.catalog,
+        ledger.dues,
+        combine(txns.observeRecent(5), txns.observeRange(monthStart, Long.MAX_VALUE)) { r, m -> r to m },
+    ) { settings, (count, inbox), cat, dues, (recent, month) ->
+        val now = System.currentTimeMillis()
+        val open = dues.filter { !it.settled }
+        fun base(t: Transaction) = cat.toBase(t.amountMinor, t.currency) ?: 0
+        HomeUiState(
+            cards = settings.dashboardOrder,
+            inboxCount = count,
+            recentInbox = inbox,
+            catalog = cat,
+            receivable = open.filter { it.due.direction == DueDirection.RECEIVABLE }.sumOf { cat.toBase(it.remainingMinor, it.due.currency) ?: 0 },
+            payable = open.filter { it.due.direction == DueDirection.PAYABLE }.sumOf { cat.toBase(it.remainingMinor, it.due.currency) ?: 0 },
+            upcomingDues = open.filter { it.due.dueAt != null }.sortedBy { it.due.dueAt }.take(3),
+            overdueCount = open.count { it.overdue(now) },
+            recentTxns = recent,
+            monthIncome = month.filter { it.type == TxnType.INCOME }.sumOf(::base),
+            monthExpense = month.filter { it.type == TxnType.EXPENSE }.sumOf(::base),
+            todayExpense = month.filter { it.type == TxnType.EXPENSE && it.occurredAt >= todayStart }.sumOf(::base),
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     fun move(card: DashboardCard, delta: Int) {

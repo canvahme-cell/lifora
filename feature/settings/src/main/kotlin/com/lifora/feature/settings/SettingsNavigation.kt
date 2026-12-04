@@ -11,6 +11,20 @@ data object SettingsRoute
 
 fun NavController.navigateToSettings() = navigate(SettingsRoute)
 
-fun NavGraphBuilder.settingsScreen(onBack: () -> Unit, onPinSetup: (PinSetupMode) -> Unit) {
-    composable<SettingsRoute> { SettingsScreen(onBack = onBack, onPinSetup = onPinSetup) }
+fun NavGraphBuilder.settingsScreen(
+    onBack: () -> Unit,
+    onPinSetup: (PinSetupMode) -> Unit,
+    onOpenAccounts: () -> Unit,
+    onOpenBusinessUnits: () -> Unit,
+    onOpenCategories: () -> Unit,
+    onOpenRates: () -> Unit,
+    onOpenSecrets: () -> Unit,
+) {
+    composable<SettingsRoute> {
+        SettingsScreen(
+            onBack = onBack,
+            onPinSetup = onPinSetup,
+            links = SettingsLinks(onOpenAccounts, onOpenBusinessUnits, onOpenCategories, onOpenRates, onOpenSecrets),
+        )
+    }
 }

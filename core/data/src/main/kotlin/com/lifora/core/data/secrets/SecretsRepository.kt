@@ -1,0 +1,386 @@
+package com.lifora.core.data.secrets
+
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.os.PersistableBundle
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.lifora.core.common.ApplicationScope
+import com.lifora.core.common.Ids
+import com.lifora.core.common.IoDispatcher
+import com.lifora.core.data.trash.TrashSource
+import com.lifora.core.database.dao.SecretDao
+import com.lifora.core.database.entity.SecretItemEntity
+import com.lifora.core.database.entity.SecretLogEntity
+import com.lifora.core.database.entity.SpaceEntity.Companion.PERSONAL_SPACE_ID
+import com.lifora.core.model.TrashedItem
+import com.lifora.core.model.secrets.SecretItem
+import com.lifora.core.security.vault.BiometricVaultKey
+import com.lifora.core.security.vault.VaultCrypto
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.time.Clock
+import java.util.Base64
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.vaultPrefs: DataStore<Preferences> by preferencesDataStore(name = "vault_prefs")
+
+enum class VaultState { NOT_SET_UP, LOCKED, UNLOCKED }
+
+enum class VaultAutoLock(val millis: Long) { ON_LEAVE(0), MINUTE_1(60_000), MINUTES_5(300_000), MINUTES_15(900_000) }
+
+enum class VaultAction { CREATED, EDITED, VIEWED, REVEALED, COPIED, DELETED, RESTORED, UNLOCKED, UNLOCK_FAILED, BIOMETRIC_UNLOCKED, PASSWORD_CHANGED, RECOVERED, EXPORTED }
+
+data class VaultLogEntry(val itemId: String?, val action: VaultAction, val at: Long)
+
+sealed interface UnlockResult {
+    data object Success : UnlockResult
+    data class Wrong(val attemptsLeft: Int) : UnlockResult
+    data class LockedOut(val untilMillis: Long) : UnlockResult
+}
+
+@Serializable
+private data class VaultMeta(
+    val version: Int = 1,
+    val iterations: Int,
+    val salt: String,
+    val wrappedByPassword: String,
+    val recoverySalt: String,
+    val wrappedByRecovery: String,
+    val wrappedByBiometric: String? = null,
+)
+
+/**
+ * The Secrets Vault. Items are decrypted only in memory while the vault is unlocked; the vault key is
+ * wiped on lock. The master password is never stored; only a key derived from it can open the vault.
+ */
+@Singleton
+class SecretsRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val dao: SecretDao,
+    private val biometricKey: BiometricVaultKey,
+    private val clock: Clock,
+    @IoDispatcher private val io: CoroutineDispatcher,
+    @ApplicationScope private val scope: CoroutineScope,
+) : TrashSource {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val metaFile = File(context.noBackupFilesDir, "vault_meta.json")
+    private val b64e = Base64.getEncoder()
+    private val b64d = Base64.getDecoder()
+
+    private val vaultKey = MutableStateFlow<ByteArray?>(null)
+    private val setUp = MutableStateFlow(metaFile.exists())
+    private var lockJob: Job? = null
+    private var clipJob: Job? = null
+
+    val state: StateFlow<VaultState> = combine(setUp, vaultKey) { s, k ->
+        when {
+            !s -> VaultState.NOT_SET_UP
+            k == null -> VaultState.LOCKED
+            else -> VaultState.UNLOCKED
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, if (metaFile.exists()) VaultState.LOCKED else VaultState.NOT_SET_UP)
+
+    /** Decrypted items while unlocked; empty while locked. */
+    val items: Flow<List<SecretItem>> = combine(dao.observeActive(), vaultKey) { rows, key ->
+        if (key == null) emptyList() else rows.mapNotNull { decryptOrNull(key, it) }
+    }.flowOn(io)
+
+    val autoLock: Flow<VaultAutoLock> = context.vaultPrefs.data.map { p ->
+        VaultAutoLock.entries.firstOrNull { it.name == p[AUTO_LOCK] } ?: VaultAutoLock.MINUTE_1
+    }
+
+    val lockoutUntil: Flow<Long> = context.vaultPrefs.data.map { it[LOCKOUT_UNTIL] ?: 0L }
+
+    val log: Flow<List<VaultLogEntry>> = dao.observeLog(300).map { l ->
+        l.mapNotNull { e -> VaultAction.entries.firstOrNull { it.name == e.action }?.let { VaultLogEntry(e.itemId, it, e.at) } }
+    }
+
+    fun biometricEnabled(): Boolean = readMeta()?.wrappedByBiometric != null
+
+    // ---------------------------------------------------------------- setup / unlock
+
+    /** Creates the vault and returns the recovery code, which is shown once. */
+    suspend fun setUp(password: CharArray): String = withContext(io) {
+        val key = VaultCrypto.newVaultKey()
+        val salt = VaultCrypto.randomBytes(16)
+        val kek = VaultCrypto.deriveKey(password, salt, VaultCrypto.PASSWORD_ITERATIONS)
+        val code = VaultCrypto.newRecoveryCode()
+        val rSalt = VaultCrypto.randomBytes(16)
+        val rKek = VaultCrypto.deriveKey(code.toCharArray(), rSalt, VaultCrypto.RECOVERY_ITERATIONS)
+        writeMeta(
+            VaultMeta(
+                iterations = VaultCrypto.PASSWORD_ITERATIONS,
+                salt = b64e.encodeToString(salt),
+                wrappedByPassword = b64e.encodeToString(VaultCrypto.encrypt(kek, key)),
+                recoverySalt = b64e.encodeToString(rSalt),
+                wrappedByRecovery = b64e.encodeToString(VaultCrypto.encrypt(rKek, key)),
+            ),
+        )
+        kek.fill(0)
+        rKek.fill(0)
+        setUp.value = true
+        vaultKey.value = key
+        code
+    }
+
+    suspend fun unlock(password: CharArray): UnlockResult = withContext(io) {
+        val now = clock.millis()
+        val prefs = context.vaultPrefs.data.first()
+        val until = prefs[LOCKOUT_UNTIL] ?: 0L
+        if (until > now) return@withContext UnlockResult.LockedOut(until)
+        val meta = readMeta() ?: return@withContext UnlockResult.Wrong(0)
+        val kek = VaultCrypto.deriveKey(password, b64d.decode(meta.salt), meta.iterations)
+        val key = runCatching { VaultCrypto.decrypt(kek, b64d.decode(meta.wrappedByPassword)) }.getOrNull()
+        kek.fill(0)
+        if (key != null) {
+            context.vaultPrefs.edit { it[FAILED] = 0; it[LOCKOUT_UNTIL] = 0L; it[ROUND] = 0 }
+            vaultKey.value = key
+            log(VaultAction.UNLOCKED, null)
+            return@withContext UnlockResult.Success
+        }
+        log(VaultAction.UNLOCK_FAILED, null)
+        var result: UnlockResult = UnlockResult.Wrong(0)
+        context.vaultPrefs.edit {
+            val failed = (it[FAILED] ?: 0) + 1
+            if (failed >= MAX_ATTEMPTS) {
+                val round = (it[ROUND] ?: 0) + 1
+                val wait = (60_000L shl (round - 1).coerceIn(0, 6)).coerceAtMost(60 * 60_000L)
+                it[FAILED] = 0
+                it[ROUND] = round
+                it[LOCKOUT_UNTIL] = now + wait
+                result = UnlockResult.LockedOut(now + wait)
+            } else {
+                it[FAILED] = failed
+                result = UnlockResult.Wrong(MAX_ATTEMPTS - failed)
+            }
+        }
+        result
+    }
+
+    /** Opens the vault with the recovery code and sets a new master password. */
+    suspend fun recover(code: String, newPassword: CharArray): Boolean = withContext(io) {
+        val meta = readMeta() ?: return@withContext false
+        val rKek = VaultCrypto.deriveKey(VaultCrypto.normalizeRecoveryCode(code).toCharArray(), b64d.decode(meta.recoverySalt), VaultCrypto.RECOVERY_ITERATIONS)
+        val key = runCatching { VaultCrypto.decrypt(rKek, b64d.decode(meta.wrappedByRecovery)) }.getOrNull() ?: return@withContext false
+        rewrapPassword(meta, key, newPassword)
+        vaultKey.value = key
+        context.vaultPrefs.edit { it[FAILED] = 0; it[LOCKOUT_UNTIL] = 0L; it[ROUND] = 0 }
+        log(VaultAction.RECOVERED, null)
+        true
+    }
+
+    suspend fun changePassword(current: CharArray, newPassword: CharArray): Boolean = withContext(io) {
+        val meta = readMeta() ?: return@withContext false
+        val kek = VaultCrypto.deriveKey(current, b64d.decode(meta.salt), meta.iterations)
+        val key = runCatching { VaultCrypto.decrypt(kek, b64d.decode(meta.wrappedByPassword)) }.getOrNull() ?: return@withContext false
+        rewrapPassword(meta, key, newPassword)
+        log(VaultAction.PASSWORD_CHANGED, null)
+        true
+    }
+
+    /** Makes a new recovery code (the old one stops working). Vault must be unlocked. */
+    suspend fun newRecoveryCode(): String? = withContext(io) {
+        val key = vaultKey.value ?: return@withContext null
+        val meta = readMeta() ?: return@withContext null
+        val code = VaultCrypto.newRecoveryCode()
+        val rSalt = VaultCrypto.randomBytes(16)
+        val rKek = VaultCrypto.deriveKey(code.toCharArray(), rSalt, VaultCrypto.RECOVERY_ITERATIONS)
+        writeMeta(meta.copy(recoverySalt = b64e.encodeToString(rSalt), wrappedByRecovery = b64e.encodeToString(VaultCrypto.encrypt(rKek, key))))
+        code
+    }
+
+    private fun rewrapPassword(meta: VaultMeta, key: ByteArray, newPassword: CharArray) {
+        val salt = VaultCrypto.randomBytes(16)
+        val kek = VaultCrypto.deriveKey(newPassword, salt, VaultCrypto.PASSWORD_ITERATIONS)
+        writeMeta(
+            meta.copy(
+                iterations = VaultCrypto.PASSWORD_ITERATIONS,
+                salt = b64e.encodeToString(salt),
+                wrappedByPassword = b64e.encodeToString(VaultCrypto.encrypt(kek, key)),
+            ),
+        )
+        kek.fill(0)
+    }
+
+    /** Call right after a successful biometric prompt while the vault is unlocked. */
+    suspend fun enableBiometric(): Boolean = withContext(io) {
+        val key = vaultKey.value ?: return@withContext false
+        val meta = readMeta() ?: return@withContext false
+        val wrapped = runCatching { biometricKey.wrap(key) }.getOrNull() ?: return@withContext false
+        writeMeta(meta.copy(wrappedByBiometric = b64e.encodeToString(wrapped)))
+        true
+    }
+
+    suspend fun disableBiometric() = withContext(io) {
+        readMeta()?.let { writeMeta(it.copy(wrappedByBiometric = null)) }
+        biometricKey.delete()
+    }
+
+    /** Call right after a successful biometric prompt. False if fingerprints changed: use the password. */
+    suspend fun unlockWithBiometric(): Boolean = withContext(io) {
+        val wrapped = readMeta()?.wrappedByBiometric ?: return@withContext false
+        val key = runCatching { biometricKey.unwrap(b64d.decode(wrapped)) }.getOrNull()
+        if (key == null) {
+            disableBiometric()
+            return@withContext false
+        }
+        vaultKey.value = key
+        log(VaultAction.BIOMETRIC_UNLOCKED, null)
+        true
+    }
+
+    fun lock() {
+        lockJob?.cancel()
+        vaultKey.value?.fill(0)
+        vaultKey.value = null
+    }
+
+    // ---------------------------------------------------------------- auto-lock
+
+    fun onAppBackgrounded() {
+        if (vaultKey.value == null) return
+        lockJob?.cancel()
+        lockJob = scope.launch {
+            val delayMs = autoLock.first().millis
+            if (delayMs > 0) delay(delayMs)
+            lock()
+        }
+    }
+
+    fun onAppForegrounded() {
+        lockJob?.cancel()
+    }
+
+    suspend fun setAutoLock(value: VaultAutoLock) {
+        context.vaultPrefs.edit { it[AUTO_LOCK] = value.name }
+    }
+
+    // ---------------------------------------------------------------- items
+
+    suspend fun save(item: SecretItem): String = withContext(io) {
+        val key = checkNotNull(vaultKey.value) { "Vault is locked" }
+        val now = clock.millis()
+        val id = item.id.ifEmpty { Ids.newId(now) }
+        val created = if (item.createdAt == 0L) now else item.createdAt
+        val full = item.copy(id = id, createdAt = created, updatedAt = now)
+        val ct = VaultCrypto.encrypt(key, full.encode().toByteArray(), id.toByteArray())
+        dao.upsert(SecretItemEntity(id, PERSONAL_SPACE_ID, ct, created, now))
+        log(if (item.id.isEmpty()) VaultAction.CREATED else VaultAction.EDITED, id)
+        id
+    }
+
+    suspend fun moveToTrash(id: String) {
+        dao.setDeleted(id, clock.millis(), clock.millis())
+        log(VaultAction.DELETED, id)
+    }
+
+    suspend fun log(action: VaultAction, itemId: String?) {
+        dao.log(SecretLogEntity(Ids.newId(clock.millis()), itemId, action.name, clock.millis()))
+        dao.trimLog(clock.millis() - 180L * 24 * 60 * 60 * 1000)
+    }
+
+    /** Deletes the vault and every item in it. Used when both the password and recovery code are lost. */
+    suspend fun resetVault() = withContext(io) {
+        lock()
+        dao.deleteAll()
+        dao.clearLog()
+        biometricKey.delete()
+        metaFile.delete()
+        context.vaultPrefs.edit { it.clear() }
+        setUp.value = false
+    }
+
+    /**
+     * Copies [text] marked as sensitive (keyboards and clipboard previews hide it) and clears it
+     * after [clearAfterMs] if it is still on the clipboard. Must be called on the main thread.
+     */
+    fun copyToClipboard(label: String, text: String, itemId: String?, clearAfterMs: Long = 30_000) {
+        val cm = context.getSystemService(ClipboardManager::class.java) ?: return
+        val clip = ClipData.newPlainText(label, text)
+        clip.description.extras = PersistableBundle().apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            } else {
+                putBoolean("android.content.extra.IS_SENSITIVE", true)
+            }
+        }
+        cm.setPrimaryClip(clip)
+        scope.launch { log(VaultAction.COPIED, itemId) }
+        clipJob?.cancel()
+        clipJob = scope.launch(Dispatchers.Main) {
+            delay(clearAfterMs)
+            val current = runCatching { cm.primaryClip?.getItemAt(0)?.text?.toString() }.getOrNull()
+            if (current == text) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) cm.clearPrimaryClip() else cm.setPrimaryClip(ClipData.newPlainText("", ""))
+            }
+        }
+    }
+
+    private fun decryptOrNull(key: ByteArray, e: SecretItemEntity): SecretItem? = runCatching {
+        SecretItem.decode(String(VaultCrypto.decrypt(key, e.ciphertext, e.id.toByteArray())))
+    }.getOrNull()
+
+    private fun readMeta(): VaultMeta? = runCatching { json.decodeFromString(VaultMeta.serializer(), metaFile.readText()) }.getOrNull()
+
+    private fun writeMeta(meta: VaultMeta) {
+        val tmp = File(metaFile.parentFile, metaFile.name + ".tmp")
+        tmp.writeText(json.encodeToString(VaultMeta.serializer(), meta))
+        check(tmp.renameTo(metaFile)) { "Could not save vault" }
+    }
+
+    // ---------------------------------------------------------------- Trash
+    override val entityType: String = "secret"
+
+    override fun observeTrashed(): Flow<List<TrashedItem>> = combine(dao.observeTrashed(), vaultKey) { rows, key ->
+        rows.map { e ->
+            val title = key?.let { decryptOrNull(it, e)?.title }.orEmpty()
+            TrashedItem(entityType, e.id, title, e.deletedAt ?: e.updatedAt)
+        }
+    }.flowOn(io)
+
+    override suspend fun restore(id: String) {
+        dao.setDeleted(id, null, clock.millis())
+        log(VaultAction.RESTORED, id)
+    }
+
+    override suspend fun deleteForever(id: String) = dao.deleteForever(id)
+
+    override suspend fun purgeTrashedBefore(cutoff: Long): Int = dao.purge(cutoff)
+
+    private companion object {
+        const val MAX_ATTEMPTS = 5
+        val AUTO_LOCK = stringPreferencesKey("auto_lock")
+        val FAILED = intPreferencesKey("failed")
+        val ROUND = intPreferencesKey("round")
+        val LOCKOUT_UNTIL = longPreferencesKey("lockout_until")
+    }
+}

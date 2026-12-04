@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Animation
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -68,10 +72,20 @@ import com.lifora.core.ui.R as UiR
 
 private enum class SettingsDialog { LANGUAGE, THEME, DIGITS, CURRENCY, AUTOLOCK }
 
+/** Shortcuts to finance and vault management screens. */
+class SettingsLinks(
+    val accounts: () -> Unit = {},
+    val businessUnits: () -> Unit = {},
+    val categories: () -> Unit = {},
+    val rates: () -> Unit = {},
+    val secrets: () -> Unit = {},
+)
+
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onPinSetup: (PinSetupMode) -> Unit,
+    links: SettingsLinks = SettingsLinks(),
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -140,6 +154,14 @@ fun SettingsScreen(
                 ) { dialog = SettingsDialog.CURRENCY }
             }
 
+            SectionHeader(stringResource(R.string.settings_group_finance))
+            Group(2) {
+                ValueRow(Icons.Outlined.Storefront, G_GREEN, stringResource(R.string.settings_business_units), null, onClick = links.businessUnits)
+                ValueRow(Icons.Outlined.AccountBalanceWallet, G_TEAL, stringResource(R.string.settings_accounts), null, onClick = links.accounts)
+                ValueRow(Icons.Outlined.Category, G_AMBER, stringResource(R.string.settings_categories), null, onClick = links.categories)
+                ValueRow(Icons.Outlined.CurrencyExchange, G_VIOLET, stringResource(R.string.settings_rates), null, onClick = links.rates)
+            }
+
             SectionHeader(stringResource(R.string.settings_group_security))
             Group(2) {
                 SwitchRow(
@@ -174,6 +196,10 @@ fun SettingsScreen(
                     s.secureScreen,
                     viewModel::setSecureScreen,
                 )
+            }
+
+            Group(4) {
+                ValueRow(Icons.Outlined.Key, G_PINK, stringResource(R.string.settings_secrets), stringResource(R.string.settings_secrets_desc), onClick = links.secrets)
             }
 
             SectionHeader(stringResource(R.string.settings_group_about))

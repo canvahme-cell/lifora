@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="due_channel_name">দেনা-পাওনা ও রিমাইন্ডার</string>
+    <string name="due_notify_title">%1$dটি দেনা-পাওনার তারিখ ঘনিয়ে এসেছে</string>
+    <string name="due_notify_title_overdue">%1$dটি দেনা-পাওনার তারিখ পেরিয়ে গেছে</string>
+    <string name="due_notify_receive">পাবেন ৳</string>
+    <string name="due_notify_pay">দেবেন ৳</string>
+</resources>

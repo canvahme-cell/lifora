@@ -1,0 +1,94 @@
+package com.lifora.core.data.finance
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.lifora.core.common.Ids
+import com.lifora.core.data.trash.TrashSource
+import com.lifora.core.database.dao.TxnDao
+import com.lifora.core.database.entity.SpaceEntity.Companion.PERSONAL_SPACE_ID
+import com.lifora.core.database.entity.TxnEntity
+import com.lifora.core.model.TrashedItem
+import com.lifora.core.model.finance.Transaction
+import com.lifora.core.model.finance.TxnType
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.time.Clock
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.financePrefs: DataStore<Preferences> by preferencesDataStore(name = "finance_prefs")
+
+/** What the user picked last time for a transaction type, so the next entry needs fewer taps. */
+data class LastUsed(val accountId: String?, val businessUnitId: String?, val categoryId: String?)
+
+internal fun Transaction.toEntity(now: Long, createdAt: Long = now) = TxnEntity(
+    id = id, spaceId = PERSONAL_SPACE_ID, type = type.name, amountMinor = amountMinor, currency = currency, occurredAt = occurredAt,
+    accountId = accountId, toAccountId = toAccountId, toAmountMinor = toAmountMinor, businessUnitId = businessUnitId,
+    toBusinessUnitId = toBusinessUnitId, categoryId = categoryId, personId = personId, description = description.trim(),
+    dueId = dueId, duePaymentId = duePaymentId, createdAt = createdAt, updatedAt = now,
+)
+
+@Singleton
+class TransactionRepository @Inject constructor(
+    private val dao: TxnDao,
+    @ApplicationContext private val context: Context,
+    private val clock: Clock,
+) : TrashSource {
+
+    fun observeRange(from: Long, to: Long): Flow<List<Transaction>> = dao.observeRange(from, to).map { l -> l.map { it.toModel() } }
+
+    fun observeRecent(limit: Int): Flow<List<Transaction>> = dao.observeRecent(limit).map { l -> l.map { it.toModel() } }
+
+    fun observeForPerson(personId: String): Flow<List<Transaction>> = dao.observeForPerson(personId).map { l -> l.map { it.toModel() } }
+
+    fun observeForAccount(accountId: String): Flow<List<Transaction>> = dao.observeForAccount(accountId).map { l -> l.map { it.toModel() } }
+
+    fun observe(id: String): Flow<Transaction?> = dao.observe(id).map { it?.toModel() }
+
+    suspend fun get(id: String): Transaction? = dao.get(id)?.toModel()
+
+    suspend fun firstDate(): Long? = dao.firstDate()
+
+    /** Creates or updates a transaction. Ledger-generated rows are edited through the ledger instead. */
+    suspend fun save(txn: Transaction): String {
+        require(txn.amountMinor > 0) { "Amount must be positive" }
+        val now = clock.millis()
+        val id = txn.id.ifEmpty { Ids.newId(now) }
+        val existing = dao.get(id)
+        dao.upsert(txn.copy(id = id).toEntity(now, existing?.createdAt ?: now))
+        rememberLastUsed(txn)
+        return id
+    }
+
+    suspend fun moveToTrash(id: String) = dao.setDeleted(id, clock.millis(), clock.millis())
+
+    suspend fun lastUsed(type: TxnType): LastUsed {
+        val p = context.financePrefs.data.first()
+        return LastUsed(p[key(type, "acc")], p[key(type, "bu")], p[key(type, "cat")])
+    }
+
+    private suspend fun rememberLastUsed(t: Transaction) {
+        context.financePrefs.edit { p ->
+            p[key(t.type, "acc")] = t.accountId
+            t.businessUnitId?.let { p[key(t.type, "bu")] = it }
+            t.categoryId?.let { p[key(t.type, "cat")] = it }
+        }
+    }
+
+    private fun key(type: TxnType, what: String) = stringPreferencesKey("last_${type.name}_$what")
+
+    // Trash: ledger rows travel with their due, so only stand-alone transactions are listed here.
+    override val entityType: String = "txn"
+    override fun observeTrashed(): Flow<List<TrashedItem>> = dao.observeTrashed().map { l ->
+        l.map { TrashedItem(entityType, it.id, "${it.type}|${it.amountMinor}|${it.currency}|${it.description}", it.deletedAt ?: it.updatedAt) }
+    }
+    override suspend fun restore(id: String) = dao.setDeleted(id, null, clock.millis())
+    override suspend fun deleteForever(id: String) = dao.deleteForever(id)
+    override suspend fun purgeTrashedBefore(cutoff: Long): Int = dao.purge(cutoff)
+}

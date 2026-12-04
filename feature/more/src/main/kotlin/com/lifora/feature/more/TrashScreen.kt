@@ -39,6 +39,8 @@ import com.lifora.core.designsystem.component.reveal
 import com.lifora.core.model.TrashPolicy
 import com.lifora.core.model.TrashedItem
 import com.lifora.core.ui.LocalAppFormatter
+import com.lifora.core.ui.labelRes
+import com.lifora.core.model.finance.TxnType
 import com.lifora.core.ui.R as UiR
 
 private sealed interface TrashConfirm {
@@ -127,7 +129,7 @@ private fun TrashRow(item: TrashedItem, onRestore: () -> Unit, onDelete: () -> U
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(entityLabel(item.entityType), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(displayTitle(item), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     stringResource(R.string.trash_deleted_on, formatter.date(item.deletedAt), formatter.number(daysLeft.toLong())),
                     style = MaterialTheme.typography.bodySmall,
@@ -147,5 +149,28 @@ private fun TrashRow(item: TrashedItem, onRestore: () -> Unit, onDelete: () -> U
 @Composable
 private fun entityLabel(type: String): String = when (type) {
     "inbox_item" -> stringResource(UiR.string.section_inbox)
+    "txn" -> stringResource(UiR.string.section_finance)
+    "due" -> stringResource(UiR.string.section_ledger)
+    "person" -> stringResource(UiR.string.section_people)
+    "secret" -> stringResource(UiR.string.section_secrets)
     else -> type
+}
+
+/** Ledger and transaction rows store "TYPE|amount|currency|note" as their Trash title. */
+@Composable
+private fun displayTitle(item: TrashedItem): String {
+    val f = LocalAppFormatter.current
+    return when (item.entityType) {
+        "txn", "due" -> {
+            val p = item.title.split('|', limit = 4)
+            if (p.size < 4) return item.title
+            val kind = when (item.entityType) {
+                "due" -> if (p[0] == "RECEIVABLE") TxnType.LOAN_GIVEN else TxnType.LOAN_TAKEN
+                else -> TxnType.entries.firstOrNull { it.name == p[0] } ?: TxnType.EXPENSE
+            }
+            listOf(stringResource(kind.labelRes()), f.money(p[1].toLongOrNull() ?: 0, p[2]), p[3]).filter { it.isNotBlank() }.joinToString(" · ")
+        }
+        "secret" -> item.title.ifBlank { "🔒" }
+        else -> item.title
+    }
 }

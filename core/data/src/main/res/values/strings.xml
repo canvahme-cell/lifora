@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="due_channel_name">Dues and reminders</string>
+    <string name="due_notify_title">%1$d dues are due soon</string>
+    <string name="due_notify_title_overdue">%1$d dues are overdue</string>
+    <string name="due_notify_receive">to receive ৳</string>
+    <string name="due_notify_pay">to pay ৳</string>
+</resources>

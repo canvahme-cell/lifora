@@ -70,7 +70,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.lifora.app.navigation.FinanceRoute
 import com.lifora.app.navigation.TasksRoute
 import com.lifora.app.navigation.TopLevelDestination
 import com.lifora.core.designsystem.component.gloss
@@ -79,7 +78,21 @@ import com.lifora.core.designsystem.component.springClick
 import com.lifora.core.designsystem.theme.LiforaThemeExtras
 import com.lifora.core.ui.ComingSoonScreen
 import com.lifora.core.ui.Section
+import com.lifora.feature.finance.DueDetailRoute
+import com.lifora.feature.finance.FinanceTabs
+import com.lifora.feature.finance.TxnEditorRoute
+import com.lifora.feature.finance.financeGraph
+import com.lifora.feature.finance.navigateToAccounts
+import com.lifora.feature.finance.navigateToBusinessUnits
+import com.lifora.feature.finance.navigateToCategories
+import com.lifora.feature.finance.navigateToFinanceTab
+import com.lifora.feature.finance.navigateToNewDue
+import com.lifora.feature.finance.navigateToNewTxn
+import com.lifora.feature.finance.navigateToPeople
+import com.lifora.feature.finance.navigateToRates
 import com.lifora.feature.home.HomeRoute
+import com.lifora.feature.secrets.navigateToSecrets
+import com.lifora.feature.secrets.secretsGraph
 import com.lifora.feature.home.homeScreen
 import com.lifora.feature.inbox.CaptureSheet
 import com.lifora.feature.inbox.inboxScreen
@@ -180,8 +193,14 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenInbox = { navController.navigateToInbox() },
                     onOpenSettings = { navController.navigateToSettings() },
                     onCapture = { showCapture = true },
+                    onNewTxn = { navController.navigateToNewTxn(it) },
+                    onNewDue = { navController.navigateToNewDue() },
+                    onOpenFinanceTab = { navController.navigateToFinanceTab(it) },
+                    onOpenTxn = { navController.navigate(TxnEditorRoute(id = it)) },
+                    onOpenDue = { navController.navigate(DueDetailRoute(it)) },
                 )
-                composable<FinanceRoute> { ComingSoonScreen(Section.FINANCE, onBack = null) }
+                financeGraph(navController)
+                secretsGraph(navController)
                 composable<TasksRoute> { ComingSoonScreen(Section.TASKS, onBack = null) }
                 moreScreen(
                     onOpen = { section ->
@@ -189,6 +208,10 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                             Section.INBOX -> navController.navigateToInbox()
                             Section.TRASH -> navController.navigateToTrash()
                             Section.SETTINGS -> navController.navigateToSettings()
+                            Section.FINANCE -> navController.navigateTopLevel(TopLevelDestination.FINANCE)
+                            Section.LEDGER -> navController.navigateToFinanceTab(FinanceTabs.DUES)
+                            Section.PEOPLE -> navController.navigateToPeople()
+                            Section.SECRETS -> navController.navigateToSecrets()
                             else -> navController.navigateToComingSoon(section)
                         }
                     },
@@ -199,6 +222,11 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 settingsScreen(
                     onBack = navController::popBackStack,
                     onPinSetup = { navController.navigateToPinSetup(it) },
+                    onOpenAccounts = { navController.navigateToAccounts() },
+                    onOpenBusinessUnits = { navController.navigateToBusinessUnits() },
+                    onOpenCategories = { navController.navigateToCategories() },
+                    onOpenRates = { navController.navigateToRates() },
+                    onOpenSecrets = { navController.navigateToSecrets() },
                 )
                 pinSetupScreen(
                     onDone = { navController.popBackStack() },

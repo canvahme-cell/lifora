@@ -48,4 +48,11 @@
     <string name="welcome_later">Not now</string>
     <string name="settings_reduce_motion">Reduce motion</string>
     <string name="settings_reduce_motion_desc">Turn off moving backgrounds and animations</string>
+    <string name="settings_group_finance">Money</string>
+    <string name="settings_business_units">Business units</string>
+    <string name="settings_accounts">Accounts &amp; wallets</string>
+    <string name="settings_categories">Categories</string>
+    <string name="settings_rates">Exchange rates</string>
+    <string name="settings_secrets">Secrets vault</string>
+    <string name="settings_secrets_desc">Master password, fingerprint, auto-lock and activity</string>
 </resources>

@@ -1,0 +1,94 @@
+package com.lifora.feature.finance
+
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import kotlinx.serialization.Serializable
+
+/** Bottom-bar destination. */
+@Serializable data object FinanceHomeRoute
+
+/** The same screen opened on a given tab (e.g. Dues from the All sections screen). */
+@Serializable data class FinanceTabRoute(val tab: Int)
+
+@Serializable data class TxnEditorRoute(val id: String = "", val type: String = "")
+
+@Serializable data class DueEditorRoute(val id: String = "", val direction: String = "", val personId: String = "")
+
+@Serializable data class DueDetailRoute(val id: String)
+
+@Serializable data class AccountEditorRoute(val id: String = "")
+
+@Serializable data object BusinessUnitsRoute
+
+@Serializable data object CategoriesRoute
+
+@Serializable data object RatesRoute
+
+@Serializable data object PeopleRoute
+
+@Serializable data class PersonRoute(val id: String)
+
+object FinanceTabs {
+    const val TRANSACTIONS = 0
+    const val DUES = 1
+    const val REPORTS = 2
+    const val ACCOUNTS = 3
+}
+
+fun NavController.navigateToNewTxn(type: String = "") = navigate(TxnEditorRoute(type = type))
+fun NavController.navigateToNewDue(direction: String = "") = navigate(DueEditorRoute(direction = direction))
+fun NavController.navigateToFinanceTab(tab: Int) = navigate(FinanceTabRoute(tab))
+fun NavController.navigateToPeople() = navigate(PeopleRoute)
+fun NavController.navigateToBusinessUnits() = navigate(BusinessUnitsRoute)
+fun NavController.navigateToCategories() = navigate(CategoriesRoute)
+fun NavController.navigateToRates() = navigate(RatesRoute)
+fun NavController.navigateToAccounts() = navigate(FinanceTabRoute(FinanceTabs.ACCOUNTS))
+
+private fun NavController.actions() = object : FinanceActions {
+    override fun addTxn() = navigate(TxnEditorRoute())
+    override fun openTxn(id: String) = navigate(TxnEditorRoute(id = id))
+    override fun addDue() = navigate(DueEditorRoute())
+    override fun openDue(id: String) = navigate(DueDetailRoute(id))
+    override fun addAccount() = navigate(AccountEditorRoute())
+    override fun openAccount(id: String) = navigate(AccountEditorRoute(id))
+    override fun businessUnits() = navigate(BusinessUnitsRoute)
+    override fun categories() = navigate(CategoriesRoute)
+    override fun rates() = navigate(RatesRoute)
+    override fun people() = navigate(PeopleRoute)
+}
+
+fun NavGraphBuilder.financeGraph(nav: NavController) {
+    composable<FinanceHomeRoute> { FinanceHomeScreen(nav.actions()) }
+    composable<FinanceTabRoute> { FinanceHomeScreen(nav.actions(), initialTab = it.toRoute<FinanceTabRoute>().tab) }
+    composable<TxnEditorRoute> {
+        TxnEditorScreen(onBack = { nav.popBackStack() }, onOpenDue = { id -> nav.navigate(DueDetailRoute(id)) })
+    }
+    composable<DueEditorRoute> {
+        DueEditorScreen(
+            onBack = { nav.popBackStack() },
+            onSaved = { id ->
+                val wasNew = it.toRoute<DueEditorRoute>().id.isEmpty()
+                nav.popBackStack()
+                if (wasNew) nav.navigate(DueDetailRoute(id))
+            },
+        )
+    }
+    composable<DueDetailRoute> {
+        DueDetailScreen(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate(DueEditorRoute(id = id)) })
+    }
+    composable<AccountEditorRoute> { AccountEditorScreen(onBack = { nav.popBackStack() }, onOpenTxn = { id -> nav.navigate(TxnEditorRoute(id = id)) }) }
+    composable<BusinessUnitsRoute> { BusinessUnitsScreen(onBack = { nav.popBackStack() }) }
+    composable<CategoriesRoute> { CategoriesScreen(onBack = { nav.popBackStack() }) }
+    composable<RatesRoute> { ExchangeRatesScreen(onBack = { nav.popBackStack() }) }
+    composable<PeopleRoute> { PeopleScreen(onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate(PersonRoute(id)) }) }
+    composable<PersonRoute> {
+        PersonDetailScreen(
+            onBack = { nav.popBackStack() },
+            onOpenDue = { id -> nav.navigate(DueDetailRoute(id)) },
+            onOpenTxn = { id -> nav.navigate(TxnEditorRoute(id = id)) },
+            onAddDue = { pid -> nav.navigate(DueEditorRoute(personId = pid)) },
+        )
+    }
+}

@@ -16,6 +16,7 @@ import com.lifora.core.model.normalizeDashboardOrder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,6 +30,8 @@ class SettingsRepository @Inject constructor(
     private val store get() = context.settingsStore
 
     val settings: Flow<UserSettings> = store.data.map { it.toSettings() }.distinctUntilChanged()
+
+    suspend fun currentBaseCurrency(): String = settings.first().baseCurrency
 
     suspend fun setThemeMode(mode: ThemeMode) {
         store.edit { it[THEME] = mode.name }

@@ -6,7 +6,14 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
+import com.lifora.core.common.ApplicationScope
+import com.lifora.core.data.finance.DueReminderWorker
+import com.lifora.core.data.finance.FinanceRepository
 import com.lifora.core.data.lock.AppLockManager
+import com.lifora.core.data.lock.LockState
+import com.lifora.core.data.secrets.SecretsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import com.lifora.core.data.trash.TrashPurgeWorker
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -18,6 +25,14 @@ class LiforaApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var lockManager: AppLockManager
 
+    @Inject lateinit var financeRepository: FinanceRepository
+
+    @Inject lateinit var secretsRepository: SecretsRepository
+
+    @Inject
+    @ApplicationScope
+    lateinit var appScope: CoroutineScope
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
@@ -26,10 +41,21 @@ class LiforaApplication : Application(), Configuration.Provider {
         super.onCreate()
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) = lockManager.onAppForegrounded()
-                override fun onStop(owner: LifecycleOwner) = lockManager.onAppBackgrounded()
+                override fun onStart(owner: LifecycleOwner) {
+                    lockManager.onAppForegrounded()
+                    secretsRepository.onAppForegrounded()
+                }
+
+                override fun onStop(owner: LifecycleOwner) {
+                    lockManager.onAppBackgrounded()
+                    secretsRepository.onAppBackgrounded()
+                }
             },
         )
         TrashPurgeWorker.schedule(this)
+        DueReminderWorker.schedule(this)
+        appScope.launch { financeRepository.ensureSeeded() }
+        // Locking the app also locks the Secrets Vault.
+        appScope.launch { lockManager.state.collect { if (it == LockState.LOCKED) secretsRepository.lock() } }
     }
 }

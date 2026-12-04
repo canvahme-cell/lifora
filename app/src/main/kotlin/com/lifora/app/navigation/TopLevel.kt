@@ -12,13 +12,11 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.lifora.app.R
+import com.lifora.feature.finance.FinanceHomeRoute
 import com.lifora.feature.home.HomeRoute
 import com.lifora.feature.more.MoreRoute
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
-
-@Serializable
-data object FinanceRoute
 
 @Serializable
 data object TasksRoute
@@ -31,7 +29,7 @@ enum class TopLevelDestination(
     @StringRes val label: Int,
 ) {
     HOME(HomeRoute, HomeRoute::class, Icons.Filled.Home, Icons.Outlined.Home, R.string.nav_home),
-    FINANCE(FinanceRoute, FinanceRoute::class, Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, R.string.nav_finance),
+    FINANCE(FinanceHomeRoute, FinanceHomeRoute::class, Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, R.string.nav_finance),
     TASKS(TasksRoute, TasksRoute::class, Icons.Filled.CheckCircle, Icons.Outlined.CheckCircle, R.string.nav_tasks),
     MORE(MoreRoute, MoreRoute::class, Icons.Filled.GridView, Icons.Outlined.GridView, R.string.nav_more),
 }

@@ -20,7 +20,7 @@
     <string name="home_card_dues">আসন্ন পাওনা ও বিল</string>
     <string name="home_card_recent">সাম্প্রতিক</string>
 
-    <string name="home_today_soon">আজকের কাজ, নামাজের সময় ও দৈনিক সারসংক্ষেপ এখানে দেখাবে।</string>
+    <string name="home_today_soon">কাজ, নামাজের সময় ও দৈনিক সারসংক্ষেপ পরে এই কার্ডে যোগ হবে।</string>
     <string name="home_inbox_count">%1$sটি অপেক্ষায়</string>
     <string name="home_open_inbox">ইনবক্স খুলুন</string>
     <string name="home_money_soon">এটা দেখতে মাইলস্টোন ১B-তে আপনার ব্যবসা ও অ্যাকাউন্ট যোগ করুন।</string>
@@ -35,4 +35,7 @@
     <string name="home_action_soon">টাকার হিসাব আসছে মাইলস্টোন ১B-তে।</string>
     <string name="home_dues_get">পাবো</string>
     <string name="home_dues_give">দেবো</string>
+    <string name="home_today_spent">আজ খরচ: %1$s</string>
+    <string name="home_overdue_count">%1$sটি দেনা-পাওনার তারিখ পেরিয়ে গেছে</string>
+    <string name="home_dues_none">সামনে তারিখসহ কোনো দেনা-পাওনা নেই।</string>
 </resources>

@@ -1,0 +1,209 @@
+package com.lifora.feature.secrets
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lifora.core.data.secrets.VaultState
+import com.lifora.core.designsystem.component.GlassCard
+import com.lifora.core.designsystem.component.GlassIconButton
+import com.lifora.core.designsystem.component.GradientIcon
+import com.lifora.core.designsystem.component.LiforaTopBar
+import com.lifora.core.designsystem.component.reveal
+import com.lifora.core.model.secrets.FieldType
+import com.lifora.core.model.secrets.SecretField
+import com.lifora.core.security.vault.Totp
+import com.lifora.core.ui.ConfirmDialog
+import com.lifora.core.ui.LocalAppFormatter
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import com.lifora.core.ui.R as UiR
+
+@Composable
+fun ItemDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onOpenItem: (String) -> Unit, viewModel: ItemDetailViewModel = hiltViewModel()) {
+    val items by viewModel.items.collectAsStateWithLifecycle()
+    val history by viewModel.history.collectAsStateWithLifecycle()
+    val vault by viewModel.state.collectAsStateWithLifecycle()
+    val gone by viewModel.gone.collectAsStateWithLifecycle()
+    val f = LocalAppFormatter.current
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val copiedMsg = stringResource(R.string.sec_copied)
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(vault, gone) { if (vault != VaultState.UNLOCKED || gone) onBack() }
+    val item = items.firstOrNull { it.id == viewModel.id }
+    val usedBy = items.filter { viewModel.id in it.links }
+    val linked = item?.links?.mapNotNull { id -> items.firstOrNull { it.id == id } }.orEmpty()
+
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            LiforaTopBar(item?.title.orEmpty(), onBack = onBack, backDescription = stringResource(UiR.string.action_back)) {
+                if (item != null) {
+                    GlassIconButton(if (item.favorite) Icons.Filled.Star else Icons.Outlined.StarOutline, stringResource(R.string.sec_favorite), { viewModel.toggleFavorite(item) })
+                    GlassIconButton(Icons.Outlined.Edit, stringResource(R.string.sec_edit), { onEdit(item.id) })
+                    GlassIconButton(Icons.Outlined.Delete, stringResource(R.string.sec_delete), { confirm = true })
+                }
+            }
+            if (item == null) return@Column
+            val t = item.templateEnum
+            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item(key = "head") {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(0)) {
+                        GradientIcon(t.icon(), t.colors(), size = 52.dp, iconSize = 26.dp, shape = RoundedCornerShape(17.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(t.label(), style = MaterialTheme.typography.titleMedium)
+                            if (item.tags.isNotEmpty()) Text(item.tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+                items(item.fields.filter { it.value.isNotEmpty() }, key = { it.id }) { field ->
+                    FieldView(field, onCopy = { label, value ->
+                        viewModel.copy(label, value)
+                        scope.launch { snackbar.showSnackbar(copiedMsg) }
+                    }, onReveal = viewModel::revealed)
+                }
+                if (item.notes.isNotBlank()) {
+                    item(key = "notes") {
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.sec_notes), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(item.notes, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+                if (linked.isNotEmpty()) {
+                    item(key = "lh") { SectionTitle(stringResource(R.string.sec_links)) }
+                    items(linked, key = { "l" + it.id }) { SecretRow(it, items) { onOpenItem(it.id) } }
+                }
+                if (usedBy.isNotEmpty()) {
+                    item(key = "uh") { SectionTitle(stringResource(R.string.sec_used_by)) }
+                    items(usedBy, key = { "u" + it.id }) { SecretRow(it, items) { onOpenItem(it.id) } }
+                }
+                if (history.isNotEmpty()) {
+                    item(key = "hh") { SectionTitle(stringResource(R.string.sec_history)) }
+                    item(key = "hist") {
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            history.take(12).forEach { e ->
+                                Row(Modifier.padding(vertical = 2.dp)) {
+                                    Text(e.action.label(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                    Text(f.dateTime(e.at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+    if (confirm) ConfirmDialog(stringResource(R.string.sec_delete_q), stringResource(R.string.sec_delete_msg), stringResource(R.string.sec_delete), viewModel::moveToTrash, { confirm = false })
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+}
+
+@Composable
+private fun FieldView(field: SecretField, onCopy: (String, String) -> Unit, onReveal: () -> Unit) {
+    val f = LocalAppFormatter.current
+    var shown by rememberSaveable { mutableStateOf(false) }
+    val label = field.displayLabel()
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when (field.type) {
+                    FieldType.OTP -> TotpView(field.value, onCopy = { code -> onCopy(label, code) })
+                    FieldType.DATE -> Text(field.value.toLongOrNull()?.let { f.date(it) } ?: field.value, style = MaterialTheme.typography.bodyLarge)
+                    else -> {
+                        val hidden = field.type.hidden && !shown
+                        Text(
+                            if (hidden) "••••••••••" else field.value,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = if (field.type.hidden) FontFamily.Monospace else MaterialTheme.typography.bodyLarge.fontFamily),
+                            maxLines = if (hidden) 1 else 12,
+                        )
+                    }
+                }
+            }
+            if (field.type.hidden && field.type != FieldType.OTP) {
+                IconButton(onClick = {
+                    if (!shown) onReveal()
+                    shown = !shown
+                }) { Icon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (shown) R.string.sec_hide else R.string.sec_show)) }
+            }
+            if (field.type != FieldType.OTP) {
+                IconButton(onClick = { onCopy(label, field.value) }) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.sec_copy)) }
+            }
+        }
+    }
+}
+
+/** Live 2FA code with a ring showing the seconds left. */
+@Composable
+private fun TotpView(setup: String, onCopy: (String) -> Unit) {
+    val params = remember(setup) { Totp.parse(setup) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(params) {
+        while (params != null) {
+            now = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    if (params == null) {
+        Text("—", style = MaterialTheme.typography.bodyLarge)
+        return
+    }
+    val code = Totp.code(params, now)
+    val left = Totp.secondsLeft(params, now)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(code.chunked(3).joinToString(" "), style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        CircularProgressIndicator(progress = { left / params.period.toFloat() }, modifier = Modifier.size(22.dp), strokeWidth = 3.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.sec_code_expires, left.toString()), style = MaterialTheme.typography.labelMedium)
+        IconButton(onClick = { onCopy(code) }) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.sec_copy)) }
+    }
+}
+

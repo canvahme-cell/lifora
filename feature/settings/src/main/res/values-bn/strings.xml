@@ -48,4 +48,11 @@
     <string name="welcome_later">এখন না</string>
     <string name="settings_reduce_motion">অ্যানিমেশন কমান</string>
     <string name="settings_reduce_motion_desc">চলমান পটভূমি ও অ্যানিমেশন বন্ধ রাখুন</string>
+    <string name="settings_group_finance">টাকা-পয়সা</string>
+    <string name="settings_business_units">ব্যবসাসমূহ</string>
+    <string name="settings_accounts">অ্যাকাউন্ট ও ওয়ালেট</string>
+    <string name="settings_categories">ক্যাটাগরি</string>
+    <string name="settings_rates">বিনিময় হার</string>
+    <string name="settings_secrets">সিক্রেটস ভল্ট</string>
+    <string name="settings_secrets_desc">মাস্টার পাসওয়ার্ড, আঙুলের ছাপ, অটো-লক ও কার্যকলাপ</string>
 </resources>

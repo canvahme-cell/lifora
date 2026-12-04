@@ -48,3 +48,31 @@ fun showBiometricPrompt(
         .build()
     prompt.authenticate(info)
 }
+
+/** Strong (class 3) biometrics only: required to use Keystore keys bound to authentication. */
+fun canUseStrongBiometric(context: Context): Boolean =
+    BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+
+fun showStrongBiometricPrompt(
+    activity: FragmentActivity,
+    title: String,
+    subtitle: String,
+    negativeText: String,
+    onSuccess: () -> Unit,
+) {
+    val prompt = BiometricPrompt(
+        activity,
+        ContextCompat.getMainExecutor(activity),
+        object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
+        },
+    )
+    prompt.authenticate(
+        BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setNegativeButtonText(negativeText)
+            .setAllowedAuthenticators(BIOMETRIC_STRONG)
+            .build(),
+    )
+}

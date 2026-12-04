@@ -6,6 +6,7 @@ plugins {
 
 android {
     namespace = "com.lifora.core.database"
+    sourceSets["test"].assets.srcDir("$projectDir/schemas")
 }
 
 room {
@@ -20,4 +21,10 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.sqlite)
+
+    testImplementation(projects.core.model)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.room.testing)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
 }

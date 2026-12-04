@@ -1,0 +1,19 @@
+plugins {
+    alias(libs.plugins.lifora.android.feature)
+}
+
+android {
+    namespace = "com.lifora.feature.finance"
+}
+
+dependencies {
+    implementation(libs.androidx.activity.compose)
+}
+
+dependencies {
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+}

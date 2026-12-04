@@ -1,0 +1,102 @@
+package com.lifora.core.database
+
+import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.lifora.core.database.entity.AccountEntity
+import com.lifora.core.database.entity.DueEntity
+import com.lifora.core.database.entity.DuePaymentEntity
+import com.lifora.core.database.entity.TxnEntity
+import com.lifora.core.model.finance.Account
+import com.lifora.core.model.finance.AccountType
+import com.lifora.core.model.finance.FinanceMath
+import com.lifora.core.model.finance.Transaction
+import com.lifora.core.model.finance.TxnType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class FinanceDaoTest {
+    private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), LiforaDatabase::class.java)
+        .allowMainThreadQueries().build()
+
+    @get:Rule
+    val migrations = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), LiforaDatabase::class.java)
+
+    @After
+    fun close() = db.close()
+
+    private fun acc(id: String, opening: Long) = AccountEntity(id, "s", id, null, "CASH", "BDT", opening, null, createdAt = 0, updatedAt = 0)
+
+    private fun txn(id: String, type: TxnType, amount: Long, acc: String, to: String? = null, toAmount: Long? = null, deleted: Long? = null) =
+        TxnEntity(id, "s", type.name, amount, "BDT", 1, acc, to, toAmount, null, null, null, null, "", null, null, 0, 0, deleted)
+
+    @Test
+    fun balanceSqlMatchesFinanceMath() = runBlocking {
+        val f = db.financeDao()
+        val t = db.txnDao()
+        f.upsertAccount(acc("cash", 1_000_00))
+        f.upsertAccount(acc("bkash", 0))
+        f.upsertAccount(acc("usd", 0))
+        val rows = listOf(
+            txn("1", TxnType.EXPENSE, 850_00, "cash"),
+            txn("2", TxnType.INCOME, 2_000_00, "cash"),
+            txn("3", TxnType.TRANSFER, 300_00, "cash", "bkash"),
+            txn("4", TxnType.LOAN_GIVEN, 500_00, "cash"),
+            txn("5", TxnType.REPAYMENT_RECEIVED, 200_00, "cash"),
+            txn("6", TxnType.LOAN_TAKEN, 1_000_00, "bkash"),
+            txn("7", TxnType.REPAYMENT_PAID, 400_00, "bkash"),
+            txn("8", TxnType.BUSINESS_TRANSFER, 5_000_00, "cash", "cash"),
+            txn("9", TxnType.TRANSFER, 10_00, "usd", "bkash", 1_225_00),
+            txn("10", TxnType.EXPENSE, 99_999_00, "cash", deleted = 5), // in Trash: ignored
+        )
+        rows.forEach { t.upsert(it) }
+
+        val sql = f.observeBalances().first().associate { it.accountId to it.balance }
+        val model = rows.filter { it.deletedAt == null }.map {
+            Transaction(it.id, TxnType.valueOf(it.type), it.amountMinor, it.currency, 1, it.accountId, it.toAccountId, it.toAmountMinor)
+        }
+        listOf("cash" to 1_000_00L, "bkash" to 0L, "usd" to 0L).forEach { (id, opening) ->
+            val expected = FinanceMath.balance(Account(id, id, null, AccountType.CASH, "BDT", opening), model)
+            assertEquals("balance of $id", expected, sql[id])
+        }
+        assertEquals(1_550_00L, sql["cash"])
+        assertEquals(300_00L + 1_000_00 - 400_00 + 1_225_00, sql["bkash"])
+    }
+
+    @Test
+    fun dueRemainingIgnoresTrashedPayments() = runBlocking {
+        val d = db.dueDao()
+        d.upsert(DueEntity("d", "s", "p", null, "RECEIVABLE", 5_000_00, "BDT", 0, null, "", "", null, null, 0, 0))
+        d.upsertPayment(DuePaymentEntity("p1", "s", "d", 2_000_00, 1, null, null, "", 0, 0))
+        d.upsertPayment(DuePaymentEntity("p2", "s", "d", 1_000_00, 2, null, null, "", 0, 0, deletedAt = 3))
+        assertEquals(2_000_00L, d.observeAll().first().single().paid)
+    }
+
+    @Test
+    fun upgradeFrom1AKeepsInboxData() {
+        migrations.createDatabase("mig.db", 1).apply {
+            execSQL("INSERT INTO space (id, name, is_personal, owner_id, created_at, updated_at, deleted_at, server_rev, dirty) VALUES ('s','Personal',1,NULL,0,0,NULL,0,1)")
+            execSQL("INSERT INTO inbox_item (id, space_id, text, kind, created_at, updated_at, created_by, deleted_at, server_rev, dirty) VALUES ('i','s','keep me','text',0,0,NULL,NULL,0,1)")
+            close()
+        }
+        val upgraded = migrations.runMigrationsAndValidate("mig.db", 2, true)
+        upgraded.query("SELECT text FROM inbox_item").use {
+            it.moveToFirst()
+            assertEquals("keep me", it.getString(0))
+        }
+        upgraded.query("SELECT COUNT(*) FROM txn").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
+    }
+}
