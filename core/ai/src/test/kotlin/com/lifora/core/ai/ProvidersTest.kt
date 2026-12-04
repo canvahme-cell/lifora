@@ -1,0 +1,72 @@
+package com.lifora.core.ai
+
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Each provider: the model asks for a tool, the tool runs on the phone, the model answers with its result. */
+class ProvidersTest {
+    private val server = MockWebServer().apply { start() }
+    private val tool = ToolSpec("search", "Search", Json.parseToJsonElement("""{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}""").jsonObject)
+    private val calls = ArrayList<String>()
+    private val executor = ToolExecutor { name, args -> calls += "$name $args"; "[[record:r1]] PRODUCT · Fresh milk · 90 BDT" }
+
+    @After
+    fun stop() = server.shutdown()
+
+    private fun json(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
+
+    @Test
+    fun claudeRunsToolsThroughTheSdk() = runBlocking {
+        server.enqueue(json("""{"id":"m1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"tu1","name":"search","input":{"query":"milk"}}],"stop_reason":"tool_use","stop_sequence":null,"usage":{"input_tokens":100,"output_tokens":20}}"""))
+        server.enqueue(json("""{"id":"m2","type":"message","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"Milk was 90 BDT [[record:r1]]."}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":150,"output_tokens":30}}"""))
+        val p = ClaudeProvider().apply { baseUrl = server.url("/").toString().trimEnd('/') }
+        val r = p.chat("claude-opus-5-5", "sk-test", "sys", listOf(ChatTurn("user", "milk price?")), listOf(tool), executor)
+        assertEquals("Milk was 90 BDT [[record:r1]].", r.text)
+        assertEquals(250L, r.inputTokens)
+        assertEquals(1, r.toolCalls)
+        assertTrue(calls.single().startsWith("search"))
+        val first = server.takeRequest()
+        // The user's own key is what authenticates the request.
+        assertTrue(first.getHeader("x-api-key") == "sk-test" || first.getHeader("Authorization") == "Bearer sk-test")
+        assertTrue(first.getHeader("anthropic-beta")!!.contains("server-side-fallback-2026-07-01"))
+        val body = first.body.readUtf8()
+        assertTrue(body.contains("\"fallbacks\":\"default\""))
+        assertTrue(body.contains("\"name\":\"search\""))
+        val second = server.takeRequest().body.readUtf8()
+        assertTrue(second.contains("tool_result") && second.contains("tu1"))
+    }
+
+    @Test
+    fun claudeRefusalIsReported() = runBlocking {
+        server.enqueue(json("""{"id":"m1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":"refusal","stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":0}}"""))
+        val p = ClaudeProvider().apply { baseUrl = server.url("/").toString().trimEnd('/') }
+        assertTrue(p.chat("claude-opus-5-5", "k", "s", listOf(ChatTurn("user", "x")), emptyList(), executor).refused)
+    }
+
+    @Test
+    fun openAiCompatibleToolLoop() = runBlocking {
+        server.enqueue(json("""{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"search","arguments":"{\"query\":\"milk\"}"}}]}}],"usage":{"prompt_tokens":50,"completion_tokens":10}}"""))
+        server.enqueue(json("""{"choices":[{"message":{"role":"assistant","content":"90 BDT"}}],"usage":{"prompt_tokens":60,"completion_tokens":5}}"""))
+        val p = OpenAiCompatibleProvider(server.url("/v1/chat/completions").toString())
+        val r = p.chat("some-model", "key", "sys", listOf(ChatTurn("user", "milk?")), listOf(tool), executor)
+        assertEquals("90 BDT", r.text)
+        assertEquals(110L, r.inputTokens)
+        assertEquals("Bearer key", server.takeRequest().getHeader("Authorization"))
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"tool_call_id\":\"c1\""))
+    }
+
+    @Test
+    fun badKeyBecomesAFriendlyError() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(401).setBody("{}"))
+        val p = OpenAiCompatibleProvider(server.url("/x").toString())
+        val e = runCatching { p.chat("m", "bad", "s", listOf(ChatTurn("user", "x")), emptyList(), executor) }.exceptionOrNull()
+        assertEquals(AiException.Kind.BAD_KEY, (e as AiException).kind)
+    }
+}

@@ -1,0 +1,185 @@
+package com.lifora.core.ai
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+
+private val JSON = Json { ignoreUnknownKeys = true }
+private val MEDIA = "application/json".toMediaType()
+
+internal val http: OkHttpClient by lazy {
+    OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
+}
+
+internal fun post(url: String, headers: Map<String, String>, body: JsonObject): JsonObject {
+    val req = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }
+        .post(body.toString().toRequestBody(MEDIA)).build()
+    val res = try {
+        http.newCall(req).execute()
+    } catch (e: IOException) {
+        throw AiException(AiException.Kind.NETWORK, e.message.orEmpty())
+    }
+    res.use {
+        val text = it.body?.string().orEmpty()
+        when (it.code) {
+            in 200..299 -> return JSON.parseToJsonElement(text).jsonObject
+            401, 403 -> throw AiException(AiException.Kind.BAD_KEY, text.take(300))
+            404 -> throw AiException(AiException.Kind.BAD_MODEL, text.take(300))
+            429 -> throw AiException(AiException.Kind.RATE_LIMIT, text.take(300))
+            else -> throw AiException(AiException.Kind.SERVER, "HTTP ${it.code}: ${text.take(300)}")
+        }
+    }
+}
+
+/** OpenAI chat-completions format, also used by OpenRouter. */
+open class OpenAiCompatibleProvider(private val url: String, private val extraHeaders: Map<String, String> = emptyMap()) : ChatProvider {
+    override suspend fun chat(
+        model: String,
+        apiKey: String,
+        system: String,
+        history: List<ChatTurn>,
+        tools: List<ToolSpec>,
+        executor: ToolExecutor,
+        maxSteps: Int,
+    ): ChatResult = withContext(Dispatchers.IO) {
+        val messages = ArrayList<JsonElement>()
+        messages += buildJsonObject { put("role", "system"); put("content", system) }
+        history.forEach { t -> messages += buildJsonObject { put("role", if (t.role == "user") "user" else "assistant"); put("content", t.text) } }
+        val toolJson = buildJsonArray {
+            tools.forEach { t ->
+                add(buildJsonObject {
+                    put("type", "function")
+                    put("function", buildJsonObject { put("name", t.name); put("description", t.description); put("parameters", t.schema) })
+                })
+            }
+        }
+        var inT = 0L
+        var outT = 0L
+        var calls = 0
+        repeat(maxSteps) {
+            val body = buildJsonObject {
+                put("model", model)
+                put("messages", JsonArray(messages))
+                if (tools.isNotEmpty()) put("tools", toolJson)
+            }
+            val res = post(url, mapOf("Authorization" to "Bearer $apiKey") + extraHeaders, body)
+            res["usage"]?.jsonObject?.let { u ->
+                inT += u["prompt_tokens"]?.jsonPrimitive?.longOrNull ?: 0
+                outT += u["completion_tokens"]?.jsonPrimitive?.longOrNull ?: 0
+            }
+            val msg = res["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("message")?.jsonObject
+                ?: throw AiException(AiException.Kind.SERVER, "Empty reply")
+            val toolCalls = msg["tool_calls"] as? JsonArray
+            if (toolCalls.isNullOrEmpty()) {
+                return@withContext ChatResult(msg["content"]?.jsonPrimitive?.contentOrNull.orEmpty().trim(), inT, outT, calls)
+            }
+            messages += msg
+            toolCalls.forEach { c ->
+                val call = c.jsonObject
+                val fn = call["function"]!!.jsonObject
+                calls++
+                val out = runCatching { executor.run(fn["name"]!!.jsonPrimitive.content, fn["arguments"]?.jsonPrimitive?.contentOrNull ?: "{}") }
+                messages += buildJsonObject {
+                    put("role", "tool")
+                    put("tool_call_id", call["id"]!!.jsonPrimitive.content)
+                    put("content", out.getOrElse { "Error: " + it.message })
+                }
+            }
+        }
+        ChatResult("", inT, outT, calls)
+    }
+}
+
+class OpenAiProvider @Inject constructor() : OpenAiCompatibleProvider("https://api.openai.com/v1/chat/completions")
+
+class OpenRouterProvider @Inject constructor() :
+    OpenAiCompatibleProvider("https://openrouter.ai/api/v1/chat/completions", mapOf("X-Title" to "Lifora"))
+
+/** Google Gemini generateContent with function calling. */
+class GeminiProvider @Inject constructor() : ChatProvider {
+    override suspend fun chat(
+        model: String,
+        apiKey: String,
+        system: String,
+        history: List<ChatTurn>,
+        tools: List<ToolSpec>,
+        executor: ToolExecutor,
+        maxSteps: Int,
+    ): ChatResult = withContext(Dispatchers.IO) {
+        val contents = ArrayList<JsonElement>()
+        history.forEach { t ->
+            contents += buildJsonObject {
+                put("role", if (t.role == "user") "user" else "model")
+                put("parts", buildJsonArray { add(buildJsonObject { put("text", t.text) }) })
+            }
+        }
+        val toolJson = buildJsonArray {
+            add(buildJsonObject {
+                put("functionDeclarations", buildJsonArray {
+                    tools.forEach { t -> add(buildJsonObject { put("name", t.name); put("description", t.description); put("parameters", t.schema) }) }
+                })
+            })
+        }
+        var inT = 0L
+        var outT = 0L
+        var calls = 0
+        repeat(maxSteps) {
+            val body = buildJsonObject {
+                put("systemInstruction", buildJsonObject { put("parts", buildJsonArray { add(buildJsonObject { put("text", system) }) }) })
+                put("contents", JsonArray(contents))
+                if (tools.isNotEmpty()) put("tools", toolJson)
+            }
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
+            val res = post(url, mapOf("x-goog-api-key" to apiKey), body)
+            res["usageMetadata"]?.jsonObject?.let { u ->
+                inT += u["promptTokenCount"]?.jsonPrimitive?.longOrNull ?: 0
+                outT += u["candidatesTokenCount"]?.jsonPrimitive?.longOrNull ?: 0
+            }
+            val cand = res["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
+            if (cand?.get("finishReason")?.jsonPrimitive?.contentOrNull == "SAFETY") return@withContext ChatResult("", inT, outT, calls, refused = true)
+            val content = cand?.get("content")?.jsonObject ?: throw AiException(AiException.Kind.SERVER, "Empty reply")
+            val parts = content["parts"]?.jsonArray.orEmpty().map { it.jsonObject }
+            val fnCalls = parts.mapNotNull { it["functionCall"]?.jsonObject }
+            if (fnCalls.isEmpty()) {
+                return@withContext ChatResult(parts.mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("").trim(), inT, outT, calls)
+            }
+            contents += content
+            contents += buildJsonObject {
+                put("role", "user")
+                put("parts", buildJsonArray {
+                    fnCalls.forEach { fc ->
+                        calls++
+                        val name = fc["name"]!!.jsonPrimitive.content
+                        val out = runCatching { executor.run(name, (fc["args"] ?: JsonObject(emptyMap())).toString()) }
+                        add(buildJsonObject {
+                            put("functionResponse", buildJsonObject {
+                                put("name", name)
+                                put("response", buildJsonObject { put("result", JsonPrimitive(out.getOrElse { "Error: " + it.message })) })
+                            })
+                        })
+                    }
+                })
+            }
+        }
+        ChatResult("", inT, outT, calls)
+    }
+}

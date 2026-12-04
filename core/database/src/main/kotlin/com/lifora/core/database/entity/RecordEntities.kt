@@ -110,3 +110,28 @@ data class SearchEntryEntity(
     val text: String,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
+
+/** An Assistant conversation. */
+@Entity(tableName = "chat_thread", indices = [Index("updated_at")])
+data class ChatThreadEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+)
+
+/** One message; assistant messages keep which provider/model answered and the tokens used. */
+@Entity(tableName = "chat_message", indices = [Index("thread_id")])
+data class ChatMessageEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "thread_id") val threadId: String,
+    val role: String,
+    val text: String,
+    val provider: String = "",
+    val model: String = "",
+    @ColumnInfo(name = "tokens_in") val tokensIn: Long = 0,
+    @ColumnInfo(name = "tokens_out") val tokensOut: Long = 0,
+    val error: Boolean = false,
+    val at: Long,
+)

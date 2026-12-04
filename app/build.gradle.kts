@@ -89,6 +89,7 @@ dependencies {
     implementation(projects.feature.life)
     implementation(projects.feature.pricebook)
     implementation(projects.feature.search)
+    implementation(projects.feature.assistant)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

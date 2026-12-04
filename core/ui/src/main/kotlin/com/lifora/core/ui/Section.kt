@@ -45,7 +45,7 @@ enum class Section(
     PEOPLE("people", Icons.Outlined.People, R.string.section_people, R.string.section_people_desc, null, 0xFF0EA5E9, 0xFF6366F1),
     CALENDAR("calendar", Icons.Outlined.CalendarMonth, R.string.section_calendar, R.string.section_calendar_desc, "3A", 0xFFEF4444, 0xFFF97316),
     COLLECTIONS("collections", Icons.Outlined.ViewModule, R.string.section_collections, R.string.section_collections_desc, null, 0xFF8B5CF6, 0xFFEC4899),
-    ASSISTANT("assistant", Icons.Outlined.AutoAwesome, R.string.section_assistant, R.string.section_assistant_desc, "2A", 0xFF6366F1, 0xFFEC4899),
+    ASSISTANT("assistant", Icons.Outlined.AutoAwesome, R.string.section_assistant, R.string.section_assistant_desc, null, 0xFF6366F1, 0xFFEC4899),
     SECRETS("secrets", Icons.Outlined.Key, R.string.section_secrets, R.string.section_secrets_desc, null, 0xFF7C3AED, 0xFFEC4899),
     INBOX("inbox", Icons.Outlined.Inbox, R.string.section_inbox, R.string.section_inbox_desc, null, 0xFF818CF8, 0xFFC084FC),
     TRASH("trash", Icons.Outlined.Delete, R.string.section_trash, R.string.section_trash_desc, null, 0xFF64748B, 0xFF94A3B8),

@@ -40,6 +40,9 @@ object DatabaseModule {
     }
 
     @Provides
+    fun provideChatDao(db: LiforaDatabase): com.lifora.core.database.dao.ChatDao = db.chatDao()
+
+    @Provides
     fun providePlanningDao(db: LiforaDatabase): com.lifora.core.database.dao.PlanningDao = db.planningDao()
 
     @Provides

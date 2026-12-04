@@ -93,6 +93,8 @@ import com.lifora.feature.pricebook.PriceBookRoute
 import com.lifora.feature.pricebook.ProductRoute
 import com.lifora.feature.pricebook.priceBookGraph
 import com.lifora.feature.search.SearchRoute
+import com.lifora.feature.assistant.AssistantRoute
+import com.lifora.feature.assistant.assistantGraph
 import com.lifora.feature.search.searchScreen
 import com.lifora.core.ui.Section
 import com.lifora.feature.finance.DueDetailRoute
@@ -244,6 +246,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 lifeGraph(navController)
                 priceBookGraph(navController)
                 searchScreen(onBack = navController::popBackStack)
+                assistantGraph(navController)
                 moreScreen(
                     onOpen = { section ->
                         when (section) {
@@ -261,6 +264,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                             Section.PRICE_BOOK -> navController.navigate(PriceBookRoute)
                             Section.VAULT -> navController.navigate(DocsRoute)
                             Section.COLLECTIONS -> navController.navigate(CollectionsRoute)
+                            Section.ASSISTANT -> navController.navigate(AssistantRoute())
                             else -> navController.navigateToComingSoon(section)
                         }
                     },

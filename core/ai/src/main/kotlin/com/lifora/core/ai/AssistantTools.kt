@@ -1,0 +1,201 @@
+package com.lifora.core.ai
+
+import com.lifora.core.data.finance.FinanceRepository
+import com.lifora.core.data.finance.LedgerRepository
+import com.lifora.core.data.finance.TransactionRepository
+import com.lifora.core.data.records.RecordRepository
+import com.lifora.core.data.records.SearchRepository
+import com.lifora.core.model.finance.DueDirection
+import com.lifora.core.model.finance.Reports
+import com.lifora.core.model.finance.TxnType
+import com.lifora.core.model.records.EntityTypes
+import com.lifora.core.model.records.RecordKind
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * What the assistant may look at. Every tool only reads; nothing is changed without the user.
+ * Results cite items as [[type:id]] so answers can link back to them. Secrets and document numbers are never shared.
+ */
+@Singleton
+class AssistantTools @Inject constructor(
+    private val search: SearchRepository,
+    private val finance: FinanceRepository,
+    private val txns: TransactionRepository,
+    private val ledger: LedgerRepository,
+    private val records: RecordRepository,
+) : ToolExecutor {
+    private val zone: ZoneId = ZoneId.systemDefault()
+
+    val specs: List<ToolSpec> = listOf(
+        spec("search", "Search everything the user saved in Lifora (tasks, notes, projects, health, documents, products and prices, transactions, dues, people, inbox). Bangla or English words.", "query" to "string"),
+        spec(
+            "finance_overview", "Income, expense and profit per business, cash in each account, and money owed to / by the user, for a period.",
+            "period" to "string:this_month|last_month|this_year|last_12_months",
+        ),
+        spec(
+            "list_transactions", "Transactions between two dates (yyyy-mm-dd), newest first, at most 60. Optional type: INCOME, EXPENSE, TRANSFER.",
+            "from" to "string", "to" to "string", "type" to "string?",
+        ),
+        spec("list_dues", "Open dues: who owes the user (RECEIVABLE) and whom the user owes (PAYABLE), with reasons and due dates.", "direction" to "string?:RECEIVABLE|PAYABLE"),
+        spec("list_tasks", "The user's open tasks. filter: today, overdue, upcoming or all.", "filter" to "string:today|overdue|upcoming|all"),
+        spec("get_item", "Full details of one item found by another tool, by its type and id.", "type" to "string", "id" to "string"),
+    )
+
+    private fun spec(name: String, description: String, vararg params: Pair<String, String>): ToolSpec {
+        val props = buildJsonObject {
+            params.forEach { (key, t) ->
+                val type = t.substringBefore(':').removeSuffix("?")
+                val values = t.substringAfter(':', "").split('|').filter { it.isNotBlank() }
+                put(key, buildJsonObject {
+                    put("type", type)
+                    if (values.isNotEmpty()) put("enum", buildJsonArray { values.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                })
+            }
+        }
+        val required = params.filter { !it.second.substringBefore(':').endsWith("?") }.map { it.first }
+        return ToolSpec(name, description, buildJsonObject {
+            put("type", "object")
+            put("properties", props)
+            put("required", buildJsonArray { required.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+        })
+    }
+
+    override suspend fun run(name: String, argumentsJson: String): String {
+        val args = runCatching { Json.parseToJsonElement(argumentsJson).jsonObject }.getOrDefault(JsonObject(emptyMap()))
+        fun arg(k: String) = args[k]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        return when (name) {
+            "search" -> searchTool(arg("query").orEmpty())
+            "finance_overview" -> overview(arg("period") ?: "this_month")
+            "list_transactions" -> transactions(arg("from"), arg("to"), arg("type"))
+            "list_dues" -> dues(arg("direction"))
+            "list_tasks" -> tasks(arg("filter") ?: "today")
+            "get_item" -> item(arg("type").orEmpty(), arg("id").orEmpty())
+            else -> "Unknown tool $name"
+        }
+    }
+
+    private fun money(minor: Long, currency: String = "BDT"): String =
+        BigDecimal.valueOf(minor).movePointLeft(2).stripTrailingZeros().toPlainString() + " " + currency
+
+    private fun day(millis: Long): String = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
+
+    private suspend fun searchTool(q: String): String {
+        val hits = search.search(q, 30)
+        if (hits.isEmpty()) return "Nothing found for \"$q\"."
+        return hits.joinToString("\n") { h -> "[[${h.entityType}:${h.entityId}]] ${h.kind} · ${h.title}" + (h.snippet.takeIf { it.isNotBlank() && h.kind != RecordKind.DOCUMENT.name }?.let { " · ${it.take(140)}" } ?: "") }
+    }
+
+    private fun range(period: String): Pair<Long, Long> {
+        val today = LocalDate.now(zone)
+        val (a, b) = when (period) {
+            "last_month" -> today.withDayOfMonth(1).minusMonths(1) to today.withDayOfMonth(1)
+            "this_year" -> today.withDayOfYear(1) to today.plusDays(1)
+            "last_12_months" -> today.withDayOfMonth(1).minusMonths(11) to today.plusDays(1)
+            else -> today.withDayOfMonth(1) to today.plusDays(1)
+        }
+        return a.atStartOfDay(zone).toInstant().toEpochMilli() to b.atStartOfDay(zone).toInstant().toEpochMilli()
+    }
+
+    private suspend fun overview(period: String): String {
+        val cat = finance.catalog.first()
+        val (from, to) = range(period)
+        val rows = txns.observeRange(from, to).first()
+        fun base(t: com.lifora.core.model.finance.Transaction) = cat.toBase(t.amountMinor, t.currency) ?: 0
+        val sb = StringBuilder("Period: $period (${day(from)} to ${day(to - 1)}), amounts in ${cat.baseCurrency}\n")
+        val all = Reports.summary(rows) { base(it) }
+        sb.append("All: income ${money(all.incomeMinor)}, expense ${money(all.expenseMinor)}, profit ${money(all.profitMinor)}\n")
+        Reports.byBusiness(rows) { base(it) }.forEach { b ->
+            val name = b.businessUnitId?.let { cat.businessById[it] }?.let { it.name ?: it.systemKey } ?: "no business"
+            sb.append("Business $name: income ${money(b.incomeMinor)}, expense ${money(b.expenseMinor)}, profit ${money(b.profitMinor)}\n")
+        }
+        Reports.byCategory(rows, TxnType.EXPENSE, { cat.topCategoryOf(it) }) { base(it) }.take(8).forEach { c ->
+            val name = c.categoryId?.let { cat.categoryById[it] }?.let { it.name ?: it.systemKey } ?: "uncategorised"
+            sb.append("Spent on $name: ${money(c.totalMinor)}\n")
+        }
+        sb.append("Cash now:\n")
+        cat.accounts.filter { !it.account.archived }.forEach { a -> sb.append("- ${a.account.name ?: a.account.systemKey}: ${money(a.balanceMinor, a.account.currency)}\n") }
+        val open = ledger.dues.first().filter { !it.settled }
+        sb.append("Owed to the user: ${money(open.filter { it.due.direction == DueDirection.RECEIVABLE }.sumOf { cat.toBase(it.remainingMinor, it.due.currency) ?: 0 })}; ")
+        sb.append("user owes: ${money(open.filter { it.due.direction == DueDirection.PAYABLE }.sumOf { cat.toBase(it.remainingMinor, it.due.currency) ?: 0 })}")
+        return sb.toString()
+    }
+
+    private suspend fun transactions(from: String?, to: String?, type: String?): String {
+        val a = runCatching { LocalDate.parse(from) }.getOrElse { LocalDate.now(zone).withDayOfMonth(1) }
+        val b = runCatching { LocalDate.parse(to) }.getOrElse { LocalDate.now(zone) }.plusDays(1)
+        val cat = finance.catalog.first()
+        val rows = txns.observeRange(a.atStartOfDay(zone).toInstant().toEpochMilli(), b.atStartOfDay(zone).toInstant().toEpochMilli()).first()
+            .filter { t -> type == null || t.type.name == type || (type == "TRANSFER" && t.type.isTransfer) }
+        if (rows.isEmpty()) return "No transactions in that range."
+        return rows.take(60).joinToString("\n") { t ->
+            val parts = listOfNotNull(
+                day(t.occurredAt), t.type.name, money(t.amountMinor, t.currency),
+                t.categoryId?.let { cat.categoryById[it] }?.let { it.name ?: it.systemKey },
+                t.businessUnitId?.let { cat.businessById[it] }?.let { it.name ?: it.systemKey },
+                t.personId?.let { cat.personById[it]?.name },
+                t.description.takeIf { it.isNotBlank() },
+            )
+            "[[${EntityTypes.TXN}:${t.id}]] " + parts.joinToString(" · ")
+        } + if (rows.size > 60) "\n(${rows.size - 60} more not shown)" else ""
+    }
+
+    private suspend fun dues(direction: String?): String {
+        val cat = finance.catalog.first()
+        val open = ledger.dues.first().filter { !it.settled && (direction == null || it.due.direction.name == direction) }
+        if (open.isEmpty()) return "No open dues."
+        return open.joinToString("\n") { d ->
+            val who = cat.personById[d.due.personId]?.name ?: "?"
+            val dir = if (d.due.direction == DueDirection.RECEIVABLE) "$who owes the user" else "the user owes $who"
+            "[[${EntityTypes.DUE}:${d.due.id}]] $dir ${money(d.remainingMinor, d.due.currency)} of ${money(d.due.principalMinor, d.due.currency)}" +
+                (d.due.reason.takeIf { it.isNotBlank() }?.let { " · for: $it" } ?: "") +
+                (d.due.dueAt?.let { " · due ${day(it)}" } ?: "")
+        }
+    }
+
+    private suspend fun tasks(filter: String): String {
+        val now = System.currentTimeMillis()
+        val endToday = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val open = records.observeKind(RecordKind.TASK).first().filter { it.doneAt == null && it.status != "DONE" }
+        val list = when (filter) {
+            "overdue" -> open.filter { (it.dueAt ?: Long.MAX_VALUE) < now }
+            "upcoming" -> open.filter { (it.dueAt ?: 0) >= endToday }
+            "all" -> open
+            else -> open.filter { (it.dueAt ?: Long.MAX_VALUE) < endToday }
+        }.sortedBy { it.dueAt ?: Long.MAX_VALUE }
+        if (list.isEmpty()) return "No tasks."
+        return list.take(50).joinToString("\n") { t ->
+            "[[${EntityTypes.RECORD}:${t.id}]] ${t.title}" + (t.dueAt?.let { " · due ${day(it)}" } ?: "") + (if (t.priority > 0) " · priority ${t.priority}" else "")
+        }
+    }
+
+    private suspend fun item(type: String, id: String): String {
+        if (type == EntityTypes.RECORD) {
+            val r = records.get(id) ?: return "Not found."
+            if (r.kind == RecordKind.DOCUMENT) return "Document \"${r.title}\"" + (r.dueAt?.let { ", expires ${day(it)}" } ?: "") + ". Its number and files are private."
+            return buildString {
+                append("${r.kind} \"${r.title}\"")
+                r.dueAt?.let { append(", due ${day(it)}") }
+                r.amountMinor?.let { append(", amount ${money(it, r.currency ?: "BDT")}") }
+                if (r.tags.isNotEmpty()) append(", tags ${r.tags.joinToString()}")
+                if (r.body.isNotBlank()) append("\n").append(r.body.take(3000))
+                if (r.data.length > 2) append("\nDetails: ").append(r.data.take(1500))
+            }
+        }
+        val d = search.describe(type, id) ?: return "Not found."
+        return "${d.kind} \"${d.title}\"" + (d.subtitle?.let { " · $it" } ?: "") + (d.amountMinor?.let { " · ${money(it, d.currency ?: "BDT")}" } ?: "")
+    }
+}
