@@ -57,6 +57,12 @@ jobs:
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: ./gradlew --console=plain assembleRelease assembleDebug
 
+      - name: Show signing fingerprint (for the Google Cloud Android client)
+        run: |
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          echo "Signed with: $SIGNING"
+          keytool -printcert -jarfile "$apk" | grep -E "SHA1:|SHA256:" | sed 's/^/APK certificate /'
+
       - name: Name APK files
         id: names
         run: |
