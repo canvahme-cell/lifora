@@ -95,6 +95,30 @@ class AccountViewModel @Inject constructor(private val repo: SyncRepository) : V
     }
 
     fun signIn(email: String, pw: String) = run { repo.signIn(email, pw) }
+
+    /** Google account picker → Supabase. */
+    fun signInWithGoogle(activity: android.app.Activity) {
+        if (_busy.value) return
+        _busy.value = true
+        _message.value = null
+        viewModelScope.launch {
+            try {
+                val (token, nonce) = com.lifora.core.sync.google.GoogleAuth.idToken(activity)
+                repo.signInWithGoogle(token, nonce)
+            } catch (e: com.lifora.core.sync.google.GoogleCancelled) {
+                // closed the picker
+            } catch (e: SyncException) {
+                _message.value = e.kind.name
+            } catch (e: androidx.credentials.exceptions.NoCredentialException) {
+                _message.value = "G_NO_ACCOUNT"
+            } catch (e: Exception) {
+                _message.value = googleErrorCode(e)
+            } finally {
+                _busy.value = false
+                refreshPending()
+            }
+        }
+    }
     fun signUp(email: String, pw: String) = run { repo.signUp(email, pw) }
     fun reset(email: String) = run { repo.resetPassword(email); _message.value = "RESET_SENT" }
     fun syncNow() = run { repo.sync() }
@@ -126,7 +150,8 @@ private fun messageText(code: String): String = when (code) {
     SyncException.Kind.CONFIRM_SENT.name -> stringResource(R.string.acc_confirm_sent)
     SyncException.Kind.SIGNED_OUT.name -> stringResource(R.string.acc_err_signed_out)
     "RESET_SENT" -> stringResource(R.string.acc_reset_sent)
-    else -> stringResource(R.string.acc_err_server)
+    "G_NO_ACCOUNT" -> stringResource(R.string.g_err_no_account)
+    else -> if (code.startsWith("G_")) googleMessage(code) else stringResource(R.string.acc_err_server)
 }
 
 @Composable
@@ -152,6 +177,13 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(stringResource(R.string.acc_why), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (com.lifora.core.sync.google.GoogleAuth.signInConfigured) {
+                    GradientButton(
+                        stringResource(R.string.g_continue), { context.findActivity()?.let(viewModel::signInWithGoogle) },
+                        enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(stringResource(R.string.g_or_email), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
                 LiforaTextField(email, { email = it }, stringResource(R.string.acc_email), keyboardType = KeyboardType.Email)
                 LiforaTextField(
@@ -193,6 +225,8 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
                 Text(stringResource(R.string.acc_how), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 GlassButton(stringResource(R.string.acc_sign_out), onClick = { if (!busy) viewModel.signOut() }, modifier = Modifier.fillMaxWidth())
             }
+            SectionHeader(stringResource(R.string.g_backup_header))
+            DriveBackupSection()
             SectionHeader(stringResource(R.string.acc_data))
             GlassCard(Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.acc_export_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

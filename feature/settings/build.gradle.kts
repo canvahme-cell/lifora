@@ -9,5 +9,6 @@ android {
 dependencies {
     implementation(projects.feature.lock)
     implementation(projects.core.sync)
+    implementation(projects.core.security)
     implementation(libs.androidx.appcompat)
 }

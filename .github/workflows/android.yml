@@ -53,6 +53,8 @@ jobs:
           LIFORA_KEYSTORE_PASSWORD: ${{ secrets.LIFORA_KEYSTORE_PASSWORD }}
           LIFORA_KEY_ALIAS: ${{ secrets.LIFORA_KEY_ALIAS || 'lifora' }}
           LIFORA_VERSION_CODE: ${{ github.run_number }}
+          # Public OAuth client ID for "Continue with Google" (empty = the button stays hidden).
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: ./gradlew --console=plain assembleRelease assembleDebug
 
       - name: Name APK files

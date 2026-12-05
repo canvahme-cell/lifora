@@ -29,7 +29,21 @@ class FileCipher @Inject constructor(
         return k
     }
 
+    /** The raw file key, only for the password-encrypted full backup. */
+    fun exportKey(): ByteArray = key()
+
     fun encrypt(plain: ByteArray, aad: String): ByteArray = VaultCrypto.encrypt(key(), plain, aad.toByteArray())
 
     fun decrypt(data: ByteArray, aad: String): ByteArray = VaultCrypto.decrypt(key(), data, aad.toByteArray())
+
+    companion object {
+        const val KEY_FILE = "lifora_files.key"
+
+        fun install(context: Context, keystore: KeystoreCipher, raw: ByteArray) {
+            val f = File(context.noBackupFilesDir, KEY_FILE)
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeBytes(keystore.encrypt(raw))
+            check(tmp.renameTo(f)) { "Could not store file key" }
+        }
+    }
 }

@@ -93,6 +93,8 @@ class SyncRepository @Inject constructor(
 
     suspend fun signUp(email: String, password: String) = withContext(Dispatchers.IO) { start(api.signUp(email.trim(), password)) }
 
+    suspend fun signInWithGoogle(idToken: String, nonce: String) = withContext(Dispatchers.IO) { start(api.signInWithGoogle(idToken, nonce)) }
+
     suspend fun resetPassword(email: String) = withContext(Dispatchers.IO) { api.resetPassword(email.trim()) }
 
     private suspend fun start(s: Session) {

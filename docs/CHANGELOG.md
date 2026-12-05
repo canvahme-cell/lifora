@@ -1,5 +1,20 @@
 # Changelog
 
+## 1E part 2: Google sign-in and Google Drive backup (version 0.9.0)
+
+### What was built
+- **Continue with Google** in Settings → Account & sync (Google account picker → your Supabase account, same sync as e-mail).
+- **Google Drive backup**: everything on the phone (database, photos and files, settings, the keys to open them) in one
+  file locked with a backup password (AES-256-GCM, PBKDF2 600,000 rounds), stored in Drive's hidden app folder that only
+  Lifora can read. Back up now, weekly automatic backup on Wi-Fi, newest 3 kept.
+- **Restore from Google Drive** on any phone: checks the password, then replaces the app data at the next start and restarts.
+- GitHub Actions: the APK gets the Google client ID from the `GOOGLE_WEB_CLIENT_ID` secret; a new workflow turns on
+  Google sign-in in Supabase from `GOOGLE_WEB_CLIENT_ID` / `GOOGLE_WEB_CLIENT_SECRET`.
+
+### Needs you once
+- The Google Cloud steps in `docs/SETUP.md` (project, Drive API, consent screen with you as test user, Android and Web
+  clients) and the two GitHub secrets. Until then the Google button is hidden and Drive says "not set up".
+
 ## 1I, 2B, 2C, 2D, 3B, 3C, 3D (version 0.8.0)
 
 ### Fixed

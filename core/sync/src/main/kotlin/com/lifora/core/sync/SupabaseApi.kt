@@ -80,6 +80,10 @@ class SupabaseApi(private val url: String, private val key: String) {
     fun signIn(email: String, password: String): Session =
         session(call("/auth/v1/token?grant_type=password", buildJsonObject { put("email", email); put("password", password) }).jsonObject, email)
 
+    /** Signs in (or creates the account) with a Google ID token; [nonce] is the raw nonce whose SHA-256 went to Google. */
+    fun signInWithGoogle(idToken: String, nonce: String): Session =
+        session(call("/auth/v1/token?grant_type=id_token", buildJsonObject { put("provider", "google"); put("id_token", idToken); put("nonce", nonce) }).jsonObject)
+
     /** Creates the account. When the project asks for e-mail confirmation there is no session yet: CONFIRM_SENT. */
     fun signUp(email: String, password: String): Session {
         val o = call("/auth/v1/signup", buildJsonObject { put("email", email); put("password", password) }).jsonObject

@@ -31,7 +31,15 @@ class DatabasePassphrase @Inject constructor(
         return passphrase
     }
 
-    private companion object {
+    companion object {
         const val FILE_NAME = "lifora_db.key"
+
+        /** Stores [raw] as this phone's database key (used when restoring a backup, before the database opens). */
+        fun install(context: Context, keystore: KeystoreCipher, raw: ByteArray) {
+            val f = File(context.noBackupFilesDir, FILE_NAME)
+            val tmp = File(f.parentFile, "$FILE_NAME.tmp")
+            tmp.writeBytes(keystore.encrypt(raw))
+            check(tmp.renameTo(f)) { "Could not store database key" }
+        }
     }
 }

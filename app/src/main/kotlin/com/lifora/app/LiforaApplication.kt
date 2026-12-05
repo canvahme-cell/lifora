@@ -45,6 +45,8 @@ class LiforaApplication : Application(), Configuration.Provider {
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
     override fun onCreate() {
+        // A Drive backup chosen for restore replaces the app data now, before anything opens the database.
+        runCatching { com.lifora.core.sync.google.FullBackup.applyIfReady(this) }
         CrashReporter.install(this)
         super.onCreate()
         ProcessLifecycleOwner.get().lifecycle.addObserver(
