@@ -34,6 +34,7 @@ class SearchRepository @Inject constructor(
     private val txnDao: TxnDao,
     private val dueDao: DueDao,
     private val inboxDao: InboxDao,
+    private val attachmentDao: com.lifora.core.database.dao.AttachmentDao? = null,
 ) {
     private val lock = Mutex()
 
@@ -43,11 +44,12 @@ class SearchRepository @Inject constructor(
         if (words.isEmpty()) return emptyList()
         val first = words.maxBy { it.length }
         val rows = dao.search(first, limit * 2).filter { e -> words.all { e.text.contains(it) } }
-        return rows.filter { isActive(it.entityType, it.entityId) }.take(limit).map {
+        // Text read from photos is stored as "ownerId#attachmentId": a hit opens the item the photo belongs to.
+        return rows.filter { isActive(it.entityType, it.entityId.substringBefore('#')) }.map {
             val idx = it.text.indexOf(first).coerceAtLeast(0)
             val snippet = it.text.substring((idx - 30).coerceAtLeast(0), (idx + 70).coerceAtMost(it.text.length)).replace("\u0001", "·")
-            SearchHit(it.entityType, it.entityId, it.kind, it.title, snippet, it.updatedAt)
-        }
+            SearchHit(it.entityType, it.entityId.substringBefore('#'), it.kind, it.title, snippet, it.updatedAt)
+        }.distinctBy { it.entityType to it.entityId }.take(limit)
     }
 
     private suspend fun isActive(type: String, id: String): Boolean = when (type) {
@@ -80,8 +82,16 @@ class SearchRepository @Inject constructor(
         rebuild()
     }
 
+    /** Makes the text found in a photo searchable under the item it is attached to. */
+    suspend fun indexAttachment(a: com.lifora.core.database.entity.AttachmentEntity) {
+        if (a.ocrText.isBlank() || a.deletedAt != null) return
+        val owner = describe(a.ownerType, a.ownerId)
+        indexer.put(a.ownerType, "${a.ownerId}#${a.id}", owner?.kind ?: a.ownerType, owner?.title ?: a.name, a.name, a.ocrText, updatedAt = a.createdAt)
+    }
+
     suspend fun rebuild() {
         dao.clear()
+        attachmentDao?.withText()?.forEach { runCatching { indexAttachment(it) } }
         records.reindexAll()
         val people = financeDao.allPeople().associateBy { it.id }
         val cats = financeDao.allCategories().associateBy { it.id }

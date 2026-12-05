@@ -8,6 +8,7 @@ android {
 
 dependencies {
     implementation(libs.androidx.activity.compose)
+    implementation(projects.core.scan)
 }
 
 dependencies {

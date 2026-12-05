@@ -11,4 +11,7 @@
     <string name="crash_share">রিপোর্ট শেয়ার করুন</string>
     <string name="crash_share_title">ক্র্যাশ রিপোর্ট শেয়ার করুন</string>
     <string name="crash_dismiss">বাদ দিন</string>
+    <string name="share_to_lifora">Lifora Inbox-এ রাখুন</string>
+    <string name="share_receipt">Lifora-তে রসিদ স্ক্যান</string>
+    <string name="shared_saved">Inbox-এ রাখা হয়েছে</string>
 </resources>

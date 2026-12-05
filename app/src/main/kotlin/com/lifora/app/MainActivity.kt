@@ -34,6 +34,7 @@ class MainActivity : AppCompatActivity() {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { viewModel.uiState.value is MainUiState.Loading }
+        if (savedInstanceState == null) SharedIntake.accept(intent)
 
         // Hide content from the app switcher and screenshots when the user wants that.
         lifecycleScope.launch {
@@ -79,6 +80,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        SharedIntake.accept(intent)
     }
 
     private companion object {

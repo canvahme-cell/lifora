@@ -37,6 +37,7 @@ class RecordExtrasViewModel @Inject constructor(
     private val records: RecordRepository,
     private val search: SearchRepository,
     private val lock: AppLockManager,
+    private val scan: com.lifora.core.scan.ScanEngine,
 ) : ViewModel() {
     private val ref = MutableStateFlow<LinkRef?>(null)
 
@@ -68,7 +69,17 @@ class RecordExtrasViewModel @Inject constructor(
     fun unlink(type: String, id: String) = ref.value?.let { r -> viewModelScope.launch { links.unlink(r, LinkRef(type, id)) } }
 
     fun import(uri: Uri, encrypt: Boolean) = ref.value?.let { r ->
-        viewModelScope.launch { if (attachments.import(uri, r.type, r.id, encrypt) == null) _message.value = R.string.extras_too_big }
+        viewModelScope.launch {
+            val id = attachments.import(uri, r.type, r.id, encrypt)
+            if (id == null) {
+                _message.value = R.string.extras_too_big
+                return@launch
+            }
+            // Photos become searchable by the text in them (read on the phone; never for encrypted vault files).
+            if (!encrypt && attachments.mime(id)?.startsWith("image/") == true) {
+                runCatching { attachments.bytes(id)?.let { scan.readText(it) }?.let { attachments.saveOcr(id, it) } }
+            }
+        }
     }
 
     fun deleteFile(id: String) = viewModelScope.launch { attachments.delete(id) }

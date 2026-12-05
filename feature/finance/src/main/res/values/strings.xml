@@ -260,4 +260,17 @@
     <string name="fin_edit_budget">Edit budget</string>
     <string name="fin_budget_monthly">Monthly limit</string>
     <string name="fin_alert_pct">Warn at (% used)</string>
+    <string name="rc_title">Scan a receipt</string>
+    <string name="rc_intro">Take a photo of a shop receipt or bill. Lifora reads the shop, date, total and items, you check them, and it saves the expense, adds the prices to the Price Book and keeps the photo with the expense. With an AI key set, Bangla receipts are read too.</string>
+    <string name="rc_camera">Take a photo</string>
+    <string name="rc_gallery">Choose from gallery</string>
+    <string name="rc_reading">Reading the receipt…</string>
+    <string name="rc_read_ai">Read by your AI. Please check the numbers.</string>
+    <string name="rc_read_phone">Read on the phone (English text). Please check the numbers; add an AI key for Bangla receipts.</string>
+    <string name="rc_shop">Shop</string>
+    <string name="rc_total">Total paid</string>
+    <string name="rc_items">Items</string>
+    <string name="rc_to_price_book">Add these prices to the Price Book</string>
+    <string name="rc_save">Save expense</string>
+    <string name="rc_scan">Scan receipt</string>
 </resources>

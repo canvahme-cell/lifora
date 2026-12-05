@@ -11,6 +11,7 @@ import com.lifora.core.model.records.Record
 import com.lifora.core.model.records.RecordKind
 import java.math.BigDecimal
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 import javax.inject.Singleton
 
 data class PurchaseInput(
@@ -60,5 +61,29 @@ class PriceBookRepository @Inject constructor(
         )
         if (txnId != null) links.link(LinkRef(EntityTypes.RECORD, id), LinkRef(EntityTypes.TXN, txnId))
         return id
+    }
+
+    /** One line of a scanned receipt. */
+    data class ReceiptLine(val name: String, val quantity: String, val unit: String, val totalMinor: Long)
+
+    /**
+     * Adds what a scanned receipt shows to the Price Book (shop, products, prices), linked to the expense [txnId].
+     * Products and the shop are matched by name and created when new.
+     */
+    suspend fun recordReceipt(shop: String, at: Long, lines: List<ReceiptLine>, currency: String, txnId: String?): Int {
+        val places = records.observeKind(RecordKind.PLACE).first()
+        val placeId = shop.trim().takeIf { it.isNotEmpty() }?.let { name ->
+            places.firstOrNull { it.title.equals(name, ignoreCase = true) }?.id ?: records.save(Record(id = "", kind = RecordKind.PLACE, title = name))
+        }
+        val products = records.observeKind(RecordKind.PRODUCT).first().toMutableList()
+        var n = 0
+        lines.filter { it.name.isNotBlank() && it.totalMinor > 0 }.forEach { l ->
+            val productId = products.firstOrNull { it.title.equals(l.name.trim(), ignoreCase = true) }?.id
+                ?: records.save(Record(id = "", kind = RecordKind.PRODUCT, title = l.name.trim())).also { id -> products += Record(id = id, kind = RecordKind.PRODUCT, title = l.name.trim()) }
+            val priceId = recordPrice(PurchaseInput(productId, placeId, l.totalMinor, currency, l.quantity, l.unit, at, true, null, null, null, ""))
+            if (txnId != null) links.link(LinkRef(EntityTypes.RECORD, priceId), LinkRef(EntityTypes.TXN, txnId))
+            n++
+        }
+        return n
     }
 }

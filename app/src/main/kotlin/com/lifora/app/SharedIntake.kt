@@ -1,0 +1,30 @@
+package com.lifora.app
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** Something another app shared with Lifora (text or a link → Inbox, a photo → receipt scan). */
+sealed interface Shared {
+    data class Text(val text: String) : Shared
+    data class Image(val uri: Uri) : Shared
+}
+
+object SharedIntake {
+    val pending = MutableStateFlow<Shared?>(null)
+
+    fun accept(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val type = intent.type.orEmpty()
+        if (type.startsWith("image/")) {
+            @Suppress("DEPRECATION")
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            uri?.let { pending.value = Shared.Image(it) }
+        } else {
+            val text = listOfNotNull(intent.getStringExtra(Intent.EXTRA_SUBJECT), intent.getStringExtra(Intent.EXTRA_TEXT))
+                .filter { it.isNotBlank() }.distinct().joinToString("\n")
+            if (text.isNotBlank()) pending.value = Shared.Text(text)
+        }
+    }
+}

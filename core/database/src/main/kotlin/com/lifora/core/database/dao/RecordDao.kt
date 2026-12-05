@@ -113,6 +113,12 @@ interface AttachmentDao {
 
     @Query("DELETE FROM attachment WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("UPDATE attachment SET ocr_text = :text WHERE id = :id")
+    suspend fun setOcr(id: String, text: String)
+
+    @Query("SELECT * FROM attachment WHERE deleted_at IS NULL AND ocr_text != ''")
+    suspend fun withText(): List<AttachmentEntity>
 }
 
 @Dao

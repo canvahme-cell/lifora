@@ -72,6 +72,8 @@ data class AttachmentEntity(
     @ColumnInfo(name = "local_path") val localPath: String,
     val encrypted: Boolean = false,
     @ColumnInfo(name = "drive_file_id") val driveFileId: String? = null,
+    /** Text read from the photo (on the phone), so photos are searchable. */
+    @ColumnInfo(name = "ocr_text", defaultValue = "") val ocrText: String = "",
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
     @ColumnInfo(name = "server_rev") val serverRev: Long = 0,

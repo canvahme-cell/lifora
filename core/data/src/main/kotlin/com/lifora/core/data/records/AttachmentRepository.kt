@@ -32,7 +32,18 @@ class AttachmentRepository @Inject constructor(
     private val cipher: FileCipher,
     private val clock: Clock,
     @IoDispatcher private val io: CoroutineDispatcher,
+    private val search: javax.inject.Provider<SearchRepository>,
 ) {
+    /** Saves text read from a photo (never for encrypted vault files) and makes it searchable. */
+    suspend fun saveOcr(id: String, text: String) = withContext(io) {
+        val a = dao.get(id) ?: return@withContext
+        if (a.encrypted || text.isBlank()) return@withContext
+        dao.setOcr(id, text.take(20_000))
+        runCatching { search.get().indexAttachment(a.copy(ocrText = text.take(20_000))) }
+    }
+
+    suspend fun mime(id: String): String? = dao.get(id)?.mime
+
     private val dir get() = File(context.filesDir, "attachments").apply { mkdirs() }
     private val openDir get() = File(context.cacheDir, "open").apply { mkdirs() }
     private val cameraDir get() = File(context.cacheDir, "camera").apply { mkdirs() }
@@ -70,7 +81,7 @@ class AttachmentRepository @Inject constructor(
         val id = Ids.newId(now)
         val out = File(dir, id)
         out.writeBytes(if (encrypt) cipher.encrypt(bytes, id) else bytes)
-        dao.upsert(AttachmentEntity(id, PERSONAL_SPACE_ID, ownerType, ownerId, name, mime, bytes.size.toLong(), "attachments/$id", encrypt, null, now))
+        dao.upsert(AttachmentEntity(id, PERSONAL_SPACE_ID, ownerType, ownerId, name, mime, bytes.size.toLong(), "attachments/$id", encrypt, null, createdAt = now))
         id
     }
 

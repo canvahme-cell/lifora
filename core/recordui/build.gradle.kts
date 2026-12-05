@@ -11,6 +11,7 @@ android {
 dependencies {
     api(projects.core.ui)
     api(projects.core.data)
+    implementation(projects.core.scan)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

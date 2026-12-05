@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -200,6 +201,20 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
         }
     }
 
+    val shared by SharedIntake.pending.collectAsState()
+    val sharedSaved = stringResource(R.string.shared_saved)
+    LaunchedEffect(shared, locked) {
+        val item = shared ?: return@LaunchedEffect
+        if (locked) return@LaunchedEffect
+        SharedIntake.pending.value = null
+        when (item) {
+            is Shared.Text -> {
+                shell.captureShared(item.text)
+                snackbar.showSnackbar(sharedSaved)
+            }
+            is Shared.Image -> navController.navigate(com.lifora.feature.finance.ReceiptRoute(item.uri.toString()))
+        }
+    }
     CompositionLocalProvider(LocalEntityOpener provides opener) {
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -299,6 +314,10 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
 
         if (showCapture && !locked) {
             CaptureSheet(
+                onScanReceipt = {
+                    showCapture = false
+                    navController.navigate(com.lifora.feature.finance.ReceiptRoute())
+                },
                 onDismiss = { showCapture = false },
                 onSaved = {
                     showCapture = false

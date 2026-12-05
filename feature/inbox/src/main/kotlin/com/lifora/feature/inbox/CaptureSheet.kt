@@ -53,6 +53,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 fun CaptureSheet(
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
+    onScanReceipt: () -> Unit = {},
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -95,7 +96,11 @@ fun CaptureSheet(
                     leadingIcon = { Icon(Icons.Outlined.Mic, null, Modifier.size(18.dp)) },
                     modifier = Modifier.width(IntrinsicChipWidth),
                 )
-                DisabledChip(Icons.Outlined.PhotoCamera, stringResource(R.string.capture_photo))
+                AssistChip(
+                    onClick = onScanReceipt,
+                    label = { Text(stringResource(R.string.capture_receipt)) },
+                    leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(18.dp)) },
+                )
                 DisabledChip(Icons.Outlined.AttachFile, stringResource(R.string.capture_file))
             }
             Text(

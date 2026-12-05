@@ -52,6 +52,9 @@ internal fun post(url: String, headers: Map<String, String>, body: JsonObject): 
 
 /** OpenAI chat-completions format, also used by OpenRouter. */
 open class OpenAiCompatibleProvider(private val url: String, private val extraHeaders: Map<String, String> = emptyMap()) : ChatProvider {
+    override suspend fun vision(model: String, apiKey: String, system: String, prompt: String, jpeg: ByteArray): ChatResult =
+        withContext(Dispatchers.IO) { openAiVision(url, mapOf("Authorization" to "Bearer $apiKey") + extraHeaders, model, system, prompt, jpeg) }
+
     override suspend fun chat(
         model: String,
         apiKey: String,
@@ -109,6 +112,28 @@ open class OpenAiCompatibleProvider(private val url: String, private val extraHe
     }
 }
 
+/** Vision for OpenAI-style APIs: the image goes in as a data URL. */
+private fun openAiVision(url: String, headers: Map<String, String>, model: String, system: String, prompt: String, jpeg: ByteArray): ChatResult {
+    val b64 = java.util.Base64.getEncoder().encodeToString(jpeg)
+    val body = buildJsonObject {
+        put("model", model)
+        put("messages", buildJsonArray {
+            add(buildJsonObject { put("role", "system"); put("content", system) })
+            add(buildJsonObject {
+                put("role", "user")
+                put("content", buildJsonArray {
+                    add(buildJsonObject { put("type", "text"); put("text", prompt) })
+                    add(buildJsonObject { put("type", "image_url"); put("image_url", buildJsonObject { put("url", "data:image/jpeg;base64,$b64") }) })
+                })
+            })
+        })
+    }
+    val res = post(url, headers, body)
+    val u = res["usage"]?.jsonObject
+    val text = res["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
+    return ChatResult(text.trim(), u?.get("prompt_tokens")?.jsonPrimitive?.longOrNull ?: 0, u?.get("completion_tokens")?.jsonPrimitive?.longOrNull ?: 0, 0)
+}
+
 class OpenAiProvider @Inject constructor() : OpenAiCompatibleProvider("https://api.openai.com/v1/chat/completions")
 
 class OpenRouterProvider @Inject constructor() :
@@ -116,6 +141,28 @@ class OpenRouterProvider @Inject constructor() :
 
 /** Google Gemini generateContent with function calling. */
 class GeminiProvider @Inject constructor() : ChatProvider {
+    override suspend fun vision(model: String, apiKey: String, system: String, prompt: String, jpeg: ByteArray): ChatResult = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("systemInstruction", buildJsonObject { put("parts", buildJsonArray { add(buildJsonObject { put("text", system) }) }) })
+            put("contents", buildJsonArray {
+                add(buildJsonObject {
+                    put("role", "user")
+                    put("parts", buildJsonArray {
+                        add(buildJsonObject { put("inline_data", buildJsonObject { put("mime_type", "image/jpeg"); put("data", java.util.Base64.getEncoder().encodeToString(jpeg)) }) })
+                        add(buildJsonObject { put("text", prompt) })
+                    })
+                })
+            })
+        }
+        val res = post("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", mapOf("x-goog-api-key" to apiKey), body)
+        val u = res["usageMetadata"]?.jsonObject
+        val parts = res["candidates"]?.jsonArray?.firstOrNull()?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray.orEmpty()
+        ChatResult(
+            parts.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }.joinToString("").trim(),
+            u?.get("promptTokenCount")?.jsonPrimitive?.longOrNull ?: 0, u?.get("candidatesTokenCount")?.jsonPrimitive?.longOrNull ?: 0, 0,
+        )
+    }
+
     override suspend fun chat(
         model: String,
         apiKey: String,

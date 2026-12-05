@@ -110,6 +110,38 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
         ChatResult("", inTokens, outTokens, calls)
     }
 
+    override suspend fun vision(model: String, apiKey: String, system: String, prompt: String, jpeg: ByteArray): ChatResult = withContext(Dispatchers.IO) {
+        val image = com.anthropic.models.messages.Base64ImageSource.builder()
+            .data(java.util.Base64.getEncoder().encodeToString(jpeg))
+            .mediaType(com.anthropic.models.messages.Base64ImageSource.MediaType.IMAGE_JPEG)
+            .build()
+        val params = MessageCreateParams.builder()
+            .model(model)
+            .maxTokens(16000L)
+            .system(system)
+            .messages(listOf(MessageParam.ofUserOfContentBlockParams(listOf(ContentBlockParam.ofImage(image), ContentBlockParam.ofText(prompt)))))
+            .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.LOW).build())
+            .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
+            .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
+            .build()
+        val response = try {
+            client(apiKey).messages().create(params)
+        } catch (e: UnauthorizedException) {
+            throw AiException(AiException.Kind.BAD_KEY, e.message.orEmpty())
+        } catch (e: NotFoundException) {
+            throw AiException(AiException.Kind.BAD_MODEL, e.message.orEmpty())
+        } catch (e: RateLimitException) {
+            throw AiException(AiException.Kind.RATE_LIMIT, e.message.orEmpty())
+        } catch (e: AnthropicServiceException) {
+            throw AiException(AiException.Kind.SERVER, e.message.orEmpty())
+        } catch (e: AnthropicIoException) {
+            throw AiException(AiException.Kind.NETWORK, e.message.orEmpty())
+        }
+        val refused = response.stopReason().orElse(null) == StopReason.REFUSAL
+        val text = if (refused) "" else response.content().mapNotNull { it.text().orElse(null)?.text() }.joinToString("\n").trim()
+        ChatResult(text, response.usage().inputTokens(), response.usage().outputTokens(), 0, refused)
+    }
+
     private fun ToolSpec.toSdk(): Tool {
         val props = Tool.InputSchema.Properties.builder()
         val properties = schema["properties"] as? JsonObject ?: JsonObject(emptyMap())

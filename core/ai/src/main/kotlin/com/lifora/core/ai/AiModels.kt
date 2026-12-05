@@ -46,6 +46,9 @@ interface ChatProvider {
         executor: ToolExecutor,
         maxSteps: Int = 8,
     ): ChatResult
+
+    /** One question about a JPEG image (receipts, Bangla text in photos). */
+    suspend fun vision(model: String, apiKey: String, system: String, prompt: String, jpeg: ByteArray): ChatResult
 }
 
 /** Price per million tokens (input, output) in USD for the Claude models offered, to show an estimate. */

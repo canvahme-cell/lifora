@@ -41,6 +41,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object BudgetsRoute
 
+/** Scan a receipt; [image] is a content Uri when a photo was shared to Lifora. */
+@Serializable data class ReceiptRoute(val image: String = "")
+
 @Serializable data object BusinessUnitsRoute
 
 @Serializable data object CategoriesRoute
@@ -81,6 +84,7 @@ private fun NavController.actions() = object : FinanceActions {
     override fun openBusiness(id: String) = navigate(BusinessRoute(id))
     override fun recurring() = navigate(RecurringRoute)
     override fun budgets() = navigate(BudgetsRoute)
+    override fun scanReceipt() = navigate(ReceiptRoute())
 }
 
 fun NavGraphBuilder.financeGraph(nav: NavController) {
@@ -128,6 +132,9 @@ fun NavGraphBuilder.financeGraph(nav: NavController) {
     composable<RecurringRoute> { RecurringScreen(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate(RecurringEditorRoute(id)) }) }
     composable<RecurringEditorRoute> { RecurringEditorScreen(onBack = { nav.popBackStack() }) }
     composable<BudgetsRoute> { BudgetsScreen(onBack = { nav.popBackStack() }) }
+    composable<ReceiptRoute> {
+        ReceiptScreen(onBack = { nav.popBackStack() }, onSaved = { id -> nav.popBackStack(); nav.navigate(TxnEditorRoute(id = id)) })
+    }
     composable<BusinessUnitsRoute> { BusinessUnitsScreen(onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate(BusinessRoute(id)) }) }
     composable<CategoriesRoute> { CategoriesScreen(onBack = { nav.popBackStack() }) }
     composable<RatesRoute> { ExchangeRatesScreen(onBack = { nav.popBackStack() }) }

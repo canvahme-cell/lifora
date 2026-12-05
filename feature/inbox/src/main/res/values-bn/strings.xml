@@ -27,4 +27,5 @@
     <string name="inbox_ai_income">আয়</string>
     <string name="inbox_ai_no_key">আগে এআই key দিন: আরও → সহকারী → সেটিংস।</string>
     <string name="inbox_ai_failed">এআই-তে পৌঁছানো যায়নি। আবার চেষ্টা করুন বা নিজে সাজান।</string>
+    <string name="capture_receipt">রসিদ</string>
 </resources>

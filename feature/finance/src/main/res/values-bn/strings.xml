@@ -260,4 +260,17 @@
     <string name="fin_edit_budget">বাজেট সম্পাদনা</string>
     <string name="fin_budget_monthly">মাসিক সীমা</string>
     <string name="fin_alert_pct">কত % হলে সতর্ক করবে</string>
+    <string name="rc_title">রসিদ স্ক্যান</string>
+    <string name="rc_intro">দোকানের রসিদ বা বিলের ছবি তুলুন। Lifora দোকান, তারিখ, মোট আর আইটেম পড়বে; আপনি দেখে নেবেন, তারপর খরচ সেভ হবে, দামগুলো দামের খাতায় যাবে আর ছবিটা খরচের সাথে থাকবে। এআই key দেওয়া থাকলে বাংলা রসিদও পড়া যায়।</string>
+    <string name="rc_camera">ছবি তুলুন</string>
+    <string name="rc_gallery">গ্যালারি থেকে বাছুন</string>
+    <string name="rc_reading">রসিদ পড়ছি…</string>
+    <string name="rc_read_ai">আপনার এআই পড়েছে। সংখ্যাগুলো দেখে নিন।</string>
+    <string name="rc_read_phone">ফোনেই পড়া হয়েছে (ইংরেজি লেখা)। সংখ্যাগুলো দেখে নিন; বাংলা রসিদের জন্য এআই key দিন।</string>
+    <string name="rc_shop">দোকান</string>
+    <string name="rc_total">মোট পরিশোধ</string>
+    <string name="rc_items">আইটেম</string>
+    <string name="rc_to_price_book">দামগুলো দামের খাতায় যোগ করুন</string>
+    <string name="rc_save">খরচ সেভ করুন</string>
+    <string name="rc_scan">রসিদ স্ক্যান</string>
 </resources>

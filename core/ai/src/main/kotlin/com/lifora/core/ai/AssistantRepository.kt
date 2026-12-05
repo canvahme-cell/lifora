@@ -160,6 +160,21 @@ class AssistantRepository @Inject constructor(
         return r.text
     }
 
+    /** True when a provider key is saved, so photo features can use AI. */
+    suspend fun ready(): Boolean = settings.first().ready
+
+    /** One question about a photo. Throws AiException when not set up. */
+    suspend fun vision(system: String, prompt: String, jpeg: ByteArray): String {
+        val s = settings.first()
+        val p = s.provider
+        val model = s.model(p)
+        val apiKey = key(p) ?: throw AiException(AiException.Kind.NO_KEY, "")
+        val r = provider(p).vision(model, apiKey, system, prompt, jpeg)
+        recordUsage(model, r.inputTokens, r.outputTokens)
+        if (r.refused) throw AiException(AiException.Kind.SERVER, "refused")
+        return r.text
+    }
+
     private suspend fun recordUsage(model: String, input: Long, output: Long) {
         val m = monthKey()
         val usd = AiPrices.estimateUsd(model, input, output) ?: 0.0

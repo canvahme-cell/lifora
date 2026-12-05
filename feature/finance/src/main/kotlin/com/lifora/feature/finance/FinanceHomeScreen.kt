@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +52,7 @@ interface FinanceActions {
     fun exportCsv() {}
     fun recurring() {}
     fun budgets() {}
+    fun scanReceipt() {}
 }
 
 @Composable
@@ -61,7 +63,11 @@ fun FinanceHomeScreen(actions: FinanceActions, initialTab: Int = 0, viewModel: F
     val context = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            LiforaTopBar(title = stringResource(R.string.fin_title))
+            LiforaTopBar(title = stringResource(R.string.fin_title)) {
+                com.lifora.core.designsystem.component.GlassIconButton(
+                    androidx.compose.material.icons.Icons.Outlined.DocumentScanner, stringResource(R.string.rc_scan), actions::scanReceipt,
+                )
+            }
             // Summary: total cash and net worth, always visible.
             GradientCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
