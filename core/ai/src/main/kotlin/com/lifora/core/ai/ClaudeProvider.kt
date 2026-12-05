@@ -47,6 +47,7 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
         tools: List<ToolSpec>,
         executor: ToolExecutor,
         maxSteps: Int,
+        lowEffort: Boolean,
     ): ChatResult = withContext(Dispatchers.IO) {
         val client = client(apiKey)
         val messages = ArrayList<MessageParam>()
@@ -64,7 +65,7 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
                 .system(system)
                 .messages(messages)
                 .apply { if (sdkTools.isNotEmpty()) tools(sdkTools.map { com.anthropic.models.messages.ToolUnion.ofTool(it) }) }
-                .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.MEDIUM).build())
+                .outputConfig(OutputConfig.builder().effort(if (lowEffort) OutputConfig.Effort.LOW else OutputConfig.Effort.MEDIUM).build())
                 // A refused request is re-run server-side on Anthropic's recommended fallback model.
                 .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
                 .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))

@@ -84,6 +84,7 @@ open class OpenAiCompatibleProvider(private val url: String, private val extraHe
         tools: List<ToolSpec>,
         executor: ToolExecutor,
         maxSteps: Int,
+        lowEffort: Boolean,
     ): ChatResult = withContext(Dispatchers.IO) {
         val messages = ArrayList<JsonElement>()
         messages += buildJsonObject { put("role", "system"); put("content", system) }
@@ -202,6 +203,7 @@ class GeminiProvider @Inject constructor() : ChatProvider {
         tools: List<ToolSpec>,
         executor: ToolExecutor,
         maxSteps: Int,
+        lowEffort: Boolean,
     ): ChatResult = withContext(Dispatchers.IO) {
         val contents = ArrayList<JsonElement>()
         history.forEach { t ->

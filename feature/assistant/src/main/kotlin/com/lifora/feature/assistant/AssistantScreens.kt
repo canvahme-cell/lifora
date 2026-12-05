@@ -291,7 +291,7 @@ private fun Bubble(m: ChatMessage, vm: AssistantViewModel, onSave: () -> Unit) {
 }
 
 @Composable
-private fun errorText(code: String): String = when (code.removePrefix(AssistantRepository.ERROR_PREFIX)) {
+internal fun errorText(code: String): String = when (code.removePrefix(AssistantRepository.ERROR_PREFIX)) {
     AiException.Kind.NO_KEY.name -> stringResource(R.string.as_err_no_key)
     AiException.Kind.BAD_KEY.name -> stringResource(R.string.as_err_bad_key)
     AiException.Kind.BAD_MODEL.name -> stringResource(R.string.as_err_model)
@@ -302,78 +302,4 @@ private fun errorText(code: String): String = when (code.removePrefix(AssistantR
     else -> stringResource(R.string.as_err_network)
 }
 
-// ------------------------------------------------------------------ Settings
-
-@HiltViewModel
-class AiSettingsViewModel @Inject constructor(private val repo: AssistantRepository) : ViewModel() {
-    val settings: StateFlow<AiSettings> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AiSettings())
-    fun setProvider(p: AiProvider) = viewModelScope.launch { repo.setProvider(p) }
-    fun setModel(p: AiProvider, m: String) = viewModelScope.launch { repo.setModel(p, m) }
-    fun setKey(p: AiProvider, k: String?) = viewModelScope.launch { repo.setKey(p, k) }
-}
-
-@Composable
-private fun AiProvider.label(): String = when (this) {
-    AiProvider.CLAUDE -> "Claude"
-    AiProvider.OPENAI -> "OpenAI"
-    AiProvider.GEMINI -> "Gemini"
-    AiProvider.OPENROUTER -> "OpenRouter"
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun AiSettingsScreen(onBack: () -> Unit, viewModel: AiSettingsViewModel = hiltViewModel()) {
-    val s by viewModel.settings.collectAsStateWithLifecycle()
-    val f = LocalAppFormatter.current
-    val context = LocalContext.current
-    val p = s.provider
-    var key by rememberSaveable(p) { mutableStateOf("") }
-    var model by rememberSaveable(p, s.models[p]) { mutableStateOf(s.model(p)) }
-    Column(Modifier.fillMaxSize()) {
-        LiforaTopBar(stringResource(R.string.as_settings), onBack = onBack, backDescription = stringResource(UiR.string.action_back))
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.as_provider), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AiProvider.entries.forEach { e ->
-                    FilterChip(selected = e == p, onClick = { viewModel.setProvider(e) }, label = { Text(e.label() + if (e in s.keySet) " ✓" else "") })
-                }
-            }
-            GlassCard(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.as_key_title, p.label()), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(if (p in s.keySet) R.string.as_key_saved else R.string.as_key_missing),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(6.dp))
-                LiforaTextField(key, { key = it }, stringResource(R.string.as_key_field), visualTransformation = PasswordVisualTransformation())
-                Row {
-                    TextButton(onClick = { viewModel.setKey(p, key); key = "" }, enabled = key.isNotBlank()) { Text(stringResource(UiR.string.action_save)) }
-                    if (p in s.keySet) TextButton(onClick = { viewModel.setKey(p, null) }) { Text(stringResource(R.string.as_key_remove), color = MaterialTheme.colorScheme.error) }
-                    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(p.keyUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) {
-                        Text(stringResource(R.string.as_key_get))
-                    }
-                }
-            }
-            GlassCard(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.as_model), style = MaterialTheme.typography.titleMedium)
-                if (p.suggestedModels.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        p.suggestedModels.forEach { m ->
-                            FilterChip(selected = s.model(p) == m, onClick = { viewModel.setModel(p, m); model = m }, label = { Text(m) })
-                        }
-                    }
-                    Text(stringResource(R.string.as_model_claude_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                LiforaTextField(model, { model = it }, stringResource(R.string.as_model_field), supporting = stringResource(R.string.as_model_hint))
-                TextButton(onClick = { viewModel.setModel(p, model) }, enabled = model.isNotBlank() && model != s.model(p)) { Text(stringResource(UiR.string.action_save)) }
-            }
-            GlassCard(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.as_usage), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.as_usage_line, f.number(s.monthIn), f.number(s.monthOut)), style = MaterialTheme.typography.bodyMedium)
-                if (s.monthUsd > 0) Text(stringResource(R.string.as_usage_cost, String.format(java.util.Locale.US, "%.3f", s.monthUsd)), style = MaterialTheme.typography.bodyMedium)
-            }
-            Text(stringResource(R.string.as_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(24.dp))
-        }
-    }
-}
+// Settings: see AiSettingsScreen.kt

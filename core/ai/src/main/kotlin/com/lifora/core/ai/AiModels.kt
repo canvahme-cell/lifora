@@ -53,6 +53,8 @@ interface ChatProvider {
         tools: List<ToolSpec>,
         executor: ToolExecutor,
         maxSteps: Int = 8,
+        /** Short, simple jobs (sorting a note): think less, cost less. */
+        lowEffort: Boolean = false,
     ): ChatResult
 
     /** One question about a JPEG image (receipts, Bangla text in photos). */

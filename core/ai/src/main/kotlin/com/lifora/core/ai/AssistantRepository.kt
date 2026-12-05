@@ -25,17 +25,20 @@ import javax.inject.Singleton
 private val Context.aiPrefs: DataStore<Preferences> by preferencesDataStore(name = "ai_prefs")
 
 data class AiSettings(
-    val provider: AiProvider = AiProvider.CLAUDE,
-    val models: Map<AiProvider, String> = emptyMap(),
-    val keySet: Set<AiProvider> = emptySet(),
-    /** This month's usage per provider: tokens in / out and the estimated cost in USD (Claude only). */
+    val setup: AiSetup = AiSetup(),
+    /** Connections that have a key saved. */
+    val keySet: Set<String> = emptySet(),
+    /** This month's usage: tokens in / out and the estimated cost in USD (Claude prices only). */
     val monthIn: Long = 0,
     val monthOut: Long = 0,
     val monthUsd: Double = 0.0,
+    val connectionUsd: Map<String, Double> = emptyMap(),
 ) {
-    fun model(p: AiProvider = provider): String = models[p]?.takeIf { it.isNotBlank() } ?: p.defaultModel
-    val ready: Boolean get() = provider in keySet && model().isNotBlank()
+    val ready: Boolean get() = setup.connections.any { it.id in keySet }
 }
+
+/** Which connection and model answered, for the "answered by" line. */
+data class Routed(val result: ChatResult, val connection: AiConnection, val model: String)
 
 data class ChatMessage(
     val id: String,
@@ -66,38 +69,149 @@ class AssistantRepository @Inject constructor(
 
     private fun monthKey(): String = LocalDate.now().let { "${it.year}${it.monthValue.toString().padStart(2, '0')}" }
 
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
     val settings: Flow<AiSettings> = prefs.data.map { p ->
         val m = monthKey()
+        val setup = p[SETUP]?.let { runCatching { json.decodeFromString(AiSetup.serializer(), it) }.getOrNull() } ?: AiSetup()
         AiSettings(
-            provider = AiProvider.entries.firstOrNull { it.name == p[PROVIDER] } ?: AiProvider.CLAUDE,
-            models = AiProvider.entries.associateWith { p[stringPreferencesKey("model_${it.name}")].orEmpty() },
-            keySet = AiProvider.entries.filter { p[stringPreferencesKey("key_${it.name}")] != null }.toSet(),
+            setup = setup,
+            keySet = setup.connections.filter { p[ckey(it.id)] != null }.map { it.id }.toSet(),
             monthIn = p[longPreferencesKey("in_$m")] ?: 0,
             monthOut = p[longPreferencesKey("out_$m")] ?: 0,
             monthUsd = (p[longPreferencesKey("usd_micro_$m")] ?: 0) / 1_000_000.0,
+            connectionUsd = setup.connections.associate { it.id to (p[longPreferencesKey("usd_micro_${it.id}_$m")] ?: 0) / 1_000_000.0 },
         )
     }
 
-    suspend fun setProvider(p: AiProvider) { prefs.edit { it[PROVIDER] = p.name } }
-    suspend fun setModel(p: AiProvider, model: String) { prefs.edit { it[stringPreferencesKey("model_${p.name}")] = model.trim() } }
+    private fun ckey(id: String) = stringPreferencesKey("ckey_$id")
 
-    /** The key is encrypted with a key kept in Android Keystore before it is stored; it never leaves the phone except to its provider. */
-    suspend fun setKey(p: AiProvider, key: String?) {
-        prefs.edit {
-            val k = stringPreferencesKey("key_${p.name}")
-            if (key.isNullOrBlank()) it.remove(k) else it[k] = Base64.getEncoder().encodeToString(cipher.encrypt(key.trim().toByteArray(), "ai_key_${p.name}"))
+    /** Moves the one-key-per-company settings of 0.9 and earlier into connections (once). */
+    private suspend fun migrate() {
+        val p = prefs.data.first()
+        if (p[SETUP] != null) return
+        val conns = ArrayList<AiConnection>()
+        val keys = HashMap<String, String>()
+        AiProvider.entries.forEach { prov ->
+            val stored = p[stringPreferencesKey("key_${prov.name}")] ?: return@forEach
+            val key = runCatching { String(cipher.decrypt(Base64.getDecoder().decode(stored), "ai_key_${prov.name}")) }.getOrNull() ?: return@forEach
+            val model = p[stringPreferencesKey("model_${prov.name}")]?.takeIf { it.isNotBlank() } ?: prov.defaultModel
+            val id = prov.name.lowercase()
+            conns += AiConnection(id, label(prov), prov, models = listOfNotNull(model.takeIf { it.isNotBlank() }))
+            keys[id] = key
         }
+        val chosen = AiProvider.entries.firstOrNull { it.name == p[PROVIDER] }?.name?.lowercase()
+        val ordered = conns.sortedBy { if (it.id == chosen) 0 else 1 }
+        val routes = AiTask.entries.associateWith { ordered.mapNotNull { c -> c.models.firstOrNull()?.let { RouteStep(c.id, it) } } }
+        saveSetup(AiSetup(conns, routes))
+        keys.forEach { (id, k) -> storeKey(id, k) }
     }
 
-    private suspend fun key(p: AiProvider): String? = prefs.data.first()[stringPreferencesKey("key_${p.name}")]?.let {
-        runCatching { String(cipher.decrypt(Base64.getDecoder().decode(it), "ai_key_${p.name}")) }.getOrNull()
+    private suspend fun setup(): AiSetup {
+        migrate()
+        return settings.first().setup
     }
 
-    private fun provider(p: AiProvider): ChatProvider = when (p) {
-        AiProvider.CLAUDE -> claude
-        AiProvider.OPENAI -> openAi
+    private suspend fun saveSetup(s: AiSetup) = prefs.edit { it[SETUP] = json.encodeToString(AiSetup.serializer(), s) }
+
+    private suspend fun storeKey(id: String, key: String?) = prefs.edit {
+        if (key.isNullOrBlank()) it.remove(ckey(id)) else it[ckey(id)] = Base64.getEncoder().encodeToString(cipher.encrypt(key.trim().toByteArray(), "ai_ckey_$id"))
+    }
+
+    private suspend fun key(id: String): String? = prefs.data.first()[ckey(id)]?.let {
+        runCatching { String(cipher.decrypt(Base64.getDecoder().decode(it), "ai_ckey_$id")) }.getOrNull()
+    }
+
+    /** Moves old settings into connections (call when the settings screen opens). */
+    suspend fun prepare() = migrate()
+
+    /**
+     * Adds or updates a connection. A new key is stored encrypted, then the model list is read from the provider.
+     * Returns the number of models found, or -1 when the list could not be read (the connection is still saved).
+     */
+    suspend fun saveConnection(c: AiConnection, key: String?): Int {
+        val s = setup()
+        if (!key.isNullOrBlank()) storeKey(c.id, key)
+        val models = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ModelCatalog.fetch(c, key(c.id) ?: "") } }.getOrNull()
+        val saved = c.copy(models = models?.takeIf { it.isNotEmpty() } ?: c.models)
+        val isNew = s.connection(c.id) == null
+        val conns = if (isNew) s.connections + saved else s.connections.map { if (it.id == c.id) saved else it }
+        // A new connection joins the end of each task's list with its suggested model.
+        val routes = if (!isNew) s.routes else AiTask.entries.associateWith { t ->
+            s.route(t) + listOfNotNull(ModelCatalog.suggest(saved, t)?.let { RouteStep(saved.id, it) })
+        }
+        saveSetup(AiSetup(conns, routes))
+        return models?.size ?: -1
+    }
+
+    suspend fun deleteConnection(id: String) {
+        val s = setup()
+        saveSetup(AiSetup(s.connections.filter { it.id != id }, s.routes.mapValues { (_, l) -> l.filter { it.connectionId != id } }))
+        storeKey(id, null)
+    }
+
+    suspend fun setRoute(task: AiTask, steps: List<RouteStep>) {
+        val s = setup()
+        saveSetup(s.copy(routes = s.routes + (task to steps)))
+    }
+
+    /** A tiny request through one connection and model, to check the key, address and model. */
+    suspend fun test(connectionId: String, model: String): Boolean {
+        val c = setup().connection(connectionId) ?: return false
+        val k = key(c.id) ?: throw AiException(AiException.Kind.NO_KEY, "")
+        val r = providerFor(c).chat(model, k, "Reply with the single word OK.", listOf(ChatTurn("user", "ping")), emptyList(), ToolExecutor { _, _ -> "" }, 1, true)
+        recordUsage(c.id, model, r.inputTokens, r.outputTokens)
+        return r.text.isNotBlank()
+    }
+
+    private val claudeByBase = HashMap<String, ClaudeProvider>()
+
+    private fun providerFor(c: AiConnection): ChatProvider = when (c.provider) {
+        AiProvider.CLAUDE -> AiEndpoints.claudeBase(c.baseUrl)?.let { base -> synchronized(claudeByBase) { claudeByBase.getOrPut(base) { ClaudeProvider().apply { baseUrl = base } } } } ?: claude
+        AiProvider.OPENAI -> if (c.baseUrl.isBlank()) openAi else OpenAiCompatibleProvider(AiEndpoints.openAiChat(c.baseUrl, ""))
+        AiProvider.OPENROUTER -> if (c.baseUrl.isBlank()) openRouter else OpenRouterProvider(AiEndpoints.openAiChat(c.baseUrl, ""))
         AiProvider.GEMINI -> gemini
-        AiProvider.OPENROUTER -> openRouter
+    }
+
+    /** Steps resting after a failure, until the time given. */
+    private val resting = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * Tries the task's models in order. A busy, failing or over-budget step is skipped (and rests for a while), so the
+     * work goes on with the next one. Throws the last error when none could answer.
+     */
+    internal suspend fun route(task: AiTask, call: suspend (ChatProvider, String, String) -> ChatResult): Routed {
+        val s = setup()
+        val usd = settings.first().connectionUsd
+        val now = System.currentTimeMillis()
+        val steps = s.route(task).mapNotNull { st -> s.connection(st.connectionId)?.let { it to st.model } }
+            .filter { (c, _) -> c.monthlyCapUsd <= 0 || (usd[c.id] ?: 0.0) < c.monthlyCapUsd }
+        if (steps.isEmpty()) throw AiException(AiException.Kind.NO_KEY, "")
+        // Resting steps go last instead of being dropped: better a retry than no answer.
+        val ordered = steps.sortedBy { (c, m) -> if ((resting["${c.id}|$m"] ?: 0) > now) 1 else 0 }
+        var last: AiException? = null
+        for ((c, model) in ordered) {
+            val k = key(c.id) ?: continue
+            try {
+                val r = call(providerFor(c), model, k)
+                recordUsage(c.id, model, r.inputTokens, r.outputTokens)
+                if (r.refused || r.text.isBlank()) {
+                    last = AiException(AiException.Kind.SERVER, "refused or empty")
+                    continue
+                }
+                resting.remove("${c.id}|$model")
+                return Routed(r, c, model)
+            } catch (e: AiException) {
+                last = e
+                val pause = when (e.kind) {
+                    AiException.Kind.RATE_LIMIT -> 60_000L
+                    AiException.Kind.BAD_KEY, AiException.Kind.BAD_MODEL -> 30 * 60_000L
+                    else -> 20_000L
+                }
+                resting["${c.id}|$model"] = System.currentTimeMillis() + pause
+            }
+        }
+        throw last ?: AiException(AiException.Kind.NO_KEY, "")
     }
 
     val threads: Flow<List<ChatThread>> = dao.observeThreads().map { l -> l.map { ChatThread(it.id, it.title, it.updatedAt) } }
@@ -122,63 +236,43 @@ class AssistantRepository @Inject constructor(
         dao.upsertThread(ChatThreadEntity(id, existing?.title ?: question.take(60), existing?.createdAt ?: now, now))
         val history = dao.messages(id).filter { !it.error }.takeLast(20).map { ChatTurn(it.role, it.text) }
         dao.insertMessage(ChatMessageEntity(Ids.newId(now), id, "user", question, at = now))
-        val s = settings.first()
-        val p = s.provider
-        val model = s.model(p)
         val result = runCatching {
-            val apiKey = key(p) ?: throw AiException(AiException.Kind.NO_KEY, "")
-            if (model.isBlank()) throw AiException(AiException.Kind.BAD_MODEL, "")
-            provider(p).chat(model, apiKey, systemPrompt(), history + ChatTurn("user", question), tools.specs, tools)
+            route(AiTask.ASSISTANT) { prov, model, k -> prov.chat(model, k, systemPrompt(), history + ChatTurn("user", question), tools.specs, tools) }
         }
         val at = System.currentTimeMillis()
-        result.onSuccess { r ->
-            recordUsage(model, r.inputTokens, r.outputTokens)
+        result.onSuccess { routed ->
+            val r = routed.result
             val text = when {
                 r.refused -> REFUSED
                 r.text.isBlank() -> EMPTY
                 else -> r.text
             }
-            dao.insertMessage(ChatMessageEntity(Ids.newId(at), id, "assistant", text, p.name, model, r.inputTokens, r.outputTokens, error = r.refused || r.text.isBlank(), at = at))
+            dao.insertMessage(ChatMessageEntity(Ids.newId(at), id, "assistant", text, routed.connection.name, routed.model, r.inputTokens, r.outputTokens, error = r.refused || r.text.isBlank(), at = at))
         }.onFailure { e ->
             val kind = (e as? AiException)?.kind?.name ?: AiException.Kind.NETWORK.name
-            dao.insertMessage(ChatMessageEntity(Ids.newId(at), id, "assistant", "$ERROR_PREFIX$kind", p.name, model, error = true, at = at))
+            dao.insertMessage(ChatMessageEntity(Ids.newId(at), id, "assistant", "$ERROR_PREFIX$kind", "", "", error = true, at = at))
         }
         dao.upsertThread(ChatThreadEntity(id, existing?.title ?: question.take(60), existing?.createdAt ?: now, at))
         return id
     }
 
-    /** One question without tools or history (used to sort the Inbox). Throws AiException when not set up. */
-    suspend fun complete(system: String, prompt: String): String {
-        val s = settings.first()
-        val p = s.provider
-        val model = s.model(p)
-        val apiKey = key(p) ?: throw AiException(AiException.Kind.NO_KEY, "")
-        if (model.isBlank()) throw AiException(AiException.Kind.BAD_MODEL, "")
-        val r = provider(p).chat(model, apiKey, system, listOf(ChatTurn("user", prompt)), emptyList(), ToolExecutor { _, _ -> "" }, 1)
-        recordUsage(model, r.inputTokens, r.outputTokens)
-        if (r.refused) throw AiException(AiException.Kind.SERVER, "refused")
-        return r.text
-    }
+    /** One question without tools or history (used to sort the Inbox), at low effort. Throws AiException when not set up. */
+    suspend fun complete(system: String, prompt: String, task: AiTask = AiTask.INBOX): String =
+        route(task) { prov, model, k -> prov.chat(model, k, system, listOf(ChatTurn("user", prompt)), emptyList(), ToolExecutor { _, _ -> "" }, 1, true) }.result.text
 
-    /** True when a provider key is saved, so photo features can use AI. */
-    suspend fun ready(): Boolean = settings.first().ready
+    /** True when the photo route has a connection with a key, so photo features can use AI. */
+    suspend fun ready(): Boolean = setup().route(AiTask.VISION).isNotEmpty() && settings.first().ready
 
     /** One question about a photo. Throws AiException when not set up. */
-    suspend fun vision(system: String, prompt: String, jpeg: ByteArray): String {
-        val s = settings.first()
-        val p = s.provider
-        val model = s.model(p)
-        val apiKey = key(p) ?: throw AiException(AiException.Kind.NO_KEY, "")
-        val r = provider(p).vision(model, apiKey, system, prompt, jpeg)
-        recordUsage(model, r.inputTokens, r.outputTokens)
-        if (r.refused) throw AiException(AiException.Kind.SERVER, "refused")
-        return r.text
-    }
+    suspend fun vision(system: String, prompt: String, jpeg: ByteArray): String =
+        route(AiTask.VISION) { prov, model, k -> prov.vision(model, k, system, prompt, jpeg) }.result.text
 
-    private suspend fun recordUsage(model: String, input: Long, output: Long) {
+    private suspend fun recordUsage(connectionId: String, model: String, input: Long, output: Long) {
         val m = monthKey()
         val usd = AiPrices.estimateUsd(model, input, output) ?: 0.0
         prefs.edit {
+            val ck = longPreferencesKey("usd_micro_${connectionId}_$m")
+            it[ck] = (it[ck] ?: 0) + (usd * 1_000_000).toLong()
             it[longPreferencesKey("in_$m")] = (it[longPreferencesKey("in_$m")] ?: 0) + input
             it[longPreferencesKey("out_$m")] = (it[longPreferencesKey("out_$m")] ?: 0) + output
             it[longPreferencesKey("usd_micro_$m")] = (it[longPreferencesKey("usd_micro_$m")] ?: 0) + (usd * 1_000_000).toLong()
@@ -199,6 +293,14 @@ class AssistantRepository @Inject constructor(
 
     companion object {
         private val PROVIDER = stringPreferencesKey("provider")
+        private val SETUP = stringPreferencesKey("setup_v2")
+
+        fun label(p: AiProvider): String = when (p) {
+            AiProvider.CLAUDE -> "Claude"
+            AiProvider.OPENAI -> "OpenAI"
+            AiProvider.GEMINI -> "Gemini"
+            AiProvider.OPENROUTER -> "OpenRouter"
+        }
         const val ERROR_PREFIX = "error:"
         const val REFUSED = "error:REFUSED"
         const val EMPTY = "error:EMPTY"
