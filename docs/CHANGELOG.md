@@ -1,5 +1,24 @@
 # Changelog
 
+## Smart Inbox, AI connections and UI standards (version 0.10.0)
+
+### What was built
+- **Smart Inbox**: every captured note comes with a proposal worked out on the phone, without AI: task (with date and
+  time), note, idea, expense or income (amount, category, account). Icon actions: ✓ add, ✎ edit with everything filled
+  in, ✨ arrange with AI, ⋮ more. Other suggestions as chips; "Not sure" when unsure; "Add all sure ones" in the top bar.
+- **Learns on the phone**: built-in Bangla / English / Banglish examples plus your own tasks, notes and transactions;
+  every accept and correction teaches it. Kept encrypted on the phone and in Drive backups; never synced or sent.
+- **Photos to the Inbox**: text read on the phone; Bangla or unclear photos read by the AI when one is set up.
+- **AI connections**: several keys and services side by side (Claude, OpenAI-compatible, OpenRouter, Gemini), third-party
+  base URLs, model lists read from each service, per-task order (Inbox, photos, Assistant) with automatic failover,
+  monthly limits, usage per connection, low effort for simple jobs.
+- **UI standards** (`docs/UI_GUIDELINES.md`): every icon action is named and shows its name on long press; short
+  standard button labels; ⓘ info only for hard or risky settings; a test keeps it that way.
+
+### Not yet
+- The photo itself is not kept for Inbox photos (its text is); receipts keep their photo as before.
+- Choosing per connection which data may be sent; Google sign-in still needs the Google Cloud setup.
+
 ## 1E part 2: Google sign-in and Google Drive backup (version 0.9.0)
 
 ### What was built
