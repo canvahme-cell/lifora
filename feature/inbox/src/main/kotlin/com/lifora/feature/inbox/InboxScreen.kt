@@ -12,6 +12,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.MoveToInbox
@@ -68,6 +70,7 @@ fun InboxScreen(
     onBack: () -> Unit,
     onCapture: () -> Unit,
     onToExpense: (String) -> Unit = {},
+    onToTxn: (type: String, note: String, amount: String) -> Unit = { _, note, _ -> onToExpense(note) },
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -108,6 +111,7 @@ fun InboxScreen(
                                 item = item,
                                 onEdit = { editing = item },
                                 onConvert = { converting = item },
+                                onSortAi = { viewModel.sortWithAi(item) },
                                 onDelete = {
                                     viewModel.moveToTrash(item.id)
                                     scope.launch {
@@ -135,6 +139,53 @@ fun InboxScreen(
             )
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
+
+    val sorting by viewModel.sorting.collectAsStateWithLifecycle()
+    sorting?.let { st ->
+        com.lifora.core.ui.FormSheet(
+            onDismissRequest = viewModel::closeSorting,
+            title = { Text(stringResource(R.string.inbox_sort_ai)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(st.item.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4)
+                    val p = st.proposal
+                    when {
+                        st.error != null -> Text(
+                            stringResource(if (st.error == com.lifora.core.ai.AiException.Kind.NO_KEY.name) R.string.inbox_ai_no_key else R.string.inbox_ai_failed),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        p == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.size(10.dp))
+                            Text(stringResource(R.string.inbox_ai_thinking))
+                        }
+                        else -> {
+                            Text(stringResource(R.string.inbox_ai_suggests, kindLabel(p.kind)), style = MaterialTheme.typography.titleMedium)
+                            Text(p.title, style = MaterialTheme.typography.bodyLarge)
+                            if (p.body.isNotBlank()) Text(p.body, style = MaterialTheme.typography.bodySmall, maxLines = 4)
+                            listOfNotNull(p.amount?.let { "৳ " + java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }, p.date, p.category, p.person)
+                                .takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                val p = st.proposal
+                if (p != null) {
+                    TextButton(onClick = {
+                        if (p.kind == "EXPENSE" || p.kind == "INCOME") {
+                            onToTxn(p.kind, listOf(p.title, p.body).filter { it.isNotBlank() }.joinToString(" · "), p.amount?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }.orEmpty())
+                            viewModel.moveToTrash(st.item.id)
+                            viewModel.closeSorting()
+                        } else {
+                            viewModel.acceptRecord(st.item, p)
+                        }
+                    }) { Text(stringResource(R.string.inbox_ai_accept)) }
+                }
+            },
+            dismissButton = { TextButton(onClick = viewModel::closeSorting) { Text(stringResource(com.lifora.core.ui.R.string.action_cancel)) } },
+        )
     }
 
     converting?.let { item ->
@@ -173,7 +224,7 @@ fun InboxScreen(
 }
 
 @Composable
-private fun InboxCard(item: InboxItem, onEdit: () -> Unit, onConvert: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+private fun InboxCard(item: InboxItem, onEdit: () -> Unit, onConvert: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, onSortAi: () -> Unit = {}) {
     val formatter = LocalAppFormatter.current
     var menu by remember { mutableStateOf(false) }
     GlassCard(modifier.fillMaxWidth(), onClick = onEdit, contentPadding = PaddingValues(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 4.dp)) {
@@ -204,6 +255,14 @@ private fun InboxCard(item: InboxItem, onEdit: () -> Unit, onConvert: () -> Unit
                         onClick = {
                             menu = false
                             onEdit()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.inbox_sort_ai)) },
+                        leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null) },
+                        onClick = {
+                            menu = false
+                            onSortAi()
                         },
                     )
                     DropdownMenuItem(
@@ -243,3 +302,15 @@ private fun EditDialog(initial: String, onDismiss: () -> Unit, onSave: (String) 
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.action_cancel)) } },
     )
 }
+
+
+@Composable
+private fun kindLabel(kind: String): String = stringResource(
+    when (kind) {
+        "TASK" -> R.string.inbox_to_task
+        "IDEA" -> R.string.inbox_to_idea
+        "EXPENSE" -> R.string.inbox_ai_expense
+        "INCOME" -> R.string.inbox_ai_income
+        else -> R.string.inbox_to_note
+    },
+)

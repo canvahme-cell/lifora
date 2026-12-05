@@ -64,6 +64,7 @@ class LiforaApplication : Application(), Configuration.Provider {
         )
         TrashPurgeWorker.schedule(this)
         DueReminderWorker.schedule(this)
+        com.lifora.core.data.reminders.BriefingWorker.schedule(this)
         appScope.launch { financeRepository.ensureSeeded() }
         // Decrypted copies opened earlier are removed; the search index is built on first run after updating.
         appScope.launch {

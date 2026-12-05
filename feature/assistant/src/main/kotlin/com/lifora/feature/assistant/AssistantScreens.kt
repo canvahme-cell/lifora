@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.AssistChip
@@ -197,7 +198,9 @@ fun AssistantScreen(onBack: () -> Unit, onSettings: () -> Unit, viewModel: Assis
             }
             if (saved) item { Text(stringResource(R.string.as_saved_note), color = MaterialTheme.colorScheme.primary) }
         }
+        val voice = com.lifora.core.ui.rememberVoiceInput { heard -> input = if (input.isBlank()) heard else "$input $heard" }
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { voice() }) { Icon(Icons.Outlined.Mic, stringResource(R.string.as_voice)) }
             LiforaTextField(input, { input = it }, stringResource(R.string.as_ask_hint), Modifier.weight(1f), singleLine = false)
             IconButton(onClick = { viewModel.ask(input); input = "" }, enabled = settings.ready && input.isNotBlank() && !busy) {
                 Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.as_send), tint = MaterialTheme.colorScheme.primary)

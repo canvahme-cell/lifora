@@ -11,4 +11,16 @@
     <string name="rem_task">Task reminder</string>
     <string name="rem_habit">Keep your streak going today</string>
     <string name="rem_channel">Reminders (tasks, medicines, habits)</string>
+    <string name="brief_daily_title">Good morning — today in Lifora</string>
+    <string name="brief_tasks">✓ %1$d tasks: %2$s</string>
+    <string name="brief_receive">⬇ To receive: %1$s</string>
+    <string name="brief_pay">⬆ To pay: %1$s</string>
+    <string name="brief_bills">🧾 Bills: %1$s</string>
+    <string name="brief_habits">🔥 Habits: %1$s</string>
+    <string name="brief_yesterday">Yesterday you spent %1$s</string>
+    <string name="brief_free">Nothing due today. Have a good day!</string>
+    <string name="brief_weekly_title">Your week in Lifora</string>
+    <string name="brief_week_money">Spent %1$s · earned %2$s</string>
+    <string name="brief_week_top">Most spent on %1$s: %2$s</string>
+    <string name="brief_week_tasks">✓ %1$d tasks done</string>
 </resources>

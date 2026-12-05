@@ -87,8 +87,14 @@ fun CaptureSheet(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             Spacer(Modifier.size(12.dp))
+            val voice = com.lifora.core.ui.rememberVoiceInput { heard -> text = if (text.isBlank()) heard else "$text $heard" }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DisabledChip(Icons.Outlined.Mic, stringResource(R.string.capture_voice))
+                AssistChip(
+                    onClick = { voice() },
+                    label = { Text(stringResource(R.string.capture_voice)) },
+                    leadingIcon = { Icon(Icons.Outlined.Mic, null, Modifier.size(18.dp)) },
+                    modifier = Modifier.width(IntrinsicChipWidth),
+                )
                 DisabledChip(Icons.Outlined.PhotoCamera, stringResource(R.string.capture_photo))
                 DisabledChip(Icons.Outlined.AttachFile, stringResource(R.string.capture_file))
             }

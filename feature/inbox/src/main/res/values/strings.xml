@@ -6,7 +6,7 @@
     <string name="capture_voice">Voice</string>
     <string name="capture_photo">Photo</string>
     <string name="capture_file">File</string>
-    <string name="capture_more_soon">Photos and files come in milestone 1C, voice and AI filing in Phase 2.</string>
+    <string name="capture_more_soon">Speak with Voice in Bangla or English. In the Inbox, “Sort with AI” turns notes into tasks, ideas or expenses.</string>
     <string name="capture_saved">Saved to Inbox</string>
 
     <string name="inbox_empty_title">Your Inbox is empty</string>
@@ -19,4 +19,12 @@
     <string name="inbox_to_note">Note</string>
     <string name="inbox_to_idea">Idea</string>
     <string name="inbox_to_expense">Expense / transaction</string>
+    <string name="inbox_sort_ai">Sort with AI</string>
+    <string name="inbox_ai_thinking">Reading your note…</string>
+    <string name="inbox_ai_suggests">Suggestion: %1$s</string>
+    <string name="inbox_ai_accept">Create it</string>
+    <string name="inbox_ai_expense">Expense</string>
+    <string name="inbox_ai_income">Income</string>
+    <string name="inbox_ai_no_key">Add an AI key first: More → Assistant → settings.</string>
+    <string name="inbox_ai_failed">The AI could not be reached. Try again or file it yourself.</string>
 </resources>

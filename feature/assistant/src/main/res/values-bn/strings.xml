@@ -45,4 +45,5 @@
     <string name="as_usage_line">%1$s টোকেন পাঠানো · %2$s টোকেন পাওয়া</string>
     <string name="as_usage_cost">Claude-এ প্রায় $%1$s (আনুমানিক)</string>
     <string name="as_privacy">প্রশ্ন করলে, প্রশ্নটা আর এআই যেসব ডেটা দেখে (মোট হিসাব, লেনদেন, পাওনা, কাজ, নোট) সেগুলো আপনার বাছাই করা সার্ভিসে পাঠানো হয়। গোপন তথ্য, ডকুমেন্টের নম্বর আর ফাইল কখনো পাঠানো হয় না।</string>
+    <string name="as_voice">বলুন</string>
 </resources>

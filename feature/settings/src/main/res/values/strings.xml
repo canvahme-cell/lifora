@@ -85,4 +85,9 @@
     <string name="acc_err_server">The server had a problem. Try again later.</string>
     <string name="acc_confirm_sent">Account created. Open the confirmation e-mail we sent you, then come back and sign in.</string>
     <string name="acc_reset_sent">If that e-mail has an account, a reset link was sent.</string>
+    <string name="settings_group_briefing">Briefings</string>
+    <string name="settings_brief_daily">Morning briefing</string>
+    <string name="settings_brief_daily_desc">At 7 AM: today\'s tasks, dues, bills, habits and yesterday\'s spending.</string>
+    <string name="settings_brief_weekly">Weekly review</string>
+    <string name="settings_brief_weekly_desc">Friday 8 PM: the week\'s spending and income, top category, tasks done, habits.</string>
 </resources>

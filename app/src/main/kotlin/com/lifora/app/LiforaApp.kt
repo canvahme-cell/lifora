@@ -276,6 +276,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onBack = navController::popBackStack,
                     onCapture = { showCapture = true },
                     onToExpense = { navController.navigate(TxnEditorRoute(type = "EXPENSE", note = it.take(200))) },
+                    onToTxn = { type, note, amount -> navController.navigate(TxnEditorRoute(type = type, note = note.take(200), amount = amount)) },
                 )
                 trashScreen(onBack = navController::popBackStack)
                 comingSoonScreen(onBack = navController::popBackStack)

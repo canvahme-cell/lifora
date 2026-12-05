@@ -12,4 +12,6 @@ dependencies {
     api(projects.core.model)
     api(projects.core.common)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appcompat)
 }

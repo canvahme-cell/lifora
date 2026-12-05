@@ -5,3 +5,7 @@ plugins {
 android {
     namespace = "com.lifora.feature.inbox"
 }
+
+dependencies {
+    implementation(projects.core.ai)
+}

@@ -147,6 +147,19 @@ class AssistantRepository @Inject constructor(
         return id
     }
 
+    /** One question without tools or history (used to sort the Inbox). Throws AiException when not set up. */
+    suspend fun complete(system: String, prompt: String): String {
+        val s = settings.first()
+        val p = s.provider
+        val model = s.model(p)
+        val apiKey = key(p) ?: throw AiException(AiException.Kind.NO_KEY, "")
+        if (model.isBlank()) throw AiException(AiException.Kind.BAD_MODEL, "")
+        val r = provider(p).chat(model, apiKey, system, listOf(ChatTurn("user", prompt)), emptyList(), ToolExecutor { _, _ -> "" }, 1)
+        recordUsage(model, r.inputTokens, r.outputTokens)
+        if (r.refused) throw AiException(AiException.Kind.SERVER, "refused")
+        return r.text
+    }
+
     private suspend fun recordUsage(model: String, input: Long, output: Long) {
         val m = monthKey()
         val usd = AiPrices.estimateUsd(model, input, output) ?: 0.0

@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
     val note: String = "",
     val accountId: String = "",
     val businessId: String = "",
+    val amount: String = "",
 )
 
 @Serializable data class DueEditorRoute(val id: String = "", val direction: String = "", val personId: String = "")

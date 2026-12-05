@@ -45,4 +45,5 @@
     <string name="as_usage_line">%1$s tokens sent · %2$s tokens received</string>
     <string name="as_usage_cost">About $%1$s on Claude (estimate)</string>
     <string name="as_privacy">When you ask a question, the question and the parts of your data the AI looks up (totals, transactions, dues, tasks, notes) are sent to the provider you chose. Secrets, document numbers and files are never sent.</string>
+    <string name="as_voice">Speak</string>
 </resources>

@@ -85,4 +85,9 @@
     <string name="acc_err_server">সার্ভারে সমস্যা হয়েছে। পরে আবার চেষ্টা করুন।</string>
     <string name="acc_confirm_sent">অ্যাকাউন্ট তৈরি হয়েছে। পাঠানো ইমেইলের কনফার্মেশন লিংকটা খুলে এখানে ফিরে সাইন ইন করুন।</string>
     <string name="acc_reset_sent">এই ইমেইলে অ্যাকাউন্ট থাকলে পাসওয়ার্ড বদলের লিংক পাঠানো হয়েছে।</string>
+    <string name="settings_group_briefing">সারসংক্ষেপ</string>
+    <string name="settings_brief_daily">সকালের সারসংক্ষেপ</string>
+    <string name="settings_brief_daily_desc">সকাল ৭টায়: আজকের কাজ, পাওনা, বিল, অভ্যাস আর গতকালের খরচ।</string>
+    <string name="settings_brief_weekly">সাপ্তাহিক রিভিউ</string>
+    <string name="settings_brief_weekly_desc">শুক্রবার রাত ৮টায়: সপ্তাহের খরচ ও আয়, শীর্ষ খাত, শেষ হওয়া কাজ, অভ্যাস।</string>
 </resources>

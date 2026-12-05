@@ -6,7 +6,7 @@
     <string name="capture_voice">ভয়েস</string>
     <string name="capture_photo">ছবি</string>
     <string name="capture_file">ফাইল</string>
-    <string name="capture_more_soon">ছবি ও ফাইল আসবে মাইলস্টোন ১C-তে, ভয়েস ও এআই দিয়ে সাজানো আসবে দ্বিতীয় ধাপে।</string>
+    <string name="capture_more_soon">ভয়েসে বাংলা বা ইংরেজিতে বলুন। Inbox-এ “এআই দিয়ে সাজান” নোটকে কাজ, আইডিয়া বা খরচে রূপান্তর করে।</string>
     <string name="capture_saved">ইনবক্সে রাখা হয়েছে</string>
 
     <string name="inbox_empty_title">আপনার ইনবক্স খালি</string>
@@ -19,4 +19,12 @@
     <string name="inbox_to_note">নোট</string>
     <string name="inbox_to_idea">আইডিয়া</string>
     <string name="inbox_to_expense">খরচ / লেনদেন</string>
+    <string name="inbox_sort_ai">এআই দিয়ে সাজান</string>
+    <string name="inbox_ai_thinking">নোটটা পড়ছি…</string>
+    <string name="inbox_ai_suggests">পরামর্শ: %1$s</string>
+    <string name="inbox_ai_accept">তৈরি করুন</string>
+    <string name="inbox_ai_expense">খরচ</string>
+    <string name="inbox_ai_income">আয়</string>
+    <string name="inbox_ai_no_key">আগে এআই key দিন: আরও → সহকারী → সেটিংস।</string>
+    <string name="inbox_ai_failed">এআই-তে পৌঁছানো যায়নি। আবার চেষ্টা করুন বা নিজে সাজান।</string>
 </resources>

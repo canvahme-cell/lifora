@@ -70,3 +70,16 @@ class ProvidersTest {
         assertEquals(AiException.Kind.BAD_KEY, (e as AiException).kind)
     }
 }
+
+class InboxSorterParseTest {
+    @org.junit.Test
+    fun parsesJsonWrappedInText() {
+        val s = InboxSorter
+        val p = s.parse("Sure:\n{\"kind\":\"expense\",\"title\":\"বাজার\",\"amount\":850,\"date\":\"2026-12-05\"}")!!
+        org.junit.Assert.assertEquals("EXPENSE", p.kind)
+        org.junit.Assert.assertEquals(850.0, p.amount!!, 0.0)
+        org.junit.Assert.assertEquals(java.time.LocalDate.of(2026, 12, 5), p.dueDate)
+        org.junit.Assert.assertEquals("NOTE", s.parse("{\"kind\":\"weird\"}")!!.kind)
+        org.junit.Assert.assertNull(s.parse("no json"))
+    }
+}

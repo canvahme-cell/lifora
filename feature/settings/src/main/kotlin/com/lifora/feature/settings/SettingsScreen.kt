@@ -39,6 +39,8 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockClock
 import androidx.compose.material.icons.outlined.Numbers
@@ -143,6 +145,20 @@ fun SettingsScreen(
                     stringResource(R.string.settings_reduce_motion_desc),
                     s.reduceMotion,
                     viewModel::setReduceMotion,
+                )
+            }
+
+            SectionHeader(stringResource(R.string.settings_group_briefing))
+            Group(6) {
+                var daily by remember { mutableStateOf(com.lifora.core.data.reminders.BriefingWorker.isEnabled(context, false)) }
+                var weekly by remember { mutableStateOf(com.lifora.core.data.reminders.BriefingWorker.isEnabled(context, true)) }
+                SwitchRow(
+                    Icons.Outlined.WbSunny, G_AMBER, stringResource(R.string.settings_brief_daily), stringResource(R.string.settings_brief_daily_desc), daily,
+                    { v -> daily = v; com.lifora.core.data.reminders.BriefingWorker.setEnabled(context, false, v) },
+                )
+                SwitchRow(
+                    Icons.Outlined.DateRange, G_VIOLET, stringResource(R.string.settings_brief_weekly), stringResource(R.string.settings_brief_weekly_desc), weekly,
+                    { v -> weekly = v; com.lifora.core.data.reminders.BriefingWorker.setEnabled(context, true, v) },
                 )
             }
 

@@ -58,6 +58,7 @@ class TxnEditorViewModel @Inject constructor(
     private val editId: String? = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
     private val startType: String? = savedState.get<String>("type")
     private val startNote: String = savedState.get<String>("note").orEmpty()
+    private val startAmount: String = savedState.get<String>("amount").orEmpty()
     private val startAccount: String? = savedState.get<String>("accountId")?.takeIf { it.isNotEmpty() }
     private val startBusiness: String? = savedState.get<String>("businessId")?.takeIf { it.isNotEmpty() }
 
@@ -124,6 +125,7 @@ class TxnEditorViewModel @Inject constructor(
                 toBusinessUnitId = if (type.isTransfer) business else null,
                 categoryId = if (type.affectsProfit) category else null,
                 description = it.description.ifEmpty { startNote },
+                amount = it.amount.ifEmpty { startAmount },
                 loaded = true,
             )
         }

@@ -10,6 +10,11 @@ data object InboxRoute
 
 fun NavController.navigateToInbox() = navigate(InboxRoute)
 
-fun NavGraphBuilder.inboxScreen(onBack: () -> Unit, onCapture: () -> Unit, onToExpense: (String) -> Unit = {}) {
-    composable<InboxRoute> { InboxScreen(onBack = onBack, onCapture = onCapture, onToExpense = onToExpense) }
+fun NavGraphBuilder.inboxScreen(
+    onBack: () -> Unit,
+    onCapture: () -> Unit,
+    onToExpense: (String) -> Unit = {},
+    onToTxn: (type: String, note: String, amount: String) -> Unit = { _, n, _ -> onToExpense(n) },
+) {
+    composable<InboxRoute> { InboxScreen(onBack = onBack, onCapture = onCapture, onToExpense = onToExpense, onToTxn = onToTxn) }
 }

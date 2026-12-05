@@ -63,7 +63,7 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
                 .maxTokens(16000L)
                 .system(system)
                 .messages(messages)
-                .tools(sdkTools.map { com.anthropic.models.messages.ToolUnion.ofTool(it) })
+                .apply { if (sdkTools.isNotEmpty()) tools(sdkTools.map { com.anthropic.models.messages.ToolUnion.ofTool(it) }) }
                 .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.MEDIUM).build())
                 // A refused request is re-run server-side on Anthropic's recommended fallback model.
                 .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")

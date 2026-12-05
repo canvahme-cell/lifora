@@ -11,4 +11,16 @@
     <string name="rem_task">কাজের রিমাইন্ডার</string>
     <string name="rem_habit">আজও ধারাবাহিকতা ধরে রাখুন</string>
     <string name="rem_channel">রিমাইন্ডার (কাজ, ওষুধ, অভ্যাস)</string>
+    <string name="brief_daily_title">শুভ সকাল — আজকের Lifora</string>
+    <string name="brief_tasks">✓ %1$dটা কাজ: %2$s</string>
+    <string name="brief_receive">⬇ পাবো: %1$s</string>
+    <string name="brief_pay">⬆ দেবো: %1$s</string>
+    <string name="brief_bills">🧾 বিল: %1$s</string>
+    <string name="brief_habits">🔥 অভ্যাস: %1$s</string>
+    <string name="brief_yesterday">গতকাল খরচ হয়েছে %1$s</string>
+    <string name="brief_free">আজ কিছু বাকি নেই। দিনটা ভালো কাটুক!</string>
+    <string name="brief_weekly_title">আপনার সপ্তাহ, Lifora-তে</string>
+    <string name="brief_week_money">খরচ %1$s · আয় %2$s</string>
+    <string name="brief_week_top">সবচেয়ে বেশি খরচ %1$s-এ: %2$s</string>
+    <string name="brief_week_tasks">✓ %1$dটা কাজ শেষ</string>
 </resources>
