@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="8dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/w_expense"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_chip"
+            android:gravity="center"
+            android:text="@string/w_expense"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:maxLines="2" />
+        <TextView
+            android:id="@+id/w_income"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_chip"
+            android:gravity="center"
+            android:text="@string/w_income"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:maxLines="2" />
+        <TextView
+            android:id="@+id/w_note"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_chip"
+            android:gravity="center"
+            android:text="@string/w_note"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:maxLines="2" />
+        <TextView
+            android:id="@+id/w_scan"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_chip"
+            android:gravity="center"
+            android:text="@string/w_scan"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:maxLines="2" />
+    </LinearLayout>
+</LinearLayout>

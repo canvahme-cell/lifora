@@ -14,4 +14,15 @@
     <string name="share_to_lifora">Save to Lifora Inbox</string>
     <string name="share_receipt">Scan receipt in Lifora</string>
     <string name="shared_saved">Saved to your Inbox</string>
+    <string name="w_quick_name">Lifora quick add</string>
+    <string name="w_quick_desc">Add an expense, income, note or receipt in one tap.</string>
+    <string name="w_today_name">Lifora today</string>
+    <string name="w_today_desc">Spent today, tasks due and the next prayer.</string>
+    <string name="w_expense">− Expense</string>
+    <string name="w_income">+ Income</string>
+    <string name="w_note">✎ Note</string>
+    <string name="w_scan">⌗ Receipt</string>
+    <string name="w_spent_today">Spent today %1$s</string>
+    <string name="w_tasks_due">Tasks due: %1$s</string>
+    <string name="w_next_prayer">Next: %1$s %2$s</string>
 </resources>

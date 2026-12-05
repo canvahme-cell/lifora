@@ -276,15 +276,15 @@ Supabase schema + RLS migrations, sign-in (email + Google), sync engine (push/pu
 
 ### Phase 2 — Intelligence
 2A ✅ (0.6.0) AI provider settings (encrypted keys, model picker, usage counter) + Assistant chat with local tools, citations and save-answer-as-record.
-2B Quick Capture AI classification → proposals in the Inbox; Bangla/English voice input + voice notes with transcripts.
-2C OCR on attachments (searchable), receipt scanning → transaction + price entries, web clipper via the share target, semantic search.
-2D Daily briefing and weekly review notifications.
+2B ✅ (0.8.0, voice notes with audio still to do) Quick Capture AI classification → proposals in the Inbox; Bangla/English voice input + voice notes with transcripts.
+2C ✅ (0.8.0, semantic search still to do) OCR on attachments (searchable), receipt scanning → transaction + price entries, web clipper via the share target, semantic search.
+2D ✅ (0.8.0) Daily briefing and weekly review notifications.
 
 ### Phase 3 — Automation and extras
 3A ✅ (0.6.0) Unified calendar, reminders polish, recurring bills (mark paid → transaction), medicine reminders, habits + heat-map, goals.
-3B Prayer times (location, method, madhab, adhan, Hijri, sehri/iftar) + Smart Phone Modes (DND/silent/vibrate around prayers, meetings, time ranges, places; restores the previous mode; guided permission).
-3C bKash/Nagad/Rocket/bank notification capture (NotificationListenerService → proposal, never silent), budgets + alerts, zakat calculator, assets & warranty UI.
-3D Home-screen widgets (quick expense, quick note, today summary), Android share target polish, PDF/Excel export.
+3B ✅ (0.8.0, places/meetings modes still to do) Prayer times (location, method, madhab, adhan, Hijri, sehri/iftar) + Smart Phone Modes (DND/silent/vibrate around prayers, meetings, time ranges, places; restores the previous mode; guided permission).
+3C ✅ (0.8.0) bKash/Nagad/Rocket/bank notification capture (NotificationListenerService → proposal, never silent), budgets + alerts, zakat calculator, assets & warranty UI.
+3D ✅ (0.8.0) Home-screen widgets (quick expense, quick note, today summary), Android share target polish, PDF/Excel export.
 3E Shared Spaces and roles (invites, per-business/section grants, RLS enforcement, member UI).
 
 ---

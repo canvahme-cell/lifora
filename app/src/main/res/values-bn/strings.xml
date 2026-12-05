@@ -14,4 +14,15 @@
     <string name="share_to_lifora">Lifora Inbox-এ রাখুন</string>
     <string name="share_receipt">Lifora-তে রসিদ স্ক্যান</string>
     <string name="shared_saved">Inbox-এ রাখা হয়েছে</string>
+    <string name="w_quick_name">Lifora দ্রুত যোগ</string>
+    <string name="w_quick_desc">এক ট্যাপে খরচ, আয়, নোট বা রসিদ যোগ করুন।</string>
+    <string name="w_today_name">Lifora আজ</string>
+    <string name="w_today_desc">আজকের খরচ, বাকি কাজ আর পরের নামাজ।</string>
+    <string name="w_expense">− খরচ</string>
+    <string name="w_income">+ আয়</string>
+    <string name="w_note">✎ নোট</string>
+    <string name="w_scan">⌗ রসিদ</string>
+    <string name="w_spent_today">আজ খরচ %1$s</string>
+    <string name="w_tasks_due">বাকি কাজ: %1$s</string>
+    <string name="w_next_prayer">পরের নামাজ: %1$s %2$s</string>
 </resources>

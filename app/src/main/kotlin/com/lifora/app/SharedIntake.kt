@@ -9,12 +9,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 sealed interface Shared {
     data class Text(val text: String) : Shared
     data class Image(val uri: Uri) : Shared
+    /** A home-screen widget button: expense, income, note or scan. */
+    data class Quick(val what: String) : Shared
 }
 
 object SharedIntake {
     val pending = MutableStateFlow<Shared?>(null)
 
     fun accept(intent: Intent?) {
+        if (intent?.action == com.lifora.app.widget.QUICK_ACTION) {
+            intent.data?.lastPathSegment?.let { pending.value = Shared.Quick(it) }
+            return
+        }
         if (intent?.action != Intent.ACTION_SEND) return
         val type = intent.type.orEmpty()
         if (type.startsWith("image/")) {

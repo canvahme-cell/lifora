@@ -214,6 +214,13 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 snackbar.showSnackbar(sharedSaved)
             }
             is Shared.Image -> navController.navigate(com.lifora.feature.finance.ReceiptRoute(item.uri.toString()))
+            is Shared.Quick -> when (item.what) {
+                "expense" -> navController.navigate(TxnEditorRoute(type = "EXPENSE"))
+                "income" -> navController.navigate(TxnEditorRoute(type = "INCOME"))
+                "note" -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.NOTE.name))
+                "scan" -> navController.navigate(com.lifora.feature.finance.ReceiptRoute())
+                else -> showCapture = true
+            }
         }
     }
     CompositionLocalProvider(LocalEntityOpener provides opener) {

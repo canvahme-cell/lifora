@@ -74,7 +74,7 @@ internal fun statementText(name: String, labels: StatementLabels, lines: List<St
         append(labels.footer)
     }
 
-private fun shareDir(context: Context): File = File(context.cacheDir, "share").apply { mkdirs() }
+internal fun shareDir(context: Context): File = File(context.cacheDir, "share").apply { mkdirs() }
 
 private fun uriFor(context: Context, file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 
@@ -92,7 +92,7 @@ internal fun shareText(context: Context, text: String, whatsApp: Boolean) {
     context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-private fun shareFile(context: Context, file: File, mime: String) {
+internal fun shareFile(context: Context, file: File, mime: String) {
     val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uriFor(context, file))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

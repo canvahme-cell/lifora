@@ -82,6 +82,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Keep the home-screen "Today" widget in step with what was just added.
+        com.lifora.app.widget.TodayWidget.refresh(this)
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         SharedIntake.accept(intent)

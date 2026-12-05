@@ -1,5 +1,33 @@
 # Changelog
 
+## 1I, 2B, 2C, 2D, 3B, 3C, 3D (version 0.8.0)
+
+### Fixed
+- **Autofill crash** on some phones (seen on vivo, Android 16): reading another app's login screen could crash when a field had
+  no value or hint. Every value from other apps is now treated as possibly missing, and any problem means "no suggestions"
+  instead of a crash.
+
+### What was built
+- **Import passwords** (Secrets → settings → Import passwords): Google Password Manager / Chrome, Bitwarden and other CSV files.
+  Duplicates are skipped, changed passwords updated, and the app offers to delete the CSV file afterwards.
+- **Voice input** (Bangla / English) in Quick Capture and the Assistant.
+- **Sort with AI** in the Inbox: the AI proposes what each item is (task, note, expense...); nothing is saved until you accept.
+- **Daily briefing** (7:00) and **weekly review** (Friday 20:00) notifications; switch off in Settings.
+- **Receipt scan**: photo → shop, date, items and total (AI vision when set up, on-phone text reading otherwise) → one
+  transaction plus Price Book entries. Text in image attachments becomes searchable. Share a photo or text from any app to Lifora.
+- **Prayer times** for 64 districts (method, madhab, Hijri date, sehri / iftar), prayer reminders and silent / vibrate / DND
+  around each prayer that turns itself back.
+- **bKash / Nagad / Rocket / bank notifications** become Inbox items with "Add as transaction" (off by default; never saved silently).
+- **Zakat calculator** filled from your accounts, dues and gold / silver assets (silver or gold nisab, 2.5%).
+- **Assets & warranty**: value counted in net worth, receipt and warranty card attached, reminder before the warranty ends.
+- **Home-screen widgets**: Quick add (expense, income, note, receipt) and Today (spent today, tasks due, next prayer, Hijri date).
+- **PDF report** and **Excel (.xlsx)** export from Reports; "Export everything (Excel)" in Accounts.
+
+### Not yet
+- Google sign-in / Google Drive (needs a Google Cloud project, see `docs/SETUP.md`), shared spaces (3E), semantic search,
+  voice notes with audio, phone modes for meetings and places.
+- On-phone receipt reading understands English letters only; Bangla receipts need an AI key (Settings → AI).
+
 ## 1E: Cloud account and sync (version 0.7.0)
 
 ### What was built

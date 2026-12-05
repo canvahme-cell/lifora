@@ -100,6 +100,22 @@ class FinanceHomeViewModel @Inject constructor(
     records: com.lifora.core.data.records.RecordRepository,
 ) : ViewModel() {
 
+    /** Excel workbook of all money data, shared to any app. */
+    fun exportXlsx(context: android.content.Context) {
+        viewModelScope.launch {
+            val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writeFinanceXlsx(context, state.value, txns.allActive()) }
+            runCatching { shareFile(context, file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") }
+        }
+    }
+
+    /** PDF report for the period chosen on the Reports tab. */
+    fun exportPdf(context: android.content.Context, periodLabel: String, money: (Long) -> String) {
+        viewModelScope.launch {
+            val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writeFinancePdf(context, state.value, txns.allActive(), periodLabel, money) }
+            runCatching { shareFile(context, file, "application/pdf") }
+        }
+    }
+
     /** Writes every transaction to a CSV file (opens in Excel / Google Sheets) and shares it. */
     fun exportCsv(context: android.content.Context) {
         viewModelScope.launch {

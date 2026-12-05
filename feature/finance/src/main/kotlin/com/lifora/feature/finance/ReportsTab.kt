@@ -65,6 +65,14 @@ internal fun ReportsTab(state: FinanceHomeState, vm: FinanceHomeViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "period") { ChipSelector(periods, state.period, vm::setPeriod) }
+        item(key = "export") {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val label = periods.first { it.value == state.period }.label
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.lifora.core.designsystem.component.GlassButton(stringResource(R.string.fin_export_pdf), { vm.exportPdf(context, label) { f.money(it) } }, Modifier.weight(1f))
+                com.lifora.core.designsystem.component.GlassButton(stringResource(R.string.fin_export_xlsx), { vm.exportXlsx(context) }, Modifier.weight(1f))
+            }
+        }
         if (cat.businessUnits.size > 1) item(key = "biz") { ChipSelector(businessChips, state.reportBusiness, vm::setReportBusiness) }
         item(key = "sum") {
             GlassCard(Modifier.fillMaxWidth().reveal(0)) {
