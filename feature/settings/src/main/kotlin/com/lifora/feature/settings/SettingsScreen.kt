@@ -187,20 +187,6 @@ fun SettingsScreen(
             Group(2) {
                 ValueRow(Icons.Outlined.Storefront, G_GREEN, stringResource(R.string.settings_business_units), null, onClick = links.businessUnits)
                 ValueRow(Icons.Outlined.AccountBalanceWallet, G_TEAL, stringResource(R.string.settings_accounts), null, onClick = links.accounts)
-                var capture by remember { mutableStateOf(com.lifora.core.data.capture.MoneyCapture.isEnabled(context)) }
-                SwitchRow(
-                    Icons.Outlined.Sms, G_GREEN, stringResource(R.string.settings_capture), stringResource(R.string.settings_capture_desc), capture,
-                    { v ->
-                        capture = v
-                        com.lifora.core.data.capture.MoneyCapture.setEnabled(context, v)
-                        if (v) {
-                            val granted = androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
-                            if (!granted) runCatching {
-                                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }
-                        }
-                    },
-                )
                 ValueRow(Icons.Outlined.Category, G_AMBER, stringResource(R.string.settings_categories), null, onClick = links.categories)
                 ValueRow(Icons.Outlined.CurrencyExchange, G_VIOLET, stringResource(R.string.settings_rates), null, onClick = links.rates)
             }

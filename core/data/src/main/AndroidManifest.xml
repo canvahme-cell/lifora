@@ -16,15 +16,5 @@
                 <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
-        <!-- Reads bKash / Nagad / bank notifications only after the user turns this on in Settings. -->
-        <service
-            android:name=".capture.MoneyNotificationListener"
-            android:exported="true"
-            android:label="Lifora"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
     </application>
 </manifest>

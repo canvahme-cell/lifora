@@ -90,8 +90,6 @@
     <string name="settings_brief_daily_desc">সকাল ৭টায়: আজকের কাজ, পাওনা, বিল, অভ্যাস আর গতকালের খরচ।</string>
     <string name="settings_brief_weekly">সাপ্তাহিক রিভিউ</string>
     <string name="settings_brief_weekly_desc">শুক্রবার রাত ৮টায়: সপ্তাহের খরচ ও আয়, শীর্ষ খাত, শেষ হওয়া কাজ, অভ্যাস।</string>
-    <string name="settings_capture">বিকাশ, নগদ ও ব্যাংকের মেসেজ পড়ুন</string>
-    <string name="settings_capture_desc">যে টাকা আসে বা যায় তা Inbox-এ আসবে, এক চাপে যোগ করতে পারবেন। আপনার অনুমতি ছাড়া কিছু সেভ হয় না। নোটিফিকেশন অ্যাক্সেস লাগবে।</string>
     <string name="g_continue">Google দিয়ে চালিয়ে যান</string>
     <string name="g_or_email">অথবা ই-মেইল দিয়ে</string>
     <string name="g_err_no_account">এই ফোনে কোনো Google অ্যাকাউন্ট নেই। ফোনের Settings → Accounts থেকে যোগ করুন।</string>

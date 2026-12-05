@@ -30,5 +30,4 @@
     <string name="prayer_maghrib">Maghrib</string>
     <string name="prayer_isha">Isha</string>
     <string name="rem_prayer_time">It is time to pray (%1$s)</string>
-    <string name="cap_notify_title">Money movement in your Inbox</string>
 </resources>
