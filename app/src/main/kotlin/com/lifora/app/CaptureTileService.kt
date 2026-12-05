@@ -7,6 +7,8 @@ import android.service.quicksettings.TileService
 
 /** Quick Settings tile "Lifora capture": opens the floating capture from anywhere. */
 class CaptureTileService : TileService() {
+    // The Intent form is only used below Android 14, where it is the only one available.
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         super.onClick()
         val intent = Intent(this, QuickCaptureActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
