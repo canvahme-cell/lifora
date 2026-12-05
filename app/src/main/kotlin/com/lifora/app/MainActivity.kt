@@ -90,6 +90,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Copies made after this moment come from other apps (offer them); earlier ones were made in Lifora.
+        com.lifora.core.data.capture.ClipOffer.leftApp(this)
         // Keep the home-screen "Today" widget in step with what was just added.
         com.lifora.app.widget.TodayWidget.refresh(this)
     }

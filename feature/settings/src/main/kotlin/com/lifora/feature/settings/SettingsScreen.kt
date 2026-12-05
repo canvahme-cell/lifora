@@ -161,6 +161,11 @@ fun SettingsScreen(
                     Icons.Outlined.DateRange, G_VIOLET, stringResource(R.string.settings_brief_weekly), stringResource(R.string.settings_brief_weekly_desc), weekly,
                     { v -> weekly = v; com.lifora.core.data.reminders.BriefingWorker.setEnabled(context, true, v) },
                 )
+                var clip by remember { mutableStateOf(com.lifora.core.data.capture.ClipOffer.isEnabled(context)) }
+                SwitchRow(
+                    Icons.Outlined.Sms, G_GREEN, stringResource(R.string.settings_clip), stringResource(R.string.settings_clip_desc), clip,
+                    { v -> clip = v; com.lifora.core.data.capture.ClipOffer.setEnabled(context, v) },
+                )
             }
 
             SectionHeader(stringResource(R.string.settings_group_numbers))

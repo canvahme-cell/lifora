@@ -59,4 +59,18 @@
     <string name="inbox_confirm_delete_msg">৩০ দিন পর্যন্ত Trash থেকে ফেরত আনা যাবে।</string>
     <string name="inbox_confirm_money_note">আপনার সাধারণ অ্যাকাউন্টে সেভ হবে। এরপর লেখাটি Inbox থেকে সরে যাবে।</string>
     <string name="inbox_confirm_note">এরপর লেখাটি Inbox থেকে সরে যাবে।</string>
+    <string name="cap_suggest">প্রস্তাব: %1$s</string>
+    <string name="cap_more">আরও লিখুন</string>
+    <string name="cap_view_inbox">Inbox দেখুন</string>
+    <string name="cap_add_now">এখনই যোগ</string>
+    <string name="cap_keep_inbox">Inbox-এ রাখুন</string>
+    <string name="cap_open_app">Lifora খুলুন</string>
+    <string name="cap_locked_hint">Lifora লক করা: এখন Inbox-এ রাখতে পারেন, আনলক করে পরে যোগ করবেন।</string>
+    <string name="cap_clip_title">কপি করা লেখা</string>
+    <string name="cap_floating_title">Lifora-তে যোগ</string>
+    <string name="cap_clip_found">কপি করা লেখা পাওয়া গেছে</string>
+    <string name="cap_clip_ask">Inbox-এ নেবেন?</string>
+    <string name="cap_clip_no">না</string>
+    <string name="cap_clip_yes">নিন</string>
+    <string name="cap_tile">Lifora ক্যাপচার</string>
 </resources>

@@ -11,36 +11,20 @@ sealed interface Shared {
     data class Image(val uri: Uri) : Shared
     /** A home-screen widget button: expense, income, note or scan. */
     data class Quick(val what: String) : Shared
-    /** A copied / selected bKash, Nagad, Rocket or bank message. */
-    data class Money(val text: String) : Shared
+    /** New text was copied in another app: ask whether to bring it to the Inbox (not read yet). */
+    data object ClipOffer : Shared
 }
 
 object SharedIntake {
     val pending = MutableStateFlow<Shared?>(null)
 
-    /**
-     * When Lifora comes to the front with a money SMS in the clipboard (long-press → Copy in any messages app), offers
-     * to add it. Each message is offered once.
-     */
+    /** When Lifora comes to the front: if something new was copied in another app, offer it (without reading it). */
     fun checkClipboard(context: android.content.Context) {
         if (pending.value != null) return
-        runCatching {
-            val cm = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
-            val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
-            if (text.length !in 15..1500) return
-            val msg = com.lifora.core.model.finance.MoneyMessages.parse("", text) ?: return
-            if (com.lifora.core.data.capture.MoneyCapture.firstTime(context, msg, text)) pending.value = Shared.Money(text)
-        }
+        if (com.lifora.core.data.capture.ClipOffer.check(context)) pending.value = Shared.ClipOffer
     }
 
     fun accept(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_PROCESS_TEXT) {
-            val text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim().orEmpty()
-            if (text.isNotEmpty()) {
-                pending.value = if (com.lifora.core.model.finance.MoneyMessages.parse("", text) != null) Shared.Money(text) else Shared.Text(text)
-            }
-            return
-        }
         if (intent?.action == com.lifora.app.widget.QUICK_ACTION) {
             intent.data?.lastPathSegment?.let { pending.value = Shared.Quick(it) }
             return

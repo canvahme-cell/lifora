@@ -116,6 +116,7 @@ import com.lifora.feature.secrets.navigateToSecrets
 import com.lifora.feature.secrets.secretsGraph
 import com.lifora.feature.home.homeScreen
 import com.lifora.feature.inbox.CaptureSheet
+import com.lifora.feature.inbox.ClipOfferBanner
 import com.lifora.feature.inbox.inboxScreen
 import com.lifora.feature.inbox.navigateToInbox
 import com.lifora.feature.lock.LockScreen
@@ -167,6 +168,8 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(): ExitTra
 private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: () -> Unit) {
     val navController = rememberNavController()
     var showCapture by rememberSaveable { mutableStateOf(false) }
+    var clipOffer by rememberSaveable { mutableStateOf(false) }
+    var clipText by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val savedMsg = stringResource(InboxR.string.capture_saved)
@@ -218,23 +221,13 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     snackbar.showSnackbar(sharedSaved)
                 }
                 is Shared.Image -> navController.navigate(com.lifora.feature.finance.ReceiptRoute(item.uri.toString()))
-                is Shared.Money -> {
-                    val msg = com.lifora.core.model.finance.MoneyMessages.parse("", item.text)
-                    val read = com.lifora.core.data.capture.MoneyCapture.read(item.text)
-                    if (msg != null && read != null) {
-                        val (provider, type, amount) = read
-                        val label = provider.lowercase().replaceFirstChar { it.uppercase() } + " · ৳" + amount
-                        val r = snackbar.showSnackbar(moneyFound.format(label), actionLabel = moneyAdd, withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long)
-                        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                            navController.navigate(TxnEditorRoute(type = type, note = item.text.replace('\n', ' ').take(180), amount = amount, accountType = provider, incoming = msg.incoming))
-                        }
-                    }
-                }
+                Shared.ClipOffer -> clipOffer = true
                 is Shared.Quick -> when (item.what) {
                     "expense" -> navController.navigate(TxnEditorRoute(type = "EXPENSE"))
                     "income" -> navController.navigate(TxnEditorRoute(type = "INCOME"))
                     "note" -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.NOTE.name))
                     "scan" -> navController.navigate(com.lifora.feature.finance.ReceiptRoute())
+                    "inbox" -> navController.navigateToInbox()
                     else -> showCapture = true
                 }
             }
@@ -352,11 +345,22 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     navController.navigate(com.lifora.feature.finance.ReceiptRoute())
                 },
                 onDismiss = { showCapture = false },
-                onSaved = {
-                    showCapture = false
-                    scope.launch { snackbar.showSnackbar(savedMsg) }
-                },
+                onOpenInbox = { navController.navigateToInbox() },
             )
+        }
+
+        // "Copied text found: add it to the Inbox?" The text is read only after "Add".
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        ClipOfferBanner(
+            visible = clipOffer && !locked,
+            onNo = { clipOffer = false },
+            onYes = {
+                clipOffer = false
+                clipText = com.lifora.core.data.capture.ClipOffer.read(ctx)
+            },
+        )
+        clipText?.let { t ->
+            com.lifora.feature.inbox.CaptureReviewSheet(t, onDismiss = { clipText = null }, onOpenInbox = { navController.navigateToInbox() })
         }
 
         if (locked) {

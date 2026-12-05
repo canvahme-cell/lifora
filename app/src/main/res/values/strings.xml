@@ -27,5 +27,6 @@
     <string name="w_next_prayer">Next: %1$s %2$s</string>
     <string name="clip_money_found">Copied message: %1$s</string>
     <string name="clip_money_add">Add</string>
-    <string name="process_text_label">Add to Lifora</string>
+    <string name="process_text_label">Lifora</string>
+    <string name="tile_capture">Lifora capture</string>
 </resources>

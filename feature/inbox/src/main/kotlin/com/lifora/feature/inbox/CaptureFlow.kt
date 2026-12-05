@@ -1,0 +1,421 @@
+package com.lifora.feature.inbox
+
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.ContentPasteGo
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.lifora.core.data.finance.FinanceRepository
+import com.lifora.core.data.inbox.InboxRepository
+import com.lifora.core.data.smart.AcceptResult
+import com.lifora.core.data.smart.SmartInboxRepository
+import com.lifora.core.designsystem.component.GlassButton
+import com.lifora.core.designsystem.component.GradientButton
+import com.lifora.core.designsystem.component.GradientIcon
+import com.lifora.core.designsystem.theme.LiforaThemeExtras
+import com.lifora.core.model.InboxItem
+import com.lifora.core.model.finance.Category
+import com.lifora.core.model.smart.SmartKind
+import com.lifora.core.model.smart.SmartProposal
+import com.lifora.core.ui.label
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** Where a capture is in its short life. */
+sealed interface CapturePhase {
+    data object Editing : CapturePhase
+    data object Saving : CapturePhase
+    data class Saved(val item: InboxItem, val proposal: SmartProposal) : CapturePhase
+    data class Added(val kind: SmartKind) : CapturePhase
+}
+
+/** One capture: live suggestion while typing, save to Inbox, or add it straight away. Used by every way in. */
+@OptIn(FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class CaptureFlowViewModel @Inject constructor(
+    private val inbox: InboxRepository,
+    private val smart: SmartInboxRepository,
+    finance: FinanceRepository,
+) : ViewModel() {
+    val text = MutableStateFlow("")
+    val phase = MutableStateFlow<CapturePhase>(CapturePhase.Editing)
+    val categories: StateFlow<Map<String, Category>> = finance.catalog.map { it.categoryById }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** What Lifora would suggest for the text so far (on the phone, no AI). */
+    val suggestion: StateFlow<SmartProposal?> = text.debounce(250).mapLatest { t -> if (t.isBlank()) null else runCatching { smart.analyze(t) }.getOrNull() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setText(t: String) { text.value = t }
+
+    fun start(initial: String) {
+        if (phase.value == CapturePhase.Editing && text.value.isEmpty()) text.value = initial
+    }
+
+    /** Saves to the Inbox and shows the result with the suggestion. */
+    fun save() {
+        val t = text.value.trim()
+        if (t.isEmpty() || phase.value != CapturePhase.Editing) return
+        phase.value = CapturePhase.Saving
+        viewModelScope.launch {
+            val id = inbox.capture(t)
+            if (id == null) {
+                phase.value = CapturePhase.Editing
+                return@launch
+            }
+            val now = System.currentTimeMillis()
+            phase.value = CapturePhase.Saved(InboxItem(id, t, now, now), smart.analyze(t))
+        }
+    }
+
+    /** Files it straight away as suggested (after the user confirmed). Returns false when it needs the editor. */
+    fun addNow() {
+        viewModelScope.launch {
+            val saved = when (val p = phase.value) {
+                is CapturePhase.Saved -> p
+                CapturePhase.Editing -> {
+                    val t = text.value.trim().ifEmpty { return@launch }
+                    val id = inbox.capture(t) ?: return@launch
+                    val now = System.currentTimeMillis()
+                    CapturePhase.Saved(InboxItem(id, t, now, now), smart.analyze(t))
+                }
+                else -> return@launch
+            }
+            phase.value = when (smart.accept(saved.item, saved.proposal, corrected = false)) {
+                AcceptResult.SAVED -> CapturePhase.Added(saved.proposal.kind)
+                AcceptResult.NEEDS_EDITOR -> saved
+            }
+        }
+    }
+
+    /** "Write more": a fresh, empty capture. */
+    fun reset() {
+        text.value = ""
+        phase.value = CapturePhase.Editing
+    }
+}
+
+/** A short confirming buzz (Android's own "confirm" pattern where available). */
+@Composable
+internal fun rememberConfirmHaptic(): () -> Unit {
+    val view = LocalView.current
+    return remember(view) {
+        { view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY) }
+    }
+}
+
+/** "Suggestion: Expense · ৳850 · Groceries" under the text while typing. */
+@Composable
+internal fun LiveSuggestion(p: SmartProposal?, categories: Map<String, Category>) {
+    AnimatedContent(targetState = p, transitionSpec = { fadeIn().togetherWith(fadeOut()) }, label = "suggest") { s ->
+        if (s == null) {
+            Spacer(Modifier.height(22.dp))
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                Icon(kindIcon(s.kind), null, tint = kindColors(s.kind).first(), modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(R.string.cap_suggest, (listOf(kindLabel(s.kind)) + detailsOf(s, s.categoryId?.let { categories[it] }?.label()).map { it.second }).joinToString(" · ")),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** Animated tick in a soft green circle. */
+@Composable
+private fun SuccessTick() {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val scale by animateFloatAsState(if (shown) 1f else 0.3f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "tick")
+    val ext = LiforaThemeExtras.colors
+    Box(Modifier.size(56.dp).scale(scale).background(ext.incomeContainer, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Icons.Outlined.Check, null, tint = ext.income, modifier = Modifier.size(30.dp))
+    }
+}
+
+/**
+ * The result after saving: "Saved to Inbox", what Lifora suggests, and Add now / View Inbox / Write more.
+ * Closes by itself after a few seconds unless the user does something.
+ */
+@Composable
+internal fun CaptureResult(
+    phase: CapturePhase,
+    categories: Map<String, Category>,
+    canAddNow: Boolean,
+    onAddNow: () -> Unit,
+    onOpenInbox: (() -> Unit)?,
+    onMore: () -> Unit,
+    onDone: () -> Unit,
+) {
+    var touched by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
+    val haptic = rememberConfirmHaptic()
+    LaunchedEffect(phase) {
+        haptic()
+        delay(if (phase is CapturePhase.Added) 1_400 else 4_500)
+        if (!touched && !confirming) onDone()
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SuccessTick()
+        when (phase) {
+            is CapturePhase.Added -> Text(stringResource(R.string.inbox_saved_as, kindLabel(phase.kind)), style = MaterialTheme.typography.titleMedium)
+            is CapturePhase.Saved -> {
+                Text(stringResource(R.string.capture_saved), style = MaterialTheme.typography.titleMedium)
+                val p = phase.proposal
+                androidx.compose.animation.AnimatedVisibility(true, enter = fadeIn() + slideInVertically { it / 3 }) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(12.dp),
+                    ) {
+                        GradientIcon(kindIcon(p.kind), kindColors(p.kind), size = 36.dp, iconSize = 18.dp, shape = RoundedCornerShape(11.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.inbox_suggest_title), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                (listOf(kindLabel(p.kind)) + detailsOf(p, p.categoryId?.let { categories[it] }?.label()).map { it.second }).joinToString(" · "),
+                                style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.EditNote, stringResource(R.string.cap_more), { touched = true; onMore() })
+                    Spacer(Modifier.weight(1f))
+                    if (onOpenInbox != null) GlassButton(stringResource(R.string.cap_view_inbox), { touched = true; onOpenInbox() })
+                    if (canAddNow && p.kind != SmartKind.TRANSFER) {
+                        GradientButton(stringResource(R.string.cap_add_now), { touched = true; confirming = true }, icon = Icons.Outlined.Check)
+                    }
+                }
+                if (confirming) {
+                    ConfirmDialog(
+                        Confirm.Add(InboxCardState(phase.item, p)), categories,
+                        onDismiss = { confirming = false },
+                        onConfirm = { confirming = false; onAddNow() },
+                    )
+                }
+            }
+            else -> Unit
+        }
+    }
+}
+
+/**
+ * The whole capture for the floating sheet and the clipboard offer: editable text with a live suggestion, then
+ * "Save to Inbox" or "Add now" (confirmed), then the animated result.
+ */
+@Composable
+internal fun CaptureReview(
+    vm: CaptureFlowViewModel,
+    canAddNow: Boolean,
+    lockedHint: Boolean,
+    onOpenApp: (() -> Unit)?,
+    onDone: () -> Unit,
+) {
+    val text by vm.text.collectAsStateWithLifecycle()
+    val phase by vm.phase.collectAsStateWithLifecycle()
+    val suggestion by vm.suggestion.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    var confirming by remember { mutableStateOf(false) }
+    AnimatedContent(
+        targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added,
+        transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.96f)).togetherWith(fadeOut()) },
+        label = "review",
+    ) { done ->
+        if (done) {
+            CaptureResult(phase, categories, canAddNow, onAddNow = vm::addNow, onOpenInbox = onOpenApp, onMore = vm::reset, onDone = onDone)
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = text, onValueChange = vm::setText,
+                    placeholder = { Text(stringResource(R.string.capture_hint)) },
+                    modifier = Modifier.fillMaxWidth().height(130.dp),
+                    shape = RoundedCornerShape(20.dp),
+                )
+                LiveSuggestion(suggestion, categories)
+                if (lockedHint) Text(stringResource(R.string.cap_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (onOpenApp != null) com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.Inbox, stringResource(R.string.cap_open_app), onOpenApp)
+                    Spacer(Modifier.weight(1f))
+                    if (phase == CapturePhase.Saving) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    GlassButton(stringResource(R.string.cap_keep_inbox), { vm.save() })
+                    val s = suggestion
+                    if (canAddNow && s != null && s.kind != SmartKind.TRANSFER) {
+                        GradientButton(stringResource(R.string.cap_add_now), { confirming = true }, enabled = text.isNotBlank(), icon = Icons.Outlined.Check)
+                    }
+                }
+                val s = suggestion
+                if (confirming && s != null) {
+                    val now = System.currentTimeMillis()
+                    ConfirmDialog(
+                        Confirm.Add(InboxCardState(InboxItem("", text, now, now), s)), categories,
+                        onDismiss = { confirming = false },
+                        onConfirm = { confirming = false; vm.addNow() },
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+
+
+/** Bottom sheet that reviews text from the clipboard before it goes to the Inbox. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun CaptureReviewSheet(initialText: String, onDismiss: () -> Unit, onOpenInbox: () -> Unit) {
+    val vm: CaptureFlowViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(key = "review")
+    LaunchedEffect(initialText) {
+        vm.reset()
+        vm.setText(initialText)
+    }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = LiforaThemeExtras.colors.glassFillStrong,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding()) {
+            Text(stringResource(R.string.cap_clip_title), style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(12.dp))
+            CaptureReview(vm, canAddNow = true, lockedHint = false, onOpenApp = { onOpenInbox(); onDismiss() }, onDone = onDismiss)
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/**
+ * The floating capture shown over other apps (text selection menu, Share, Quick Settings tile, widget):
+ * Lifora does not open; after saving the user is back where they were.
+ */
+@Composable
+fun FloatingCapture(initialText: String, canAddNow: Boolean, onOpenApp: () -> Unit, onDone: () -> Unit) {
+    val vm: CaptureFlowViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+    LaunchedEffect(Unit) { vm.start(initialText) }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDone),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        androidx.compose.animation.AnimatedVisibility(shown, enter = slideInVertically { it } + fadeIn()) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(LiforaThemeExtras.colors.glassFillStrong.copy(alpha = 1f).compositeOver(MaterialTheme.colorScheme.surface), RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                    .navigationBarsPadding()
+                    .imePadding(),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GradientIcon(Icons.Outlined.Inbox, LiforaThemeExtras.colors.accentGradient, size = 32.dp, iconSize = 16.dp, shape = RoundedCornerShape(10.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.cap_floating_title), style = MaterialTheme.typography.titleLarge)
+                }
+                Spacer(Modifier.height(12.dp))
+                CaptureReview(vm, canAddNow = canAddNow, lockedHint = !canAddNow, onOpenApp = onOpenApp, onDone = onDone)
+            }
+        }
+    }
+}
+
+
+/** Slides in from the top: "Copied text found — add it to the Inbox?" with No / Add. Hides by itself after a while. */
+@Composable
+fun ClipOfferBanner(visible: Boolean, onNo: () -> Unit, onYes: () -> Unit) {
+    LaunchedEffect(visible) {
+        if (visible) {
+            delay(10_000)
+            onNo()
+        }
+    }
+    Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible,
+            enter = slideInVertically { -it } + fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { -it } + fadeOut(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(20.dp))
+                    .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            ) {
+                Icon(Icons.Outlined.ContentPasteGo, null, tint = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.cap_clip_found), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.inverseOnSurface)
+                    Text(stringResource(R.string.cap_clip_ask), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.8f))
+                }
+                TextButton(onClick = onNo) { Text(stringResource(R.string.cap_clip_no), color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.8f)) }
+                TextButton(onClick = onYes) { Text(stringResource(R.string.cap_clip_yes), color = MaterialTheme.colorScheme.inversePrimary) }
+            }
+        }
+    }
+}
+

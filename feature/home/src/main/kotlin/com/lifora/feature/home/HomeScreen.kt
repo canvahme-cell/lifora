@@ -51,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -288,9 +289,19 @@ private fun InboxCard(
 ) {
     val formatter = LocalAppFormatter.current
     val count = animatedLong(state.inboxCount.toLong(), 600)
+    // The Inbox icon gives a little bounce when something new arrives.
+    val pulse = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+    var last by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(state.inboxCount) }
+    androidx.compose.runtime.LaunchedEffect(state.inboxCount) {
+        if (state.inboxCount > last) {
+            pulse.animateTo(1.25f, androidx.compose.animation.core.tween(160))
+            pulse.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f))
+        }
+        last = state.inboxCount
+    }
     GlassCard(Modifier.fillMaxWidth(), onClick = if (editing) null else onOpenInbox) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GradientIcon(Icons.Outlined.Inbox, Section.INBOX.gradient)
+            GradientIcon(Icons.Outlined.Inbox, Section.INBOX.gradient, Modifier.graphicsLayer { scaleX = pulse.value; scaleY = pulse.value })
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.home_card_inbox), style = MaterialTheme.typography.titleMedium)

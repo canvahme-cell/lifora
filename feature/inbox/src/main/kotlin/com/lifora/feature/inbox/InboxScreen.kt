@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.height
@@ -135,6 +137,7 @@ fun InboxScreen(
     }
 
     val ready = state as? InboxUiState.Ready
+    val justCaptured by viewModel.justCaptured.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             val sure = ready?.cards?.count { it.proposal.confident && it.proposal.kind != SmartKind.TRANSFER } ?: 0
@@ -169,8 +172,10 @@ fun InboxScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         itemsIndexed(s.cards, key = { _, c -> c.item.id }) { index, card ->
+                            val fresh = justCaptured?.let { (id, at) -> id == card.item.id && System.currentTimeMillis() - at < 20_000 } == true
                             CompactCard(
                                 card = card,
+                                fresh = fresh,
                                 categoryName = card.proposal.categoryId?.let { s.categories[it] }?.label(),
                                 onOpen = { openId = card.item.id },
                                 onAccept = { confirm = Confirm.Add(card) },
@@ -244,13 +249,13 @@ fun InboxScreen(
 }
 
 /** An action waiting for the user's yes. */
-private sealed interface Confirm {
+internal sealed interface Confirm {
     data class Add(val card: InboxCardState) : Confirm
     data class AddAll(val cards: List<InboxCardState>) : Confirm
     data class Delete(val card: InboxCardState) : Confirm
 }
 
-private fun kindIcon(k: SmartKind) = when (k) {
+internal fun kindIcon(k: SmartKind) = when (k) {
     SmartKind.TASK -> Icons.Outlined.CheckCircle
     SmartKind.NOTE -> Icons.Outlined.EditNote
     SmartKind.IDEA -> Icons.Outlined.Lightbulb
@@ -259,7 +264,7 @@ private fun kindIcon(k: SmartKind) = when (k) {
     SmartKind.TRANSFER -> Icons.Outlined.SwapHoriz
 }
 
-private fun kindColors(k: SmartKind): List<Color> = when (k) {
+internal fun kindColors(k: SmartKind): List<Color> = when (k) {
     SmartKind.TASK -> listOf(Color(0xFF6366F1), Color(0xFF8B5CF6))
     SmartKind.NOTE -> listOf(Color(0xFFF59E0B), Color(0xFFEAB308))
     SmartKind.IDEA -> listOf(Color(0xFFA855F7), Color(0xFFEC4899))
@@ -269,7 +274,7 @@ private fun kindColors(k: SmartKind): List<Color> = when (k) {
 }
 
 @Composable
-private fun kindLabel(k: SmartKind): String = stringResource(
+internal fun kindLabel(k: SmartKind): String = stringResource(
     when (k) {
         SmartKind.TASK -> R.string.inbox_to_task
         SmartKind.NOTE -> R.string.inbox_to_note
@@ -294,7 +299,7 @@ private fun reasonText(p: SmartProposal): String = p.reasons.distinctBy { it.cod
 }.joinToString(" · ")
 
 @Composable
-private fun detailsOf(p: SmartProposal, categoryName: String?): List<Pair<String, String>> {
+internal fun detailsOf(p: SmartProposal, categoryName: String?): List<Pair<String, String>> {
     val f = LocalAppFormatter.current
     return listOfNotNull(
         p.amountMinor?.let { stringResource(R.string.inbox_f_amount) to f.money(it) },
@@ -309,6 +314,7 @@ private fun detailsOf(p: SmartProposal, categoryName: String?): List<Pair<String
 @Composable
 private fun CompactCard(
     card: InboxCardState,
+    fresh: Boolean = false,
     categoryName: String?,
     onOpen: () -> Unit,
     onAccept: () -> Unit,
@@ -318,7 +324,13 @@ private fun CompactCard(
 ) {
     val p = card.proposal
     val details = detailsOf(p, categoryName).joinToString(" · ") { it.second }
-    GlassCard(modifier.fillMaxWidth(), onClick = onOpen, contentPadding = PaddingValues(start = 14.dp, top = 12.dp, bottom = 6.dp, end = 6.dp)) {
+    // A just-captured item glows softly a few times so it is easy to find.
+    val glow = if (fresh) {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "fresh")
+        t.animateFloat(0.15f, 0.8f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "glow").value
+    } else 0f
+    val border = if (fresh) Modifier.border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = glow), RoundedCornerShape(28.dp)) else Modifier
+    GlassCard(modifier.fillMaxWidth().then(border), onClick = onOpen, contentPadding = PaddingValues(start = 14.dp, top = 12.dp, bottom = 6.dp, end = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GradientIcon(kindIcon(p.kind), kindColors(p.kind), size = 36.dp, iconSize = 18.dp, shape = RoundedCornerShape(11.dp))
             Spacer(Modifier.size(12.dp))
@@ -433,7 +445,7 @@ private fun DetailSheet(
 }
 
 @Composable
-private fun ConfirmDialog(c: Confirm, categories: Map<String, com.lifora.core.model.finance.Category>, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun ConfirmDialog(c: Confirm, categories: Map<String, com.lifora.core.model.finance.Category>, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val (title, confirmLabel) = when (c) {
         is Confirm.Add -> stringResource(R.string.inbox_confirm_add_title, kindLabel(c.card.proposal.kind)) to stringResource(R.string.inbox_act_add)
         is Confirm.AddAll -> stringResource(R.string.inbox_confirm_all_title, c.cards.size) to stringResource(R.string.inbox_confirm_all_go)

@@ -27,5 +27,6 @@
     <string name="w_next_prayer">পরের নামাজ: %1$s %2$s</string>
     <string name="clip_money_found">কপি করা মেসেজ: %1$s</string>
     <string name="clip_money_add">যোগ করুন</string>
-    <string name="process_text_label">Lifora-তে যোগ</string>
+    <string name="process_text_label">Lifora</string>
+    <string name="tile_capture">Lifora ক্যাপচার</string>
 </resources>

@@ -59,4 +59,18 @@
     <string name="inbox_confirm_delete_msg">You can restore it from Trash for 30 days.</string>
     <string name="inbox_confirm_money_note">Saved with your usual account. The note then leaves the Inbox.</string>
     <string name="inbox_confirm_note">The note then leaves the Inbox.</string>
+    <string name="cap_suggest">Suggestion: %1$s</string>
+    <string name="cap_more">Write more</string>
+    <string name="cap_view_inbox">View Inbox</string>
+    <string name="cap_add_now">Add now</string>
+    <string name="cap_keep_inbox">Save to Inbox</string>
+    <string name="cap_open_app">Open Lifora</string>
+    <string name="cap_locked_hint">Lifora is locked: you can save to the Inbox now and file it after unlocking.</string>
+    <string name="cap_clip_title">Copied text</string>
+    <string name="cap_floating_title">Add to Lifora</string>
+    <string name="cap_clip_found">Copied text found</string>
+    <string name="cap_clip_ask">Add it to the Inbox?</string>
+    <string name="cap_clip_no">No</string>
+    <string name="cap_clip_yes">Add</string>
+    <string name="cap_tile">Lifora capture</string>
 </resources>

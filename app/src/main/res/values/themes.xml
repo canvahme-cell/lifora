@@ -6,6 +6,15 @@
         <item name="colorAccent">@color/lifora_primary</item>
     </style>
 
+    <!-- Transparent window for the floating capture over other apps. -->
+    <style name="Theme.Lifora.Floating" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
     <style name="Theme.Lifora.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/lifora_splash</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>

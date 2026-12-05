@@ -1,5 +1,20 @@
 # Changelog
 
+## Capture everywhere (version 0.12.0)
+
+### What was built
+- **Quick Capture result**: after saving, the sheet shows an animated tick, "Saved to Inbox" and what Lifora suggests,
+  with Add now (confirmed), View Inbox and Write more; a short buzz confirms; it closes by itself after a few seconds.
+  While typing, a live suggestion line shows what it will become.
+- **Copied text**: when you copy text in another app and open Lifora, a banner asks "Copied text found — add it to the
+  Inbox?" The text is read only after "Add" (Android may then show its own "pasted" notice); then it can be kept in the
+  Inbox or added now. Asked once per copy; passwords / codes marked sensitive and text copied inside Lifora are never
+  offered. Can be switched off in Settings.
+- **Floating capture over other apps**: "Lifora" in the text selection menu (Copy / Select all…), Share → Lifora, the new
+  Quick Settings tile "Lifora capture" and the widget's note button open a sheet over the current app: edit the text,
+  see the suggestion, Save to Inbox or Add now, and you stay where you were. When Lifora is locked, only Save to Inbox.
+- **Inbox**: a newly captured item glows for a few seconds; the Inbox icon on Home bounces when something arrives.
+
 ## Inbox details and AI history (version 0.11.0)
 
 ### Fixed

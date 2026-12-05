@@ -119,4 +119,6 @@
     <string name="g_restore_go">ফেরত আনুন</string>
     <string name="g_close">বন্ধ</string>
     <string name="g_disconnect">বিচ্ছিন্ন করুন</string>
+    <string name="settings_clip">কপি করা লেখা প্রস্তাব</string>
+    <string name="settings_clip_desc">অন্য অ্যাপে কিছু কপি করে Lifora খুললে জিজ্ঞেস করবে Inbox-এ নেবেন কি না। "নিন" চাপলেই কেবল লেখা পড়া হয়; পাসওয়ার্ড বা কোড কখনো প্রস্তাব করা হয় না।</string>
 </resources>

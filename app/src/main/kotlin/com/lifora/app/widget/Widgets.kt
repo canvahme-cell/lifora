@@ -49,7 +49,13 @@ class QuickAddWidget : AppWidgetProvider() {
         val views = RemoteViews(context.packageName, R.layout.widget_quick).apply {
             setOnClickPendingIntent(R.id.w_expense, quickIntent(context, "expense"))
             setOnClickPendingIntent(R.id.w_income, quickIntent(context, "income"))
-            setOnClickPendingIntent(R.id.w_note, quickIntent(context, "note"))
+            setOnClickPendingIntent(
+                R.id.w_note,
+                PendingIntent.getActivity(
+                    context, 31, Intent(context, com.lifora.app.QuickCaptureActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
             setOnClickPendingIntent(R.id.w_scan, quickIntent(context, "scan"))
         }
         ids.forEach { manager.updateAppWidget(it, views) }

@@ -27,6 +27,9 @@ class InboxRepository @Inject constructor(
 
     val count: Flow<Int> = dao.observeActiveCount()
 
+    /** The item captured most recently (and when), so the Inbox can highlight it. */
+    val lastCaptured = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, Long>?>(null)
+
     suspend fun capture(text: String): String? {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return null
@@ -42,6 +45,7 @@ class InboxRepository @Inject constructor(
             ),
         )
         runCatching { search.get().refresh(EntityTypes.INBOX, id) }
+        lastCaptured.value = id to now
         return id
     }
 

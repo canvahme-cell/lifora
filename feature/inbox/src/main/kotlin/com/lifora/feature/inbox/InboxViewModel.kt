@@ -150,6 +150,9 @@ class InboxViewModel @Inject constructor(
 
     fun capture(text: String) = viewModelScope.launch { repo.capture(text) }
 
+    /** The item just captured (glows for a few seconds in the list). */
+    val justCaptured: StateFlow<Pair<String, Long>?> = repo.lastCaptured
+
     /** Busy while a photo is being read. */
     val readingPhoto = MutableStateFlow(false)
 

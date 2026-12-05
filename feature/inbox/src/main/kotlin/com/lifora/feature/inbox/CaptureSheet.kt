@@ -44,6 +44,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.togetherWith
+import kotlinx.coroutines.launch
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 
 /**
@@ -54,14 +56,24 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 @Composable
 fun CaptureSheet(
     onDismiss: () -> Unit,
-    onSaved: () -> Unit,
+    onOpenInbox: () -> Unit = {},
     onScanReceipt: () -> Unit = {},
     viewModel: InboxViewModel = hiltViewModel(),
+    flow: CaptureFlowViewModel = hiltViewModel(),
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var text by rememberSaveable { mutableStateOf("") }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val text by flow.text.collectAsStateWithLifecycle()
+    val phase by flow.phase.collectAsStateWithLifecycle()
+    val suggestion by flow.suggestion.collectAsStateWithLifecycle()
+    val categories by flow.categories.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) {
+        flow.reset()
+        runCatching { focus.requestFocus() }
+    }
+    // Animate the sheet away, then remove it.
+    val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -76,67 +88,81 @@ fun CaptureSheet(
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
-            Text(stringResource(R.string.capture_title), style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.size(12.dp))
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = { Text(stringResource(R.string.capture_hint)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 130.dp)
-                    .focusRequester(focus),
-                shape = RoundedCornerShape(20.dp),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            )
-            Spacer(Modifier.size(12.dp))
-            val voice = com.lifora.core.ui.rememberVoiceInput { heard -> text = if (text.isBlank()) heard else "$text $heard" }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(
-                    onClick = { voice() },
-                    label = { Text(stringResource(R.string.capture_voice)) },
-                    leadingIcon = { Icon(Icons.Outlined.Mic, null, Modifier.size(18.dp)) },
-                    modifier = Modifier.width(IntrinsicChipWidth),
-                )
-                AssistChip(
-                    onClick = onScanReceipt,
-                    label = { Text(stringResource(R.string.capture_receipt)) },
-                    leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(18.dp)) },
-                )
-                val context = androidx.compose.ui.platform.LocalContext.current
-                val reading by viewModel.readingPhoto.collectAsStateWithLifecycle()
-                val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-                    if (uri != null) {
-                        runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()?.let {
-                            viewModel.capturePhoto(it)
-                            onSaved()
+            androidx.compose.animation.AnimatedContent(
+                targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added,
+                transitionSpec = { (androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.96f)).togetherWith(androidx.compose.animation.fadeOut()) },
+                label = "capture",
+            ) { done ->
+                if (done) {
+                    CaptureResult(
+                        phase, categories, canAddNow = true,
+                        onAddNow = flow::addNow,
+                        onOpenInbox = { onOpenInbox(); onDismiss() },
+                        onMore = { flow.reset(); scope.launch { runCatching { focus.requestFocus() } } },
+                        onDone = close,
+                    )
+                } else {
+                    Column {
+                        Text(stringResource(R.string.capture_title), style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.size(12.dp))
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = flow::setText,
+                            placeholder = { Text(stringResource(R.string.capture_hint)) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 130.dp)
+                                .focusRequester(focus),
+                            shape = RoundedCornerShape(20.dp),
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        LiveSuggestion(suggestion, categories)
+                        Spacer(Modifier.size(6.dp))
+                        val voice = com.lifora.core.ui.rememberVoiceInput { heard -> flow.setText(if (text.isBlank()) heard else "$text $heard") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AssistChip(
+                                onClick = { voice() },
+                                label = { Text(stringResource(R.string.capture_voice)) },
+                                leadingIcon = { Icon(Icons.Outlined.Mic, null, Modifier.size(18.dp)) },
+                            )
+                            AssistChip(
+                                onClick = onScanReceipt,
+                                label = { Text(stringResource(R.string.capture_receipt)) },
+                                leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(18.dp)) },
+                            )
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            val reading by viewModel.readingPhoto.collectAsStateWithLifecycle()
+                            val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+                                if (uri != null) {
+                                    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()?.let {
+                                        viewModel.capturePhoto(it)
+                                        close()
+                                    }
+                                }
+                            }
+                            AssistChip(
+                                onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                enabled = !reading,
+                                label = { Text(stringResource(R.string.capture_photo)) },
+                                leadingIcon = { Icon(Icons.Outlined.Image, null, Modifier.size(18.dp)) },
+                            )
+                        }
+                        Spacer(Modifier.size(16.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(Modifier.weight(1f))
+                            if (phase == CapturePhase.Saving) {
+                                androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.size(12.dp))
+                            }
+                            GradientButton(
+                                stringResource(R.string.capture_save),
+                                onClick = flow::save,
+                                enabled = text.isNotBlank() && phase == CapturePhase.Editing,
+                            )
                         }
                     }
                 }
-                AssistChip(
-                    onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    enabled = !reading,
-                    label = { Text(stringResource(R.string.capture_photo)) },
-                    leadingIcon = { Icon(Icons.Outlined.Image, null, Modifier.size(18.dp)) },
-                )
-            }
-            Text(
-                stringResource(R.string.capture_more_soon),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.size(16.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                GradientButton(
-                    stringResource(R.string.capture_save),
-                    onClick = {
-                        viewModel.capture(text)
-                        text = ""
-                        onSaved()
-                    },
-                    enabled = text.isNotBlank(),
-                )
             }
             Spacer(Modifier.size(16.dp))
         }
