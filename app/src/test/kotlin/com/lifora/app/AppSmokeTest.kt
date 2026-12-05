@@ -99,6 +99,8 @@ class AppSmokeTest {
         compose.shot("en_07_inbox_empty")
         clickDesc("Back")
 
+        compose.waitForIdle()
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(hasText("Trash"))
         click("Trash")
         waitText("days left")
         compose.shot("en_08_trash")

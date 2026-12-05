@@ -129,6 +129,8 @@ class FinanceV2SmokeTest {
         wait("On credit")
         shot("v2_02_sale_form")
         click("Save")
+        compose.waitForIdle()
+        runCatching { scrollTo("Sales and purchases") }
         wait("Sales and purchases")
         shot("v2_03_business_page")
 

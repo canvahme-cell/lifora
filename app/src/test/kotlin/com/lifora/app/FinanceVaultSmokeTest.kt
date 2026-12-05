@@ -166,6 +166,8 @@ class FinanceVaultSmokeTest {
         shot("fin_07_dues")
 
         click("Reports")
+        wait("PDF report")
+        scrollTo("Income vs expense")
         wait("Income vs expense")
         shot("fin_08_reports")
         click("Accounts")
