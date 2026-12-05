@@ -61,7 +61,8 @@ jobs:
         run: |
           apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "Signed with: $SIGNING"
-          keytool -printcert -jarfile "$apk" | grep -E "SHA1:|SHA256:" | sed 's/^/APK certificate /'
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$signer" verify --print-certs "$apk" | grep -iE "SHA-1|SHA-256" | sed 's/^/APK certificate /'
 
       - name: Name APK files
         id: names
