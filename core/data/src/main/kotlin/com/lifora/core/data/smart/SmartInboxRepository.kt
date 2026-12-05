@@ -116,6 +116,16 @@ class SmartInboxRepository @Inject constructor(
     }
 
     /**
+     * The user saved the editor that was opened from Inbox item [inboxId] as [kind]: learn from it, and only now take
+     * the item out of the Inbox (to Trash). Leaving the editor without saving keeps the item.
+     */
+    suspend fun filed(inboxId: String, kind: SmartKind, categoryId: String? = null) {
+        val item = inbox.items.first().firstOrNull { it.id == inboxId } ?: return
+        learn(item.text, kind, categoryId, corrected = true)
+        inbox.moveToTrash(inboxId)
+    }
+
+    /**
      * Files [item] as [p] in one step: a task / note / idea, or an expense / income with the usual account. Transfers
      * (cash in / out) need two accounts, so they go to the editor. The captured note moves to Trash (undo there).
      */

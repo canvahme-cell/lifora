@@ -145,3 +145,38 @@ data class HabitCheckEntity(
     val day: Long,
     val at: Long,
 )
+
+/**
+ * One AI request (successful or not): which connection and model, for which job, tokens and time. Kept only on this
+ * phone (not synced): keys and connections are per phone too.
+ */
+@Entity(tableName = "ai_usage", indices = [Index("at"), Index("connection_id")])
+data class AiUsageEntity(
+    @PrimaryKey val id: String,
+    val at: Long,
+    /** INBOX, VISION, ASSISTANT or TEST. */
+    val task: String,
+    @ColumnInfo(name = "connection_id") val connectionId: String,
+    @ColumnInfo(name = "connection_name") val connectionName: String,
+    val model: String,
+    @ColumnInfo(name = "tokens_in") val tokensIn: Long,
+    @ColumnInfo(name = "tokens_out") val tokensOut: Long,
+    @ColumnInfo(name = "usd_micro") val usdMicro: Long,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long,
+    val ok: Boolean,
+    /** Error kind when not ok (RATE_LIMIT, BAD_KEY...). */
+    val error: String = "",
+    /** 1 = first choice; 2+ = used because earlier ones failed. */
+    val attempt: Int = 1,
+)
+
+/** Totals for one connection (or one model / task within it). */
+data class AiUsageTotals(
+    val key: String,
+    val requests: Int,
+    val okCount: Int,
+    val tokensIn: Long,
+    val tokensOut: Long,
+    val usdMicro: Long,
+    val lastAt: Long,
+)

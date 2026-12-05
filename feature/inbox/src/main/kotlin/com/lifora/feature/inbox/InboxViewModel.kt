@@ -49,6 +49,7 @@ sealed interface InboxUiState {
 
 sealed interface InboxEvent {
     data class Saved(val kind: SmartKind) : InboxEvent
+    data class SavedMany(val count: Int) : InboxEvent
     data class OpenEditor(val card: InboxCardState) : InboxEvent
 }
 
@@ -101,16 +102,20 @@ class InboxViewModel @Inject constructor(
 
     /** Files every item the brain is sure about. */
     fun acceptAllConfident() = viewModelScope.launch {
-        val s = state.value as? InboxUiState.Ready ?: return@launch
-        s.cards.filter { it.proposal.confident && it.proposal.kind != SmartKind.TRANSFER }.forEach { smart.accept(it.item, it.proposal, it.corrected) }
+        val sure = sureCards()
+        sure.forEach { smart.accept(it.item, it.proposal, it.corrected) }
+        if (sure.isNotEmpty()) _events.emit(InboxEvent.SavedMany(sure.size))
     }
 
-    /** ✎ — open the full editor with everything filled in; the brain learns the kind. */
-    fun edit(card: InboxCardState) = viewModelScope.launch {
-        smart.learn(card.item.text, card.proposal.kind, card.proposal.categoryId, card.corrected)
-        repo.moveToTrash(card.item.id)
-        _events.emit(InboxEvent.OpenEditor(card))
-    }
+    /**
+     * ✎ — open the full editor with everything filled in. The item stays in the Inbox until the editor is saved
+     * (the editor files it and the brain learns then); going back without saving keeps it here.
+     */
+    fun edit(card: InboxCardState) = viewModelScope.launch { _events.emit(InboxEvent.OpenEditor(card)) }
+
+    /** How many items "add all sure ones" would file. */
+    fun sureCards(): List<InboxCardState> =
+        (state.value as? InboxUiState.Ready)?.cards?.filter { it.proposal.confident && it.proposal.kind != SmartKind.TRANSFER }.orEmpty()
 
     /** ✨ — ask the AI to arrange it again; shown as the same card, nothing saved until ✓. */
     fun arrangeWithAi(item: InboxItem) {

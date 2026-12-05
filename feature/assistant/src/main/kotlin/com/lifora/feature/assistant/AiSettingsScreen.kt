@@ -18,6 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.togetherWith
+import kotlinx.coroutines.flow.map
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -97,9 +104,72 @@ class AiSettingsViewModel @Inject constructor(private val repo: AssistantReposit
 
     fun save(c: AiConnection, key: String?) = run { message.value = "MODELS:" + repo.saveConnection(c, key) }
     fun delete(id: String) = run { repo.deleteConnection(id) }
-    fun test(step: RouteStep) = run { message.value = if (repo.test(step.connectionId, step.model)) "TEST_OK" else AiException.Kind.SERVER.name }
+    /** Test state per "connectionId|model": null = not run, Running, or the result. */
+    val tests = MutableStateFlow<Map<String, TestState>>(emptyMap())
+    fun test(step: RouteStep) {
+        val k = step.connectionId + "|" + step.model
+        if (tests.value[k] == TestState.Running) return
+        tests.value = tests.value + (k to TestState.Running)
+        viewModelScope.launch {
+            val r = runCatching { repo.test(step.connectionId, step.model) }.getOrElse { com.lifora.core.ai.TestResult(false, 0, 0, 0, AiException.Kind.NETWORK.name) }
+            tests.value = tests.value + (k to TestState.Done(r))
+        }
+    }
+
+    val totals: StateFlow<Map<String, com.lifora.core.database.entity.AiUsageTotals>> = repo.totalsByConnection()
+        .map { l -> l.associateBy { it.key } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     fun setRoute(task: AiTask, steps: List<RouteStep>) = viewModelScope.launch { repo.setRoute(task, steps) }
     fun clearMessage() { message.value = null }
+}
+
+sealed interface TestState {
+    data object Running : TestState
+    data class Done(val r: com.lifora.core.ai.TestResult) : TestState
+}
+
+/** Inline, animated test result: a spinner while it runs, then a green or red line with time and tokens. */
+@Composable
+internal fun TestLine(state: TestState?) {
+    val f = LocalAppFormatter.current
+    androidx.compose.animation.AnimatedVisibility(
+        visible = state != null,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
+    ) {
+        androidx.compose.animation.AnimatedContent(
+            targetState = state,
+            transitionSpec = { (androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.9f)).togetherWith(androidx.compose.animation.fadeOut()) },
+            label = "test",
+        ) { s ->
+            val ext = com.lifora.core.designsystem.theme.LiforaThemeExtras.colors
+            when (s) {
+                TestState.Running -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 22.dp, top = 2.dp, bottom = 4.dp)) {
+                    androidx.compose.material3.LinearProgressIndicator(Modifier.width(80.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.ai_testing), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                is TestState.Done -> {
+                    val ok = s.r.ok
+                    val bg = if (ok) ext.incomeContainer else ext.expenseContainer
+                    val fg = if (ok) ext.income else ext.expense
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 22.dp, top = 2.dp, bottom = 4.dp)
+                            .background(bg, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        androidx.compose.material3.Icon(if (ok) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline, null, tint = fg, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (ok) stringResource(R.string.ai_test_ok_detail, f.number(s.r.ms), f.number(s.r.tokensIn + s.r.tokensOut))
+                            else errorText(s.r.error.orEmpty()) + " · " + stringResource(R.string.ai_ms, f.number(s.r.ms)),
+                            style = MaterialTheme.typography.labelMedium, color = fg,
+                        )
+                    }
+                }
+                null -> Unit
+            }
+        }
+    }
 }
 
 @Composable
@@ -135,10 +205,17 @@ private fun messageText(m: String): String = when {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AiSettingsScreen(onBack: () -> Unit, viewModel: AiSettingsViewModel = hiltViewModel()) {
+fun AiSettingsScreen(
+    onBack: () -> Unit,
+    onOpenConnection: (String) -> Unit = {},
+    onHistory: () -> Unit = {},
+    viewModel: AiSettingsViewModel = hiltViewModel(),
+) {
     val s by viewModel.settings.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val tests by viewModel.tests.collectAsStateWithLifecycle()
+    val totals by viewModel.totals.collectAsStateWithLifecycle()
     val f = LocalAppFormatter.current
     var editing by remember2<AiConnection?>(null)
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -148,10 +225,12 @@ fun AiSettingsScreen(onBack: () -> Unit, viewModel: AiSettingsViewModel = hiltVi
     Column(Modifier.fillMaxSize()) {
         LiforaTopBar(stringResource(R.string.as_settings), onBack = onBack, backDescription = stringResource(UiR.string.action_back), actions = {
             if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            com.lifora.core.designsystem.component.GlassIconButton(Icons.Outlined.History, stringResource(R.string.ai_history), onHistory)
             com.lifora.core.designsystem.component.GlassIconButton(Icons.Outlined.Add, stringResource(R.string.ai_add_connection), { adding = true })
         })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            message?.let { m ->
+            androidx.compose.animation.AnimatedVisibility(message != null) {
+                val m = message.orEmpty()
                 Text(messageText(m), style = MaterialTheme.typography.bodyMedium, color = if (m == "TEST_OK" || m.startsWith("MODELS:") && !m.endsWith("-1")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             }
             SectionHeader(stringResource(R.string.ai_connections))
@@ -159,7 +238,7 @@ fun AiSettingsScreen(onBack: () -> Unit, viewModel: AiSettingsViewModel = hiltVi
                 Text(stringResource(R.string.as_setup_msg), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             setup.connections.forEach { c ->
-                GlassCard(Modifier.fillMaxWidth()) {
+                GlassCard(Modifier.fillMaxWidth(), onClick = { onOpenConnection(c.id) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GradientIcon(Icons.Outlined.AutoAwesome, c.provider.colors(), size = 38.dp, iconSize = 18.dp)
                         Spacer(Modifier.width(12.dp))
@@ -171,6 +250,12 @@ fun AiSettingsScreen(onBack: () -> Unit, viewModel: AiSettingsViewModel = hiltVi
                                     .joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            totals[c.id]?.let { t ->
+                                Text(
+                                    stringResource(R.string.ai_card_stats, f.number(t.requests.toLong()), f.number(t.tokensIn + t.tokensOut), f.dateTime(t.lastAt)),
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline,
+                                )
+                            }
                             val usd = s.connectionUsd[c.id] ?: 0.0
                             if (usd > 0 || c.monthlyCapUsd > 0) {
                                 Text(
@@ -206,12 +291,18 @@ fun AiSettingsScreen(onBack: () -> Unit, viewModel: AiSettingsViewModel = hiltVi
                                 Text(st.model, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                                 Text(c?.name ?: "?", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            ActionIcon(Icons.Outlined.NetworkCheck, stringResource(R.string.ai_test), { viewModel.test(st) })
+                            val ts = tests[st.connectionId + "|" + st.model]
+                            if (ts == TestState.Running) {
+                                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                            } else {
+                                ActionIcon(Icons.Outlined.NetworkCheck, stringResource(R.string.ai_test), { viewModel.test(st) })
+                            }
                             if (i > 0) ActionIcon(Icons.Outlined.KeyboardArrowUp, stringResource(UiR.string.action_move_up), {
                                 viewModel.setRoute(task, steps.toMutableList().apply { add(i - 1, removeAt(i)) })
                             })
                             ActionIcon(Icons.Outlined.Close, stringResource(UiR.string.action_remove), { viewModel.setRoute(task, steps.filterIndexed { j, _ -> j != i }) })
                         }
+                        TestLine(tests[st.connectionId + "|" + st.model])
                     }
                 }
             }

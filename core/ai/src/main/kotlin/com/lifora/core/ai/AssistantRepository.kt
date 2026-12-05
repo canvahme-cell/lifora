@@ -37,6 +37,9 @@ data class AiSettings(
     val ready: Boolean get() = setup.connections.any { it.id in keySet }
 }
 
+/** Result of a connection test. */
+data class TestResult(val ok: Boolean, val ms: Long, val tokensIn: Long, val tokensOut: Long, val error: String?)
+
 /** Which connection and model answered, for the "answered by" line. */
 data class Routed(val result: ChatResult, val connection: AiConnection, val model: String)
 
@@ -59,6 +62,7 @@ class AssistantRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val cipher: FileCipher,
     private val dao: ChatDao,
+    private val usage: com.lifora.core.database.dao.AiUsageDao,
     private val tools: AssistantTools,
     private val claude: ClaudeProvider,
     private val openAi: OpenAiProvider,
@@ -156,13 +160,45 @@ class AssistantRepository @Inject constructor(
     }
 
     /** A tiny request through one connection and model, to check the key, address and model. */
-    suspend fun test(connectionId: String, model: String): Boolean {
-        val c = setup().connection(connectionId) ?: return false
-        val k = key(c.id) ?: throw AiException(AiException.Kind.NO_KEY, "")
-        val r = providerFor(c).chat(model, k, "Reply with the single word OK.", listOf(ChatTurn("user", "ping")), emptyList(), ToolExecutor { _, _ -> "" }, 1, true)
-        recordUsage(c.id, model, r.inputTokens, r.outputTokens)
-        return r.text.isNotBlank()
+    suspend fun test(connectionId: String, model: String): TestResult {
+        val c = setup().connection(connectionId) ?: return TestResult(false, 0, 0, 0, AiException.Kind.NO_KEY.name)
+        val k = key(c.id) ?: return TestResult(false, 0, 0, 0, AiException.Kind.NO_KEY.name)
+        val start = System.currentTimeMillis()
+        return try {
+            val r = providerFor(c).chat(model, k, "Reply with the single word OK.", listOf(ChatTurn("user", "ping")), emptyList(), ToolExecutor { _, _ -> "" }, 1, true)
+            val ms = System.currentTimeMillis() - start
+            log("TEST", c, model, r, ms, null, 1)
+            TestResult(r.text.isNotBlank(), ms, r.inputTokens, r.outputTokens, if (r.text.isBlank()) "EMPTY" else null)
+        } catch (e: AiException) {
+            val ms = System.currentTimeMillis() - start
+            log("TEST", c, model, null, ms, e.kind.name, 1)
+            TestResult(false, ms, 0, 0, e.kind.name)
+        }
     }
+
+    /** Saves one request in the usage history (this phone only) and the month's totals. */
+    private suspend fun log(task: String, c: AiConnection, model: String, r: ChatResult?, ms: Long, error: String?, attempt: Int) {
+        val now = System.currentTimeMillis()
+        val usd = r?.let { AiPrices.estimateUsd(model, it.inputTokens, it.outputTokens) } ?: 0.0
+        runCatching {
+            usage.insert(
+                com.lifora.core.database.entity.AiUsageEntity(
+                    id = Ids.newId(now), at = now, task = task, connectionId = c.id, connectionName = c.name, model = model,
+                    tokensIn = r?.inputTokens ?: 0, tokensOut = r?.outputTokens ?: 0, usdMicro = (usd * 1_000_000).toLong(),
+                    durationMs = ms, ok = error == null, error = error.orEmpty(), attempt = attempt,
+                ),
+            )
+            if (now % 50 == 0L) usage.prune(5000)
+        }
+        if (r != null) recordUsage(c.id, model, r.inputTokens, r.outputTokens)
+    }
+
+    fun recentUsage(limit: Int = 300): Flow<List<com.lifora.core.database.entity.AiUsageEntity>> = usage.observeRecent(limit)
+    fun usageFor(connectionId: String, limit: Int = 100): Flow<List<com.lifora.core.database.entity.AiUsageEntity>> = usage.observeFor(connectionId, limit)
+    fun totalsByConnection(since: Long = 0): Flow<List<com.lifora.core.database.entity.AiUsageTotals>> = usage.observeByConnection(since)
+    fun tasksFor(connectionId: String) = usage.observeTasksFor(connectionId)
+    fun modelsFor(connectionId: String) = usage.observeModelsFor(connectionId)
+    fun total(since: Long = 0) = usage.observeTotal(since)
 
     private val claudeByBase = HashMap<String, ClaudeProvider>()
 
@@ -190,12 +226,16 @@ class AssistantRepository @Inject constructor(
         // Resting steps go last instead of being dropped: better a retry than no answer.
         val ordered = steps.sortedBy { (c, m) -> if ((resting["${c.id}|$m"] ?: 0) > now) 1 else 0 }
         var last: AiException? = null
+        var attempt = 0
         for ((c, model) in ordered) {
             val k = key(c.id) ?: continue
+            attempt++
+            val start = System.currentTimeMillis()
             try {
                 val r = call(providerFor(c), model, k)
-                recordUsage(c.id, model, r.inputTokens, r.outputTokens)
-                if (r.refused || r.text.isBlank()) {
+                val bad = r.refused || r.text.isBlank()
+                log(task.name, c, model, r, System.currentTimeMillis() - start, if (bad) (if (r.refused) "REFUSED" else "EMPTY") else null, attempt)
+                if (bad) {
                     last = AiException(AiException.Kind.SERVER, "refused or empty")
                     continue
                 }
@@ -203,6 +243,7 @@ class AssistantRepository @Inject constructor(
                 return Routed(r, c, model)
             } catch (e: AiException) {
                 last = e
+                log(task.name, c, model, null, System.currentTimeMillis() - start, e.kind.name, attempt)
                 val pause = when (e.kind) {
                     AiException.Kind.RATE_LIMIT -> 60_000L
                     AiException.Kind.BAD_KEY, AiException.Kind.BAD_MODEL -> 30 * 60_000L

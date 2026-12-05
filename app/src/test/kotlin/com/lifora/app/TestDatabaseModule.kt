@@ -29,6 +29,9 @@ object TestDatabaseModule {
     fun pChatDao(db: LiforaDatabase): com.lifora.core.database.dao.ChatDao = db.chatDao()
 
     @Provides
+    fun pAiUsageDao(db: LiforaDatabase): com.lifora.core.database.dao.AiUsageDao = db.aiUsageDao()
+
+    @Provides
     fun pPlanningDao(db: LiforaDatabase): com.lifora.core.database.dao.PlanningDao = db.planningDao()
 
     @Provides

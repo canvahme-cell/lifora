@@ -42,4 +42,21 @@
     <string name="why_sms">%1$s message</string>
     <string name="why_learned">as you did before</string>
     <string name="why_ai">arranged by AI</string>
+    <string name="inbox_saved_many">Added %1$d items</string>
+    <string name="inbox_f_amount">Amount</string>
+    <string name="inbox_f_date">Date</string>
+    <string name="inbox_f_time">Time</string>
+    <string name="inbox_f_category">Category</string>
+    <string name="inbox_f_account">Account</string>
+    <string name="inbox_suggest_title">Suggested</string>
+    <string name="inbox_why">Why: %1$s</string>
+    <string name="inbox_or">Or file it as</string>
+    <string name="inbox_act_edit_full">Open in editor</string>
+    <string name="inbox_confirm_add_title">Add as %1$s?</string>
+    <string name="inbox_confirm_all_title">Add %1$d items?</string>
+    <string name="inbox_confirm_all_go">Add all</string>
+    <string name="inbox_confirm_delete_title">Move to Trash?</string>
+    <string name="inbox_confirm_delete_msg">You can restore it from Trash for 30 days.</string>
+    <string name="inbox_confirm_money_note">Saved with your usual account. The note then leaves the Inbox.</string>
+    <string name="inbox_confirm_note">The note then leaves the Inbox.</string>
 </resources>

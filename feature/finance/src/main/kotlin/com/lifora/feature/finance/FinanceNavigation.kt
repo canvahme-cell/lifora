@@ -22,6 +22,8 @@ import kotlinx.serialization.Serializable
     /** Account type to pick (BKASH, NAGAD, ROCKET, BANK) for money read from a notification. */
     val accountType: String = "",
     val incoming: Boolean = false,
+    /** Inbox item this came from: it leaves the Inbox only when the transaction is saved. */
+    val inboxId: String = "",
 )
 
 @Serializable data class DueEditorRoute(val id: String = "", val direction: String = "", val personId: String = "")

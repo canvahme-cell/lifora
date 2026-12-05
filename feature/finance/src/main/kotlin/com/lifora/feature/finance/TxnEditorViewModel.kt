@@ -54,7 +54,9 @@ class TxnEditorViewModel @Inject constructor(
     private val finance: FinanceRepository,
     private val txns: TransactionRepository,
     sales: com.lifora.core.data.finance.SalesRepository,
+    private val smart: com.lifora.core.data.smart.SmartInboxRepository,
 ) : ViewModel() {
+    private val inboxId: String? = savedState.get<String>("inboxId")?.takeIf { it.isNotEmpty() }
     private val editId: String? = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
     private val startType: String? = savedState.get<String>("type")
     private val startNote: String = savedState.get<String>("note").orEmpty()
@@ -234,6 +236,14 @@ class TxnEditorViewModel @Inject constructor(
                     refDueId = f.refDueId,
                 ),
             )
+            inboxId?.let { id ->
+                val kind = when (type) {
+                    TxnType.INCOME -> com.lifora.core.model.smart.SmartKind.INCOME
+                    TxnType.EXPENSE -> com.lifora.core.model.smart.SmartKind.EXPENSE
+                    else -> com.lifora.core.model.smart.SmartKind.TRANSFER
+                }
+                runCatching { smart.filed(id, kind, if (f.type.affectsProfit) f.categoryId else null) }
+            }
             _form.update { it.copy(saved = true) }
         }
     }

@@ -44,7 +44,9 @@ class RecordEditorViewModel @Inject constructor(
     private val txns: TransactionRepository,
     finance: FinanceRepository,
     collections: CollectionRepository,
+    private val smart: com.lifora.core.data.smart.SmartInboxRepository,
 ) : ViewModel() {
+    private var inboxId: String? = savedState.get<String>("inboxId")?.takeIf { it.isNotEmpty() }
     private val argId: String = savedState.get<String>("id").orEmpty()
     private val argKind = RecordKind.entries.firstOrNull { it.name == savedState.get<String>("kind") } ?: RecordKind.NOTE
 
@@ -96,6 +98,15 @@ class RecordEditorViewModel @Inject constructor(
     suspend fun saveNow(): String? {
         val r = _record.value ?: return null
         val id = records.save(r)
+        inboxId?.let { from ->
+            inboxId = null
+            val kind = when (r.kind) {
+                RecordKind.TASK -> com.lifora.core.model.smart.SmartKind.TASK
+                RecordKind.IDEA -> com.lifora.core.model.smart.SmartKind.IDEA
+                else -> com.lifora.core.model.smart.SmartKind.NOTE
+            }
+            runCatching { smart.filed(from, kind) }
+        }
         _record.value = records.get(id)
         _savedId.value = id
         return id

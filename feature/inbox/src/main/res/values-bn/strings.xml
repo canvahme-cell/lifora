@@ -42,4 +42,21 @@
     <string name="why_sms">%1$s মেসেজ</string>
     <string name="why_learned">আগে যেমন রেখেছিলেন</string>
     <string name="why_ai">AI সাজিয়েছে</string>
+    <string name="inbox_saved_many">%1$dটি যোগ হয়েছে</string>
+    <string name="inbox_f_amount">পরিমাণ</string>
+    <string name="inbox_f_date">তারিখ</string>
+    <string name="inbox_f_time">সময়</string>
+    <string name="inbox_f_category">ক্যাটাগরি</string>
+    <string name="inbox_f_account">অ্যাকাউন্ট</string>
+    <string name="inbox_suggest_title">প্রস্তাব</string>
+    <string name="inbox_why">কেন: %1$s</string>
+    <string name="inbox_or">অথবা রাখুন</string>
+    <string name="inbox_act_edit_full">এডিটরে খুলুন</string>
+    <string name="inbox_confirm_add_title">%1$s হিসেবে যোগ করবেন?</string>
+    <string name="inbox_confirm_all_title">%1$dটি আইটেম যোগ করবেন?</string>
+    <string name="inbox_confirm_all_go">সব যোগ</string>
+    <string name="inbox_confirm_delete_title">Trash-এ সরাবেন?</string>
+    <string name="inbox_confirm_delete_msg">৩০ দিন পর্যন্ত Trash থেকে ফেরত আনা যাবে।</string>
+    <string name="inbox_confirm_money_note">আপনার সাধারণ অ্যাকাউন্টে সেভ হবে। এরপর লেখাটি Inbox থেকে সরে যাবে।</string>
+    <string name="inbox_confirm_note">এরপর লেখাটি Inbox থেকে সরে যাবে।</string>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
@@ -95,48 +96,58 @@ import kotlinx.coroutines.launch
 fun InboxScreen(
     onBack: () -> Unit,
     onCapture: () -> Unit,
-    onEditRecord: (kind: String, title: String, body: String, dueAt: Long) -> Unit = { _, _, _, _ -> },
-    onMoneyTxn: (type: String, note: String, amount: String, accountType: String, incoming: Boolean) -> Unit = { _, _, _, _, _ -> },
+    onEditRecord: (kind: String, title: String, body: String, dueAt: Long, inboxId: String) -> Unit = { _, _, _, _, _ -> },
+    onMoneyTxn: (type: String, note: String, amount: String, accountType: String, incoming: Boolean, inboxId: String) -> Unit = { _, _, _, _, _, _ -> },
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<InboxItem?>(null) }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf<Confirm?>(null) }
     val movedMsg = stringResource(R.string.inbox_moved_to_trash)
     val undo = stringResource(UiR.string.action_undo)
     val savedLabels = SmartKind.entries.associateWith { kindLabel(it) }
     val savedMsg = stringResource(R.string.inbox_saved_as)
+    val savedManyMsg = stringResource(R.string.inbox_saved_many)
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { e ->
             when (e) {
                 is InboxEvent.Saved -> scope.launch { snackbar.showSnackbar(savedMsg.format(savedLabels[e.kind]), duration = SnackbarDuration.Short) }
+                is InboxEvent.SavedMany -> scope.launch { snackbar.showSnackbar(savedManyMsg.format(e.count), duration = SnackbarDuration.Short) }
                 is InboxEvent.OpenEditor -> {
+                    openId = null
                     val p = e.card.proposal
+                    val from = e.card.item.id
                     if (p.isMoney) {
                         val amount = p.amountMinor?.let { java.math.BigDecimal.valueOf(it).movePointLeft(2).stripTrailingZeros().toPlainString() }.orEmpty()
                         val type = when (p.kind) { SmartKind.INCOME -> "INCOME"; SmartKind.TRANSFER -> "TRANSFER"; else -> "EXPENSE" }
-                        onMoneyTxn(type, e.card.item.text.lines().joinToString(" ").take(180), amount, p.accountType.orEmpty(), p.incoming == true)
+                        onMoneyTxn(type, e.card.item.text.lines().joinToString(" ").take(180), amount, p.accountType.orEmpty(), p.incoming == true, from)
                     } else {
                         val due = p.date?.atTime(p.time ?: java.time.LocalTime.of(9, 0))?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0L
-                        onEditRecord(p.kind.name, p.title, p.body, if (p.kind == SmartKind.TASK) due else 0L)
+                        onEditRecord(p.kind.name, p.title, p.body, if (p.kind == SmartKind.TASK) due else 0L, from)
                     }
                 }
             }
         }
     }
 
+    val ready = state as? InboxUiState.Ready
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            val ready = state as? InboxUiState.Ready
             val sure = ready?.cards?.count { it.proposal.confident && it.proposal.kind != SmartKind.TRANSFER } ?: 0
             LiforaTopBar(
                 title = stringResource(UiR.string.section_inbox),
                 onBack = onBack,
                 backDescription = stringResource(UiR.string.action_back),
                 actions = {
-                    if (sure >= 2) com.lifora.core.designsystem.component.GlassIconButton(Icons.Outlined.DoneAll, stringResource(R.string.inbox_add_all_sure), viewModel::acceptAllConfident)
+                    if (sure >= 2) {
+                        com.lifora.core.designsystem.component.GlassIconButton(Icons.Outlined.DoneAll, stringResource(R.string.inbox_add_all_sure), {
+                            confirm = Confirm.AddAll(viewModel.sureCards())
+                        })
+                    }
                 },
             )
             when (val s = state) {
@@ -158,21 +169,13 @@ fun InboxScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         itemsIndexed(s.cards, key = { _, c -> c.item.id }) { index, card ->
-                            ProposalCard(
+                            CompactCard(
                                 card = card,
                                 categoryName = card.proposal.categoryId?.let { s.categories[it] }?.label(),
-                                onAccept = { viewModel.accept(card) },
+                                onOpen = { openId = card.item.id },
+                                onAccept = { confirm = Confirm.Add(card) },
                                 onEdit = { viewModel.edit(card) },
                                 onAi = { viewModel.arrangeWithAi(card.item) },
-                                onChoose = { viewModel.choose(card.item, it) },
-                                onEditText = { editing = card.item },
-                                onDelete = {
-                                    viewModel.moveToTrash(card.item.id)
-                                    scope.launch {
-                                        val r = snackbar.showSnackbar(movedMsg, undo, duration = SnackbarDuration.Short)
-                                        if (r == SnackbarResult.ActionPerformed) viewModel.undoTrash(card.item.id)
-                                    }
-                                },
                                 modifier = Modifier.animateItem().reveal(index),
                             )
                         }
@@ -180,7 +183,7 @@ fun InboxScreen(
                 }
             }
         }
-        if ((state as? InboxUiState.Ready)?.cards?.isNotEmpty() == true) {
+        if (ready?.cards?.isNotEmpty() == true) {
             GradientButton(
                 stringResource(R.string.capture_title),
                 onClick = onCapture,
@@ -189,6 +192,43 @@ fun InboxScreen(
             )
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
+
+    // Full details of one item.
+    ready?.cards?.firstOrNull { it.item.id == openId }?.let { card ->
+        DetailSheet(
+            card = card,
+            categoryName = card.proposal.categoryId?.let { ready.categories[it] }?.label(),
+            onDismiss = { openId = null },
+            onAccept = { confirm = Confirm.Add(card) },
+            onEdit = { viewModel.edit(card) },
+            onAi = { viewModel.arrangeWithAi(card.item) },
+            onChoose = { viewModel.choose(card.item, it) },
+            onEditText = { editing = card.item },
+            onDelete = { confirm = Confirm.Delete(card) },
+        )
+    }
+
+    confirm?.let { c ->
+        ConfirmDialog(
+            c, ready?.categories.orEmpty(),
+            onDismiss = { confirm = null },
+            onConfirm = {
+                confirm = null
+                when (c) {
+                    is Confirm.Add -> { openId = null; viewModel.accept(c.card) }
+                    is Confirm.AddAll -> viewModel.acceptAllConfident()
+                    is Confirm.Delete -> {
+                        openId = null
+                        viewModel.moveToTrash(c.card.item.id)
+                        scope.launch {
+                            val r = snackbar.showSnackbar(movedMsg, undo, duration = SnackbarDuration.Short)
+                            if (r == SnackbarResult.ActionPerformed) viewModel.undoTrash(c.card.item.id)
+                        }
+                    }
+                }
+            },
+        )
     }
 
     editing?.let { item ->
@@ -201,6 +241,13 @@ fun InboxScreen(
             },
         )
     }
+}
+
+/** An action waiting for the user's yes. */
+private sealed interface Confirm {
+    data class Add(val card: InboxCardState) : Confirm
+    data class AddAll(val cards: List<InboxCardState>) : Confirm
+    data class Delete(val card: InboxCardState) : Confirm
 }
 
 private fun kindIcon(k: SmartKind) = when (k) {
@@ -246,74 +293,186 @@ private fun reasonText(p: SmartProposal): String = p.reasons.distinctBy { it.cod
     }
 }.joinToString(" · ")
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProposalCard(
+private fun detailsOf(p: SmartProposal, categoryName: String?): List<Pair<String, String>> {
+    val f = LocalAppFormatter.current
+    return listOfNotNull(
+        p.amountMinor?.let { stringResource(R.string.inbox_f_amount) to f.money(it) },
+        p.date?.let { d -> stringResource(R.string.inbox_f_date) to f.date(d.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()) },
+        p.time?.let { stringResource(R.string.inbox_f_time) to it.toString() },
+        categoryName?.let { stringResource(R.string.inbox_f_category) to it },
+        p.accountType?.let { stringResource(R.string.inbox_f_account) to it.lowercase().replaceFirstChar { c -> c.uppercase() } },
+    )
+}
+
+/** One row of the Inbox list: a short hint and the suggested actions. Tap for the full details. */
+@Composable
+private fun CompactCard(
     card: InboxCardState,
     categoryName: String?,
+    onOpen: () -> Unit,
+    onAccept: () -> Unit,
+    onEdit: () -> Unit,
+    onAi: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val p = card.proposal
+    val details = detailsOf(p, categoryName).joinToString(" · ") { it.second }
+    GlassCard(modifier.fillMaxWidth(), onClick = onOpen, contentPadding = PaddingValues(start = 14.dp, top = 12.dp, bottom = 6.dp, end = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GradientIcon(kindIcon(p.kind), kindColors(p.kind), size = 36.dp, iconSize = 18.dp, shape = RoundedCornerShape(11.dp))
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(card.item.text.lines().joinToString(" "), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        listOf(kindLabel(p.kind), details).filter { it.isNotBlank() }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (!p.confident && !card.corrected) {
+                        Spacer(Modifier.size(6.dp))
+                        Text("· " + stringResource(R.string.inbox_not_sure), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (card.aiBusy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(LocalAppFormatter.current.dateTime(card.item.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f).padding(start = 48.dp))
+            ActionIcon(Icons.Outlined.Check, stringResource(R.string.inbox_act_add), onAccept, tint = LiforaThemeExtras.colors.income)
+            ActionIcon(Icons.Outlined.Edit, stringResource(UiR.string.action_edit), onEdit)
+            ActionIcon(Icons.Outlined.AutoAwesome, stringResource(R.string.inbox_act_ai), onAi, enabled = !card.aiBusy, tint = Color(0xFF8B5CF6))
+        }
+    }
+}
+
+/** Everything about one item: the full text, what Lifora suggests and why, and all actions. */
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailSheet(
+    card: InboxCardState,
+    categoryName: String?,
+    onDismiss: () -> Unit,
     onAccept: () -> Unit,
     onEdit: () -> Unit,
     onAi: () -> Unit,
     onChoose: (SmartKind) -> Unit,
     onEditText: () -> Unit,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val f = LocalAppFormatter.current
     val p = card.proposal
-    var menu by remember { mutableStateOf(false) }
-    GlassCard(modifier.fillMaxWidth(), onClick = onEdit, contentPadding = PaddingValues(start = 16.dp, top = 14.dp, bottom = 8.dp, end = 6.dp)) {
-        Text(card.item.text, style = MaterialTheme.typography.bodyLarge, maxLines = 5, modifier = Modifier.padding(end = 10.dp))
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            GradientIcon(kindIcon(p.kind), kindColors(p.kind), size = 34.dp, iconSize = 18.dp, shape = RoundedCornerShape(11.dp))
-            Spacer(Modifier.size(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(kindLabel(p.kind), style = MaterialTheme.typography.titleSmall)
-                val details = listOfNotNull(
-                    p.amountMinor?.let { f.money(it) },
-                    p.date?.let { d -> f.date(d.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()) },
-                    p.time?.toString(),
-                    categoryName,
-                    p.accountType?.lowercase()?.replaceFirstChar { it.uppercase() },
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = LiforaThemeExtras.colors.glassFillStrong,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(LocalAppFormatter.current.dateTime(card.item.createdAt), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                ActionIcon(Icons.Outlined.EditNote, stringResource(R.string.inbox_edit_text), onEditText)
+                ActionIcon(Icons.Outlined.Delete, stringResource(R.string.inbox_move_to_trash), onDelete)
+            }
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(card.item.text, style = MaterialTheme.typography.bodyLarge)
+            }
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GradientIcon(kindIcon(p.kind), kindColors(p.kind), size = 42.dp, iconSize = 21.dp)
+                    Spacer(Modifier.size(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.inbox_suggest_title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(kindLabel(p.kind), style = MaterialTheme.typography.titleMedium)
+                    }
+                    if (!p.confident && !card.corrected) {
+                        Pill(stringResource(R.string.inbox_not_sure), container = MaterialTheme.colorScheme.surfaceVariant, content = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                val rows = detailsOf(p, categoryName)
+                if (rows.isNotEmpty()) Spacer(Modifier.height(8.dp))
+                rows.forEach { (k, v) ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Text(k, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        Text(v, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                val why = reasonText(p)
+                if (why.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.inbox_why, why), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (p.alternatives.isNotEmpty()) {
+                Text(stringResource(R.string.inbox_or), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    p.alternatives.forEach { k ->
+                        AssistChip(onClick = { onChoose(k) }, label = { Text(kindLabel(k)) }, leadingIcon = { Icon(kindIcon(k), null, Modifier.size(16.dp)) })
+                    }
+                }
+            }
+            if (card.aiBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            card.aiError?.let {
+                Text(
+                    stringResource(if (it == com.lifora.core.ai.AiException.Kind.NO_KEY.name) R.string.inbox_ai_no_key else R.string.inbox_ai_failed),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                 )
-                if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 2)
             }
-            if (!p.confident && !card.corrected) {
-                Pill(stringResource(R.string.inbox_not_sure), container = MaterialTheme.colorScheme.surfaceVariant, content = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.size(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionIcon(Icons.Outlined.AutoAwesome, stringResource(R.string.inbox_act_ai), onAi, enabled = !card.aiBusy, tint = Color(0xFF8B5CF6))
+                ActionIcon(Icons.Outlined.Edit, stringResource(R.string.inbox_act_edit_full), onEdit)
+                Spacer(Modifier.weight(1f))
+                GradientButton(stringResource(R.string.inbox_act_add), onAccept, icon = Icons.Outlined.Check)
             }
-        }
-        val why = reasonText(p)
-        if (why.isNotBlank()) Text(why, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 4.dp, start = 44.dp))
-        if (card.aiBusy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp, end = 10.dp))
-        card.aiError?.let {
-            Text(
-                stringResource(if (it == com.lifora.core.ai.AiException.Kind.NO_KEY.name) R.string.inbox_ai_no_key else R.string.inbox_ai_failed),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-        if (p.alternatives.isNotEmpty()) {
-            FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                p.alternatives.forEach { k ->
-                    AssistChip(onClick = { onChoose(k) }, label = { Text(kindLabel(k), style = MaterialTheme.typography.labelMedium) }, leadingIcon = { Icon(kindIcon(k), null, Modifier.size(16.dp)) })
-                }
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(f.dateTime(card.item.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f))
-            ActionIcon(Icons.Outlined.Check, stringResource(R.string.inbox_act_add), onAccept, tint = LiforaThemeExtras.colors.income)
-            ActionIcon(Icons.Outlined.Edit, stringResource(UiR.string.action_edit), onEdit)
-            ActionIcon(Icons.Outlined.AutoAwesome, stringResource(R.string.inbox_act_ai), onAi, enabled = !card.aiBusy, tint = Color(0xFF8B5CF6))
-            Box {
-                ActionIcon(Icons.Outlined.MoreVert, stringResource(R.string.inbox_item_actions), { menu = true })
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(18.dp)) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.inbox_edit_text)) }, leadingIcon = { Icon(Icons.Outlined.EditNote, null) }, onClick = { menu = false; onEditText() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.inbox_move_to_trash)) }, leadingIcon = { Icon(Icons.Outlined.Delete, null) }, onClick = { menu = false; onDelete() })
-                }
-            }
+            Spacer(Modifier.height(12.dp))
         }
     }
+}
+
+@Composable
+private fun ConfirmDialog(c: Confirm, categories: Map<String, com.lifora.core.model.finance.Category>, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val (title, confirmLabel) = when (c) {
+        is Confirm.Add -> stringResource(R.string.inbox_confirm_add_title, kindLabel(c.card.proposal.kind)) to stringResource(R.string.inbox_act_add)
+        is Confirm.AddAll -> stringResource(R.string.inbox_confirm_all_title, c.cards.size) to stringResource(R.string.inbox_confirm_all_go)
+        is Confirm.Delete -> stringResource(R.string.inbox_confirm_delete_title) to stringResource(UiR.string.action_delete)
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            when (c) {
+                is Confirm.Add -> GradientIcon(kindIcon(c.card.proposal.kind), kindColors(c.card.proposal.kind), size = 44.dp, iconSize = 22.dp)
+                is Confirm.AddAll -> Icon(Icons.Outlined.DoneAll, null)
+                is Confirm.Delete -> Icon(Icons.Outlined.Delete, null)
+            }
+        },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                when (c) {
+                    is Confirm.Add -> {
+                        val p = c.card.proposal
+                        Text(p.title, style = MaterialTheme.typography.bodyLarge, maxLines = 3)
+                        detailsOf(p, p.categoryId?.let { categories[it] }?.label()).forEach { (k, v) ->
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(k, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                                Text(v, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                        Text(stringResource(if (p.isMoney) R.string.inbox_confirm_money_note else R.string.inbox_confirm_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                    }
+                    is Confirm.AddAll -> c.cards.take(6).forEach { card ->
+                        Text("• " + kindLabel(card.proposal.kind) + ": " + card.item.text.lines().first().take(50), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                    }
+                    is Confirm.Delete -> Text(stringResource(R.string.inbox_confirm_delete_msg), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.action_cancel)) } },
+    )
 }
 
 @Composable

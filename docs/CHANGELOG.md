@@ -1,5 +1,24 @@
 # Changelog
 
+## Inbox details and AI history (version 0.11.0)
+
+### Fixed
+- Opening an Inbox item in the editor and going back without saving no longer removes it: the item leaves the Inbox
+  only when the task, note or transaction is actually saved (and the brain learns only then).
+
+### What was built
+- **Inbox list** shows a short hint with the suggested actions; tapping an item opens its full details (whole text,
+  suggestion with amount / date / category / account and why, other choices, all actions).
+- **Confirmation** before every action that changes data: add, add all sure ones, move to Trash.
+- **AI tests** run inline on each model with an animated progress and a clear result (time and tokens, or the reason).
+- **AI history** (Settings → AI → history): every AI request with time, job, connection, model, tokens, duration,
+  success or error, and whether it was a fallback; filters by job, connection and errors; today and month totals.
+- **Connection details**: tap a connection for its status (active / not in use / no key), what it is used for, last
+  use, this month and all-time requests, success rate, tokens and cost, use by job and by model (with tests), and its
+  recent requests.
+- The history is stored only on this phone (not synced to Supabase): keys and connections are per phone, it would
+  only use cloud space, and it is kept in Drive backups.
+
 ## Smart Inbox, AI connections and UI standards (version 0.10.0)
 
 ### What was built

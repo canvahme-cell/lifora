@@ -22,6 +22,8 @@ data class RecordEditRoute(
     val title: String = "",
     val body: String = "",
     val dueAt: Long = 0,
+    /** Inbox item this came from: it leaves the Inbox only when the record is saved. */
+    val inboxId: String = "",
 )
 
 @Serializable data object CalendarRoute
