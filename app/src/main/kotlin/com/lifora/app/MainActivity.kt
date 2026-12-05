@@ -82,6 +82,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android lets an app read the clipboard only while it has focus.
+        if (hasFocus) SharedIntake.checkClipboard(this)
+    }
+
     override fun onStop() {
         super.onStop()
         // Keep the home-screen "Today" widget in step with what was just added.

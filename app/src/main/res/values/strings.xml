@@ -25,4 +25,7 @@
     <string name="w_spent_today">Spent today %1$s</string>
     <string name="w_tasks_due">Tasks due: %1$s</string>
     <string name="w_next_prayer">Next: %1$s %2$s</string>
+    <string name="clip_money_found">Copied message: %1$s</string>
+    <string name="clip_money_add">Add</string>
+    <string name="process_text_label">Add to Lifora</string>
 </resources>

@@ -204,22 +204,39 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
 
     val shared by SharedIntake.pending.collectAsState()
     val sharedSaved = stringResource(R.string.shared_saved)
+    val moneyAdd = stringResource(R.string.clip_money_add)
+    val moneyFound = stringResource(R.string.clip_money_found)
     LaunchedEffect(shared, locked) {
         val item = shared ?: return@LaunchedEffect
         if (locked) return@LaunchedEffect
         SharedIntake.pending.value = null
-        when (item) {
-            is Shared.Text -> {
-                shell.captureShared(item.text)
-                snackbar.showSnackbar(sharedSaved)
-            }
-            is Shared.Image -> navController.navigate(com.lifora.feature.finance.ReceiptRoute(item.uri.toString()))
-            is Shared.Quick -> when (item.what) {
-                "expense" -> navController.navigate(TxnEditorRoute(type = "EXPENSE"))
-                "income" -> navController.navigate(TxnEditorRoute(type = "INCOME"))
-                "note" -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.NOTE.name))
-                "scan" -> navController.navigate(com.lifora.feature.finance.ReceiptRoute())
-                else -> showCapture = true
+        // Its own coroutine: clearing pending restarts this effect, which must not cancel the work or the snackbar.
+        scope.launch {
+            when (item) {
+                is Shared.Text -> {
+                    shell.captureShared(item.text)
+                    snackbar.showSnackbar(sharedSaved)
+                }
+                is Shared.Image -> navController.navigate(com.lifora.feature.finance.ReceiptRoute(item.uri.toString()))
+                is Shared.Money -> {
+                    val msg = com.lifora.core.model.finance.MoneyMessages.parse("", item.text)
+                    val read = com.lifora.core.data.capture.MoneyCapture.read(item.text)
+                    if (msg != null && read != null) {
+                        val (provider, type, amount) = read
+                        val label = provider.lowercase().replaceFirstChar { it.uppercase() } + " · ৳" + amount
+                        val r = snackbar.showSnackbar(moneyFound.format(label), actionLabel = moneyAdd, withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long)
+                        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                            navController.navigate(TxnEditorRoute(type = type, note = item.text.replace('\n', ' ').take(180), amount = amount, accountType = provider, incoming = msg.incoming))
+                        }
+                    }
+                }
+                is Shared.Quick -> when (item.what) {
+                    "expense" -> navController.navigate(TxnEditorRoute(type = "EXPENSE"))
+                    "income" -> navController.navigate(TxnEditorRoute(type = "INCOME"))
+                    "note" -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.NOTE.name))
+                    "scan" -> navController.navigate(com.lifora.feature.finance.ReceiptRoute())
+                    else -> showCapture = true
+                }
             }
         }
     }

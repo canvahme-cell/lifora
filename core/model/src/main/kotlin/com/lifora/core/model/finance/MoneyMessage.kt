@@ -33,6 +33,9 @@ object MoneyMessages {
             "bkash" in s || "বিকাশ" in s -> AccountType.BKASH
             "nagad" in s || "নগদ" in s -> AccountType.NAGAD
             "rocket" in s || "dbbl" in s && "mobile" in s -> AccountType.ROCKET
+            // Copied SMS often lack the brand (it is only the sender): bKash writes "TrxID", Nagad "TxnID".
+            Regex("""\btrx\s?id\b""").containsMatchIn(s) && ("tk" in s || "৳" in s) -> AccountType.BKASH
+            Regex("""\btxn\s?id\b""").containsMatchIn(s) && ("tk" in s || "৳" in s) && !Regex("""a/c|acct|card""").containsMatchIn(s) -> AccountType.NAGAD
             Regex("""a/c|acct|account|card""").containsMatchIn(s) && ("debited" in s || "credited" in s || "withdrawn" in s || "deposited" in s) -> AccountType.BANK
             else -> null
         }

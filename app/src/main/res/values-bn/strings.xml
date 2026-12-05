@@ -25,4 +25,7 @@
     <string name="w_spent_today">আজ খরচ %1$s</string>
     <string name="w_tasks_due">বাকি কাজ: %1$s</string>
     <string name="w_next_prayer">পরের নামাজ: %1$s %2$s</string>
+    <string name="clip_money_found">কপি করা মেসেজ: %1$s</string>
+    <string name="clip_money_add">যোগ করুন</string>
+    <string name="process_text_label">Lifora-তে যোগ</string>
 </resources>
