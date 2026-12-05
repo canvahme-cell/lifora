@@ -103,8 +103,8 @@ class PlannerSmokeTest {
         click("Accounts")
         scrollTo("Recurring bills")
         click("Recurring bills")
-        wait("New recurring bill")
-        click("New recurring bill")
+        wait("New bill")
+        click("New bill")
         type("Name (e.g. House rent)", "House rent")
         type(null, "8000")
         shot("p_01_recurring_editor")
@@ -154,8 +154,8 @@ class PlannerSmokeTest {
         click("Assistant")
         wait("Connect an AI")
         shot("p_07_assistant")
-        click("Add an API key")
-        wait("AI provider")
+        click("Add key")
+        wait("Connections")
         shot("p_08_ai_settings")
     }
 

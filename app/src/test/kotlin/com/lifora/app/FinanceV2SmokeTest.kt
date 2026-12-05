@@ -100,7 +100,7 @@ class FinanceV2SmokeTest {
         click("Finance")
         click("Accounts")
         click("Business units")
-        click("New business unit")
+        click("New business")
         type("Name", "Fish")
         click("Save")
         wait("Fish")
