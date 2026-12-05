@@ -31,6 +31,8 @@ class SmartBrainTest {
     fun knowsTheCommonCasesFromDayOne() {
         assertEquals(SmartKind.EXPENSE, kind("করিম স্টোরে বাজার ৮৫০ টাকা"))
         assertEquals(SmartKind.EXPENSE, kind("rickshaw 60 tk"))
+        assertEquals(SmartKind.EXPENSE, kind("Gave Rahim 5000 tk, he will return on the 15th"))
+        assertEquals(LocalDate.of(2026, 12, 15), SmartRules.date("return on the 15th", today, past = false))
         assertEquals(SmartKind.INCOME, kind("বেতন পেলাম ৪০০০০ টাকা"))
         assertEquals(SmartKind.TASK, kind("কাল বিদ্যুৎ বিল দিতে হবে"))
         assertEquals(SmartKind.TASK, kind("call the bank tomorrow 11am"))

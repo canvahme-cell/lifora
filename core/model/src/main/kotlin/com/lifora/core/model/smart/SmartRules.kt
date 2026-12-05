@@ -44,7 +44,7 @@ object SmartRules {
     )
     private val SPENT = listOf(
         "খরচ", "কিনলাম", "কিনেছি", "কেনা", "দিলাম", "দিয়েছি", "পরিশোধ", "বিল", "ভাড়া", "বাজার", "পেমেন্ট", "spent", "bought", "paid",
-        "bill", "expense", "purchase", "shopping", "fare", "rent", "রিচার্জ", "recharge",
+        "bill", "expense", "purchase", "shopping", "fare", "rent", "রিচার্জ", "recharge", "gave", "lent", "ধার দিলাম",
     )
     private val EARNED = listOf(
         "পেলাম", "পেয়েছি", "আয়", "বেতন", "স্যালারি", "বিক্রি", "লাভ", "কমিশন", "জমা হলো", "received", "got paid", "salary", "income",
@@ -114,7 +114,7 @@ object SmartRules {
         WEEKDAYS.entries.firstOrNull { it.key in t }?.let { (_, d) ->
             return if (past) today.with(TemporalAdjusters.previousOrSame(d)) else today.with(TemporalAdjusters.nextOrSame(d))
         }
-        Regex("""(\d{1,2})\s*(?:তারিখ|তারিখে)""").find(t)?.let { m ->
+        Regex("""(\d{1,2})\s*(?:তারিখ|তারিখে|st\b|nd\b|rd\b|th\b)""").find(t)?.let { m ->
             val day = m.groupValues[1].toInt()
             if (day in 1..31) {
                 val thisMonth = runCatching { today.withDayOfMonth(day) }.getOrNull()

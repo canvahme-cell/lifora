@@ -293,12 +293,15 @@ private fun ProposalCard(
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp),
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (p.alternatives.isNotEmpty()) {
+            FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 p.alternatives.forEach { k ->
                     AssistChip(onClick = { onChoose(k) }, label = { Text(kindLabel(k), style = MaterialTheme.typography.labelMedium) }, leadingIcon = { Icon(kindIcon(k), null, Modifier.size(16.dp)) })
                 }
             }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(f.dateTime(card.item.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f))
             ActionIcon(Icons.Outlined.Check, stringResource(R.string.inbox_act_add), onAccept, tint = LiforaThemeExtras.colors.income)
             ActionIcon(Icons.Outlined.Edit, stringResource(UiR.string.action_edit), onEdit)
             ActionIcon(Icons.Outlined.AutoAwesome, stringResource(R.string.inbox_act_ai), onAi, enabled = !card.aiBusy, tint = Color(0xFF8B5CF6))
@@ -310,7 +313,6 @@ private fun ProposalCard(
                 }
             }
         }
-        Text(f.dateTime(card.item.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(bottom = 4.dp))
     }
 }
 
