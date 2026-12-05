@@ -1,0 +1,144 @@
+package com.lifora.core.model.smart
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import java.time.LocalTime
+import kotlin.math.exp
+import kotlin.math.ln
+
+/**
+ * A small text classifier that learns on the phone (multinomial naive Bayes over words and character pieces, so Bangla,
+ * English and Banglish all work without a dictionary). Nothing leaves the phone.
+ */
+@Serializable
+class Classifier(
+    private val docs: MutableMap<String, Int> = HashMap(),
+    private val tokens: MutableMap<String, MutableMap<String, Double>> = HashMap(),
+    private val totals: MutableMap<String, Double> = HashMap(),
+) {
+    val examples: Int get() = docs.values.sum()
+
+    fun learn(text: String, label: String, weight: Double = 1.0) {
+        docs[label] = (docs[label] ?: 0) + 1
+        val m = tokens.getOrPut(label) { HashMap() }
+        features(text).forEach { f -> m[f] = (m[f] ?: 0.0) + weight; totals[label] = (totals[label] ?: 0.0) + weight }
+    }
+
+    /** Labels with probabilities, best first. Empty until something is learned. */
+    fun predict(text: String): List<Pair<String, Double>> {
+        if (docs.isEmpty()) return emptyList()
+        val feats = features(text)
+        val vocab = tokens.values.flatMap { it.keys }.toSet().size.coerceAtLeast(1)
+        val n = docs.values.sum().toDouble()
+        val logs = docs.keys.associateWith { label ->
+            val m = tokens[label].orEmpty()
+            val total = totals[label] ?: 0.0
+            ln((docs[label] ?: 0) / n) + feats.sumOf { f -> ln(((m[f] ?: 0.0) + 1.0) / (total + vocab)) }
+        }
+        val max = logs.values.max()
+        val expd = logs.mapValues { exp(it.value - max) }
+        val sum = expd.values.sum()
+        return expd.map { it.key to it.value / sum }.sortedByDescending { it.second }
+    }
+
+    companion object {
+        fun features(text: String): List<String> {
+            val t = SmartRules.latinDigits(text).lowercase().replace(Regex("""\d+([.,]\d+)?"""), " # ")
+            val words = t.split(Regex("""[\s,.;:!?()"'।/\-]+""")).filter { it.isNotBlank() }
+            val out = ArrayList<String>()
+            words.forEach { w ->
+                out += "w:$w"
+                val p = "<$w>"
+                if (p.length > 4) for (i in 0..p.length - 3) out += "c:" + p.substring(i, i + 3)
+            }
+            words.zipWithNext().forEach { (a, b) -> out += "b:$a $b" }
+            return out
+        }
+    }
+}
+
+/** One suggestion for a captured note. Nothing is saved until the user accepts it. */
+data class SmartProposal(
+    val kind: SmartKind,
+    val confidence: Double,
+    val title: String,
+    val body: String,
+    val amountMinor: Long? = null,
+    val date: LocalDate? = null,
+    val time: LocalTime? = null,
+    val categoryKey: String? = null,
+    val categoryId: String? = null,
+    val accountType: String? = null,
+    val incoming: Boolean? = null,
+    val reasons: List<Reason> = emptyList(),
+    val alternatives: List<SmartKind> = emptyList(),
+) {
+    val isMoney: Boolean get() = kind == SmartKind.EXPENSE || kind == SmartKind.INCOME || kind == SmartKind.TRANSFER
+    val confident: Boolean get() = confidence >= 0.75
+}
+
+@Serializable
+data class BrainState(val kinds: Classifier = Classifier(), val categories: Classifier = Classifier(), val seeded: Boolean = false)
+
+/** Rules first, then what this phone has learned; the two are blended by how much has been learned so far. */
+class SmartBrain(var state: BrainState = BrainState()) {
+
+    fun analyze(text: String, today: LocalDate = LocalDate.now()): SmartProposal {
+        val x = SmartRules.extract(text, today)
+        val learned = state.kinds.predict(text).toMap()
+        val n = state.kinds.examples
+        // Trust learning more as examples grow (about half after 40 examples, at most 60%).
+        val w = (n / (n + 40.0)).coerceAtMost(0.6)
+        val scores = SmartKind.entries.associateWith { k -> (1 - w) * (x.cues[k] ?: 0.0) + w * (learned[k.name] ?: 0.0) }
+            .let { s -> if (x.money != null) x.cues.mapValues { it.value } + s.filterKeys { it !in x.cues } else s }
+        // Money needs an amount; without one, money words alone mean a note or task.
+        val ranked = scores.entries.sortedByDescending { it.value }
+            .filter { it.key !in setOf(SmartKind.EXPENSE, SmartKind.INCOME, SmartKind.TRANSFER) || x.amountMinor != null }
+        val best = ranked.firstOrNull()?.takeIf { it.value > 0.05 }?.key ?: SmartKind.NOTE
+        val total = ranked.sumOf { it.value }.takeIf { it > 0 } ?: 1.0
+        val top = ranked.firstOrNull()?.value ?: 0.0
+        val second = ranked.getOrNull(1)?.value ?: 0.0
+        var confidence = if (x.money != null) 0.97 else ((top / total) * 0.6 + (top - second).coerceAtLeast(0.0) * 0.6 + if (top >= 0.6) 0.15 else 0.0).coerceIn(0.05, 0.95)
+        if (best == SmartKind.NOTE && x.cues[SmartKind.NOTE] != null && n < 10) confidence = 0.4
+
+        val reasons = x.reasons.toMutableList()
+        if (w > 0.15 && (learned[best.name] ?: 0.0) > 0.6) reasons += Reason(ReasonCode.LEARNED)
+        val cat = if (best == SmartKind.EXPENSE || best == SmartKind.INCOME) state.categories.predict(text).firstOrNull()?.takeIf { it.second > 0.55 && state.categories.examples >= 5 } else null
+        val lines = text.trim().lines()
+        val alternatives = (ranked.map { it.key } + listOf(SmartKind.TASK, SmartKind.NOTE, SmartKind.EXPENSE)).distinct()
+            .filter { it != best && it != SmartKind.TRANSFER && (it !in setOf(SmartKind.EXPENSE, SmartKind.INCOME) || x.amountMinor != null) }.take(2)
+        return SmartProposal(
+            kind = best,
+            confidence = confidence,
+            title = lines.first().take(80).trim(),
+            body = if (lines.size > 1) lines.drop(1).joinToString("\n").trim() else "",
+            amountMinor = x.amountMinor,
+            date = x.date,
+            time = x.time,
+            categoryKey = x.categoryKey,
+            categoryId = cat?.first,
+            accountType = x.money?.provider?.name,
+            incoming = x.money?.incoming,
+            reasons = reasons,
+            alternatives = alternatives,
+        )
+    }
+
+    /** The user accepted [kind] (and maybe a category) for [text]: learn from it. Corrections count double. */
+    fun learn(text: String, kind: SmartKind, categoryId: String? = null, corrected: Boolean = false) {
+        state.kinds.learn(text, kind.name, if (corrected) 2.0 else 1.0)
+        if (categoryId != null) state.categories.learn(text, categoryId, if (corrected) 2.0 else 1.0)
+    }
+
+    fun seedStarter() {
+        StarterData.examples.forEach { (t, k) -> state.kinds.learn(t, k.name, 0.5) }
+    }
+
+    fun encode(): String = JSON.encodeToString(BrainState.serializer(), state)
+
+    companion object {
+        private val JSON = Json { ignoreUnknownKeys = true }
+        fun decode(s: String): SmartBrain = SmartBrain(runCatching { JSON.decodeFromString(BrainState.serializer(), s) }.getOrDefault(BrainState()))
+    }
+}

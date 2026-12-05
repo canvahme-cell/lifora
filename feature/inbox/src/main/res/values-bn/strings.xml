@@ -6,7 +6,7 @@
     <string name="capture_voice">ভয়েস</string>
     <string name="capture_photo">ছবি</string>
     <string name="capture_file">ফাইল</string>
-    <string name="capture_more_soon">ভয়েসে বাংলা বা ইংরেজিতে বলুন। Inbox-এ “এআই দিয়ে সাজান” নোটকে কাজ, আইডিয়া বা খরচে রূপান্তর করে।</string>
+    <string name="capture_more_soon">বাংলা বা ইংরেজিতে বলে লিখতে পারেন। Inbox-এ Lifora নিজেই বলে দেবে কোনটা কোথায় যাবে: এক চাপে যোগ।</string>
     <string name="capture_saved">ইনবক্সে রাখা হয়েছে</string>
 
     <string name="inbox_empty_title">আপনার ইনবক্স খালি</string>
@@ -29,4 +29,17 @@
     <string name="inbox_ai_failed">এআই-তে পৌঁছানো যায়নি। আবার চেষ্টা করুন বা নিজে সাজান।</string>
     <string name="capture_receipt">রসিদ</string>
     <string name="inbox_add_money">লেনদেন হিসেবে যোগ করুন</string>
+    <string name="inbox_kind_transfer">ট্রান্সফার</string>
+    <string name="inbox_saved_as">যোগ হয়েছে: %1$s</string>
+    <string name="inbox_add_all_sure">নিশ্চিতগুলো সব যোগ</string>
+    <string name="inbox_not_sure">নিশ্চিত নই</string>
+    <string name="inbox_act_add">যোগ করুন</string>
+    <string name="inbox_act_ai">AI দিয়ে সাজান</string>
+    <string name="inbox_edit_text">লেখা বদলান</string>
+    <string name="why_amount">টাকার পরিমাণ</string>
+    <string name="why_date">তারিখ</string>
+    <string name="why_time">সময়</string>
+    <string name="why_sms">%1$s মেসেজ</string>
+    <string name="why_learned">আগে যেমন রেখেছিলেন</string>
+    <string name="why_ai">AI সাজিয়েছে</string>
 </resources>

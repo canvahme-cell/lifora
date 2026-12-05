@@ -2,82 +2,142 @@ package com.lifora.feature.inbox
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lifora.core.ai.AiException
+import com.lifora.core.ai.InboxSorter
+import com.lifora.core.data.finance.FinanceRepository
 import com.lifora.core.data.inbox.InboxRepository
+import com.lifora.core.data.smart.AcceptResult
+import com.lifora.core.data.smart.SmartInboxRepository
 import com.lifora.core.model.InboxItem
+import com.lifora.core.model.finance.Category
+import com.lifora.core.model.smart.Reason
+import com.lifora.core.model.smart.ReasonCode
+import com.lifora.core.model.smart.SmartKind
+import com.lifora.core.model.smart.SmartProposal
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import javax.inject.Inject
+
+/** One captured note with what Lifora proposes for it. */
+data class InboxCardState(
+    val item: InboxItem,
+    val proposal: SmartProposal,
+    /** The user picked another kind, or the AI rearranged it. */
+    val corrected: Boolean = false,
+    val aiBusy: Boolean = false,
+    val aiError: String? = null,
+)
 
 sealed interface InboxUiState {
     data object Loading : InboxUiState
-    data class Ready(val items: List<InboxItem>) : InboxUiState
+    data class Ready(val cards: List<InboxCardState>, val categories: Map<String, Category> = emptyMap()) : InboxUiState {
+        val items: List<InboxItem> get() = cards.map { it.item }
+    }
 }
 
+sealed interface InboxEvent {
+    data class Saved(val kind: SmartKind) : InboxEvent
+    data class OpenEditor(val card: InboxCardState) : InboxEvent
+}
+
+private data class CardChoice(val kind: SmartKind? = null, val ai: SmartProposal? = null, val aiBusy: Boolean = false, val aiError: String? = null)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class InboxViewModel @Inject constructor(
     private val repo: InboxRepository,
-    private val records: com.lifora.core.data.records.RecordRepository,
-    private val sorter: com.lifora.core.ai.InboxSorter,
+    private val smart: SmartInboxRepository,
+    private val sorter: InboxSorter,
+    finance: FinanceRepository,
 ) : ViewModel() {
+    private val overrides = MutableStateFlow<Map<String, CardChoice>>(emptyMap())
+    private val cache = HashMap<String, SmartProposal>()
+    private val _events = MutableSharedFlow<InboxEvent>(extraBufferCapacity = 4)
+    val events: SharedFlow<InboxEvent> = _events
 
-    data class Sorting(val item: InboxItem, val proposal: com.lifora.core.ai.InboxProposal? = null, val error: String? = null)
-
-    private val _sorting = kotlinx.coroutines.flow.MutableStateFlow<Sorting?>(null)
-    val sorting: kotlinx.coroutines.flow.StateFlow<Sorting?> = _sorting
-
-    /** Asks the AI what this note should become; the user decides. */
-    fun sortWithAi(item: InboxItem) {
-        _sorting.value = Sorting(item)
-        viewModelScope.launch {
-            _sorting.value = try {
-                Sorting(item, sorter.propose(item.text))
-            } catch (e: com.lifora.core.ai.AiException) {
-                Sorting(item, error = e.kind.name)
-            } catch (e: Exception) {
-                Sorting(item, error = com.lifora.core.ai.AiException.Kind.NETWORK.name)
+    val state: StateFlow<InboxUiState> = combine(repo.items, overrides, finance.catalog.map { it.categoryById }) { items, ov, cats -> Triple(items, ov, cats) }
+        .mapLatest { (items, ov, cats) ->
+            val cards = items.map { item ->
+                val base = cache.getOrPut(item.id + "|" + item.text) { smart.analyze(item.text) }
+                val o = ov[item.id]
+                val p = o?.ai ?: o?.kind?.let { k -> base.withKind(k) } ?: base
+                InboxCardState(item, p, corrected = o?.kind != null || o?.ai != null, aiBusy = o?.aiBusy == true, aiError = o?.aiError)
             }
+            InboxUiState.Ready(cards, cats) as InboxUiState
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState.Loading)
+
+    private fun SmartProposal.withKind(k: SmartKind) = copy(
+        kind = k, confidence = 1.0,
+        alternatives = (listOf(kind) + alternatives).filter { it != k }.distinct().take(2),
+    )
+
+    /** The user taps one of the other suggestions. */
+    fun choose(item: InboxItem, kind: SmartKind) = overrides.update { it + (item.id to (it[item.id] ?: CardChoice()).copy(kind = kind, ai = null)) }
+
+    /** ✓ — file it as proposed. */
+    fun accept(card: InboxCardState) = viewModelScope.launch {
+        when (smart.accept(card.item, card.proposal, card.corrected)) {
+            AcceptResult.SAVED -> {
+                overrides.update { it - card.item.id }
+                _events.emit(InboxEvent.Saved(card.proposal.kind))
+            }
+            AcceptResult.NEEDS_EDITOR -> edit(card)
         }
     }
 
-    fun closeSorting() { _sorting.value = null }
-
-    /** Accepts a task / note / idea proposal: creates it and moves the captured note to Trash. */
-    fun acceptRecord(item: InboxItem, p: com.lifora.core.ai.InboxProposal) = viewModelScope.launch {
-        val kind = com.lifora.core.model.records.RecordKind.entries.firstOrNull { it.name == p.kind } ?: com.lifora.core.model.records.RecordKind.NOTE
-        val due = p.dueDate?.atTime(9, 0)?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
-        records.save(
-            com.lifora.core.model.records.Record(
-                id = "", kind = kind, title = p.title.ifBlank { item.text.take(60) }, body = p.body,
-                status = if (kind == com.lifora.core.model.records.RecordKind.TASK) "TODO" else "",
-                dueAt = if (kind == com.lifora.core.model.records.RecordKind.TASK) due else null,
-            ),
-        )
-        repo.moveToTrash(item.id)
-        _sorting.value = null
+    /** Files every item the brain is sure about. */
+    fun acceptAllConfident() = viewModelScope.launch {
+        val s = state.value as? InboxUiState.Ready ?: return@launch
+        s.cards.filter { it.proposal.confident && it.proposal.kind != SmartKind.TRANSFER }.forEach { smart.accept(it.item, it.proposal, it.corrected) }
     }
 
-    /** Files a captured item as a task, note or idea, then removes it from the Inbox (it goes to Trash). */
-    fun convert(item: InboxItem, kind: com.lifora.core.model.records.RecordKind) = viewModelScope.launch {
-        val lines = item.text.lines()
-        val title = lines.first().take(120)
-        val body = if (lines.size > 1 || item.text.length > 120) item.text else ""
-        records.save(
-            com.lifora.core.model.records.Record(
-                id = "", kind = kind, title = title, body = body,
-                status = if (kind == com.lifora.core.model.records.RecordKind.TASK) "TODO" else "",
-            ),
-        )
-        repo.moveToTrash(item.id)
+    /** ✎ — open the full editor with everything filled in; the brain learns the kind. */
+    fun edit(card: InboxCardState) = viewModelScope.launch {
+        smart.learn(card.item.text, card.proposal.kind, card.proposal.categoryId, card.corrected)
+        repo.moveToTrash(card.item.id)
+        _events.emit(InboxEvent.OpenEditor(card))
     }
 
-
-    val state: StateFlow<InboxUiState> = repo.items
-        .map<List<InboxItem>, InboxUiState> { InboxUiState.Ready(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState.Loading)
+    /** ✨ — ask the AI to arrange it again; shown as the same card, nothing saved until ✓. */
+    fun arrangeWithAi(item: InboxItem) {
+        overrides.update { it + (item.id to (it[item.id] ?: CardChoice()).copy(aiBusy = true, aiError = null)) }
+        viewModelScope.launch {
+            val result = runCatching { sorter.propose(item.text) }
+            overrides.update { m ->
+                val o = m[item.id] ?: CardChoice()
+                m + (item.id to result.fold(
+                    onSuccess = { a ->
+                        val base = cache[item.id + "|" + item.text]
+                        val kind = runCatching { SmartKind.valueOf(a.kind) }.getOrDefault(SmartKind.NOTE)
+                        o.copy(
+                            aiBusy = false, kind = null,
+                            ai = SmartProposal(
+                                kind = kind, confidence = 0.9, title = a.title.ifBlank { item.text.lines().first() }, body = a.body,
+                                amountMinor = a.amount?.let { BigDecimal.valueOf(it).movePointRight(2).toLong() } ?: base?.amountMinor,
+                                date = a.dueDate ?: base?.date, time = base?.time, categoryKey = base?.categoryKey, categoryId = base?.categoryId,
+                                accountType = base?.accountType, incoming = base?.incoming, reasons = listOf(Reason(ReasonCode.AI)),
+                                alternatives = listOfNotNull(base?.kind).filter { it != kind },
+                            ),
+                        )
+                    },
+                    onFailure = { e -> o.copy(aiBusy = false, aiError = (e as? AiException)?.kind?.name ?: AiException.Kind.NETWORK.name) },
+                ))
+            }
+        }
+    }
 
     fun capture(text: String) = viewModelScope.launch { repo.capture(text) }
 

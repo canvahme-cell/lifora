@@ -48,6 +48,8 @@ object FullBackup {
                 putFile("db/${LiforaDatabase.NAME}", context.getDatabasePath(LiforaDatabase.NAME))
                 val att = File(context.filesDir, "attachments")
                 att.walkTopDown().filter { it.isFile }.forEach { putFile("files/attachments/" + it.relativeTo(att).invariantSeparatorsPath, it) }
+                val smart = File(context.filesDir, "smart")
+                smart.walkTopDown().filter { it.isFile }.forEach { putFile("files/smart/" + it.relativeTo(smart).invariantSeparatorsPath, it) }
                 DATASTORES.forEach { putFile("files/datastore/$it.preferences_pb", File(context.filesDir, "datastore/$it.preferences_pb")) }
                 SHARED_PREFS.forEach { putFile("prefs/$it.xml", File(sharedPrefsDir(context), "$it.xml")) }
                 putFile("nobackup/vault_meta.json", File(context.noBackupFilesDir, "vault_meta.json"))
@@ -113,6 +115,7 @@ object FullBackup {
             val att = File(context.filesDir, "attachments")
             att.deleteRecursively()
             File(dir, "files/attachments").takeIf { it.isDirectory }?.copyRecursively(att, overwrite = true)
+            File(dir, "files/smart").takeIf { it.isDirectory }?.copyRecursively(File(context.filesDir, "smart"), overwrite = true)
             File(dir, "files/datastore").listFiles()?.forEach { it.copyTo(File(context.filesDir, "datastore/${it.name}"), overwrite = true) }
             File(context.filesDir, "datastore/sync_prefs.preferences_pb").delete()
             File(dir, "prefs").listFiles()?.forEach { it.copyTo(File(sharedPrefsDir(context), it.name), overwrite = true) }

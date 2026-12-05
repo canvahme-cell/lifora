@@ -319,8 +319,9 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 inboxScreen(
                     onBack = navController::popBackStack,
                     onCapture = { showCapture = true },
-                    onToExpense = { navController.navigate(TxnEditorRoute(type = "EXPENSE", note = it.take(200))) },
-                    onToTxn = { type, note, amount -> navController.navigate(TxnEditorRoute(type = type, note = note.take(200), amount = amount)) },
+                    onEditRecord = { kind, title, body, dueAt ->
+                        navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = kind, title = title.take(200), body = body.take(2000), dueAt = dueAt))
+                    },
                     onMoneyTxn = { type, note, amount, accountType, incoming ->
                         navController.navigate(TxnEditorRoute(type = type, note = note.take(200), amount = amount, accountType = accountType, incoming = incoming))
                     },

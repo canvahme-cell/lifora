@@ -6,7 +6,7 @@
     <string name="capture_voice">Voice</string>
     <string name="capture_photo">Photo</string>
     <string name="capture_file">File</string>
-    <string name="capture_more_soon">Speak with Voice in Bangla or English. In the Inbox, “Sort with AI” turns notes into tasks, ideas or expenses.</string>
+    <string name="capture_more_soon">Speak with Voice in Bangla or English. In the Inbox, Lifora suggests where each note belongs: one tap to add.</string>
     <string name="capture_saved">Saved to Inbox</string>
 
     <string name="inbox_empty_title">Your Inbox is empty</string>
@@ -29,4 +29,17 @@
     <string name="inbox_ai_failed">The AI could not be reached. Try again or file it yourself.</string>
     <string name="capture_receipt">Receipt</string>
     <string name="inbox_add_money">Add as transaction</string>
+    <string name="inbox_kind_transfer">Transfer</string>
+    <string name="inbox_saved_as">Added: %1$s</string>
+    <string name="inbox_add_all_sure">Add all sure ones</string>
+    <string name="inbox_not_sure">Not sure</string>
+    <string name="inbox_act_add">Add</string>
+    <string name="inbox_act_ai">Arrange with AI</string>
+    <string name="inbox_edit_text">Edit text</string>
+    <string name="why_amount">amount</string>
+    <string name="why_date">date</string>
+    <string name="why_time">time</string>
+    <string name="why_sms">%1$s message</string>
+    <string name="why_learned">as you did before</string>
+    <string name="why_ai">arranged by AI</string>
 </resources>
