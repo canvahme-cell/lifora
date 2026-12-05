@@ -1,5 +1,7 @@
 package com.lifora.feature.life
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -329,8 +331,8 @@ private fun Board(tasks: List<Record>, vm: ProjectDetailViewModel, onOpen: (Stri
                     GlassCard(Modifier.fillMaxWidth().padding(bottom = 6.dp), onClick = { onOpen(t.id) }, strong = true, contentPadding = PaddingValues(start = 10.dp, end = 0.dp, top = 6.dp, bottom = 6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(t.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 2)
-                            if (col > 0) IconButton(onClick = { vm.move(t, TaskStatus.entries[col - 1]) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.board_left)) }
-                            if (col < 2) IconButton(onClick = { vm.move(t, TaskStatus.entries[col + 1]) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.board_right)) }
+                            if (col > 0) ActionIcon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.board_left), { vm.move(t, TaskStatus.entries[col - 1]) })
+                            if (col < 2) ActionIcon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.board_right), { vm.move(t, TaskStatus.entries[col + 1]) })
                         }
                     }
                 }

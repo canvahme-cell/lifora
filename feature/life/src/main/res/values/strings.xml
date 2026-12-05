@@ -82,7 +82,7 @@
     <string name="project_progress">%1$s of %2$s tasks done</string>
     <string name="ideas_title">Ideas</string>
     <string name="idea_hint">Write an idea…</string>
-    <string name="idea_to_task">Make it a task</string>
+    <string name="idea_to_task">Make task</string>
     <string name="ideas_empty">No ideas yet. Capture them as they come.</string>
     <string name="project_add_task">Add a task</string>
     <string name="project_add_note">New note</string>

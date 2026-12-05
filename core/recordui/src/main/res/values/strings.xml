@@ -13,5 +13,5 @@
     <string name="extras_restore">Restore</string>
     <string name="extras_delete_file">Delete this file?</string>
     <string name="extras_delete">Delete</string>
-    <string name="extras_save_first">Save to add photos, files and links</string>
+    <string name="extras_save_first">Save first</string>
 </resources>

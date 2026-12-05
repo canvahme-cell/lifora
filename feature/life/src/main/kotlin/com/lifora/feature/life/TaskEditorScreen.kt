@@ -1,5 +1,7 @@
 package com.lifora.feature.life
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,7 +106,7 @@ fun TaskEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hilt
                             CheckCircle(s.isDone(), { viewModel.toggleChild(s) })
                             Spacer(Modifier.width(10.dp))
                             Text(s.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, textDecoration = if (s.isDone()) TextDecoration.LineThrough else null)
-                            IconButton(onClick = { viewModel.deleteChild(s) }) { Icon(Icons.Outlined.Close, stringResource(R.string.life_delete)) }
+                            ActionIcon(Icons.Outlined.Close, stringResource(R.string.life_delete), { viewModel.deleteChild(s) })
                         }
                     }
                 }

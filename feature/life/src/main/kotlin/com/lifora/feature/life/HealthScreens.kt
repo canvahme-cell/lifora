@@ -1,5 +1,7 @@
 package com.lifora.feature.life
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -167,7 +169,7 @@ fun HealthEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hi
                 GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 10.dp, end = 0.dp, top = 6.dp, bottom = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("💊 ${i + 1}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { set(d.copy(medicines = d.medicines.filterIndexed { j, _ -> j != i })) }) { Icon(Icons.Outlined.Close, null) }
+                        ActionIcon(Icons.Outlined.Close, stringResource(com.lifora.core.ui.R.string.action_remove), { set(d.copy(medicines = d.medicines.filterIndexed { j, _ -> j != i })) })
                     }
                     fun upd(x: Medicine) = set(d.copy(medicines = d.medicines.mapIndexed { j, o -> if (j == i) x else o }))
                     Column(Modifier.padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -200,7 +202,7 @@ fun HealthEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hi
                     fun upd(x: LabTest) = set(d.copy(tests = d.tests.mapIndexed { j, o -> if (j == i) x else o }))
                     LiforaTextField(t.name, { upd(t.copy(name = it)) }, stringResource(R.string.health_test_name), Modifier.weight(1f))
                     LiforaTextField(t.result, { upd(t.copy(result = it)) }, stringResource(R.string.health_test_result), Modifier.weight(1f))
-                    IconButton(onClick = { set(d.copy(tests = d.tests.filterIndexed { j, _ -> j != i })) }) { Icon(Icons.Outlined.Close, null) }
+                    ActionIcon(Icons.Outlined.Close, stringResource(com.lifora.core.ui.R.string.action_remove), { set(d.copy(tests = d.tests.filterIndexed { j, _ -> j != i })) })
                 }
             }
             TextButton(onClick = { set(d.copy(tests = d.tests + LabTest(""))) }) { Text("+ " + stringResource(R.string.health_add_test)) }

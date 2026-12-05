@@ -13,5 +13,5 @@
     <string name="extras_restore">ফিরিয়ে আনুন</string>
     <string name="extras_delete_file">এই ফাইল মুছবেন?</string>
     <string name="extras_delete">মুছুন</string>
-    <string name="extras_save_first">ছবি, ফাইল ও লিংক যোগ করতে সংরক্ষণ করুন</string>
+    <string name="extras_save_first">আগে সেভ করুন</string>
 </resources>

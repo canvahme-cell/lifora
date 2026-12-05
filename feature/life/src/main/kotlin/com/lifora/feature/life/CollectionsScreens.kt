@@ -1,5 +1,7 @@
 package com.lifora.feature.life
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -208,9 +210,9 @@ fun CollectionDefEditorScreen(onBack: () -> Unit, viewModel: CollectionsViewMode
                             Text(fd.label, style = MaterialTheme.typography.titleSmall)
                             Text(stringResource(fkindLabel(fd.kind)) + if (fd.options.isNotEmpty()) " · " + fd.options.joinToString(", ") else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
-                        if (i > 0) IconButton(onClick = { viewModel.update { it.copy(fields = it.fields.toMutableList().apply { add(i - 1, removeAt(i)) }) } }) { Icon(Icons.Outlined.KeyboardArrowUp, null) }
-                        if (i < def.fields.lastIndex) IconButton(onClick = { viewModel.update { it.copy(fields = it.fields.toMutableList().apply { add(i + 1, removeAt(i)) }) } }) { Icon(Icons.Outlined.KeyboardArrowDown, null) }
-                        IconButton(onClick = { viewModel.update { it.copy(fields = it.fields.filterIndexed { j, _ -> j != i }) } }) { Icon(Icons.Outlined.Close, null) }
+                        if (i > 0) ActionIcon(Icons.Outlined.KeyboardArrowUp, stringResource(com.lifora.core.ui.R.string.action_move_up), { viewModel.update { it.copy(fields = it.fields.toMutableList().apply { add(i - 1, removeAt(i)) }) } })
+                        if (i < def.fields.lastIndex) ActionIcon(Icons.Outlined.KeyboardArrowDown, stringResource(com.lifora.core.ui.R.string.action_move_down), { viewModel.update { it.copy(fields = it.fields.toMutableList().apply { add(i + 1, removeAt(i)) }) } })
+                        ActionIcon(Icons.Outlined.Close, stringResource(com.lifora.core.ui.R.string.action_remove), { viewModel.update { it.copy(fields = it.fields.filterIndexed { j, _ -> j != i }) } })
                     }
                 }
             }
@@ -391,9 +393,7 @@ fun CollectionItemEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewMo
                     FieldKind.RATING -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(fd.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         (1..5).forEach { n ->
-                            IconButton(onClick = { set(fd.key, n.toString()) }) {
-                                Icon(if ((v.toIntOrNull() ?: 0) >= n) Icons.Filled.Star else Icons.Outlined.StarOutline, null, tint = Color(0xFFF59E0B))
-                            }
+                            ActionIcon(if ((v.toIntOrNull() ?: 0) >= n) Icons.Filled.Star else Icons.Outlined.StarOutline, stringResource(com.lifora.core.ui.R.string.action_rate, n), { set(fd.key, n.toString()) }, tint = Color(0xFFF59E0B))
                         }
                     }
                 }

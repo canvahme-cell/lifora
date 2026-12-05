@@ -6,7 +6,7 @@
     <string name="as_settings">এআই সেটিংস</string>
     <string name="as_setup_title">একটা এআই যুক্ত করুন</string>
     <string name="as_setup_msg">সহকারী আপনার টাকা, পাওনা, কাজ আর নোট নিয়ে প্রশ্নের উত্তর দেয়। শুরু করতে Claude, OpenAI, Gemini বা OpenRouter-এর নিজের API key দিন। Lifora আপনার key কাউকে দেয় না।</string>
-    <string name="as_open_settings">API key দিন</string>
+    <string name="as_open_settings">Key যোগ</string>
     <string name="as_empty_title">আপনার জীবন আর হিসাব নিয়ে জিজ্ঞাসা করুন</string>
     <string name="as_empty_msg">উত্তর আপনার নিজের ডেটা থেকে আসে, আর কোথা থেকে এলো তার লিংক থাকে। সহকারী শুধু পড়তে পারে, কিছু বদলায় না।</string>
     <string name="as_s1">এই মাসে কত খরচ হলো, কোন খাতে?</string>

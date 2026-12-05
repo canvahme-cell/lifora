@@ -1,5 +1,7 @@
 package com.lifora.feature.more
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -136,12 +138,8 @@ private fun TrashRow(item: TrashedItem, onRestore: () -> Unit, onDelete: () -> U
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = onRestore) {
-                Icon(Icons.Outlined.Restore, stringResource(UiR.string.action_restore), tint = MaterialTheme.colorScheme.primary)
-            }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Outlined.DeleteForever, stringResource(R.string.trash_delete_forever), tint = MaterialTheme.colorScheme.error)
-            }
+            ActionIcon(Icons.Outlined.Restore, stringResource(UiR.string.action_restore), onRestore, tint = MaterialTheme.colorScheme.primary)
+            ActionIcon(Icons.Outlined.DeleteForever, stringResource(R.string.trash_delete_forever), onDelete, tint = MaterialTheme.colorScheme.error)
         }
     }
 }

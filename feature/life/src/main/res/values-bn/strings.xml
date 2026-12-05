@@ -82,7 +82,7 @@
     <string name="project_progress">%2$sটির মধ্যে %1$sটি কাজ সম্পন্ন</string>
     <string name="ideas_title">আইডিয়া</string>
     <string name="idea_hint">একটা আইডিয়া লিখুন…</string>
-    <string name="idea_to_task">কাজে রূপান্তর</string>
+    <string name="idea_to_task">কাজ বানান</string>
     <string name="ideas_empty">এখনো কোনো আইডিয়া নেই। মাথায় এলেই লিখে রাখুন।</string>
     <string name="project_add_task">কাজ যোগ</string>
     <string name="project_add_note">নতুন নোট</string>

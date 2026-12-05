@@ -70,7 +70,7 @@
     <string name="acc_pending">%1$s changes waiting to be sent</string>
     <string name="acc_sync_now">Sync now</string>
     <string name="acc_how">Lifora syncs by itself every hour and when you open or leave the app. If the same item was changed on two phones, the later change is kept.</string>
-    <string name="acc_sign_out">Sign out (data stays on this phone)</string>
+    <string name="acc_sign_out">Sign out</string>
     <string name="acc_vault_conflict">Your Secrets vault on this phone is a different vault from the one in the cloud, so it is not synced. To use one vault on all phones: export the cloud vault on the other phone (Secrets → settings → Save backup file) and import it here.</string>
     <string name="acc_data">Your data</string>
     <string name="acc_export_desc">Download everything as one JSON file. Secrets stay encrypted inside.</string>
@@ -102,21 +102,21 @@
     <string name="g_backup_header">Google Drive backup</string>
     <string name="g_drive_title">Google Drive backup</string>
     <string name="g_drive_desc">Everything on this phone (data, photos and files, settings) is locked with your backup password and kept in a hidden Lifora folder in your Google Drive. Lifora cannot see your other Drive files. The newest 3 backups are kept.</string>
-    <string name="g_connect">Connect Google Drive</string>
+    <string name="g_connect">Connect</string>
     <string name="g_pw_why">Choose a backup password. You need it to restore on a new phone.</string>
     <string name="g_pw">Backup password</string>
     <string name="g_pw_again">Type it again</string>
     <string name="g_pw_warning">If you forget this password, the backups cannot be opened by anyone, not even by us. At least 8 characters.</string>
     <string name="g_pw_set">Save backup password</string>
-    <string name="g_pw_change">Change backup password</string>
+    <string name="g_pw_change">Change password</string>
     <string name="g_last">Last backup: %1$s · %2$s MB</string>
     <string name="g_never">No backup yet.</string>
-    <string name="g_backup_now">Back up now</string>
+    <string name="g_backup_now">Back up</string>
     <string name="g_auto">Back up every week (on Wi-Fi)</string>
-    <string name="g_restore">Restore from Google Drive</string>
+    <string name="g_restore">Restore</string>
     <string name="g_pick">Choose a backup</string>
     <string name="g_restore_warning">Restoring replaces everything on this phone with the backup. Lifora restarts. Sign in to sync again afterwards.</string>
-    <string name="g_restore_go">Restore this backup</string>
+    <string name="g_restore_go">Restore</string>
     <string name="g_close">Close</string>
-    <string name="g_disconnect">Disconnect Google Drive</string>
+    <string name="g_disconnect">Disconnect</string>
 </resources>

@@ -110,7 +110,7 @@
     <string name="fin_err_name">Enter a name</string>
     <string name="fin_account_in_use">This account has transactions. Archive it instead of deleting.</string>
     <string name="fin_delete_account">Delete account?</string>
-    <string name="fin_new_business">New business unit</string>
+    <string name="fin_new_business">New business</string>
     <string name="fin_edit_business">Edit business unit</string>
     <string name="fin_business_name">Name</string>
     <string name="fin_color">Colour</string>
@@ -244,7 +244,7 @@
     <string name="fin_mark_paid">Mark paid</string>
     <string name="fin_mark_received">Mark received</string>
     <string name="fin_mark_paid_explain">Records this as a transaction (change the amount if it was different this time) and moves the bill to its next date.</string>
-    <string name="fin_new_recurring">New recurring bill</string>
+    <string name="fin_new_recurring">New bill</string>
     <string name="fin_edit_recurring">Edit recurring bill</string>
     <string name="fin_recurring_name">Name (e.g. House rent)</string>
     <string name="fin_repeat">Repeats</string>
@@ -262,8 +262,8 @@
     <string name="fin_alert_pct">Warn at (% used)</string>
     <string name="rc_title">Scan a receipt</string>
     <string name="rc_intro">Take a photo of a shop receipt or bill. Lifora reads the shop, date, total and items, you check them, and it saves the expense, adds the prices to the Price Book and keeps the photo with the expense. With an AI key set, Bangla receipts are read too.</string>
-    <string name="rc_camera">Take a photo</string>
-    <string name="rc_gallery">Choose from gallery</string>
+    <string name="rc_camera">Camera</string>
+    <string name="rc_gallery">Gallery</string>
     <string name="rc_reading">Reading the receipt…</string>
     <string name="rc_read_ai">Read by your AI. Please check the numbers.</string>
     <string name="rc_read_phone">Read on the phone (English text). Please check the numbers; add an AI key for Bangla receipts.</string>
@@ -332,4 +332,5 @@
     <string name="pdf_by_category">Spending by category</string>
     <string name="pdf_transactions">Transactions (%1$d)</string>
     <string name="pdf_none">No transactions in this period.</string>
+    <string name="zk_nisab_info">Nisab is the least wealth on which zakat is due: 612.36 g of silver or 87.48 g of gold, at today\'s price. Many scholars in Bangladesh use silver because it protects more people in need. Zakat is due when your wealth stays above the nisab for one lunar year.</string>
 </resources>

@@ -185,7 +185,7 @@ fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 
 /** Square glass icon button used in top bars. */
 @Composable
-fun GlassIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun GlassIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) = WithTooltip(contentDescription) {
     Box(
         modifier
             .size(44.dp)

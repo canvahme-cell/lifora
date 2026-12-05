@@ -1,5 +1,7 @@
 package com.lifora.feature.secrets
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -168,13 +170,13 @@ private fun FieldView(field: SecretField, onCopy: (String, String) -> Unit, onRe
                 }
             }
             if (field.type.hidden && field.type != FieldType.OTP) {
-                IconButton(onClick = {
+                ActionIcon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (shown) R.string.sec_hide else R.string.sec_show), {
                     if (!shown) onReveal()
                     shown = !shown
-                }) { Icon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (shown) R.string.sec_hide else R.string.sec_show)) }
+                })
             }
             if (field.type != FieldType.OTP) {
-                IconButton(onClick = { onCopy(label, field.value) }) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.sec_copy)) }
+                ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.sec_copy), { onCopy(label, field.value) })
             }
         }
     }
@@ -203,7 +205,7 @@ private fun TotpView(setup: String, onCopy: (String) -> Unit) {
         CircularProgressIndicator(progress = { left / params.period.toFloat() }, modifier = Modifier.size(22.dp), strokeWidth = 3.dp)
         Spacer(Modifier.width(6.dp))
         Text(stringResource(R.string.sec_code_expires, left.toString()), style = MaterialTheme.typography.labelMedium)
-        IconButton(onClick = { onCopy(code) }) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.sec_copy)) }
+        ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.sec_copy), { onCopy(code) })
     }
 }
 

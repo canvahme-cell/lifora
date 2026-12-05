@@ -1,5 +1,7 @@
 package com.lifora.feature.secrets
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -193,16 +195,16 @@ private fun FieldEditor(
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
             )
-            onUp?.let { IconButton(onClick = it) { Icon(Icons.Outlined.KeyboardArrowUp, null) } }
-            onDown?.let { IconButton(onClick = it) { Icon(Icons.Outlined.KeyboardArrowDown, null) } }
-            IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, stringResource(R.string.sec_remove_field)) }
+            onUp?.let { ActionIcon(Icons.Outlined.KeyboardArrowUp, stringResource(com.lifora.core.ui.R.string.action_move_up), it) }
+            onDown?.let { ActionIcon(Icons.Outlined.KeyboardArrowDown, stringResource(com.lifora.core.ui.R.string.action_move_down), it) }
+            ActionIcon(Icons.Outlined.Close, stringResource(R.string.sec_remove_field), onRemove)
         }
         Box(Modifier.padding(end = 8.dp)) {
             when (field.type) {
                 FieldType.PASSWORD, FieldType.PIN -> SecretTextField(
                     field.value, onValue, label,
                     trailingExtra = if (field.type == FieldType.PASSWORD) ({
-                        IconButton(onClick = onGenerate) { Icon(Icons.Outlined.AutoAwesome, stringResource(R.string.sec_generate)) }
+                        ActionIcon(Icons.Outlined.AutoAwesome, stringResource(R.string.sec_generate), onGenerate)
                     }) else null,
                 )
                 FieldType.SECRET, FieldType.OTP -> SecretTextField(field.value, onValue, label, singleLine = false)

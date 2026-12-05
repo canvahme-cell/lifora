@@ -10,6 +10,7 @@ android {
 
 dependencies {
     api(projects.core.ui)
+    implementation(projects.core.designsystem)
     api(projects.core.data)
     implementation(projects.core.scan)
     implementation(libs.androidx.activity.compose)

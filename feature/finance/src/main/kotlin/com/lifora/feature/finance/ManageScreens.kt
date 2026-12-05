@@ -1,5 +1,7 @@
 package com.lifora.feature.finance
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -378,7 +380,7 @@ fun ExchangeRatesScreen(onBack: () -> Unit, viewModel: CatalogViewModel = hiltVi
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.weight(1f),
                             )
-                            IconButton(onClick = { viewModel.deleteRate(r.currency) }) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.fin_delete)) }
+                            ActionIcon(Icons.Outlined.DeleteOutline, stringResource(R.string.fin_delete), { viewModel.deleteRate(r.currency) })
                         }
                         val past = history.filter { it.currency == r.currency }.drop(1).take(5)
                         if (past.isNotEmpty()) {

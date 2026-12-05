@@ -31,7 +31,7 @@
     <string name="pb_places_empty">Add the shops and online pages you buy from.</string>
     <string name="pb_offline">Offline</string>
     <string name="pb_online_short">Online</string>
-    <string name="pb_add_price">Add price / purchase</string>
+    <string name="pb_add_price">Add price</string>
     <string name="pb_price">Price paid</string>
     <string name="pb_quantity">Quantity</string>
     <string name="pb_purchased">I bought it (record the expense)</string>
@@ -55,7 +55,7 @@
     <string name="pb_list_empty">Your list is empty. Add items and see their last price and cheapest shop.</string>
     <string name="pb_last_price">Last %1$s</string>
     <string name="pb_cheapest_at">cheapest at %1$s</string>
-    <string name="pb_clear_checked">Remove ticked items</string>
+    <string name="pb_clear_checked">Clear checked</string>
     <string name="pb_record_buy">Record purchase</string>
     <string name="pb_category">Expense category</string>
     <string name="pb_save">Save</string>

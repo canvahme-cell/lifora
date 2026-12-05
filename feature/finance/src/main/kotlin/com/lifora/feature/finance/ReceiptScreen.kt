@@ -1,5 +1,7 @@
 package com.lifora.feature.finance
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -255,7 +257,7 @@ fun ReceiptScreen(onBack: () -> Unit, onSaved: (String) -> Unit, viewModel: Rece
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(l.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                 Text("৳ " + l.amount, style = MaterialTheme.typography.bodyMedium)
-                                IconButton(onClick = { viewModel.removeLine(l.key) }) { Icon(Icons.Outlined.Close, stringResource(R.string.fin_delete), Modifier.size(18.dp)) }
+                                ActionIcon(Icons.Outlined.Close, stringResource(R.string.fin_delete), { viewModel.removeLine(l.key) }, iconModifier = Modifier.size(18.dp))
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {

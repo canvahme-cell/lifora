@@ -1,5 +1,7 @@
 package com.lifora.feature.pricebook
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -169,9 +171,7 @@ fun PriceBookScreen(onBack: () -> Unit, onOpenProduct: (String) -> Unit, onNewPr
                             val cheapest = obs.minByOrNull { it.unitPrice }
                             GlassCard(Modifier.fillMaxWidth().animateItem(), contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { viewModel.toggleItem(s) }) {
-                                        Icon(Icons.Outlined.Check, null, tint = if (d.checked) LiforaThemeExtras.colors.income else MaterialTheme.colorScheme.outline)
-                                    }
+                                    ActionIcon(Icons.Outlined.Check, stringResource(com.lifora.core.ui.R.string.action_check), { viewModel.toggleItem(s) }, tint = if (d.checked) LiforaThemeExtras.colors.income else MaterialTheme.colorScheme.outline)
                                     Column(Modifier.weight(1f)) {
                                         Text(s.title, style = MaterialTheme.typography.bodyLarge, textDecoration = if (d.checked) TextDecoration.LineThrough else null)
                                         val hint = listOfNotNull(
@@ -309,7 +309,7 @@ fun ProductDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel:
                                     Text(listOfNotNull(f.date(o.at), pl, stringResource(if (o.data.purchased) R.string.pb_bought else R.string.pb_checked_price)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text(f.money(o.unitPrice) + "/" + base, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                                IconButton(onClick = { deleting = o.record.id }) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.pb_delete)) }
+                                ActionIcon(Icons.Outlined.DeleteOutline, stringResource(R.string.pb_delete), { deleting = o.record.id })
                             }
                         }
                     }

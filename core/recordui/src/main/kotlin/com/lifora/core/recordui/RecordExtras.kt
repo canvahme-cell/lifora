@@ -1,5 +1,7 @@
 package com.lifora.core.recordui
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -189,7 +191,7 @@ fun RecordExtras(
                             val sub = listOfNotNull(stringResource(style.label), d.subtitle, d.amountMinor?.let { f.money(it, d.currency ?: "BDT") }).joinToString(" · ")
                             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
-                        IconButton(onClick = { viewModel.unlink(d.type, d.id) }) { Icon(Icons.Outlined.LinkOff, stringResource(R.string.extras_unlink)) }
+                        ActionIcon(Icons.Outlined.LinkOff, stringResource(R.string.extras_unlink), { viewModel.unlink(d.type, d.id) })
                     }
                 }
             }
@@ -260,9 +262,13 @@ private fun FileTile(a: Attachment, vm: RecordExtrasViewModel, onOpen: () -> Uni
                 Text(a.name, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        IconButton(onClick = onDelete, modifier = Modifier.align(Alignment.TopEnd).size(32.dp)) {
-            Box(Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Close, stringResource(R.string.extras_delete), modifier = Modifier.size(14.dp))
+        Box(Modifier.align(Alignment.TopEnd)) {
+            com.lifora.core.designsystem.component.WithTooltip(stringResource(R.string.extras_delete)) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    Box(Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Close, stringResource(R.string.extras_delete), modifier = Modifier.size(14.dp))
+                    }
+                }
             }
         }
     }

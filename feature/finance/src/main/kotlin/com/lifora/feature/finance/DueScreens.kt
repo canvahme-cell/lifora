@@ -1,5 +1,7 @@
 package com.lifora.feature.finance
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -270,7 +272,7 @@ fun DueDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Due
                                 val sub = listOfNotNull(f.date(p.paidAt), p.accountId?.let { cat.accountById[it]?.label() }, p.note.takeIf { it.isNotBlank() }).joinToString(" · ")
                                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            IconButton(onClick = { deletePayment = p.id }) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.fin_delete)) }
+                            ActionIcon(Icons.Outlined.DeleteOutline, stringResource(R.string.fin_delete), { deletePayment = p.id })
                         }
                     }
                 }

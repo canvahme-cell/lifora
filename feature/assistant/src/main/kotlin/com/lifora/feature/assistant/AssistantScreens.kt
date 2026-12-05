@@ -1,5 +1,7 @@
 package com.lifora.feature.assistant
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -200,11 +202,9 @@ fun AssistantScreen(onBack: () -> Unit, onSettings: () -> Unit, viewModel: Assis
         }
         val voice = com.lifora.core.ui.rememberVoiceInput { heard -> input = if (input.isBlank()) heard else "$input $heard" }
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { voice() }) { Icon(Icons.Outlined.Mic, stringResource(R.string.as_voice)) }
+            ActionIcon(Icons.Outlined.Mic, stringResource(R.string.as_voice), { voice() })
             LiforaTextField(input, { input = it }, stringResource(R.string.as_ask_hint), Modifier.weight(1f), singleLine = false)
-            IconButton(onClick = { viewModel.ask(input); input = "" }, enabled = settings.ready && input.isNotBlank() && !busy) {
-                Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.as_send), tint = MaterialTheme.colorScheme.primary)
-            }
+            ActionIcon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.as_send), { viewModel.ask(input); input = "" }, enabled = settings.ready && input.isNotBlank() && !busy, tint = MaterialTheme.colorScheme.primary)
         }
     }
     if (history) {
@@ -222,7 +222,7 @@ fun AssistantScreen(onBack: () -> Unit, onSettings: () -> Unit, viewModel: Assis
                                     Text(LocalAppFormatter.current.dateTime(t.updatedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
-                            IconButton(onClick = { viewModel.delete(t.id) }) { Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.as_delete)) }
+                            ActionIcon(Icons.Outlined.DeleteOutline, stringResource(R.string.as_delete), { viewModel.delete(t.id) })
                         }
                     }
                 }
@@ -281,10 +281,10 @@ private fun Bubble(m: ChatMessage, vm: AssistantViewModel, onSave: () -> Unit) {
                     listOf(m.model, stringResource(R.string.as_tokens, f.number(m.tokensIn + m.tokensOut))).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = {
+                ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.as_copy), {
                     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("", AssistantRepository.CITATION.replace(m.text, "")))
-                }) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.as_copy), Modifier.size(18.dp)) }
-                IconButton(onClick = onSave) { Icon(Icons.Outlined.EditNote, stringResource(R.string.as_save_note), Modifier.size(20.dp)) }
+                }, iconModifier = Modifier.size(18.dp))
+                ActionIcon(Icons.Outlined.EditNote, stringResource(R.string.as_save_note), onSave, iconModifier = Modifier.size(20.dp))
             }
         }
     }

@@ -6,7 +6,7 @@
     <string name="as_settings">AI settings</string>
     <string name="as_setup_title">Connect an AI</string>
     <string name="as_setup_msg">The Assistant answers questions about your money, dues, tasks and notes. Add your own API key from Claude, OpenAI, Gemini or OpenRouter to start. Lifora never shares your key.</string>
-    <string name="as_open_settings">Add an API key</string>
+    <string name="as_open_settings">Add key</string>
     <string name="as_empty_title">Ask about your life and money</string>
     <string name="as_empty_msg">Answers use your own data and link to the items they come from. The Assistant can only read; it never changes anything.</string>
     <string name="as_s1">How much did I spend this month, and on what?</string>

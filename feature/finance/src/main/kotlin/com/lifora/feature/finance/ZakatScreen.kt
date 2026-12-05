@@ -140,7 +140,10 @@ fun ZakatScreen(onBack: () -> Unit, viewModel: ZakatViewModel = hiltViewModel())
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(stringResource(R.string.zk_nisab_by), style = MaterialTheme.typography.titleSmall)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(stringResource(R.string.zk_nisab_by), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                com.lifora.core.designsystem.component.InfoTip(stringResource(R.string.zk_nisab), stringResource(R.string.zk_nisab_info))
+            }
             ChipSelector(
                 listOf(ChipOption(true, stringResource(R.string.zk_silver_nisab)), ChipOption(false, stringResource(R.string.zk_gold_nisab))),
                 form.silverNisab, { viewModel.set(form.copy(silverNisab = it)) },

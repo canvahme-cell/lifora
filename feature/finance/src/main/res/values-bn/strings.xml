@@ -244,7 +244,7 @@
     <string name="fin_mark_paid">পরিশোধ করেছি</string>
     <string name="fin_mark_received">পেয়েছি</string>
     <string name="fin_mark_paid_explain">এটা একটা লেনদেন হিসেবে লেখা হবে (এবার টাকা আলাদা হলে বদলে দিন), আর বিলটা পরের তারিখে চলে যাবে।</string>
-    <string name="fin_new_recurring">নতুন নিয়মিত বিল</string>
+    <string name="fin_new_recurring">নতুন বিল</string>
     <string name="fin_edit_recurring">নিয়মিত বিল সম্পাদনা</string>
     <string name="fin_recurring_name">নাম (যেমন বাড়িভাড়া)</string>
     <string name="fin_repeat">কতদিন পরপর</string>
@@ -262,8 +262,8 @@
     <string name="fin_alert_pct">কত % হলে সতর্ক করবে</string>
     <string name="rc_title">রসিদ স্ক্যান</string>
     <string name="rc_intro">দোকানের রসিদ বা বিলের ছবি তুলুন। Lifora দোকান, তারিখ, মোট আর আইটেম পড়বে; আপনি দেখে নেবেন, তারপর খরচ সেভ হবে, দামগুলো দামের খাতায় যাবে আর ছবিটা খরচের সাথে থাকবে। এআই key দেওয়া থাকলে বাংলা রসিদও পড়া যায়।</string>
-    <string name="rc_camera">ছবি তুলুন</string>
-    <string name="rc_gallery">গ্যালারি থেকে বাছুন</string>
+    <string name="rc_camera">ক্যামেরা</string>
+    <string name="rc_gallery">গ্যালারি</string>
     <string name="rc_reading">রসিদ পড়ছি…</string>
     <string name="rc_read_ai">আপনার এআই পড়েছে। সংখ্যাগুলো দেখে নিন।</string>
     <string name="rc_read_phone">ফোনেই পড়া হয়েছে (ইংরেজি লেখা)। সংখ্যাগুলো দেখে নিন; বাংলা রসিদের জন্য এআই key দিন।</string>
@@ -332,4 +332,5 @@
     <string name="pdf_by_category">ক্যাটাগরি অনুযায়ী খরচ</string>
     <string name="pdf_transactions">লেনদেন (%1$d)</string>
     <string name="pdf_none">এই সময়ে কোনো লেনদেন নেই।</string>
+    <string name="zk_nisab_info">নিসাব হলো যাকাত ফরজ হওয়ার সর্বনিম্ন সম্পদ: আজকের দামে ৬১২.৩৬ গ্রাম রুপা বা ৮৭.৪৮ গ্রাম সোনার মূল্য। বাংলাদেশের অনেক আলেম রুপা ধরেন, কারণ এতে বেশি অসহায় মানুষ উপকৃত হন। এক চান্দ্র বছর সম্পদ নিসাবের বেশি থাকলে যাকাত ফরজ।</string>
 </resources>

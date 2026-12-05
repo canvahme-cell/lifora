@@ -215,8 +215,8 @@ fun DriveBackupSection(viewModel: DriveBackupViewModel = hiltViewModel()) {
                     if (s.connected && s.email.isNotBlank()) Text(s.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                com.lifora.core.designsystem.component.InfoTip(stringResource(R.string.g_drive_title), stringResource(R.string.g_drive_desc))
             }
-            Text(stringResource(R.string.g_drive_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!s.connected) {
                 GradientButton(stringResource(R.string.g_connect), viewModel::connect, enabled = !busy, modifier = Modifier.fillMaxWidth())
             } else {

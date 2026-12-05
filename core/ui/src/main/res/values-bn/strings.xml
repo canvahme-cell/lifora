@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="action_move_up">উপরে সরান</string>
+    <string name="action_move_down">নিচে সরান</string>
+    <string name="action_remove">সরান</string>
+    <string name="action_check">সম্পন্ন</string>
+    <string name="action_rate">৫-এর মধ্যে %1$d</string>
     <string name="action_back">পেছনে</string>
     <string name="action_save">সংরক্ষণ</string>
     <string name="action_cancel">বাতিল</string>

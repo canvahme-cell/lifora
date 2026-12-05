@@ -1,5 +1,7 @@
 package com.lifora.feature.secrets
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -60,12 +62,7 @@ internal fun SecretTextField(
         trailingIcon = {
             Row {
                 trailingExtra?.invoke()
-                IconButton(onClick = { visible = !visible }) {
-                    Icon(
-                        if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        stringResource(if (visible) R.string.sec_hide else R.string.sec_show),
-                    )
-                }
+                ActionIcon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (visible) R.string.sec_hide else R.string.sec_show), { visible = !visible })
             }
         },
         shape = RoundedCornerShape(18.dp),

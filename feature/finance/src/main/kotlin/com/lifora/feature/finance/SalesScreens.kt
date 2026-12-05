@@ -1,5 +1,7 @@
 package com.lifora.feature.finance
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -259,7 +261,7 @@ fun DocEditorScreen(onBack: () -> Unit, viewModel: DocEditorViewModel = hiltView
                 GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LiforaTextField(d.name, { v -> viewModel.updateLine(d.key) { it.copy(name = v) } }, stringResource(R.string.fin_item_name), Modifier.weight(1f))
-                        IconButton(onClick = { viewModel.removeLine(d.key) }) { Icon(Icons.Outlined.Close, stringResource(R.string.fin_delete)) }
+                        ActionIcon(Icons.Outlined.Close, stringResource(R.string.fin_delete), { viewModel.removeLine(d.key) })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LiforaTextField(d.qty, { v -> viewModel.updateLine(d.key) { it.copy(qty = MoneyInput.sanitize(v, 3)) } }, stringResource(R.string.fin_qty), Modifier.weight(1f), keyboardType = KeyboardType.Decimal)

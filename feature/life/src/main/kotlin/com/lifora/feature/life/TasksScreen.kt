@@ -1,5 +1,7 @@
 package com.lifora.feature.life
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,7 +114,7 @@ fun TasksScreen(onOpenTask: (String) -> Unit, onNewTask: () -> Unit, onProjects:
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { viewModel.quickAdd(quick); quick = "" }),
-                trailingIcon = { IconButton(onClick = { viewModel.quickAdd(quick); quick = "" }) { Icon(Icons.Filled.Add, stringResource(R.string.life_add)) } },
+                trailingIcon = { ActionIcon(Icons.Filled.Add, stringResource(R.string.life_add), { viewModel.quickAdd(quick); quick = "" }) },
                 shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = c.glassFillStrong, unfocusedContainerColor = c.glassFill, unfocusedBorderColor = c.glassBorder),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidthCompat(),

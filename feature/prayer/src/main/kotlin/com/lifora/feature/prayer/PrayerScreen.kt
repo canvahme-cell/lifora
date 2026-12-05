@@ -1,5 +1,7 @@
 package com.lifora.feature.prayer
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationManager
@@ -179,9 +181,7 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                         Text(time(t), style = MaterialTheme.typography.titleMedium)
                         if (p != Prayer.SUNRISE) {
                             val on = p in c.notify
-                            IconButton(onClick = { viewModel.update { cfg -> cfg.copy(notify = if (on) cfg.notify - p else cfg.notify + p) } }) {
-                                Icon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, stringResource(R.string.pr_notify, p.label()), tint = if (on && c.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                            ActionIcon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, stringResource(R.string.pr_notify, p.label()), { viewModel.update { cfg -> cfg.copy(notify = if (on) cfg.notify - p else cfg.notify + p) } }, tint = if (on && c.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             Spacer(Modifier.padding(24.dp))
                         }

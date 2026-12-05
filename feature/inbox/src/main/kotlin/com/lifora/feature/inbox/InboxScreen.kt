@@ -1,5 +1,7 @@
 package com.lifora.feature.inbox
 
+import com.lifora.core.designsystem.component.ActionIcon
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -263,9 +265,7 @@ private fun InboxCard(
                 )
             }
             Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Outlined.MoreVert, stringResource(R.string.inbox_item_actions))
-                }
+                ActionIcon(Icons.Outlined.MoreVert, stringResource(R.string.inbox_item_actions), { menu = true })
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(18.dp)) {
                     DropdownMenuItem(
                         text = { Text(stringResource(UiR.string.action_edit)) },
