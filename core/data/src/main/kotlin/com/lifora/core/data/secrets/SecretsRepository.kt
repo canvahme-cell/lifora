@@ -23,6 +23,7 @@ import com.lifora.core.database.entity.SecretLogEntity
 import com.lifora.core.database.entity.SpaceEntity.Companion.PERSONAL_SPACE_ID
 import com.lifora.core.model.TrashedItem
 import com.lifora.core.model.secrets.SecretItem
+import com.lifora.core.model.secrets.SecretTemplate
 import com.lifora.core.security.vault.BiometricVaultKey
 import com.lifora.core.security.vault.VaultCrypto
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -221,6 +222,61 @@ class SecretsRepository @Inject constructor(
     }
 
     fun isUnlocked(): Boolean = vaultKey.value != null
+
+    data class LoginImport(val added: Int, val updated: Int, val skipped: Int)
+
+    /**
+     * Adds logins exported from another password manager. A login with the same site/app and username is updated when
+     * its password changed and skipped when it is the same, so importing twice does not create duplicates.
+     */
+    suspend fun importLogins(entries: List<com.lifora.core.model.secrets.PasswordImport.Entry>): LoginImport = withContext(io) {
+        val key = checkNotNull(vaultKey.value) { "Vault is locked" }
+        val existing = dao.all().filter { it.deletedAt == null }.mapNotNull { decryptOrNull(key, it) }.toMutableList()
+        fun place(url: String): String {
+            val u = com.lifora.core.model.secrets.PasswordImport.normalizeUrl(url)
+            return if (u.startsWith("androidapp://")) u else AutofillMatch.host(u)?.let { AutofillMatch.baseDomain(it) } ?: u.lowercase()
+        }
+        var added = 0
+        var updated = 0
+        var skipped = 0
+        entries.forEach { e ->
+            val where = place(e.url)
+            val match = existing.firstOrNull { item ->
+                AutofillMatch.username(item).orEmpty().equals(e.username, ignoreCase = true) &&
+                    item.fields.any { f -> f.type == com.lifora.core.model.secrets.FieldType.URL && f.value.isNotBlank() && place(f.value) == where }
+            }
+            if (match != null) {
+                if (AutofillMatch.password(match) == e.password) {
+                    skipped++
+                } else {
+                    val fields = match.fields.map { f -> if (f.type == com.lifora.core.model.secrets.FieldType.PASSWORD) f.copy(value = e.password) else f }
+                    save(match.copy(fields = fields))
+                    updated++
+                }
+                return@forEach
+            }
+            val url = com.lifora.core.model.secrets.PasswordImport.normalizeUrl(e.url)
+            val fields = SecretTemplate.LOGIN.fields.map { (k, type) ->
+                val v = when (k) {
+                    "username" -> if ('@' in e.username) "" else e.username
+                    "email" -> if ('@' in e.username) e.username else ""
+                    "password" -> e.password
+                    "website" -> url
+                    else -> ""
+                }
+                com.lifora.core.model.secrets.SecretField(Ids.newId(clock.millis()), k, type = type, value = v)
+            }
+            val item = SecretItem(
+                id = "", template = SecretTemplate.LOGIN.name, title = com.lifora.core.model.secrets.PasswordImport.title(e),
+                fields = fields, notes = e.note, tags = listOf("imported"),
+            )
+            val id = save(item)
+            existing += item.copy(id = id)
+            added++
+        }
+        log(VaultAction.IMPORTED, null)
+        LoginImport(added, updated, skipped)
+    }
 
     // ---------------------------------------------------------------- cloud sync of the (password-wrapped) vault key
 

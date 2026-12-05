@@ -53,11 +53,16 @@ class LiforaAutofillService : AutofillService() {
     }
 
     override fun onFillRequest(request: FillRequest, signal: CancellationSignal, callback: FillCallback) {
-        val structure = request.fillContexts.lastOrNull()?.structure ?: return callback.onSuccess(null)
-        val form = FormParser.parse(structure)
+        // Autofill must never crash the app that is being filled: any problem simply means "no suggestions".
+        val form = try {
+            val structure = request.fillContexts.lastOrNull()?.structure ?: return callback.onSuccess(null)
+            FormParser.parse(structure)
+        } catch (e: Throwable) {
+            return callback.onSuccess(null)
+        }
         if (form.isEmpty || form.packageName == packageName) return callback.onSuccess(null)
         val job = scope.launch {
-            runCatching {
+            try {
                 val response = FillResponse.Builder()
                 if (repo.isUnlocked()) {
                     repo.autofillMatches(form.packageName, form.webDomain).take(5).forEach { item ->
@@ -71,7 +76,9 @@ class LiforaAutofillService : AutofillService() {
                     response.setSaveInfo(SaveInfo.Builder(type, form.allIds.toTypedArray()).build())
                 }
                 callback.onSuccess(response.build())
-            }.onFailure { callback.onSuccess(null) }
+            } catch (e: Throwable) {
+                runCatching { callback.onSuccess(null) }
+            }
         }
         signal.setOnCancelListener { job.cancel() }
     }
@@ -92,8 +99,12 @@ class LiforaAutofillService : AutofillService() {
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
-        val structure = request.fillContexts.lastOrNull()?.structure ?: return callback.onFailure(null)
-        val form = FormParser.parse(structure)
+        val form = try {
+            val structure = request.fillContexts.lastOrNull()?.structure ?: return callback.onFailure(null)
+            FormParser.parse(structure)
+        } catch (e: Throwable) {
+            return callback.onFailure(null)
+        }
         if (form.passwordValue == null) return callback.onFailure(null)
         if (repo.isUnlocked()) {
             scope.launch {

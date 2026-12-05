@@ -271,4 +271,29 @@ class VaultSettingsViewModel @Inject constructor(private val repo: SecretsReposi
     private val _imported = MutableStateFlow<com.lifora.core.data.secrets.ImportResult?>(null)
     val imported: StateFlow<com.lifora.core.data.secrets.ImportResult?> = _imported.asStateFlow()
     fun importShown() { _imported.value = null }
+
+    private val _logins = MutableStateFlow<SecretsRepository.LoginImport?>(null)
+    val logins: StateFlow<SecretsRepository.LoginImport?> = _logins.asStateFlow()
+    private var lastImportUri: android.net.Uri? = null
+
+    /** Reads a password export (CSV) and adds its logins to the vault. */
+    fun importPasswords(context: android.content.Context, uri: android.net.Uri) = viewModelScope.launch {
+        val text = runCatching { context.contentResolver.openInputStream(uri)?.use { String(it.readBytes()) } }.getOrNull()
+        val entries = text?.let { com.lifora.core.model.secrets.PasswordImport.entries(it) }
+        if (entries == null) {
+            _message.value = R.string.sec_pw_import_bad
+            return@launch
+        }
+        lastImportUri = uri
+        _logins.value = runCatching { repo.importLogins(entries) }.getOrElse { _message.value = R.string.sec_pw_import_bad; null }
+    }
+
+    /** The export file holds every password in plain text: offer to delete it right after importing. */
+    fun deleteImportFile(context: android.content.Context): Boolean {
+        val uri = lastImportUri ?: return false
+        lastImportUri = null
+        return runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
+    }
+
+    fun loginsShown() { _logins.value = null }
 }

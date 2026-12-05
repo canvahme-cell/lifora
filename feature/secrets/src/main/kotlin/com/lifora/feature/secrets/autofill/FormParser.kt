@@ -29,15 +29,17 @@ object FormParser {
         val fields = ArrayList<Field>()
         val textFields = ArrayList<Field>()
         var domain: String? = null
+        val web: (AssistStructure.ViewNode) -> String? = { it.webDomain }
         for (i in 0 until structure.windowNodeCount) {
-            walk(structure.getWindowNodeAt(i).rootViewNode) { node ->
-                if (domain == null && !node.webDomain.isNullOrBlank()) domain = node.webDomain
-                val id = node.autofillId ?: return@walk
+            val root: AssistStructure.ViewNode? = structure.getWindowNodeAt(i)?.rootViewNode
+            walk(root) { node ->
+                if (domain == null) web(node)?.takeIf { it.isNotBlank() }?.let { domain = it }
+                val id: AutofillId = node.autofillId ?: return@walk
                 if (node.autofillType != View.AUTOFILL_TYPE_TEXT) return@walk
-                val value = node.autofillValue?.takeIf { it.isText }?.textValue?.toString()
+                val value = runCatching { node.autofillValue?.takeIf { it.isText }?.textValue?.toString() }.getOrNull()
                 val kind = classify(node)
                 if (kind != 0) fields += Field(id, kind, value)
-                else if (node.className?.contains("EditText") == true || node.htmlInfo?.tag == "input") textFields += Field(id, 0, value)
+                else if ((node.className as String?)?.contains("EditText") == true || (node.htmlInfo?.tag as String?) == "input") textFields += Field(id, 0, value)
             }
         }
         var users = fields.filter { it.kind == USER }
@@ -45,7 +47,7 @@ object FormParser {
         // A password with no labelled username: the text field just before it is the username.
         if (users.isEmpty() && passes.isNotEmpty() && textFields.isNotEmpty()) users = listOf(textFields.last())
         return ParsedForm(
-            users.map { it.id }, passes.map { it.id }, structure.activityComponent?.packageName, domain,
+            users.map { it.id }, passes.map { it.id }, (structure.activityComponent?.packageName as String?), domain,
             users.firstNotNullOfOrNull { it.value?.takeIf { v -> v.isNotBlank() } },
             passes.firstNotNullOfOrNull { it.value?.takeIf { v -> v.isNotBlank() } },
         )
@@ -54,9 +56,11 @@ object FormParser {
     private const val USER = 1
     private const val PASS = 2
 
+    // Everything below comes from other apps and web pages: any value may be null (e.g. <input required> has no value).
     private fun classify(node: AssistStructure.ViewNode): Int {
-        node.autofillHints?.forEach { h ->
-            val l = h.lowercase()
+        val hints: Array<String?>? = node.autofillHints
+        hints?.forEach { h ->
+            val l = h?.lowercase() ?: return@forEach
             if ("password" in l) return PASS
             if ("username" in l || "email" in l || "phone" in l) return USER
         }
@@ -67,23 +71,32 @@ object FormParser {
         ) return PASS
         if (cls == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) return PASS
         if (cls == InputType.TYPE_CLASS_TEXT && (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)) return USER
-        node.htmlInfo?.attributes?.forEach { a ->
-            if (a.first == "type" && a.second == "password") return PASS
-            if (a.first == "type" && a.second == "email") return USER
-            if ((a.first == "name" || a.first == "id" || a.first == "autocomplete")) {
-                val v = a.second.lowercase()
+        val attrs: List<android.util.Pair<String?, String?>?>? = node.htmlInfo?.attributes
+        attrs?.forEach { a ->
+            val name = a?.first?.lowercase() ?: return@forEach
+            val v = a.second?.lowercase() ?: return@forEach
+            if (name == "type" && v == "password") return PASS
+            if (name == "type" && v == "email") return USER
+            if (name == "name" || name == "id" || name == "autocomplete") {
                 if (PASS_WORDS.any { it in v }) return PASS
                 if (USER_WORDS.any { it in v }) return USER
             }
         }
-        val words = listOfNotNull(node.idEntry, node.hint, node.contentDescription?.toString()).joinToString(" ").lowercase()
+        val idEntry: String? = node.idEntry
+        val hint: String? = node.hint
+        val desc: CharSequence? = node.contentDescription
+        val words = listOfNotNull(idEntry, hint, desc?.toString()).joinToString(" ").lowercase()
         if (PASS_WORDS.any { it in words }) return PASS
         if (USER_WORDS.any { it in words }) return USER
         return 0
     }
 
-    private fun walk(node: AssistStructure.ViewNode, visit: (AssistStructure.ViewNode) -> Unit) {
-        visit(node)
-        for (i in 0 until node.childCount) walk(node.getChildAt(i), visit)
+    private fun walk(node: AssistStructure.ViewNode?, visit: (AssistStructure.ViewNode) -> Unit) {
+        if (node == null) return
+        runCatching { visit(node) }
+        for (i in 0 until node.childCount) {
+            val child: AssistStructure.ViewNode? = node.getChildAt(i)
+            walk(child, visit)
+        }
     }
 }

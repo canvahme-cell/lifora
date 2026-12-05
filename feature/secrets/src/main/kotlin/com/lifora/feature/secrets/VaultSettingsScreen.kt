@@ -191,6 +191,11 @@ private fun AutofillAndBackup(viewModel: VaultSettingsViewModel) {
     val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri -> uri?.let { viewModel.exportTo(context, it) } }
+    val logins by viewModel.logins.collectAsStateWithLifecycle()
+    var fileDeleted by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val csvLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let { viewModel.importPasswords(context, it) } }
     val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
     ) { uri -> importUri = uri?.toString() }
@@ -214,6 +219,13 @@ private fun AutofillAndBackup(viewModel: VaultSettingsViewModel) {
                         )
                     }
                 }) { Text(stringResource(R.string.sec_autofill_turn_on)) }
+            }
+        }
+        SectionHeader(stringResource(R.string.sec_pw_import))
+        com.lifora.core.designsystem.component.GlassCard(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.sec_pw_import_how), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { csvLauncher.launch(arrayOf("text/*", "text/csv", "text/comma-separated-values", "application/octet-stream", "*/*")) }) {
+                Text(stringResource(R.string.sec_pw_import_pick))
             }
         }
         SectionHeader(stringResource(R.string.sec_backup))
@@ -242,6 +254,26 @@ private fun AutofillAndBackup(viewModel: VaultSettingsViewModel) {
                 }
             },
             dismissButton = { TextButton(onClick = { importUri = null }) { Text(stringResource(UiR.string.action_cancel)) } },
+        )
+    }
+    logins?.let { r ->
+        com.lifora.core.ui.FormSheet(
+            onDismissRequest = { viewModel.loginsShown() },
+            title = { Text(stringResource(R.string.sec_pw_import_done)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.sec_pw_import_counts, f.number(r.added.toLong()), f.number(r.updated.toLong()), f.number(r.skipped.toLong())))
+                    Text(stringResource(R.string.sec_pw_import_delete_warn), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    when (fileDeleted) {
+                        true -> Text(stringResource(R.string.sec_pw_file_deleted), color = MaterialTheme.colorScheme.primary)
+                        false -> Text(stringResource(R.string.sec_pw_file_not_deleted), style = MaterialTheme.typography.bodySmall)
+                        null -> TextButton(onClick = { fileDeleted = viewModel.deleteImportFile(context) }) {
+                            Text(stringResource(R.string.sec_pw_delete_file), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { viewModel.loginsShown(); fileDeleted = null }) { Text(stringResource(UiR.string.action_done)) } },
         )
     }
     imported?.let { r ->

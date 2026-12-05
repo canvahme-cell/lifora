@@ -147,4 +147,23 @@ class LedgerAndVaultTest {
         assertEquals(1, phone2.importPackage(pkg, "master pass 1".toCharArray())!!.unchanged)
         db2.close()
     }
+
+    @Test
+    fun googlePasswordsImportWithoutDuplicates() = runBlocking {
+        val vault = SecretsRepository(context, db.secretDao(), BiometricVaultKey(), clock, Dispatchers.IO, scope)
+        if (vault.state.value != VaultState.NOT_SET_UP) vault.resetVault()
+        vault.setUp("master pass 1".toCharArray())
+        val csv = "name,url,username,password,note\ngithub.com,https://github.com/login,me,pw1,\nbKash,android://x@com.bkash.customerapp/,017,1234,\n"
+        val entries = com.lifora.core.model.secrets.PasswordImport.entries(csv)!!
+        val first = vault.importLogins(entries)
+        assertEquals(2, first.added)
+        // The same file again adds nothing; a changed password updates the login.
+        assertEquals(2, vault.importLogins(entries).skipped)
+        val changed = com.lifora.core.model.secrets.PasswordImport.entries(csv.replace("pw1", "pw2"))!!
+        val r = vault.importLogins(changed)
+        assertEquals(1, r.updated)
+        assertEquals(2, vault.items.first().size)
+        assertEquals("pw2", com.lifora.core.model.secrets.AutofillMatch.password(vault.items.first().first { it.title == "github.com" }))
+        assertTrue(vault.autofillMatches("com.bkash.customerapp", null).isNotEmpty())
+    }
 }
