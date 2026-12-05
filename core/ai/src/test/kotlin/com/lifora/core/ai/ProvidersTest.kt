@@ -63,6 +63,25 @@ class ProvidersTest {
     }
 
     @Test
+    fun openRouterFreeModelFallsBackAndRetriesWhenBusy() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"code":429,"message":"rate-limited upstream"}}"""))
+        server.enqueue(json("""{"model":"nvidia/nemotron-3.5-super-vl:free","choices":[{"message":{"role":"assistant","content":"ঠিক আছে"}}]}"""))
+        val p = OpenRouterProvider(server.url("/api/v1/chat/completions").toString())
+        val r = p.chat("google/gemma-4-26b-a4b-it:free", "key", "sys", listOf(ChatTurn("user", "x")), emptyList(), executor)
+        assertEquals("ঠিক আছে", r.text)
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("\"models\":[\"google/gemma-4-26b-a4b-it:free\",\"nvidia/nemotron-3-ultra-550b-a55b:free\",\"nvidia/nemotron-3.5-super-vl:free\"]"))
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun paidModelHasNoFallbackList() = runBlocking {
+        server.enqueue(json("""{"choices":[{"message":{"role":"assistant","content":"ok"}}]}"""))
+        OpenRouterProvider(server.url("/x").toString()).chat("openai/gpt-5", "k", "s", listOf(ChatTurn("user", "x")), emptyList(), executor)
+        assertTrue(!server.takeRequest().body.readUtf8().contains("\"models\""))
+    }
+
+    @Test
     fun badKeyBecomesAFriendlyError() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(401).setBody("{}"))
         val p = OpenAiCompatibleProvider(server.url("/x").toString())

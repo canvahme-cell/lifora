@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -52,8 +53,28 @@ internal fun post(url: String, headers: Map<String, String>, body: JsonObject): 
 
 /** OpenAI chat-completions format, also used by OpenRouter. */
 open class OpenAiCompatibleProvider(private val url: String, private val extraHeaders: Map<String, String> = emptyMap()) : ChatProvider {
+    /** Models to try after [model] when it is busy (OpenRouter switches by itself within one request). */
+    protected open fun fallbacks(model: String, vision: Boolean): List<String> = emptyList()
+
+    private fun JsonObjectBuilder.models(model: String, vision: Boolean) {
+        put("model", model)
+        val list = (listOf(model) + fallbacks(model, vision)).distinct().take(3)
+        if (list.size > 1) put("models", buildJsonArray { list.forEach { add(JsonPrimitive(it)) } })
+    }
+
+    /** One quick retry when the service is busy (HTTP 429), then give up with RATE_LIMIT. */
+    private suspend fun <T> retryBusy(block: () -> T): T = try {
+        block()
+    } catch (e: AiException) {
+        if (e.kind != AiException.Kind.RATE_LIMIT) throw e
+        kotlinx.coroutines.delay(2_500)
+        block()
+    }
+
     override suspend fun vision(model: String, apiKey: String, system: String, prompt: String, jpeg: ByteArray): ChatResult =
-        withContext(Dispatchers.IO) { openAiVision(url, mapOf("Authorization" to "Bearer $apiKey") + extraHeaders, model, system, prompt, jpeg) }
+        withContext(Dispatchers.IO) {
+            retryBusy { openAiVision(url, mapOf("Authorization" to "Bearer $apiKey") + extraHeaders, system, prompt, jpeg) { models(model, true) } }
+        }
 
     override suspend fun chat(
         model: String,
@@ -80,11 +101,11 @@ open class OpenAiCompatibleProvider(private val url: String, private val extraHe
         var calls = 0
         repeat(maxSteps) {
             val body = buildJsonObject {
-                put("model", model)
+                models(model, false)
                 put("messages", JsonArray(messages))
                 if (tools.isNotEmpty()) put("tools", toolJson)
             }
-            val res = post(url, mapOf("Authorization" to "Bearer $apiKey") + extraHeaders, body)
+            val res = retryBusy { post(url, mapOf("Authorization" to "Bearer $apiKey") + extraHeaders, body) }
             res["usage"]?.jsonObject?.let { u ->
                 inT += u["prompt_tokens"]?.jsonPrimitive?.longOrNull ?: 0
                 outT += u["completion_tokens"]?.jsonPrimitive?.longOrNull ?: 0
@@ -113,10 +134,10 @@ open class OpenAiCompatibleProvider(private val url: String, private val extraHe
 }
 
 /** Vision for OpenAI-style APIs: the image goes in as a data URL. */
-private fun openAiVision(url: String, headers: Map<String, String>, model: String, system: String, prompt: String, jpeg: ByteArray): ChatResult {
+private fun openAiVision(url: String, headers: Map<String, String>, system: String, prompt: String, jpeg: ByteArray, model: JsonObjectBuilder.() -> Unit): ChatResult {
     val b64 = java.util.Base64.getEncoder().encodeToString(jpeg)
     val body = buildJsonObject {
-        put("model", model)
+        model()
         put("messages", buildJsonArray {
             add(buildJsonObject { put("role", "system"); put("content", system) })
             add(buildJsonObject {
@@ -136,8 +157,18 @@ private fun openAiVision(url: String, headers: Map<String, String>, model: Strin
 
 class OpenAiProvider @Inject constructor() : OpenAiCompatibleProvider("https://api.openai.com/v1/chat/completions")
 
-class OpenRouterProvider @Inject constructor() :
-    OpenAiCompatibleProvider("https://openrouter.ai/api/v1/chat/completions", mapOf("X-Title" to "Lifora"))
+class OpenRouterProvider(url: String) : OpenAiCompatibleProvider(url, mapOf("X-Title" to "Lifora")) {
+    @Inject constructor() : this("https://openrouter.ai/api/v1/chat/completions")
+
+    // Free models are shared by everyone and often busy for a while: list two more free ones to fall back to.
+    override fun fallbacks(model: String, vision: Boolean): List<String> =
+        if (!model.endsWith(":free")) emptyList() else if (vision) FREE_VISION else FREE_CHAT
+
+    companion object {
+        val FREE_CHAT = listOf("nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free", "baidu/ernie-5.5-flash-preview:free")
+        val FREE_VISION = listOf("nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free")
+    }
+}
 
 /** Google Gemini generateContent with function calling. */
 class GeminiProvider @Inject constructor() : ChatProvider {

@@ -7,7 +7,15 @@ enum class AiProvider(val defaultModel: String, val suggestedModels: List<String
     CLAUDE("claude-opus-5-5", listOf("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"), "https://platform.claude.com/settings/keys"),
     OPENAI("", emptyList(), "https://platform.openai.com/api-keys"),
     GEMINI("", emptyList(), "https://aistudio.google.com/apikey"),
-    OPENROUTER("", emptyList(), "https://openrouter.ai/keys"),
+    // Free models checked on 2026-12-05 with Bangla answers and tool calls; busy ones are skipped automatically.
+    OPENROUTER(
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        listOf(
+            "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free", "baidu/ernie-5.5-flash-preview:free",
+            "google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free",
+        ),
+        "https://openrouter.ai/keys",
+    ),
 }
 
 /** A function the model may call; [schema] is a JSON Schema object for its arguments. */
