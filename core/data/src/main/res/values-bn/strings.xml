@@ -23,4 +23,11 @@
     <string name="brief_week_money">খরচ %1$s · আয় %2$s</string>
     <string name="brief_week_top">সবচেয়ে বেশি খরচ %1$s-এ: %2$s</string>
     <string name="brief_week_tasks">✓ %1$dটা কাজ শেষ</string>
+    <string name="prayer_fajr">ফজর</string>
+    <string name="prayer_sunrise">সূর্যোদয়</string>
+    <string name="prayer_dhuhr">যোহর</string>
+    <string name="prayer_asr">আসর</string>
+    <string name="prayer_maghrib">মাগরিব</string>
+    <string name="prayer_isha">এশা</string>
+    <string name="rem_prayer_time">নামাজের সময় হয়েছে (%1$s)</string>
 </resources>

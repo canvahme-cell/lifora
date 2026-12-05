@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pr_lang">bn</string>
+    <string name="pr_title">নামাজের সময়</string>
+    <string name="pr_fajr">ফজর</string>
+    <string name="pr_sunrise">সূর্যোদয়</string>
+    <string name="pr_dhuhr">যোহর</string>
+    <string name="pr_asr">আসর</string>
+    <string name="pr_maghrib">মাগরিব</string>
+    <string name="pr_isha">এশা</string>
+    <string name="pr_next">পরের নামাজ: %1$s</string>
+    <string name="pr_in">আর %1$s ঘণ্টা %2$s মিনিট</string>
+    <string name="pr_sehri_iftar">সেহরির শেষ %1$s · ইফতার %2$s</string>
+    <string name="pr_sehri_line">সেহরি শেষ ফজরে (%1$s) · ইফতার মাগরিবে (%2$s)</string>
+    <string name="pr_notify">%1$s-এর নোটিফিকেশন</string>
+    <string name="pr_alerts">নামাজের রিমাইন্ডার</string>
+    <string name="pr_alerts_desc">ঘণ্টা চিহ্নিত প্রতিটা নামাজের সময় নোটিফিকেশন, আর নিচের ফোন মোড।</string>
+    <string name="pr_location">অবস্থান</string>
+    <string name="pr_use_location">আমার অবস্থান ব্যবহার করুন</string>
+    <string name="pr_loc_error">অবস্থান পাওয়া যায়নি। জেলা বেছে নিন।</string>
+    <string name="pr_method">হিসাবের পদ্ধতি</string>
+    <string name="pr_m_karachi">করাচি (বাংলাদেশ)</string>
+    <string name="pr_m_egypt">মিশর</string>
+    <string name="pr_m_makkah">উম্মুল কুরা</string>
+    <string name="pr_madhab">আসরের সময়</string>
+    <string name="pr_hanafi">হানাফি</string>
+    <string name="pr_shafi">শাফেয়ি, মালিকি, হাম্বলি</string>
+    <string name="pr_hijri_adjust">হিজরি তারিখ সমন্বয় (দিন)</string>
+    <string name="pr_phone_mode">নামাজের সময় ফোনের মোড</string>
+    <string name="pr_phone_mode_desc">প্রতিটা নামাজের সময় বাছাই করা মিনিটের জন্য ফোনের মোড বদলাবে, তারপর আগের মতো হয়ে যাবে।</string>
+    <string name="pr_mode_off">বন্ধ</string>
+    <string name="pr_mode_vibrate">ভাইব্রেট</string>
+    <string name="pr_mode_silent">সাইলেন্ট</string>
+    <string name="pr_mode_dnd">বিরক্ত করবেন না</string>
+    <string name="pr_minutes">%1$s মিনিট</string>
+    <string name="pr_need_access">সাইলেন্ট আর “বিরক্ত করবেন না”-এর জন্য অনুমতি লাগবে; ততক্ষণ শুধু ভাইব্রেট হবে।</string>
+    <string name="pr_grant">অনুমতি দিন</string>
+</resources>

@@ -104,7 +104,7 @@ class RecordsTest {
     @Test
     fun remindersForTimedTasksMedicinesAndHabits() = runBlocking {
         val habits = com.lifora.core.data.records.HabitRepository(db.habitDao(), clock)
-        val scheduler = com.lifora.core.data.reminders.ReminderScheduler(context, records, habits)
+        val scheduler = com.lifora.core.data.reminders.ReminderScheduler(context, records, habits, com.lifora.core.data.reminders.PrayerSettings(context))
         val now = clock.millis()
         val inTwoHours = now + 2 * 3_600_000L
         records.save(

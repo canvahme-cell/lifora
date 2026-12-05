@@ -1,0 +1,251 @@
+package com.lifora.feature.prayer
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.location.LocationManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import com.lifora.core.data.reminders.PhoneMode
+import com.lifora.core.data.reminders.PrayerConfig
+import com.lifora.core.data.reminders.PrayerSettings
+import com.lifora.core.data.reminders.ReminderScheduler
+import com.lifora.core.designsystem.component.GlassCard
+import com.lifora.core.designsystem.component.LiforaTopBar
+import com.lifora.core.model.prayer.CalcMethod
+import com.lifora.core.model.prayer.Madhab
+import com.lifora.core.model.prayer.Place
+import com.lifora.core.model.prayer.Prayer
+import com.lifora.core.model.prayer.PrayerTimes
+import com.lifora.core.ui.ChipOption
+import com.lifora.core.ui.ChipSelector
+import com.lifora.core.ui.LocalAppFormatter
+import com.lifora.core.ui.PickItem
+import com.lifora.core.ui.PickerRow
+import com.lifora.core.ui.PickerSheet
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import javax.inject.Inject
+import com.lifora.core.ui.R as UiR
+
+@Serializable data object PrayerRoute
+
+fun NavGraphBuilder.prayerScreen(onBack: () -> Unit) {
+    composable<PrayerRoute> { PrayerScreen(onBack) }
+}
+
+@HiltViewModel
+class PrayerViewModel @Inject constructor(private val settings: PrayerSettings, private val reminders: ReminderScheduler) : ViewModel() {
+    val config = settings.config
+    fun update(block: (PrayerConfig) -> PrayerConfig) {
+        settings.update(block)
+        viewModelScope.launch { runCatching { reminders.reschedule() } }
+    }
+    fun times(date: LocalDate) = settings.times(date)
+}
+
+@Composable
+internal fun Prayer.label(): String = stringResource(
+    when (this) {
+        Prayer.FAJR -> R.string.pr_fajr
+        Prayer.SUNRISE -> R.string.pr_sunrise
+        Prayer.DHUHR -> R.string.pr_dhuhr
+        Prayer.ASR -> R.string.pr_asr
+        Prayer.MAGHRIB -> R.string.pr_maghrib
+        Prayer.ISHA -> R.string.pr_isha
+    },
+)
+
+private val HIJRI_MONTHS_EN = listOf("Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Ula", "Jumada al-Akhirah", "Rajab", "Shaban", "Ramadan", "Shawwal", "Dhul Qadah", "Dhul Hijjah")
+private val HIJRI_MONTHS_BN = listOf("মুহাররম", "সফর", "রবিউল আউয়াল", "রবিউস সানি", "জমাদিউল আউয়াল", "জমাদিউস সানি", "রজব", "শাবান", "রমজান", "শাওয়াল", "জিলকদ", "জিলহজ")
+
+@SuppressLint("MissingPermission")
+private fun lastLocation(context: Context): Place? {
+    val lm = context.getSystemService(LocationManager::class.java) ?: return null
+    val loc = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER, LocationManager.GPS_PROVIDER)
+        .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time } ?: return null
+    val nearest = PrayerTimes.CITIES.minBy { (it.lat - loc.latitude) * (it.lat - loc.latitude) + (it.lng - loc.longitude) * (it.lng - loc.longitude) }
+    return Place(nearest.name + " ✓", loc.latitude, loc.longitude)
+}
+
+@Composable
+fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel()) {
+    val c by viewModel.config.collectAsStateWithLifecycle()
+    val f = LocalAppFormatter.current
+    val context = LocalContext.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
+    var pickCity by rememberSaveable { mutableStateOf(false) }
+    var locError by rememberSaveable { mutableStateOf(false) }
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val times = remember(c, today) { viewModel.times(today) }
+    val tomorrow = remember(c, today) { viewModel.times(today.plusDays(1)) }
+    val nowDt = LocalDateTime.now(zone)
+    val next = times.entries.firstOrNull { it.key != Prayer.SUNRISE && it.value.isAfter(nowDt) } ?: tomorrow.entries.first { it.key == Prayer.FAJR }
+    val (hd, hm, hy) = PrayerTimes.hijri(today, c.hijriOffset)
+    val bangla = stringResource(R.string.pr_lang) == "bn"
+    val hijri = "${f.number(hd.toLong())} ${(if (bangla) HIJRI_MONTHS_BN else HIJRI_MONTHS_EN)[hm - 1]} ${f.number(hy.toLong())}"
+    val locPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val p = if (ok) lastLocation(context) else null
+        if (p != null) viewModel.update { it.copy(place = p) } else locError = true
+    }
+    val nm = context.getSystemService(NotificationManager::class.java)
+    fun time(t: LocalDateTime) = f.pattern(t.atZone(zone).toInstant().toEpochMilli(), "h:mm a")
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        LiforaTopBar(stringResource(R.string.pr_title), onBack = onBack, backDescription = stringResource(UiR.string.action_back))
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF0F766E), Color(0xFF6366F1)))).padding(20.dp),
+            ) {
+                Column {
+                    Text(hijri + " · " + c.place.name, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.pr_next, next.key.label()), color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    val left = Duration.between(nowDt, next.value).toMinutes().coerceAtLeast(0)
+                    Text(
+                        time(next.value) + " · " + stringResource(R.string.pr_in, f.number(left / 60), f.number(left % 60)),
+                        color = Color.White, style = MaterialTheme.typography.displaySmall,
+                    )
+                    if (hm == 9) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            stringResource(R.string.pr_sehri_iftar, time(tomorrow.getValue(Prayer.FAJR)), time(times.getValue(Prayer.MAGHRIB))),
+                            color = Color.White, style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+            GlassCard(Modifier.fillMaxWidth()) {
+                times.forEach { (p, t) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(p.label(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), color = if (p == next.key) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        Text(time(t), style = MaterialTheme.typography.titleMedium)
+                        if (p != Prayer.SUNRISE) {
+                            val on = p in c.notify
+                            IconButton(onClick = { viewModel.update { cfg -> cfg.copy(notify = if (on) cfg.notify - p else cfg.notify + p) } }) {
+                                Icon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, stringResource(R.string.pr_notify, p.label()), tint = if (on && c.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else {
+                            Spacer(Modifier.padding(24.dp))
+                        }
+                    }
+                }
+                Text(stringResource(R.string.pr_sehri_line, time(times.getValue(Prayer.FAJR)), time(times.getValue(Prayer.MAGHRIB))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.pr_alerts), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.pr_alerts_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(c.enabled, { v -> viewModel.update { it.copy(enabled = v) } })
+                }
+            }
+            PickerRow(stringResource(R.string.pr_location), c.place.name, Icons.Outlined.LocationOn, { pickCity = true })
+            TextButton(onClick = { locPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) {
+                Icon(Icons.Outlined.MyLocation, null)
+                Spacer(Modifier.padding(4.dp))
+                Text(stringResource(R.string.pr_use_location))
+            }
+            if (locError) Text(stringResource(R.string.pr_loc_error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.pr_method), style = MaterialTheme.typography.labelLarge)
+            ChipSelector(
+                listOf(
+                    ChipOption(CalcMethod.KARACHI, stringResource(R.string.pr_m_karachi)), ChipOption(CalcMethod.MWL, "MWL"),
+                    ChipOption(CalcMethod.ISNA, "ISNA"), ChipOption(CalcMethod.EGYPT, stringResource(R.string.pr_m_egypt)), ChipOption(CalcMethod.MAKKAH, stringResource(R.string.pr_m_makkah)),
+                ),
+                c.method, { m -> viewModel.update { it.copy(method = m) } },
+            )
+            Text(stringResource(R.string.pr_madhab), style = MaterialTheme.typography.labelLarge)
+            ChipSelector(listOf(ChipOption(Madhab.HANAFI, stringResource(R.string.pr_hanafi)), ChipOption(Madhab.SHAFI, stringResource(R.string.pr_shafi))), c.madhab, { m -> viewModel.update { it.copy(madhab = m) } })
+            Text(stringResource(R.string.pr_hijri_adjust), style = MaterialTheme.typography.labelLarge)
+            ChipSelector((-2..2).map { ChipOption(it, (if (it > 0) "+" else "") + f.number(it.toLong())) }, c.hijriOffset, { v -> viewModel.update { it.copy(hijriOffset = v) } })
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.pr_phone_mode), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.pr_phone_mode_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                ChipSelector(
+                    listOf(
+                        ChipOption(PhoneMode.OFF, stringResource(R.string.pr_mode_off)), ChipOption(PhoneMode.VIBRATE, stringResource(R.string.pr_mode_vibrate)),
+                        ChipOption(PhoneMode.SILENT, stringResource(R.string.pr_mode_silent)), ChipOption(PhoneMode.DND, stringResource(R.string.pr_mode_dnd)),
+                    ),
+                    c.mode, { m -> viewModel.update { it.copy(mode = m, enabled = it.enabled || m != PhoneMode.OFF) } },
+                )
+                if (c.mode != PhoneMode.OFF) {
+                    ChipSelector(listOf(10, 15, 20, 30, 45).map { ChipOption(it, stringResource(R.string.pr_minutes, f.number(it.toLong()))) }, c.modeMinutes, { v -> viewModel.update { it.copy(modeMinutes = v) } })
+                    if ((c.mode == PhoneMode.SILENT || c.mode == PhoneMode.DND) && nm?.isNotificationPolicyAccessGranted != true) {
+                        Text(stringResource(R.string.pr_need_access), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) {
+                            Text(stringResource(R.string.pr_grant))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+    if (pickCity) {
+        PickerSheet(
+            stringResource(R.string.pr_location),
+            PrayerTimes.CITIES.map { PickItem(it.name, it.name) },
+            c.place.name, { name -> PrayerTimes.CITIES.firstOrNull { it.name == name }?.let { p -> viewModel.update { it.copy(place = p) } } }, { pickCity = false },
+        )
+    }
+}

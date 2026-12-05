@@ -141,4 +141,6 @@
     <string name="section_habits_desc">Daily habits with streaks, a heat-map and reminders.</string>
     <string name="section_goals">Goals</string>
     <string name="section_goals_desc">Savings and life goals with progress.</string>
+    <string name="section_prayer">Prayer times</string>
+    <string name="section_prayer_desc">Prayer times for your district, Hijri date, sehri and iftar, reminders and silent mode.</string>
 </resources>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pr_lang">en</string>
+    <string name="pr_title">Prayer times</string>
+    <string name="pr_fajr">Fajr</string>
+    <string name="pr_sunrise">Sunrise</string>
+    <string name="pr_dhuhr">Dhuhr</string>
+    <string name="pr_asr">Asr</string>
+    <string name="pr_maghrib">Maghrib</string>
+    <string name="pr_isha">Isha</string>
+    <string name="pr_next">Next: %1$s</string>
+    <string name="pr_in">in %1$s h %2$s min</string>
+    <string name="pr_sehri_iftar">Sehri ends %1$s · Iftar %2$s</string>
+    <string name="pr_sehri_line">Sehri ends at Fajr (%1$s) · Iftar at Maghrib (%2$s)</string>
+    <string name="pr_notify">Notify for %1$s</string>
+    <string name="pr_alerts">Prayer reminders</string>
+    <string name="pr_alerts_desc">A notification at each prayer you mark with the bell, and the phone mode below.</string>
+    <string name="pr_location">Location</string>
+    <string name="pr_use_location">Use my location</string>
+    <string name="pr_loc_error">Location is not available. Pick your district instead.</string>
+    <string name="pr_method">Calculation method</string>
+    <string name="pr_m_karachi">Karachi (Bangladesh)</string>
+    <string name="pr_m_egypt">Egypt</string>
+    <string name="pr_m_makkah">Umm al-Qura</string>
+    <string name="pr_madhab">Asr time</string>
+    <string name="pr_hanafi">Hanafi</string>
+    <string name="pr_shafi">Shafi, Maliki, Hanbali</string>
+    <string name="pr_hijri_adjust">Hijri date adjustment (days)</string>
+    <string name="pr_phone_mode">Phone mode during prayers</string>
+    <string name="pr_phone_mode_desc">At each prayer time the phone changes for the minutes you choose, then goes back to how it was.</string>
+    <string name="pr_mode_off">Off</string>
+    <string name="pr_mode_vibrate">Vibrate</string>
+    <string name="pr_mode_silent">Silent</string>
+    <string name="pr_mode_dnd">Do not disturb</string>
+    <string name="pr_minutes">%1$s min</string>
+    <string name="pr_need_access">Silent and Do not disturb need permission; until then the phone only vibrates.</string>
+    <string name="pr_grant">Give permission</string>
+</resources>

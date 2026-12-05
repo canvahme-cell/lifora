@@ -23,4 +23,11 @@
     <string name="brief_week_money">Spent %1$s · earned %2$s</string>
     <string name="brief_week_top">Most spent on %1$s: %2$s</string>
     <string name="brief_week_tasks">✓ %1$d tasks done</string>
+    <string name="prayer_fajr">Fajr</string>
+    <string name="prayer_sunrise">Sunrise</string>
+    <string name="prayer_dhuhr">Dhuhr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isha</string>
+    <string name="rem_prayer_time">It is time to pray (%1$s)</string>
 </resources>

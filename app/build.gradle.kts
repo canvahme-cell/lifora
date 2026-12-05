@@ -91,6 +91,7 @@ dependencies {
     implementation(projects.feature.search)
     implementation(projects.feature.assistant)
     implementation(projects.core.sync)
+    implementation(projects.feature.prayer)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

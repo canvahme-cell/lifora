@@ -96,6 +96,7 @@ import com.lifora.feature.pricebook.priceBookGraph
 import com.lifora.feature.search.SearchRoute
 import com.lifora.feature.assistant.AssistantRoute
 import com.lifora.feature.assistant.assistantGraph
+import com.lifora.feature.prayer.prayerScreen
 import com.lifora.feature.search.searchScreen
 import com.lifora.core.ui.Section
 import com.lifora.feature.finance.DueDetailRoute
@@ -262,6 +263,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 priceBookGraph(navController)
                 searchScreen(onBack = navController::popBackStack)
                 assistantGraph(navController)
+                prayerScreen(onBack = { navController.popBackStack() })
                 moreScreen(
                     onOpen = { section ->
                         when (section) {
@@ -282,6 +284,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                             Section.ASSISTANT -> navController.navigate(AssistantRoute())
                             Section.CALENDAR -> navController.navigate(com.lifora.feature.life.CalendarRoute)
                             Section.HABITS -> navController.navigate(com.lifora.feature.life.HabitsRoute)
+                            Section.PRAYER -> navController.navigate(com.lifora.feature.prayer.PrayerRoute)
                             Section.GOALS -> navController.navigate(com.lifora.feature.life.GoalsRoute)
                             else -> navController.navigateToComingSoon(section)
                         }
