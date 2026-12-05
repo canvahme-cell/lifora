@@ -60,6 +60,7 @@ class InboxViewModel @Inject constructor(
     private val repo: InboxRepository,
     private val smart: SmartInboxRepository,
     private val sorter: InboxSorter,
+    private val scan: com.lifora.core.scan.ScanEngine,
     finance: FinanceRepository,
 ) : ViewModel() {
     private val overrides = MutableStateFlow<Map<String, CardChoice>>(emptyMap())
@@ -115,7 +116,9 @@ class InboxViewModel @Inject constructor(
     fun arrangeWithAi(item: InboxItem) {
         overrides.update { it + (item.id to (it[item.id] ?: CardChoice()).copy(aiBusy = true, aiError = null)) }
         viewModelScope.launch {
-            val result = runCatching { sorter.propose(item.text) }
+            val cats = (state.value as? InboxUiState.Ready)?.categories?.values?.filter { !it.archived }.orEmpty()
+            val names = cats.mapNotNull { it.name ?: it.systemKey }.distinct()
+            val result = runCatching { sorter.propose(item.text, categories = names) }
             overrides.update { m ->
                 val o = m[item.id] ?: CardChoice()
                 m + (item.id to result.fold(
@@ -127,7 +130,8 @@ class InboxViewModel @Inject constructor(
                             ai = SmartProposal(
                                 kind = kind, confidence = 0.9, title = a.title.ifBlank { item.text.lines().first() }, body = a.body,
                                 amountMinor = a.amount?.let { BigDecimal.valueOf(it).movePointRight(2).toLong() } ?: base?.amountMinor,
-                                date = a.dueDate ?: base?.date, time = base?.time, categoryKey = base?.categoryKey, categoryId = base?.categoryId,
+                                date = a.dueDate ?: base?.date, time = base?.time, categoryKey = base?.categoryKey,
+                                categoryId = a.category?.let { n -> cats.firstOrNull { (it.name ?: it.systemKey).equals(n.trim(), ignoreCase = true) }?.id } ?: base?.categoryId,
                                 accountType = base?.accountType, incoming = base?.incoming, reasons = listOf(Reason(ReasonCode.AI)),
                                 alternatives = listOfNotNull(base?.kind).filter { it != kind },
                             ),
@@ -140,6 +144,28 @@ class InboxViewModel @Inject constructor(
     }
 
     fun capture(text: String) = viewModelScope.launch { repo.capture(text) }
+
+    /** Busy while a photo is being read. */
+    val readingPhoto = MutableStateFlow(false)
+
+    /**
+     * A photo for the Inbox: its text is read on the phone; Bangla or unclear photos go to the AI when one is set up.
+     * The text becomes an Inbox item, so the brain can propose where it belongs.
+     */
+    fun capturePhoto(bytes: ByteArray) = viewModelScope.launch {
+        readingPhoto.value = true
+        try {
+            val small = scan.shrink(bytes)
+            val local = runCatching { scan.readText(small) }.getOrDefault("").trim()
+            val letters = local.count { it.isLetter() }
+            val text = if (letters >= 12) local else runCatching {
+                scan.describe(small)
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: local
+            repo.capture("📷 " + text.ifBlank { "Photo" }.take(1500))
+        } finally {
+            readingPhoto.value = false
+        }
+    }
 
     fun update(id: String, text: String) = viewModelScope.launch { repo.updateText(id, text) }
 

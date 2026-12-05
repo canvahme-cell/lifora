@@ -58,6 +58,14 @@ class ScanEngine @Inject constructor(private val ai: AssistantRepository) {
     @Serializable
     private data class AiReceipt(val shop: String = "", val date: String? = null, val total: Double? = null, val items: List<AiItem> = emptyList())
 
+    /** All text in a photo (Bangla or English) with a one-line summary, read by the AI. Throws when no AI is set up. */
+    suspend fun describe(photo: ByteArray): String = ai.vision(
+        "You read photos for a personal notes app in Bangladesh. Copy the text in the photo exactly as written (Bangla or English). " +
+            "If it is a bill, receipt or SMS, keep amounts and dates. If there is no text, describe the photo in one short sentence. Reply with plain text only.",
+        "Read this photo.",
+        photo,
+    )
+
     /** Reads a receipt: AI first when available (Bangla too), else on-phone text + rules. */
     suspend fun readReceipt(photo: ByteArray): Receipt {
         val jpeg = withContext(Dispatchers.Default) { shrink(photo) }

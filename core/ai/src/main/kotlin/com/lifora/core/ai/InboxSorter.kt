@@ -23,7 +23,7 @@ data class InboxProposal(
 @Singleton
 class InboxSorter @Inject constructor(private val assistant: AssistantRepository) {
 
-    suspend fun propose(text: String, today: LocalDate = LocalDate.now()): InboxProposal {
+    suspend fun propose(text: String, today: LocalDate = LocalDate.now(), categories: List<String> = emptyList()): InboxProposal {
         val system = """
             You sort quick notes captured in Lifora, a personal life and money app in Bangladesh. Today is $today.
             Reply with one JSON object only, no other text:
@@ -31,7 +31,7 @@ class InboxSorter @Inject constructor(private val assistant: AssistantRepository
             kind: TASK for something to do (date = when it is due, if said), EXPENSE / INCOME for money spent or received (amount in BDT),
             IDEA for an idea, NOTE otherwise. Keep the user's language (Bangla or English) in title and body. Convert Bangla digits.
             title: short (under 60 characters). body: the rest of the note, or empty.
-        """.trimIndent()
+        """.trimIndent() + if (categories.isEmpty()) "" else "\ncategory: for EXPENSE / INCOME pick exactly one of: " + categories.joinToString(", ") + " (or null)."
         return parse(assistant.complete(system, text)) ?: InboxProposal("NOTE", text.lines().first().take(60), text)
     }
 

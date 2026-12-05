@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,7 +103,22 @@ fun CaptureSheet(
                     label = { Text(stringResource(R.string.capture_receipt)) },
                     leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(18.dp)) },
                 )
-                DisabledChip(Icons.Outlined.AttachFile, stringResource(R.string.capture_file))
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val reading by viewModel.readingPhoto.collectAsStateWithLifecycle()
+                val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+                    if (uri != null) {
+                        runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()?.let {
+                            viewModel.capturePhoto(it)
+                            onSaved()
+                        }
+                    }
+                }
+                AssistChip(
+                    onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    enabled = !reading,
+                    label = { Text(stringResource(R.string.capture_photo)) },
+                    leadingIcon = { Icon(Icons.Outlined.Image, null, Modifier.size(18.dp)) },
+                )
             }
             Text(
                 stringResource(R.string.capture_more_soon),
