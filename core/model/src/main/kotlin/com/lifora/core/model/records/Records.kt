@@ -14,6 +14,7 @@ enum class RecordKind {
     PRODUCT, PLACE, PRICE, SHOPPING,
     COLLECTION_ITEM,
     HABIT, GOAL,
+    ASSET,
 }
 
 enum class TaskStatus { TODO, DOING, DONE }
@@ -98,6 +99,19 @@ data class HealthData(
     val outcome: String = "",
     val medicines: List<Medicine> = emptyList(),
     val tests: List<LabTest> = emptyList(),
+)
+
+/** Something valuable the user owns. Record.amountMinor = what it is worth now; Record.dueAt = warranty end. */
+@Serializable
+data class AssetData(
+    val category: String = "",
+    val purchasedAt: Long? = null,
+    val purchasePriceMinor: Long? = null,
+    val shop: String = "",
+    val serial: String = "",
+    val remindDays: Int = 30,
+    /** Counted in net worth. */
+    val countInNetWorth: Boolean = true,
 )
 
 @Serializable

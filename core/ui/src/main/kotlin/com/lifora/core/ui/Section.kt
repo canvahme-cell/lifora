@@ -7,6 +7,8 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Diamond
+import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.outlined.Mosque
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -49,6 +51,8 @@ enum class Section(
     CALENDAR("calendar", Icons.Outlined.CalendarMonth, R.string.section_calendar, R.string.section_calendar_desc, null, 0xFFEF4444, 0xFFF97316),
     PRAYER("prayer", Icons.Outlined.Mosque, R.string.section_prayer, R.string.section_prayer_desc, null, 0xFF0F766E, 0xFF6366F1),
     HABITS("habits", Icons.Outlined.LocalFireDepartment, R.string.section_habits, R.string.section_habits_desc, null, 0xFF10B981, 0xFF84CC16),
+    ASSETS("assets", Icons.Outlined.Diamond, R.string.section_assets, R.string.section_assets_desc, null, 0xFF0EA5E9, 0xFF14B8A6),
+    ZAKAT("zakat", Icons.Outlined.VolunteerActivism, R.string.section_zakat, R.string.section_zakat_desc, null, 0xFF059669, 0xFFCA8A04),
     GOALS("goals", Icons.Outlined.Flag, R.string.section_goals, R.string.section_goals_desc, null, 0xFFF59E0B, 0xFFEF4444),
     COLLECTIONS("collections", Icons.Outlined.ViewModule, R.string.section_collections, R.string.section_collections_desc, null, 0xFF8B5CF6, 0xFFEC4899),
     ASSISTANT("assistant", Icons.Outlined.AutoAwesome, R.string.section_assistant, R.string.section_assistant_desc, null, 0xFF6366F1, 0xFFEC4899),

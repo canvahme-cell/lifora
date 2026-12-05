@@ -71,8 +71,10 @@ data class FinanceHomeState(
     val period: ReportPeriod = ReportPeriod.THIS_MONTH,
     val reportBusiness: String? = null,
     val report: ReportData = ReportData(),
+    /** Assets the user counts in net worth (gold, vehicles, gadgets...). */
+    val assetsBase: Long = 0,
 ) {
-    val netWorthBase: Long get() = FinanceMath.netWorth(catalog.totalCashBase, ledger.receivableBase, ledger.payableBase)
+    val netWorthBase: Long get() = FinanceMath.netWorth(catalog.totalCashBase, ledger.receivableBase, ledger.payableBase) + assetsBase
 }
 
 internal fun YearMonth.range(zone: ZoneId = ZoneId.systemDefault()): Pair<Long, Long> =
@@ -95,6 +97,7 @@ class FinanceHomeViewModel @Inject constructor(
     private val txns: TransactionRepository,
     ledger: LedgerRepository,
     planning: com.lifora.core.data.finance.PlanningRepository,
+    records: com.lifora.core.data.records.RecordRepository,
 ) : ViewModel() {
 
     /** Writes every transaction to a CSV file (opens in Excel / Google Sheets) and shares it. */
@@ -153,10 +156,10 @@ class FinanceHomeViewModel @Inject constructor(
     val state: StateFlow<FinanceHomeState> = combine(
         finance.catalog,
         combine(month, filter, monthRows) { m, f, rows -> Triple(m, f, rows) },
-        ledger.dues,
+        combine(ledger.dues, records.observeKind(com.lifora.core.model.records.RecordKind.ASSET)) { d, a -> d to a },
         combine(period, reportBusiness, planning.budgets, monthRowsForBudget()) { p, b, bs, cur -> Triple(p to b, bs, cur) },
         reportRows,
-    ) { cat, (m, f, rows), dues, (pb, budgets, curMonth), repRows ->
+    ) { cat, (m, f, rows), (dues, assets), (pb, budgets, curMonth), repRows ->
         val (p, bu) = pb
         val filtered = rows.filter { t ->
             (f.businessId == null || t.businessUnitId == f.businessId || t.toBusinessUnitId == f.businessId) &&
@@ -187,6 +190,10 @@ class FinanceHomeViewModel @Inject constructor(
             monthSummary = Reports.summary(filtered.filter { f.businessId == null || it.businessUnitId == f.businessId }) { cat.base(it) },
             dues = dues,
             ledger = LedgerTotals(receivable, payable),
+            assetsBase = assets.sumOf { r ->
+                val counted = runCatching { r.typed<com.lifora.core.model.records.AssetData>().countInNetWorth }.getOrDefault(true)
+                if (counted) cat.toBase(r.amountMinor ?: 0, r.currency ?: "BDT") ?: 0 else 0
+            },
             period = p,
             reportBusiness = bu,
             report = ReportData(

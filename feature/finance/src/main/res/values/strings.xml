@@ -273,4 +273,32 @@
     <string name="rc_to_price_book">Add these prices to the Price Book</string>
     <string name="rc_save">Save expense</string>
     <string name="rc_scan">Scan receipt</string>
+    <string name="fin_assets">Assets</string>
+    <string name="zk_title">Zakat calculator</string>
+    <string name="zk_due">Zakat due (2.5%)</string>
+    <string name="zk_total">Zakatable wealth</string>
+    <string name="zk_net">After debts due now</string>
+    <string name="zk_nisab">Nisab</string>
+    <string name="zk_need_price">enter the price per gram</string>
+    <string name="zk_msg_price">Enter today\'s gold or silver price per gram to know the nisab.</string>
+    <string name="zk_msg_due">Your wealth is above the nisab. If it has stayed so for one lunar year, zakat is due.</string>
+    <string name="zk_msg_below">Your wealth is below the nisab, so no zakat is due.</string>
+    <string name="zk_nisab_by">Nisab by</string>
+    <string name="zk_silver_nisab">Silver (612.36 g)</string>
+    <string name="zk_gold_nisab">Gold (87.48 g)</string>
+    <string name="zk_prices">Today\'s price per gram (৳)</string>
+    <string name="zk_gold_price">Gold</string>
+    <string name="zk_silver_price">Silver</string>
+    <string name="zk_price_hint">Look up the BAJUS rate. 1 tola = 11.664 g, 1 vori = 1 tola.</string>
+    <string name="zk_have">What you have (৳)</string>
+    <string name="zk_cash">Cash and bank / mobile money</string>
+    <string name="zk_receivables">Money people owe you (that you expect back)</string>
+    <string name="zk_gold_g">Gold (grams)</string>
+    <string name="zk_silver_g">Silver (grams)</string>
+    <string name="zk_jewellery">Or: gold / silver value (৳)</string>
+    <string name="zk_business">Business goods for sale (৳)</string>
+    <string name="zk_investments">Shares, savings certificates, DPS (৳)</string>
+    <string name="zk_owe">What you owe now (৳)</string>
+    <string name="zk_debts">Debts and bills due</string>
+    <string name="zk_note">Filled in from your accounts, dues and gold / silver assets; change anything. Your home, car and things you use are not counted. Ask a scholar when unsure.</string>
 </resources>

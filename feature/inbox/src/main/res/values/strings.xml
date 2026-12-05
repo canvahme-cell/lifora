@@ -28,4 +28,5 @@
     <string name="inbox_ai_no_key">Add an AI key first: More → Assistant → settings.</string>
     <string name="inbox_ai_failed">The AI could not be reached. Try again or file it yourself.</string>
     <string name="capture_receipt">Receipt</string>
+    <string name="inbox_add_money">Add as transaction</string>
 </resources>

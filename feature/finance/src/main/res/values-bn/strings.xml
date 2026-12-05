@@ -273,4 +273,32 @@
     <string name="rc_to_price_book">দামগুলো দামের খাতায় যোগ করুন</string>
     <string name="rc_save">খরচ সেভ করুন</string>
     <string name="rc_scan">রসিদ স্ক্যান</string>
+    <string name="fin_assets">সম্পদ</string>
+    <string name="zk_title">যাকাত ক্যালকুলেটর</string>
+    <string name="zk_due">যাকাত (২.৫%)</string>
+    <string name="zk_total">যাকাতযোগ্য সম্পদ</string>
+    <string name="zk_net">এখনকার দেনা বাদে</string>
+    <string name="zk_nisab">নিসাব</string>
+    <string name="zk_need_price">প্রতি গ্রামের দাম দিন</string>
+    <string name="zk_msg_price">নিসাব জানতে আজকের সোনা বা রুপার প্রতি গ্রামের দাম দিন।</string>
+    <string name="zk_msg_due">আপনার সম্পদ নিসাবের বেশি। এক চান্দ্র বছর এমন থাকলে যাকাত ফরজ।</string>
+    <string name="zk_msg_below">আপনার সম্পদ নিসাবের কম, তাই যাকাত দিতে হবে না।</string>
+    <string name="zk_nisab_by">নিসাব ধরুন</string>
+    <string name="zk_silver_nisab">রুপা (৬১২.৩৬ গ্রাম)</string>
+    <string name="zk_gold_nisab">সোনা (৮৭.৪৮ গ্রাম)</string>
+    <string name="zk_prices">আজকের প্রতি গ্রামের দাম (৳)</string>
+    <string name="zk_gold_price">সোনা</string>
+    <string name="zk_silver_price">রুপা</string>
+    <string name="zk_price_hint">বাজুস-এর দাম দেখুন। ১ ভরি = ১ তোলা = ১১.৬৬৪ গ্রাম।</string>
+    <string name="zk_have">আপনার যা আছে (৳)</string>
+    <string name="zk_cash">নগদ, ব্যাংক আর মোবাইল ব্যাংকিং</string>
+    <string name="zk_receivables">যে টাকা ফেরত পাবেন বলে আশা করেন</string>
+    <string name="zk_gold_g">সোনা (গ্রাম)</string>
+    <string name="zk_silver_g">রুপা (গ্রাম)</string>
+    <string name="zk_jewellery">অথবা: সোনা / রুপার মূল্য (৳)</string>
+    <string name="zk_business">বিক্রির জন্য ব্যবসার মাল (৳)</string>
+    <string name="zk_investments">শেয়ার, সঞ্চয়পত্র, ডিপিএস (৳)</string>
+    <string name="zk_owe">এখন যা দেনা (৳)</string>
+    <string name="zk_debts">ঋণ আর বকেয়া বিল</string>
+    <string name="zk_note">আপনার অ্যাকাউন্ট, পাওনা-দেনা আর সোনা/রুপা সম্পদ থেকে ভরা হয়েছে; যেকোনো কিছু বদলাতে পারেন। বসতবাড়ি, গাড়ি আর ব্যবহারের জিনিস ধরা হয় না। সন্দেহ হলে আলেমের পরামর্শ নিন।</string>
 </resources>

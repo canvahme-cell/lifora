@@ -1,0 +1,62 @@
+package com.lifora.core.model.finance
+
+/** A money movement read from a bKash / Nagad / Rocket / bank notification or SMS. */
+data class MoneyMessage(
+    val provider: AccountType,
+    val incoming: Boolean,
+    val amountMinor: Long,
+    val feeMinor: Long = 0,
+    val counterparty: String = "",
+    val reference: String = "",
+    val kind: String = "",
+)
+
+/** Reads the usual Bangladeshi mobile-money and bank messages. Unknown text gives null (nothing is guessed). */
+object MoneyMessages {
+    private val BN = "০১২৩৪৫৬৭৮৯"
+    private fun latin(s: String) = s.map { c -> BN.indexOf(c).takeIf { it >= 0 }?.let { '0' + it } ?: c }.joinToString("")
+
+    private val amountRe = Regex("""(?:tk\.?|bdt|৳|taka|টাকা)\s*:?\s*([\d,]+(?:\.\d{1,2})?)|([\d,]+(?:\.\d{1,2})?)\s*(?:tk|taka|bdt|টাকা)""", RegexOption.IGNORE_CASE)
+    private val feeRe = Regex("""(?:fee|charge|চার্জ)\s*:?\s*(?:tk\.?|bdt|৳)?\s*([\d,]+(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE)
+    private val refRe = Regex("""(?:trxid|txnid|trx id|txn id|transaction id|ref(?:erence)?(?: no)?)\s*[:.]?\s*([A-Z0-9]{6,})""", RegexOption.IGNORE_CASE)
+    private val phoneRe = Regex("""(?:\+?88)?0?1[3-9]\d{8}""")
+
+    private fun minor(s: String): Long {
+        val clean = s.replace(",", "")
+        val parts = clean.split('.')
+        return (parts[0].toLongOrNull() ?: 0) * 100 + (parts.getOrNull(1)?.padEnd(2, '0')?.take(2)?.toLongOrNull() ?: 0)
+    }
+
+    fun provider(source: String, text: String): AccountType? {
+        val s = (source + " " + text).lowercase()
+        return when {
+            "bkash" in s || "বিকাশ" in s -> AccountType.BKASH
+            "nagad" in s || "নগদ" in s -> AccountType.NAGAD
+            "rocket" in s || "dbbl" in s && "mobile" in s -> AccountType.ROCKET
+            Regex("""a/c|acct|account|card""").containsMatchIn(s) && ("debited" in s || "credited" in s || "withdrawn" in s || "deposited" in s) -> AccountType.BANK
+            else -> null
+        }
+    }
+
+    /** [source] is the app package or SMS sender; [text] the notification title + text. */
+    fun parse(source: String, text: String): MoneyMessage? {
+        val t = latin(text)
+        val p = provider(source, t) ?: return null
+        val low = t.lowercase()
+        val incoming = when {
+            listOf("received", "credited", "deposited", "cash in", "add money", "refund", "জমা", "পেয়েছেন", "গ্রহণ").any { it in low } -> true
+            listOf("send money", "sent", "cash out", "payment", "paid", "debited", "withdrawn", "recharge", "purchase", "transfer to", "পাঠিয়েছেন", "ক্যাশ আউট", "পেমেন্ট").any { it in low } -> false
+            else -> return null
+        }
+        if ("otp" in low || "verification code" in low || "pin" in low && "amount" !in low && "tk" !in low) return null
+        val fee = feeRe.find(t)?.groupValues?.get(1)?.let(::minor) ?: 0
+        // The first amount that is not the fee or the balance.
+        val amounts = amountRe.findAll(t).filterNot { m ->
+            val before = t.substring(maxOf(0, m.range.first - 12), m.range.first).lowercase()
+            "balance" in before || "fee" in before || "charge" in before || "ব্যালেন্স" in before
+        }.mapNotNull { m -> (m.groupValues[1].ifEmpty { m.groupValues[2] }).takeIf { it.isNotEmpty() }?.let(::minor) }.filter { it > 0 }.toList()
+        val amount = amounts.firstOrNull() ?: return null
+        val kind = listOf("cash out", "cash in", "send money", "payment", "recharge", "add money", "received", "debited", "credited").firstOrNull { it in low }.orEmpty()
+        return MoneyMessage(p, incoming, amount, fee, phoneRe.find(t)?.value.orEmpty(), refRe.find(t)?.groupValues?.get(1).orEmpty(), kind)
+    }
+}

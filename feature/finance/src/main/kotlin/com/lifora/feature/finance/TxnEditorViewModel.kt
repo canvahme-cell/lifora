@@ -59,6 +59,8 @@ class TxnEditorViewModel @Inject constructor(
     private val startType: String? = savedState.get<String>("type")
     private val startNote: String = savedState.get<String>("note").orEmpty()
     private val startAmount: String = savedState.get<String>("amount").orEmpty()
+    private val startAccountType: String? = savedState.get<String>("accountType")?.takeIf { it.isNotEmpty() }
+    private val startIncoming: Boolean = savedState.get<Boolean>("incoming") ?: false
     private val startAccount: String? = savedState.get<String>("accountId")?.takeIf { it.isNotEmpty() }
     private val startBusiness: String? = savedState.get<String>("businessId")?.takeIf { it.isNotEmpty() }
 
@@ -107,7 +109,10 @@ class TxnEditorViewModel @Inject constructor(
 
     private suspend fun applyDefaults(type: TxnType, cat: FinanceCatalog) {
         val last = txns.lastUsed(type)
-        val given = startAccount?.let { cat.accountById[it] }
+        val byType = startAccountType?.let { t -> cat.accounts.map { it.account }.firstOrNull { !it.archived && it.type.name == t } }
+        val cash = cat.accounts.map { it.account }.firstOrNull { !it.archived && it.type == com.lifora.core.model.finance.AccountType.CASH }
+        // Cash in (money comes into the wallet from cash) starts from cash; cash out goes the other way.
+        val given = startAccount?.let { cat.accountById[it] } ?: if (type.isTransfer && startIncoming) cash else byType
         val business = startBusiness?.takeIf { id -> cat.businessById.containsKey(id) }
             ?: given?.defaultBusinessUnitId
             ?: last.businessUnitId?.takeIf { id -> cat.businessUnits.any { it.id == id && !it.archived } }
@@ -120,7 +125,7 @@ class TxnEditorViewModel @Inject constructor(
             it.copy(
                 type = type,
                 accountId = account?.id,
-                toAccountId = null,
+                toAccountId = if (type.isTransfer && byType != null) (if (startIncoming) byType.id else cash?.id) else null,
                 businessUnitId = business,
                 toBusinessUnitId = if (type.isTransfer) business else null,
                 categoryId = if (type.affectsProfit) category else null,

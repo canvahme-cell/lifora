@@ -141,6 +141,10 @@
     <string name="section_habits_desc">প্রতিদিনের অভ্যাস, ধারাবাহিকতা, হিট-ম্যাপ আর রিমাইন্ডার।</string>
     <string name="section_goals">লক্ষ্য</string>
     <string name="section_goals_desc">সঞ্চয় আর জীবনের লক্ষ্য, অগ্রগতি সহ।</string>
+    <string name="section_assets">সম্পদ ও ওয়ারেন্টি</string>
+    <string name="section_assets_desc">সোনা, গ্যাজেট, গাড়ি, জমি: এখনকার দাম, রসিদ আর ওয়ারেন্টি শেষের তারিখ।</string>
+    <string name="section_zakat">যাকাত</string>
+    <string name="section_zakat_desc">নগদ, পাওনা-দেনা, সোনা, রুপা আর ব্যবসার মাল থেকে যাকাত হিসাব।</string>
     <string name="section_prayer">নামাজের সময়</string>
     <string name="section_prayer_desc">আপনার জেলার নামাজের সময়, হিজরি তারিখ, সেহরি-ইফতার, রিমাইন্ডার আর সাইলেন্ট মোড।</string>
 </resources>

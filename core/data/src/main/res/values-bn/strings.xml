@@ -30,4 +30,5 @@
     <string name="prayer_maghrib">মাগরিব</string>
     <string name="prayer_isha">এশা</string>
     <string name="rem_prayer_time">নামাজের সময় হয়েছে (%1$s)</string>
+    <string name="cap_notify_title">টাকার লেনদেন Inbox-এ রাখা হয়েছে</string>
 </resources>

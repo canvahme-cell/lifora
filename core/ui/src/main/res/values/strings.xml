@@ -141,6 +141,10 @@
     <string name="section_habits_desc">Daily habits with streaks, a heat-map and reminders.</string>
     <string name="section_goals">Goals</string>
     <string name="section_goals_desc">Savings and life goals with progress.</string>
+    <string name="section_assets">Assets &amp; warranty</string>
+    <string name="section_assets_desc">Gold, gadgets, vehicles, land: what they are worth, receipts and warranty end dates.</string>
+    <string name="section_zakat">Zakat</string>
+    <string name="section_zakat_desc">Work out zakat from your cash, dues, gold, silver and business goods.</string>
     <string name="section_prayer">Prayer times</string>
     <string name="section_prayer_desc">Prayer times for your district, Hijri date, sehri and iftar, reminders and silent mode.</string>
 </resources>

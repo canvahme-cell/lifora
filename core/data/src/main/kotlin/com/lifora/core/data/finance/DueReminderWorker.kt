@@ -150,7 +150,7 @@ class DueReminderWorker @AssistedInject constructor(
         val pi = launch?.let { PendingIntent.getActivity(context, 1, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
         val style = NotificationCompat.InboxStyle()
         tasks.take(5).forEach { style.addLine("✓ " + it.title) }
-        docs.take(3).forEach { style.addLine("📄 " + it.title) }
+        docs.take(3).forEach { style.addLine((if (it.kind == "ASSET") "🛡️ " else "📄 ") + it.title) }
         val title = context.getString(R.string.day_notify_title, tasks.size, docs.size)
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)

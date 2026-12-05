@@ -90,4 +90,6 @@
     <string name="settings_brief_daily_desc">At 7 AM: today\'s tasks, dues, bills, habits and yesterday\'s spending.</string>
     <string name="settings_brief_weekly">Weekly review</string>
     <string name="settings_brief_weekly_desc">Friday 8 PM: the week\'s spending and income, top category, tasks done, habits.</string>
+    <string name="settings_capture">Read bKash, Nagad &amp; bank messages</string>
+    <string name="settings_capture_desc">Payments you receive or make appear in the Inbox to add with one tap. Nothing is saved without you. Needs notification access.</string>
 </resources>

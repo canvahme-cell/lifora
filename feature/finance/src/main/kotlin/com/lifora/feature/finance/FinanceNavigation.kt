@@ -19,6 +19,9 @@ import kotlinx.serialization.Serializable
     val accountId: String = "",
     val businessId: String = "",
     val amount: String = "",
+    /** Account type to pick (BKASH, NAGAD, ROCKET, BANK) for money read from a notification. */
+    val accountType: String = "",
+    val incoming: Boolean = false,
 )
 
 @Serializable data class DueEditorRoute(val id: String = "", val direction: String = "", val personId: String = "")
@@ -43,6 +46,8 @@ import kotlinx.serialization.Serializable
 
 /** Scan a receipt; [image] is a content Uri when a photo was shared to Lifora. */
 @Serializable data class ReceiptRoute(val image: String = "")
+
+@Serializable data object ZakatRoute
 
 @Serializable data object BusinessUnitsRoute
 
@@ -88,6 +93,7 @@ private fun NavController.actions() = object : FinanceActions {
 }
 
 fun NavGraphBuilder.financeGraph(nav: NavController) {
+    composable<ZakatRoute> { ZakatScreen(onBack = { nav.popBackStack() }) }
     composable<FinanceHomeRoute> { FinanceHomeScreen(nav.actions()) }
     composable<FinanceTabRoute> { FinanceHomeScreen(nav.actions(), initialTab = it.toRoute<FinanceTabRoute>().tab) }
     composable<TxnEditorRoute> {

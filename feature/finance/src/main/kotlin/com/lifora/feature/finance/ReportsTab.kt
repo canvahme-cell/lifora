@@ -186,6 +186,7 @@ internal fun ReportsTab(state: FinanceHomeState, vm: FinanceHomeViewModel) {
                 Line(stringResource(R.string.fin_total_cash), f.money(cat.totalCashBase))
                 Line(stringResource(R.string.fin_receivable), "+" + f.money(state.ledger.receivableBase), ext.income)
                 Line(stringResource(R.string.fin_payable), "−" + f.money(state.ledger.payableBase), ext.expense)
+                if (state.assetsBase != 0L) Line(stringResource(R.string.fin_assets), "+" + f.money(state.assetsBase), ext.income)
                 Spacer(Modifier.height(4.dp))
                 Line(stringResource(R.string.fin_net_worth), f.money(state.netWorthBase), MaterialTheme.colorScheme.primary, bold = true)
             }

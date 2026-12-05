@@ -71,6 +71,7 @@ fun InboxScreen(
     onCapture: () -> Unit,
     onToExpense: (String) -> Unit = {},
     onToTxn: (type: String, note: String, amount: String) -> Unit = { _, note, _ -> onToExpense(note) },
+    onMoneyTxn: (type: String, note: String, amount: String, accountType: String, incoming: Boolean) -> Unit = { t, n, a, _, _ -> onToTxn(t, n, a) },
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -112,6 +113,12 @@ fun InboxScreen(
                                 onEdit = { editing = item },
                                 onConvert = { converting = item },
                                 onSortAi = { viewModel.sortWithAi(item) },
+                                onMoney = com.lifora.core.data.capture.MoneyCapture.read(item.text)?.let { (provider, type, amount) ->
+                                    {
+                                        onMoneyTxn(type, item.text.lines().drop(1).joinToString(" ").take(180), amount, provider, item.text.lineSequence().first().contains(" · IN · "))
+                                        viewModel.moveToTrash(item.id)
+                                    }
+                                },
                                 onDelete = {
                                     viewModel.moveToTrash(item.id)
                                     scope.launch {
@@ -224,7 +231,15 @@ fun InboxScreen(
 }
 
 @Composable
-private fun InboxCard(item: InboxItem, onEdit: () -> Unit, onConvert: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, onSortAi: () -> Unit = {}) {
+private fun InboxCard(
+    item: InboxItem,
+    onEdit: () -> Unit,
+    onConvert: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    onSortAi: () -> Unit = {},
+    onMoney: (() -> Unit)? = null,
+) {
     val formatter = LocalAppFormatter.current
     var menu by remember { mutableStateOf(false) }
     GlassCard(modifier.fillMaxWidth(), onClick = onEdit, contentPadding = PaddingValues(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 4.dp)) {
@@ -237,6 +252,9 @@ private fun InboxCard(item: InboxItem, onEdit: () -> Unit, onConvert: () -> Unit
             )
             Column(Modifier.weight(1f)) {
                 Text(item.text, style = MaterialTheme.typography.bodyLarge)
+                if (onMoney != null) {
+                    TextButton(onClick = onMoney) { Text(stringResource(R.string.inbox_add_money)) }
+                }
                 Text(
                     formatter.dateTime(item.createdAt),
                     style = MaterialTheme.typography.labelMedium,

@@ -63,8 +63,11 @@ interface RecordDao {
     @Query("SELECT * FROM record WHERE kind = 'TASK' AND status != 'DONE' AND due_at IS NOT NULL AND due_at < :before AND deleted_at IS NULL")
     suspend fun openTasksDueBefore(before: Long): List<RecordEntity>
 
-    @Query("SELECT * FROM record WHERE kind = 'DOCUMENT' AND due_at IS NOT NULL AND deleted_at IS NULL")
+    @Query("SELECT * FROM record WHERE kind IN ('DOCUMENT', 'ASSET') AND due_at IS NOT NULL AND deleted_at IS NULL")
     suspend fun documentsWithExpiry(): List<RecordEntity>
+
+    @Query("SELECT * FROM record WHERE kind = 'ASSET' AND deleted_at IS NULL")
+    fun observeAssets(): kotlinx.coroutines.flow.Flow<List<RecordEntity>>
 
     // ---- versions
     @Insert suspend fun insertVersion(e: RecordVersionEntity)

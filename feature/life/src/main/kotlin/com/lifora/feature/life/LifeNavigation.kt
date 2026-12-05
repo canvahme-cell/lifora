@@ -40,6 +40,8 @@ data class RecordEditRoute(
 
 @Serializable data object DocsRoute
 
+@Serializable data object AssetsRoute
+
 @Serializable data object CollectionsRoute
 
 @Serializable data class CollectionRoute(val id: String)
@@ -80,6 +82,7 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
             RecordKind.PROJECT.name -> ProjectEditorScreen(back)
             RecordKind.HEALTH.name -> HealthEditorScreen(back)
             RecordKind.DOCUMENT.name -> DocEditorScreen(back)
+            RecordKind.ASSET.name -> AssetEditorScreen(back)
             RecordKind.COLLECTION_ITEM.name -> CollectionItemEditorScreen(back)
             else -> NoteEditorScreen(back)
         }
@@ -109,6 +112,9 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
     }
     composable<DocsRoute> {
         DocsScreen(back, onOpen = { nav.openRecord(it, RecordKind.DOCUMENT.name) }, onNew = { nav.newRecord(RecordKind.DOCUMENT) })
+    }
+    composable<AssetsRoute> {
+        AssetsScreen(back, onOpen = { nav.openRecord(it, RecordKind.ASSET.name) }, onNew = { nav.newRecord(RecordKind.ASSET) })
     }
     composable<CollectionsRoute> {
         CollectionsScreen(back, onOpen = { nav.navigate(CollectionRoute(it)) }, onNew = { nav.navigate(CollectionDefRoute()) })

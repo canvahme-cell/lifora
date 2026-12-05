@@ -286,6 +286,8 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                             Section.HABITS -> navController.navigate(com.lifora.feature.life.HabitsRoute)
                             Section.PRAYER -> navController.navigate(com.lifora.feature.prayer.PrayerRoute)
                             Section.GOALS -> navController.navigate(com.lifora.feature.life.GoalsRoute)
+                            Section.ASSETS -> navController.navigate(com.lifora.feature.life.AssetsRoute)
+                            Section.ZAKAT -> navController.navigate(com.lifora.feature.finance.ZakatRoute)
                             else -> navController.navigateToComingSoon(section)
                         }
                     },
@@ -295,6 +297,9 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onCapture = { showCapture = true },
                     onToExpense = { navController.navigate(TxnEditorRoute(type = "EXPENSE", note = it.take(200))) },
                     onToTxn = { type, note, amount -> navController.navigate(TxnEditorRoute(type = type, note = note.take(200), amount = amount)) },
+                    onMoneyTxn = { type, note, amount, accountType, incoming ->
+                        navController.navigate(TxnEditorRoute(type = type, note = note.take(200), amount = amount, accountType = accountType, incoming = incoming))
+                    },
                 )
                 trashScreen(onBack = navController::popBackStack)
                 comingSoonScreen(onBack = navController::popBackStack)
