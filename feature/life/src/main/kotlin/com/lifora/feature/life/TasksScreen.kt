@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Folder
@@ -90,7 +91,7 @@ internal fun filterTasks(all: List<Record>, tab: Int): List<Record> {
 }
 
 @Composable
-fun TasksScreen(onOpenTask: (String) -> Unit, onNewTask: () -> Unit, onProjects: () -> Unit, onMatrix: () -> Unit = {}, onFocus: () -> Unit = {}, viewModel: TasksViewModel = hiltViewModel()) {
+fun TasksScreen(onOpenTask: (String) -> Unit, onNewTask: () -> Unit, onNewCall: () -> Unit = {}, onProjects: () -> Unit, onMatrix: () -> Unit = {}, onFocus: () -> Unit = {}, viewModel: TasksViewModel = hiltViewModel()) {
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val projects by viewModel.projects.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -101,6 +102,7 @@ fun TasksScreen(onOpenTask: (String) -> Unit, onNewTask: () -> Unit, onProjects:
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             LiforaTopBar(stringResource(R.string.tasks_title)) {
+                GlassIconButton(Icons.Outlined.Call, stringResource(R.string.call_new), onNewCall)
                 GlassIconButton(Icons.Outlined.GridView, stringResource(R.string.mx_title), onMatrix)
                 GlassIconButton(Icons.Outlined.Timer, stringResource(R.string.fc_title), onFocus)
                 GlassIconButton(Icons.Outlined.Folder, stringResource(R.string.projects_title), onProjects)

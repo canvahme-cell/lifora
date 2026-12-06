@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Repeat
@@ -117,6 +118,13 @@ internal fun TaskRow(
                         )
                     }
                 }
+            }
+            val phone = runCatching { task.typed<TaskData>().phone }.getOrDefault("")
+            if (phone.isNotBlank() && !done) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.Call, stringResource(R.string.call_now), {
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' }))) }
+                })
             }
             if (task.priority > 0) Icon(Icons.Outlined.Flag, stringResource(R.string.task_priority), tint = PriorityColors[task.priority.coerceIn(0, 3)])
         }

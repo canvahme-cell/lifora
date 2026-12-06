@@ -48,6 +48,8 @@ class RecordEditorViewModel @Inject constructor(
 ) : ViewModel() {
     private var inboxId: String? = savedState.get<String>("inboxId")?.takeIf { it.isNotEmpty() }
     private val argId: String = savedState.get<String>("id").orEmpty()
+    /** A new call reminder (see RecordEditRoute.call). */
+    val isCall: Boolean = savedState.get<Boolean>("call") == true && savedState.get<String>("id").isNullOrEmpty()
     private val argKind = RecordKind.entries.firstOrNull { it.name == savedState.get<String>("kind") } ?: RecordKind.NOTE
 
     private val _record = MutableStateFlow<Record?>(null)
@@ -86,8 +88,12 @@ class RecordEditorViewModel @Inject constructor(
                     startAt = if (argKind == RecordKind.JOURNAL || argKind == RecordKind.HEALTH || argKind == RecordKind.ACTIVITY) System.currentTimeMillis() else null,
                     title = savedState.get<String>("title").orEmpty(),
                     body = savedState.get<String>("body").orEmpty(),
-                    dueAt = savedState.get<Long>("dueAt")?.takeIf { it > 0 },
-                )
+                    dueAt = savedState.get<Long>("dueAt")?.takeIf { it > 0 }
+                        ?: if (isCall) (System.currentTimeMillis() / 60_000 + 60) * 60_000 else null,
+                ).let { r ->
+                    if (isCall) r.withData(com.lifora.core.model.records.TaskData.serializer(),
+                        com.lifora.core.model.records.TaskData(remindAtTime = true, alert = com.lifora.core.model.records.AlertStyle.ALARM)) else r
+                }
             }
         }
     }

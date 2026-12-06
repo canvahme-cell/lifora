@@ -24,6 +24,8 @@ data class RecordEditRoute(
     val dueAt: Long = 0,
     /** Inbox item this came from: it leaves the Inbox only when the record is saved. */
     val inboxId: String = "",
+    /** A new task that is a call reminder: opens the contact picker and rings as an alarm. */
+    val call: Boolean = false,
 )
 
 @Serializable data object CalendarRoute
@@ -81,6 +83,7 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
         TasksScreen(
             onOpenTask = { nav.openRecord(it, RecordKind.TASK.name) },
             onNewTask = { nav.newRecord(RecordKind.TASK) },
+            onNewCall = { nav.navigate(RecordEditRoute(kind = RecordKind.TASK.name, call = true)) },
             onProjects = { nav.navigate(ProjectsRoute) },
             onMatrix = { nav.navigate(MatrixRoute) },
             onFocus = { nav.navigate(FocusRoute) },

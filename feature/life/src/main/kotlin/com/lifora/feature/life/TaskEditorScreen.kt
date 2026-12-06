@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.Icon
@@ -75,6 +76,10 @@ fun TaskEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hilt
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f)) { TitleField(task.title, { v -> titleError = false; viewModel.update { it.copy(title = v) } }, stringResource(R.string.life_title), titleError) }
             }
+            CallRow(data.phone, autoPick = viewModel.isCall && savedId.isEmpty(), onPicked = { name, number ->
+                setData(data.copy(phone = number, remindAtTime = data.remindAtTime || task.dueAt != null, alert = data.alert ?: com.lifora.core.model.records.AlertStyle.ALARM))
+                if (task.title.isBlank() && name.isNotBlank()) viewModel.update { it.copy(title = name) }
+            }, onChange = { setData(data.copy(phone = it)) })
             DateRow(stringResource(R.string.task_due), task.dueAt, { v -> viewModel.update { it.copy(dueAt = v) } }, clearable = true)
             if (task.dueAt != null) TimeRow(task.dueAt, data.remindAtTime) { m, has -> viewModel.update { it.copy(dueAt = m) }; setData(data.copy(remindAtTime = has)) }
             if (task.dueAt != null && data.remindAtTime) {
@@ -167,4 +172,21 @@ internal fun statusLabel(s: TaskStatus) = when (s) {
     TaskStatus.TODO -> R.string.status_TODO
     TaskStatus.DOING -> R.string.status_DOING
     TaskStatus.DONE -> R.string.status_DONE
+}
+
+/** A phone number to call from the reminder; the contact picker needs no permission. */
+@Composable
+private fun CallRow(phone: String, autoPick: Boolean, onPicked: (String, String) -> Unit, onChange: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val titleFmt = stringResource(R.string.call_title)
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { res ->
+        val uri = res.data?.data ?: return@rememberLauncherForActivityResult
+        val (name, number) = CallContacts.read(context, uri)
+        onPicked(if (name.isBlank()) "" else titleFmt.format(name), number)
+    }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(autoPick) { if (autoPick && !asked) { asked = true; runCatching { pick.launch(CallContacts.pickIntent()) } } }
+    LiforaTextField(phone, onChange, stringResource(R.string.call_phone), trailing = {
+        ActionIcon(Icons.Outlined.Contacts, stringResource(R.string.call_pick), { runCatching { pick.launch(CallContacts.pickIntent()) } })
+    }, keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
 }

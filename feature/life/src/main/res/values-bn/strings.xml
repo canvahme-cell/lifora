@@ -356,4 +356,9 @@
     <string name="alert_sound">🔔 শব্দ</string>
     <string name="alert_silent">🔕 নীরব</string>
     <string name="alert_allow_overlay">অন্য অ্যাপের উপরে অ্যালার্ম কার্ড দেখানোর অনুমতি দিন</string>
+    <string name="call_new">কল রিমাইন্ডার</string>
+    <string name="call_title">%1$s-কে কল</string>
+    <string name="call_phone">যে নম্বরে কল করবেন</string>
+    <string name="call_pick">কন্টাক্ট থেকে বাছুন</string>
+    <string name="call_now">এখন কল করুন</string>
 </resources>

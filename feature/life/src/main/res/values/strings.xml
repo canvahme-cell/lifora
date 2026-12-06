@@ -356,4 +356,9 @@
     <string name="alert_sound">🔔 Sound</string>
     <string name="alert_silent">🔕 Silent</string>
     <string name="alert_allow_overlay">Allow the alarm card over other apps</string>
+    <string name="call_new">Call reminder</string>
+    <string name="call_title">Call %1$s</string>
+    <string name="call_phone">Phone number to call</string>
+    <string name="call_pick">Pick from contacts</string>
+    <string name="call_now">Call now</string>
 </resources>
