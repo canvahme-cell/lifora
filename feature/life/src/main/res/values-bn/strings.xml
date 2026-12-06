@@ -383,4 +383,8 @@
     <string name="docs_cal_empty">কিছুর মেয়াদ শেষ হচ্ছে না</string>
     <string name="docs_cal_empty_msg">ডকুমেন্টে (পাসপোর্ট, লাইসেন্স, ট্রেড লাইসেন্স) মেয়াদ শেষের তারিখ আর ওয়ারেন্টির শেষ তারিখ দিন; এখানে মাস ধরে দেখাবে।</string>
     <string name="docs_warranty">ওয়ারেন্টি</string>
+    <string name="note_lock">ফিঙ্গারপ্রিন্ট দিয়ে লক করুন</string>
+    <string name="note_unlock">লক তুলে দিন</string>
+    <string name="note_lock_title">গোপন নোট</string>
+    <string name="note_locked_hidden">লক করা নোট — ফিঙ্গারপ্রিন্ট বা স্ক্রিন লক দিয়ে খুলবে</string>
 </resources>

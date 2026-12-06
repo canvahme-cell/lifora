@@ -383,4 +383,8 @@
     <string name="docs_cal_empty">Nothing expires</string>
     <string name="docs_cal_empty_msg">Give documents an expiry date (passport, licence, trade licence) and warranties an end date; they appear here month by month.</string>
     <string name="docs_warranty">warranty</string>
+    <string name="note_lock">Lock with fingerprint</string>
+    <string name="note_unlock">Remove the lock</string>
+    <string name="note_lock_title">Secret note</string>
+    <string name="note_locked_hidden">Locked note — opens with fingerprint or screen lock</string>
 </resources>

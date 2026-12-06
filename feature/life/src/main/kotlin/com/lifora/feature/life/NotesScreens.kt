@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PushPin
@@ -128,7 +130,7 @@ fun NotesScreen(
                     val folders = notes.map { it.status }.filter { it.isNotBlank() }.distinct().sorted()
                     val shown = notes.filter { n ->
                         (folder == null || n.status == folder) &&
-                            (query.isBlank() || (n.title + " " + n.body + " " + n.tags.joinToString(" ")).contains(query, true))
+                            (query.isBlank() || (n.title + " " + (if (n.locked) "" else n.body) + " " + n.tags.joinToString(" ")).contains(query, true))
                     }.sortedWith(compareByDescending<Record> { it.pinned }.thenByDescending { it.updatedAt })
                     Column(Modifier.padding(horizontal = 16.dp)) {
                         LiforaTextField(query, { query = it }, stringResource(R.string.life_search), leading = Icons.Outlined.Search)
@@ -217,8 +219,9 @@ private fun NoteCard(n: Record, modifier: Modifier, onOpen: () -> Unit, onPin: (
             Column(
                 Modifier.fillMaxWidth().then(if (bg != null) Modifier.clip(RoundedCornerShape(10.dp)).background(bg).padding(6.dp) else Modifier),
             ) {
-                if (n.title.isNotBlank()) Text(n.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                Text(n.body.take(220), style = MaterialTheme.typography.bodySmall, maxLines = 8, overflow = TextOverflow.Ellipsis)
+                if (n.title.isNotBlank()) Text((if (n.locked) "$LOCK_TAG " else "") + n.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                if (n.locked) Text(stringResource(R.string.note_locked_hidden), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else Text(n.body.take(220), style = MaterialTheme.typography.bodySmall, maxLines = 8, overflow = TextOverflow.Ellipsis)
                 TagLine(n.tags)
             }
             Icon(
@@ -239,6 +242,24 @@ fun NoteEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hilt
     val closed by viewModel.closed.collectAsStateWithLifecycle()
     LaunchedEffect(closed) { if (closed) onBack() }
     val n = r ?: return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // A locked note stays hidden until it is you; it was opened locked, so a lock added now does not hide it.
+    var unlocked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val wasLocked = androidx.compose.runtime.remember { n.locked && savedId.isNotEmpty() }
+    val lockTitle = stringResource(R.string.note_lock_title)
+    val lockSub = stringResource(R.string.docs_unlock_sub)
+    LaunchedEffect(wasLocked) { if (wasLocked && !unlocked) context.confirmIdentity(lockTitle, lockSub) { unlocked = true } }
+    if (wasLocked && !unlocked) {
+        Column(Modifier.fillMaxSize()) {
+            EditorTopBar(stringResource(R.string.note_edit), onBack, false, {})
+            Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(LOCK_TAG, style = MaterialTheme.typography.displayMedium)
+                Text(stringResource(R.string.note_locked_hidden), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 12.dp))
+                GradientButton(stringResource(R.string.docs_unlock), { context.confirmIdentity(lockTitle, lockSub) { unlocked = true } })
+            }
+        }
+        return
+    }
     val journal = n.kind == RecordKind.JOURNAL
     val title = when (n.kind) {
         RecordKind.JOURNAL -> stringResource(R.string.notes_tab_journal)
@@ -247,6 +268,13 @@ fun NoteEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hilt
     }
     Column(Modifier.fillMaxSize().imePadding()) {
         EditorTopBar(title, onBack, savedId.isNotEmpty(), viewModel::delete) {
+            if (n.kind == RecordKind.NOTE || n.kind == RecordKind.JOURNAL) {
+                GlassIconButton(
+                    if (n.locked) Icons.Filled.Lock else Icons.Outlined.LockOpen,
+                    stringResource(if (n.locked) R.string.note_unlock else R.string.note_lock),
+                    { viewModel.update { it.withLock(!it.locked) } },
+                )
+            }
             if (n.kind == RecordKind.NOTE) {
                 GlassIconButton(if (n.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, stringResource(R.string.note_pin), { viewModel.update { it.copy(pinned = !it.pinned) } })
             }
