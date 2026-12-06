@@ -100,4 +100,6 @@
     <string name="nt_alarm_ringing">রিমাইন্ডার</string>
     <string name="nt_stop_sound">শব্দ বন্ধ</string>
     <string name="rem_call">কল করুন: %1$s</string>
+    <string name="rem_azan">আযান: %1$s</string>
+    <string name="rem_jamaat">%1$s জামাত %2$d মিনিট পরে</string>
 </resources>

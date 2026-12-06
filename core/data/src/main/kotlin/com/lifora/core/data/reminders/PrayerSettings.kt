@@ -28,6 +28,15 @@ data class PrayerConfig(
     val mode: PhoneMode = PhoneMode.OFF,
     val modeMinutes: Int = 20,
     val enabled: Boolean = false,
+    /** Azan and jamaat per prayer: "+15" minutes after start, "13:30", or "" (not set). */
+    val azan: Map<Prayer, String> = com.lifora.core.model.prayer.PrayerEvents.DEFAULT_AZAN,
+    val jamaat: Map<Prayer, String> = com.lifora.core.model.prayer.PrayerEvents.DEFAULT_JAMAAT,
+    /** How each moment rings: AlertStyle name, or "" = no reminder. */
+    val atStart: String = "SOUND",
+    val atAzan: String = "",
+    val beforeJamaat: String = "",
+    /** Minutes before the jamaat for its reminder. */
+    val jamaatBefore: Int = 10,
 )
 
 /** Prayer settings (kept on the phone) and the times they give. */
@@ -47,6 +56,12 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
         mode = PhoneMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: PhoneMode.OFF,
         modeMinutes = prefs.getInt("minutes", 20),
         enabled = prefs.getBoolean("enabled", false),
+        azan = Prayer.entries.associateWith { p -> prefs.getString("azan_${p.name}", null) ?: com.lifora.core.model.prayer.PrayerEvents.DEFAULT_AZAN[p].orEmpty() },
+        jamaat = Prayer.entries.associateWith { p -> prefs.getString("jamaat_${p.name}", null) ?: com.lifora.core.model.prayer.PrayerEvents.DEFAULT_JAMAAT[p].orEmpty() },
+        atStart = prefs.getString("at_start", "SOUND").orEmpty(),
+        atAzan = prefs.getString("at_azan", "").orEmpty(),
+        beforeJamaat = prefs.getString("before_jamaat", "").orEmpty(),
+        jamaatBefore = prefs.getInt("jamaat_before", 10),
     )
 
     fun update(block: (PrayerConfig) -> PrayerConfig) {
@@ -56,6 +71,8 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
             .putString("method", c.method.name).putString("madhab", c.madhab.name).putInt("hijri", c.hijriOffset)
             .putStringSet("notify", c.notify.map { it.name }.toSet()).putString("mode", c.mode.name).putInt("minutes", c.modeMinutes)
             .putBoolean("enabled", c.enabled)
+            .putString("at_start", c.atStart).putString("at_azan", c.atAzan).putString("before_jamaat", c.beforeJamaat).putInt("jamaat_before", c.jamaatBefore)
+            .also { e -> c.azan.forEach { (p, v) -> e.putString("azan_${p.name}", v) }; c.jamaat.forEach { (p, v) -> e.putString("jamaat_${p.name}", v) } }
             .apply()
         _config.value = c
     }

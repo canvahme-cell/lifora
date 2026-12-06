@@ -12,6 +12,8 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -144,6 +146,8 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
     var pickCity by rememberSaveable { mutableStateOf(false) }
+    /** (prayer, true = azan / false = jamaat) being set. */
+    var editing by remember { mutableStateOf<Pair<Prayer, Boolean>?>(null) }
     var locError by rememberSaveable { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
@@ -198,20 +202,55 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                     }
                 }
             }
+            // One compact table: when each prayer time starts, its azan and jamaat (tap a cell to set your mosque's times).
             GlassCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text("", Modifier.weight(1.3f))
+                    listOf(R.string.pr_col_start, R.string.pr_col_azan, R.string.pr_col_jamaat).forEach {
+                        Text(stringResource(it), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.width(40.dp))
+                }
                 times.forEach { (p, t) ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(p.label(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), color = if (p == next.key) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                        Text(time(t), style = MaterialTheme.typography.titleMedium)
+                    val isNext = p == next.key
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(p.label(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1.3f), color = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        Text(time(t), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         if (p != Prayer.SUNRISE) {
+                            val az = com.lifora.core.model.prayer.PrayerEvents.at(t, c.azan[p].orEmpty())
+                            val ja = com.lifora.core.model.prayer.PrayerEvents.at(t, c.jamaat[p].orEmpty())
+                            Text(az?.let { time(it) } ?: "—", Modifier.weight(1f).clickable { editing = p to true }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(ja?.let { time(it) } ?: "—", Modifier.weight(1f).clickable { editing = p to false }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                             val on = p in c.notify
-                            ActionIcon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, stringResource(R.string.pr_notify, p.label()), { viewModel.update { cfg -> cfg.copy(notify = if (on) cfg.notify - p else cfg.notify + p) } }, tint = if (on && c.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            ActionIcon(if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff, stringResource(R.string.pr_notify, p.label()), { viewModel.update { cfg -> cfg.copy(notify = if (on) cfg.notify - p else cfg.notify + p) } }, Modifier.width(40.dp), tint = if (on && c.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
-                            Spacer(Modifier.padding(24.dp))
+                            Spacer(Modifier.weight(2f)); Spacer(Modifier.width(40.dp))
                         }
                     }
                 }
                 Text(stringResource(R.string.pr_sehri_line, time(times.getValue(Prayer.FAJR)), time(times.getValue(Prayer.MAGHRIB))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Three moments, each with its own way to ring.
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.pr_rem_title), style = MaterialTheme.typography.titleMedium)
+                @Composable
+                fun MomentRow(label: Int, value: String, set: (String) -> Unit) {
+                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+                    ChipSelector(
+                        listOf(
+                            ChipOption("", stringResource(R.string.pr_rem_off)), ChipOption("SILENT", stringResource(R.string.pr_rem_silent)),
+                            ChipOption("SOUND", stringResource(R.string.pr_rem_sound)), ChipOption("ALARM", stringResource(R.string.pr_rem_alarm)),
+                        ),
+                        value, { set(it) },
+                    )
+                }
+                MomentRow(R.string.pr_rem_start, c.atStart) { v -> viewModel.update { it.copy(atStart = v, enabled = it.enabled || v.isNotEmpty()) } }
+                MomentRow(R.string.pr_rem_azan, c.atAzan) { v -> viewModel.update { it.copy(atAzan = v, enabled = it.enabled || v.isNotEmpty()) } }
+                MomentRow(R.string.pr_rem_jamaat, c.beforeJamaat) { v -> viewModel.update { it.copy(beforeJamaat = v, enabled = it.enabled || v.isNotEmpty()) } }
+                if (c.beforeJamaat.isNotEmpty()) {
+                    ChipSelector(listOf(5, 10, 15, 20).map { ChipOption(it, stringResource(R.string.pr_minutes, f.number(it.toLong()))) }, c.jamaatBefore, { v -> viewModel.update { it.copy(jamaatBefore = v) } })
+                }
+                Text(stringResource(R.string.pr_rem_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -265,6 +304,15 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
             Spacer(Modifier.height(24.dp))
         }
     }
+    editing?.let { (p, isAzan) ->
+        val current = (if (isAzan) c.azan[p] else c.jamaat[p]).orEmpty()
+        PrayerSlotDialog(
+            title = stringResource(if (isAzan) R.string.pr_set_azan else R.string.pr_set_jamaat, p.label()),
+            current = current,
+            onPick = { v -> viewModel.update { cfg -> if (isAzan) cfg.copy(azan = cfg.azan + (p to v)) else cfg.copy(jamaat = cfg.jamaat + (p to v)) }; editing = null },
+            onDismiss = { editing = null },
+        )
+    }
     if (pickCity) {
         PickerSheet(
             stringResource(R.string.pr_location),
@@ -272,4 +320,39 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
             c.place.name, { name -> PrayerTimes.CITIES.firstOrNull { it.name == name }?.let { p -> viewModel.update { it.copy(place = p) } } }, { pickCity = false },
         )
     }
+}
+
+/** Azan / jamaat time: minutes after the time starts, a fixed clock time (e.g. the mosque's Dhuhr jamaat at 1:30), or none. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PrayerSlotDialog(title: String, current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val f = LocalAppFormatter.current
+    var fixed by remember { mutableStateOf(current.contains(':')) }
+    val parts = current.split(':').mapNotNull { it.trim().toIntOrNull() }
+    val state = androidx.compose.material3.rememberTimePickerState(parts.getOrElse(0) { 13 }, parts.getOrElse(1) { 30 }, false)
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipSelector(listOf(ChipOption(false, stringResource(R.string.pr_slot_after)), ChipOption(true, stringResource(R.string.pr_slot_fixed))), fixed, { fixed = it })
+                if (fixed) {
+                    androidx.compose.material3.TimeInput(state)
+                } else {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0, 5, 10, 15, 20, 30, 45, 60).forEach { m ->
+                            androidx.compose.material3.FilterChip(
+                                selected = current == "+$m", onClick = { onPick("+$m") },
+                                label = { Text(stringResource(R.string.pr_minutes_after, f.number(m.toLong()))) },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (fixed) TextButton(onClick = { onPick("%02d:%02d".format(state.hour, state.minute)) }) { Text(stringResource(R.string.pr_slot_save)) }
+        },
+        dismissButton = { TextButton(onClick = { onPick("") }) { Text(stringResource(R.string.pr_slot_none)) } },
+    )
 }

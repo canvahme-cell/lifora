@@ -130,7 +130,7 @@ class AlarmService : Service() {
             when {
                 base.startsWith("med:") -> b.addAction(action(ReminderScheduler.ACTION_DONE, R.string.nt_taken, 1))
                 base.startsWith("task:") || base.startsWith("habit:") || base.startsWith("call:") -> b.addAction(action(ReminderScheduler.ACTION_DONE, R.string.nt_done, 1))
-                base.startsWith("prayer:") -> b.addAction(action(ReminderScheduler.ACTION_DONE, R.string.nt_prayed, 1))
+                base.startsWith("prayer:") || base.startsWith("jamaat:") -> b.addAction(action(ReminderScheduler.ACTION_DONE, R.string.nt_prayed, 1))
             }
             b.addAction(action(ReminderScheduler.ACTION_SNOOZE, R.string.nt_snooze, 2))
             b.addAction(action(ReminderScheduler.ACTION_STOP_SOUND, R.string.nt_stop_sound, 0))

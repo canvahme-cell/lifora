@@ -37,4 +37,23 @@
     <string name="pr_grant">Give permission</string>
     <string name="pr_log_title">Prayed today: %1$s / 5</string>
     <string name="pr_streak">%1$s days in a row with all five</string>
+    <string name="pr_col_start">Starts</string>
+    <string name="pr_col_azan">Azan</string>
+    <string name="pr_col_jamaat">Jamaat</string>
+    <string name="pr_rem_title">Reminders</string>
+    <string name="pr_rem_off">Off</string>
+    <string name="pr_rem_silent">Silent</string>
+    <string name="pr_rem_sound">Sound</string>
+    <string name="pr_rem_alarm">Alarm</string>
+    <string name="pr_rem_start">When the time starts</string>
+    <string name="pr_rem_azan">At azan</string>
+    <string name="pr_rem_jamaat">Before jamaat</string>
+    <string name="pr_rem_hint">Tap an azan or jamaat time in the table to set your mosque\'s time. The bell turns a prayer on or off.</string>
+    <string name="pr_set_azan">Azan time — %1$s</string>
+    <string name="pr_set_jamaat">Jamaat time — %1$s</string>
+    <string name="pr_slot_after">After start</string>
+    <string name="pr_slot_fixed">Fixed time</string>
+    <string name="pr_minutes_after">+%1$s min</string>
+    <string name="pr_slot_save">Save</string>
+    <string name="pr_slot_none">None</string>
 </resources>

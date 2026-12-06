@@ -37,4 +37,23 @@
     <string name="pr_grant">অনুমতি দিন</string>
     <string name="pr_log_title">আজ পড়েছি: %1$s / ৫</string>
     <string name="pr_streak">টানা %1$s দিন পাঁচ ওয়াক্ত</string>
+    <string name="pr_col_start">শুরু</string>
+    <string name="pr_col_azan">আযান</string>
+    <string name="pr_col_jamaat">জামাত</string>
+    <string name="pr_rem_title">রিমাইন্ডার</string>
+    <string name="pr_rem_off">বন্ধ</string>
+    <string name="pr_rem_silent">নীরব</string>
+    <string name="pr_rem_sound">সাউন্ড</string>
+    <string name="pr_rem_alarm">অ্যালার্ম</string>
+    <string name="pr_rem_start">ওয়াক্ত শুরুতে</string>
+    <string name="pr_rem_azan">আযানের সময়</string>
+    <string name="pr_rem_jamaat">জামাতের আগে</string>
+    <string name="pr_rem_hint">টেবিলে আযান বা জামাতের সময়ে চাপ দিয়ে আপনার মসজিদের সময় দিন। ঘণ্টা আইকন দিয়ে কোনো ওয়াক্ত চালু/বন্ধ করুন।</string>
+    <string name="pr_set_azan">আযানের সময় — %1$s</string>
+    <string name="pr_set_jamaat">জামাতের সময় — %1$s</string>
+    <string name="pr_slot_after">শুরুর পরে</string>
+    <string name="pr_slot_fixed">নির্দিষ্ট সময়</string>
+    <string name="pr_minutes_after">+%1$s মিনিট</string>
+    <string name="pr_slot_save">সংরক্ষণ</string>
+    <string name="pr_slot_none">নেই</string>
 </resources>

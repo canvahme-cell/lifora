@@ -100,4 +100,6 @@
     <string name="nt_alarm_ringing">Reminder</string>
     <string name="nt_stop_sound">Stop sound</string>
     <string name="rem_call">Call %1$s</string>
+    <string name="rem_azan">Azan: %1$s</string>
+    <string name="rem_jamaat">%1$s jamaat in %2$d min</string>
 </resources>

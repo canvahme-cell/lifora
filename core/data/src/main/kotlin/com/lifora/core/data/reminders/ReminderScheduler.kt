@@ -111,8 +111,24 @@ class ReminderScheduler @Inject constructor(
             prayers.times(date, c, zone).forEach { (p, t) ->
                 if (p == com.lifora.core.model.prayer.Prayer.SUNRISE) return@forEach
                 val at = t.atZone(zone).toInstant().toEpochMilli()
-                if (p in c.notify && at in (now + 1)..horizon) {
-                    out += Reminder("prayer:$p:$date", at, "🕌 " + context.getString(prayerName(p)), context.getString(R.string.rem_prayer_time, t.toLocalTime().toString()))
+                val name = context.getString(prayerName(p))
+                if (p in c.notify) {
+                    // Three moments, each with its own way to ring: the time starts, the azan, and before the jamaat.
+                    if (c.atStart.isNotBlank() && at in (now + 1)..horizon) {
+                        out += Reminder("prayer:$p:$date", at, "🕌 $name", context.getString(R.string.rem_prayer_time, t.toLocalTime().toString()), alert = c.atStart)
+                    }
+                    com.lifora.core.model.prayer.PrayerEvents.at(t, c.azan[p].orEmpty())?.let { az ->
+                        val ms = az.atZone(zone).toInstant().toEpochMilli()
+                        if (c.atAzan.isNotBlank() && ms in (now + 1)..horizon) {
+                            out += Reminder("azan:$p:$date", ms, "🕌 " + context.getString(R.string.rem_azan, name), az.toLocalTime().toString(), alert = c.atAzan)
+                        }
+                    }
+                    com.lifora.core.model.prayer.PrayerEvents.at(t, c.jamaat[p].orEmpty())?.let { j ->
+                        val ms = j.minusMinutes(c.jamaatBefore.toLong()).atZone(zone).toInstant().toEpochMilli()
+                        if (c.beforeJamaat.isNotBlank() && ms in (now + 1)..horizon) {
+                            out += Reminder("jamaat:$p:$date", ms, "🕌 " + context.getString(R.string.rem_jamaat, name, c.jamaatBefore), j.toLocalTime().toString(), alert = c.beforeJamaat)
+                        }
+                    }
                 }
                 if (c.mode != PhoneMode.OFF) {
                     val end = at + c.modeMinutes * 60_000L
@@ -367,7 +383,7 @@ class ReminderScheduler @Inject constructor(
             val base = key.removePrefix("snooze:")
             if (base.startsWith("task:") || base.startsWith("habit:")) b.addAction(action(ACTION_DONE, R.string.nt_done, 1))
             if (base.startsWith("med:")) b.addAction(action(ACTION_DONE, R.string.nt_taken, 1))
-            if (base.startsWith("prayer:")) b.addAction(action(ACTION_DONE, R.string.nt_prayed, 1))
+            if (base.startsWith("prayer:") || base.startsWith("jamaat:")) b.addAction(action(ACTION_DONE, R.string.nt_prayed, 1))
             if (type != com.lifora.core.data.notify.NotifyType.PRAYER && key.isNotEmpty()) {
                 b.addAction(action(ACTION_SNOOZE, R.string.nt_snooze, 2))
                 // "Other time": the card with 5 / 10 / 20 / 30 minutes or a time of your own.
@@ -448,7 +464,7 @@ class ReminderReceiver : BroadcastReceiver() {
                             "habit" -> parts.getOrNull(1)?.let { h -> if (!habits.isDone(h)) habits.toggle(h) }
                             // "med:<record>:<name>:<time>:<at>" and "prayer:<PRAYER>:<date>": kept in the daily log.
                             "med" -> parts.getOrNull(2)?.let { log.took(it) }
-                            "prayer" -> parts.getOrNull(1)?.let { log.prayed(it, title.ifBlank { "🕌 $it" }) }
+                            "prayer", "jamaat" -> parts.getOrNull(1)?.let { log.prayed(it, title.ifBlank { "🕌 $it" }) }
                         }
                     }
                     ReminderScheduler.ACTION_SNOOZE -> {
