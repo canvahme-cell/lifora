@@ -35,4 +35,6 @@
     <string name="pr_minutes">%1$s মিনিট</string>
     <string name="pr_need_access">সাইলেন্ট আর “বিরক্ত করবেন না”-এর জন্য অনুমতি লাগবে; ততক্ষণ শুধু ভাইব্রেট হবে।</string>
     <string name="pr_grant">অনুমতি দিন</string>
+    <string name="pr_log_title">আজ পড়েছি: %1$s / ৫</string>
+    <string name="pr_streak">টানা %1$s দিন পাঁচ ওয়াক্ত</string>
 </resources>

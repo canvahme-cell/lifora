@@ -401,4 +401,16 @@
     <string name="fam_err_invite">এই ইনভাইট কাজ করছে না। নতুন QR চান।</string>
     <string name="fam_err_network">সংযোগ নেই। পরিবর্তন ফোনে থাকবে, পরে যাবে।</string>
     <string name="fam_err_other">পরিবারের খাতায় পৌঁছানো গেল না। পরে আবার চেষ্টা করুন।</string>
+    <string name="fam_shared_by">কাদের ভাগে</string>
+    <string name="fam_custom_split">আলাদা আলাদা পরিমাণ</string>
+    <string name="fam_split_left">ভাগ হয়নি: %1$s (যে দিয়েছে তার ভাগে থাকবে)</string>
+    <string name="bc_title">বিলের ক্যালেন্ডার</string>
+    <string name="bc_prev">আগের মাস</string>
+    <string name="bc_next">পরের মাস</string>
+    <string name="bc_none">এই দিনে কিছু নেই।</string>
+    <string name="bc_bill">বিল</string>
+    <string name="bc_income">আয়</string>
+    <string name="bc_get">পাওনা ফেরত</string>
+    <string name="bc_pay">দেনা শোধ</string>
+    <string name="bc_month_total">এ মাসে: যাবে %1$s · আসবে %2$s</string>
 </resources>

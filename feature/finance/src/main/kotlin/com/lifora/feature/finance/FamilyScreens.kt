@@ -228,6 +228,10 @@ fun FamilyBookScreen(id: String, onBack: () -> Unit, viewModel: FamilyViewModel 
         var amount by remember { mutableStateOf("") }
         var note by remember { mutableStateOf("") }
         var payer by remember { mutableStateOf(s.book.myName) }
+        // Who shares it, and optionally how much each (otherwise even).
+        var among by remember { mutableStateOf(s.members.toSet()) }
+        var custom by remember { mutableStateOf(false) }
+        var parts by remember { mutableStateOf(mapOf<String, String>()) }
         AlertDialog(
             onDismissRequest = { adding = false },
             title = { Text(stringResource(R.string.fam_add)) },
@@ -239,13 +243,32 @@ fun FamilyBookScreen(id: String, onBack: () -> Unit, viewModel: FamilyViewModel 
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         s.members.forEach { m -> FilterChip(payer == m, { payer = m }, label = { Text(m) }) }
                     }
-                    Text(stringResource(R.string.fam_split_even), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.fam_shared_by), style = MaterialTheme.typography.labelLarge)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        s.members.forEach { m -> FilterChip(m in among, { among = if (m in among) among - m else among + m }, label = { Text(m) }) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.fam_custom_split), Modifier.weight(1f))
+                        androidx.compose.material3.Switch(custom, { custom = it })
+                    }
+                    if (custom) {
+                        among.forEach { m ->
+                            OutlinedTextField(parts[m].orEmpty(), { v -> parts = parts + (m to MoneyInput.sanitize(v)) }, label = { Text(m) }, singleLine = true)
+                        }
+                        val total = MoneyInput.toMinor(amount) ?: 0
+                        val sum = among.sumOf { MoneyInput.toMinor(parts[it].orEmpty()) ?: 0 }
+                        if (total > 0 && sum != total) Text(stringResource(R.string.fam_split_left, f.money(total - sum)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    } else {
+                        Text(stringResource(R.string.fam_split_even), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             },
             confirmButton = {
-                TextButton(enabled = (MoneyInput.toMinor(amount) ?: 0) > 0, onClick = {
+                TextButton(enabled = (MoneyInput.toMinor(amount) ?: 0) > 0 && among.isNotEmpty(), onClick = {
                     adding = false
-                    scope.launch { viewModel.repo.save(id, SharedExpense("", payer, MoneyInput.toMinor(amount)!!, note, System.currentTimeMillis())) }
+                    val shares = if (custom) among.associateWith { MoneyInput.toMinor(parts[it].orEmpty()) ?: 0 }.filterValues { it > 0 } else emptyMap()
+                    val who = if (among.size == s.members.size) emptyList() else among.toList()
+                    scope.launch { viewModel.repo.save(id, SharedExpense("", payer, MoneyInput.toMinor(amount)!!, note, System.currentTimeMillis(), who, shares = shares)) }
                 }) { Text(stringResource(R.string.rv_save)) }
             },
             dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(R.string.rv_cancel)) } },

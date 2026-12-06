@@ -313,4 +313,20 @@
     <string name="ht_note">Note (e.g. fasting)</string>
     <string name="ht_save">Save</string>
     <string name="health_trends">Trends</string>
+    <string name="mx_title">Priorities</string>
+    <string name="mx_info">Urgent = due within two days. Important = priority High, tagged “important”, or set to keep reminding. Do the red box first; plan the blue one.</string>
+    <string name="mx_top3">Today’s top three</string>
+    <string name="mx_none">No open tasks.</string>
+    <string name="mx_do">Do now (urgent + important)</string>
+    <string name="mx_plan">Plan (important)</string>
+    <string name="mx_delegate">Quick or hand over (urgent)</string>
+    <string name="mx_later">Later</string>
+    <string name="fc_title">Focus</string>
+    <string name="fc_info">Pick a time and a task, then start. Until it ends, Lifora’s notifications are silent (prayer and medicine still sound). A finished session is kept in the Timeline.</string>
+    <string name="fc_done_title">Focus time is over</string>
+    <string name="fc_silent">Lifora notifications are silent until it ends.</string>
+    <string name="fc_stop">Stop</string>
+    <string name="fc_min">%1$d min</string>
+    <string name="fc_on_what">On what (optional)</string>
+    <string name="fc_start">Start</string>
 </resources>

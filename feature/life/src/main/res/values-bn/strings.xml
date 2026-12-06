@@ -313,4 +313,20 @@
     <string name="ht_note">নোট (যেমন খালি পেটে)</string>
     <string name="ht_save">সেভ</string>
     <string name="health_trends">প্রবণতা</string>
+    <string name="mx_title">অগ্রাধিকার</string>
+    <string name="mx_info">জরুরি = দুই দিনের মধ্যে শেষ করতে হবে। গুরুত্বপূর্ণ = অগ্রাধিকার বেশি, “important” ট্যাগ, বা বারবার মনে করানো চালু। লাল ঘর আগে করুন; নীলটা পরিকল্পনা করুন।</string>
+    <string name="mx_top3">আজকের সেরা তিন</string>
+    <string name="mx_none">কোনো খোলা কাজ নেই।</string>
+    <string name="mx_do">এখনই (জরুরি + গুরুত্বপূর্ণ)</string>
+    <string name="mx_plan">পরিকল্পনা (গুরুত্বপূর্ণ)</string>
+    <string name="mx_delegate">চটজলদি বা অন্যকে দিন (জরুরি)</string>
+    <string name="mx_later">পরে</string>
+    <string name="fc_title">ফোকাস</string>
+    <string name="fc_info">সময় আর কাজ বেছে শুরু করুন। শেষ না হওয়া পর্যন্ত Lifora-র নোটিফিকেশন চুপ থাকবে (নামাজ আর ওষুধ বাজবে)। শেষ হওয়া সেশন টাইমলাইনে থাকবে।</string>
+    <string name="fc_done_title">ফোকাসের সময় শেষ</string>
+    <string name="fc_silent">শেষ না হওয়া পর্যন্ত Lifora-র নোটিফিকেশন চুপ।</string>
+    <string name="fc_stop">থামান</string>
+    <string name="fc_min">%1$d মিনিট</string>
+    <string name="fc_on_what">কোন কাজে (ঐচ্ছিক)</string>
+    <string name="fc_start">শুরু</string>
 </resources>

@@ -401,4 +401,16 @@
     <string name="fam_err_invite">This invite does not work. Ask for a new QR.</string>
     <string name="fam_err_network">No connection. Changes are kept and sent later.</string>
     <string name="fam_err_other">Could not reach the family book. Try again later.</string>
+    <string name="fam_shared_by">Shared by</string>
+    <string name="fam_custom_split">Different amounts</string>
+    <string name="fam_split_left">Not shared yet: %1$s (stays with the payer)</string>
+    <string name="bc_title">Bill calendar</string>
+    <string name="bc_prev">Previous month</string>
+    <string name="bc_next">Next month</string>
+    <string name="bc_none">Nothing due this day.</string>
+    <string name="bc_bill">Bill</string>
+    <string name="bc_income">Income</string>
+    <string name="bc_get">Money to get back</string>
+    <string name="bc_pay">Loan to repay</string>
+    <string name="bc_month_total">This month: out %1$s · in %2$s</string>
 </resources>

@@ -27,10 +27,10 @@ import javax.inject.Singleton
 data class FamilyBook(val id: String, val name: String, val secret: String, val myName: String, val lastRev: Long = 0)
 
 @Serializable
-private data class EntryPlain(val paidBy: String, val amount: Long, val note: String, val at: Long, val among: List<String> = emptyList())
+private data class EntryPlain(val paidBy: String, val amount: Long, val note: String, val at: Long, val among: List<String> = emptyList(), val shares: Map<String, Long> = emptyMap())
 
 @Serializable
-private data class CachedEntry(val id: String, val paidBy: String, val amount: Long, val note: String, val at: Long, val among: List<String>, val updatedAt: Long, val deleted: Boolean, val pending: Boolean = false)
+private data class CachedEntry(val id: String, val paidBy: String, val amount: Long, val note: String, val at: Long, val among: List<String>, val updatedAt: Long, val deleted: Boolean, val pending: Boolean = false, val shares: Map<String, Long> = emptyMap())
 
 @Serializable
 private data class BookCache(val members: List<String> = emptyList(), val entries: List<CachedEntry> = emptyList())
@@ -77,7 +77,7 @@ class FamilyRepository @Inject constructor(
         val b = _books.value.firstOrNull { it.id == bookId } ?: return
         val c = cache(bookId)
         val members = (c.members + b.myName).distinct()
-        val entries = c.entries.filter { !it.deleted }.sortedByDescending { it.at }.map { SharedExpense(it.id, it.paidBy, it.amount, it.note, it.at, it.among) }
+        val entries = c.entries.filter { !it.deleted }.sortedByDescending { it.at }.map { SharedExpense(it.id, it.paidBy, it.amount, it.note, it.at, it.among, shares = it.shares) }
         val bal = Settle.balances(members, entries)
         states.getOrPut(bookId) { MutableStateFlow(null) }.value = BookState(b, members, entries, bal, Settle.transfers(bal), c.entries.count { it.pending })
     }
@@ -111,7 +111,7 @@ class FamilyRepository @Inject constructor(
         lock.withLock {
             val c = cache(bookId)
             val now = System.currentTimeMillis()
-            val ce = CachedEntry(e.id.ifEmpty { UUID.randomUUID().toString() }, e.paidBy, e.amountMinor, e.note, e.at, e.among, now, e.deleted, pending = true)
+            val ce = CachedEntry(e.id.ifEmpty { UUID.randomUUID().toString() }, e.paidBy, e.amountMinor, e.note, e.at, e.among, now, e.deleted, pending = true, shares = e.shares)
             saveCache(bookId, c.copy(entries = c.entries.filter { it.id != ce.id } + ce))
             publish(bookId)
         }
@@ -131,7 +131,7 @@ class FamilyRepository @Inject constructor(
                 sync.withSession { api, s ->
                     if (pending.isNotEmpty()) {
                         api.pushBookEntries(s, bookId, pending.map { p ->
-                            Triple(p.id, FamilyCrypto.seal(key, json.encodeToString(EntryPlain(p.paidBy, p.amount, p.note, p.at, p.among))), p.updatedAt to p.deleted)
+                            Triple(p.id, FamilyCrypto.seal(key, json.encodeToString(EntryPlain(p.paidBy, p.amount, p.note, p.at, p.among, p.shares))), p.updatedAt to p.deleted)
                         })
                     }
                     val members = api.bookMembers(s, bookId).mapNotNull { (_, enc) -> FamilyCrypto.open(key, enc) }
@@ -148,7 +148,7 @@ class FamilyRepository @Inject constructor(
                 val p = runCatching { json.decodeFromString<EntryPlain>(plain) }.getOrNull() ?: return@forEach
                 val local = entries.firstOrNull { it.id == r.pk }
                 if (local == null || (!local.pending && r.updatedAt >= local.updatedAt)) {
-                    entries = entries.filter { it.id != r.pk } + CachedEntry(r.pk, p.paidBy, p.amount, p.note, p.at, p.among, r.updatedAt, r.deleted)
+                    entries = entries.filter { it.id != r.pk } + CachedEntry(r.pk, p.paidBy, p.amount, p.note, p.at, p.among, r.updatedAt, r.deleted, shares = p.shares)
                 }
             }
             c = BookCache(members.distinct(), entries)

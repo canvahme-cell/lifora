@@ -77,6 +77,7 @@ import com.lifora.core.ui.PickerSheet
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.LocalDate
@@ -92,7 +93,17 @@ fun NavGraphBuilder.prayerScreen(onBack: () -> Unit) {
 }
 
 @HiltViewModel
-class PrayerViewModel @Inject constructor(private val settings: PrayerSettings, private val reminders: ReminderScheduler) : ViewModel() {
+class PrayerViewModel @Inject constructor(
+    private val settings: PrayerSettings,
+    private val reminders: ReminderScheduler,
+    private val log: com.lifora.core.data.records.DailyLogRepository,
+) : ViewModel() {
+    /** Today's ticked prayers (name → record) and the run of complete days. */
+    val today = log.prayersOn(LocalDate.now()).stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
+    val streak = log.prayerStreak.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, 0)
+    fun toggle(p: Prayer, title: String) = viewModelScope.launch {
+        today.value[p.name]?.let { log.unlog(it.id) } ?: log.prayed(p.name, "🕌 $title")
+    }
     val config = settings.config
     fun update(block: (PrayerConfig) -> PrayerConfig) {
         settings.update(block)
@@ -150,9 +161,22 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
     val nm = context.getSystemService(NotificationManager::class.java)
     fun time(t: LocalDateTime) = f.pattern(t.atZone(zone).toInstant().toEpochMilli(), "h:mm a")
 
+    val logged by viewModel.today.collectAsStateWithLifecycle()
+    val streak by viewModel.streak.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         LiforaTopBar(stringResource(R.string.pr_title), onBack = onBack, backDescription = stringResource(UiR.string.action_back))
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Tick the prayers you prayed today; a full day keeps the streak going.
+            com.lifora.core.designsystem.component.GlassCard(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.pr_log_title, f.number(logged.size.toLong())), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Prayer.entries.filter { it != Prayer.SUNRISE }.forEach { p ->
+                        val name = p.label()
+                        androidx.compose.material3.FilterChip(p.name in logged, { viewModel.toggle(p, name) }, label = { Text(name) })
+                    }
+                }
+                if (streak > 0) Text(stringResource(R.string.pr_streak, f.number(streak.toLong())), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF0F766E), Color(0xFF6366F1)))).padding(20.dp),

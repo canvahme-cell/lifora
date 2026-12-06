@@ -178,6 +178,20 @@ class ReminderScheduler @Inject constructor(
 
     private val insist = InsistStore(context)
 
+    /** A one-off notification at [at] (e.g. "focus time is over"), outside the regular plan. */
+    fun notifyAt(key: String, title: String, text: String, at: Long) {
+        val am = context.getSystemService(AlarmManager::class.java) ?: return
+        val code = key.hashCode()
+        val i = Intent(context, ReminderReceiver::class.java).setAction(ACTION)
+            .putExtra(EXTRA_TITLE, title).putExtra(EXTRA_TEXT, text).putExtra(EXTRA_ID, code).putExtra(EXTRA_KEY, key)
+        setAlarm(am, at, PendingIntent.getBroadcast(context, code, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
+
+    fun cancelNotifyAt(key: String) {
+        val i = Intent(context, ReminderReceiver::class.java).setAction(ACTION)
+        context.getSystemService(AlarmManager::class.java)?.cancel(PendingIntent.getBroadcast(context, key.hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
+
     /** An important reminder was shown: remind again every few minutes until it is answered. */
     fun startInsist(key: String, title: String, text: String) {
         val base = key.removePrefix("snooze:")
@@ -319,6 +333,7 @@ class ReminderScheduler @Inject constructor(
             val base = key.removePrefix("snooze:")
             if (base.startsWith("task:") || base.startsWith("habit:")) b.addAction(action(ACTION_DONE, R.string.nt_done, 1))
             if (base.startsWith("med:")) b.addAction(action(ACTION_DONE, R.string.nt_taken, 1))
+            if (base.startsWith("prayer:")) b.addAction(action(ACTION_DONE, R.string.nt_prayed, 1))
             if (type != com.lifora.core.data.notify.NotifyType.PRAYER && key.isNotEmpty()) {
                 b.addAction(action(ACTION_SNOOZE, R.string.nt_snooze, 2))
                 // "Other time": the card with 5 / 10 / 20 / 30 minutes or a time of your own.
@@ -351,6 +366,7 @@ class ReminderReceiver : BroadcastReceiver() {
     @Inject lateinit var scheduler: ReminderScheduler
     @Inject lateinit var records: RecordRepository
     @Inject lateinit var habits: HabitRepository
+    @Inject lateinit var log: com.lifora.core.data.records.DailyLogRepository
 
     @Inject
     @ApplicationScope
@@ -386,6 +402,9 @@ class ReminderReceiver : BroadcastReceiver() {
                         when (parts.firstOrNull()) {
                             "task" -> parts.getOrNull(1)?.let { records.setTaskDone(it, true) }.also { refreshTodayWidget(context) }
                             "habit" -> parts.getOrNull(1)?.let { h -> if (!habits.isDone(h)) habits.toggle(h) }
+                            // "med:<record>:<name>:<time>:<at>" and "prayer:<PRAYER>:<date>": kept in the daily log.
+                            "med" -> parts.getOrNull(2)?.let { log.took(it) }
+                            "prayer" -> parts.getOrNull(1)?.let { log.prayed(it, title.ifBlank { "🕌 $it" }) }
                         }
                     }
                     ReminderScheduler.ACTION_SNOOZE -> {

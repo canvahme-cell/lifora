@@ -94,6 +94,10 @@ object NotificationCenter {
     fun setInsist(c: Context, every: Int, forMin: Int) = edit(c) { putInt("insist_every", every.coerceIn(1, 60)).putInt("insist_for", forMin.coerceIn(5, 240)) }
     fun setPopupOverApps(c: Context, on: Boolean) = edit(c) { putBoolean("popup_over_apps", on) }
 
+    /** Until when a focus session keeps Lifora's notifications silent (0 = none). */
+    fun focusUntil(c: Context): Long = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("focus_until", 0)
+    fun setFocusUntil(c: Context, until: Long) = edit(c) { putLong("focus_until", until) }
+
     /** Android 14+: allowed to show a reminder full screen on the lock screen. */
     fun canFullScreen(c: Context): Boolean =
         Build.VERSION.SDK_INT < 34 || c.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
@@ -175,7 +179,9 @@ object NotificationCenter {
         val p = prefs(c)
         if (!p.enabled(t) || !canPost(c)) return false
         ensureChannels(c)
-        val quiet = p.inQuiet(LocalTime.now()) && !(t.bypassesQuiet && p.prayerMedicineInQuiet)
+        // A focus session also keeps notifications silent (prayer and medicine still sound).
+        val focusing = focusUntil(c) > System.currentTimeMillis() && !t.bypassesQuiet
+        val quiet = focusing || (p.inQuiet(LocalTime.now()) && !(t.bypassesQuiet && p.prayerMedicineInQuiet))
         if (quiet) n.setSilent(true)
         return send(c, id, n)
     }

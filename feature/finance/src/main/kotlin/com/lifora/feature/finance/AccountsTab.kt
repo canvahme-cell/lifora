@@ -90,6 +90,7 @@ internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions, onExp
                 ManageRow(Icons.Outlined.EventRepeat, listOf(Color(0xFFEC4899), Color(0xFFF472B6)), stringResource(R.string.fin_recurring), actions::recurring)
                 ManageRow(Icons.Outlined.Savings, listOf(Color(0xFF22C55E), Color(0xFF84CC16)), stringResource(R.string.fin_budgets), actions::budgets)
                 ManageRow(Icons.Outlined.EventRepeat, listOf(Color(0xFF6366F1), Color(0xFF06B6D4)), stringResource(R.string.cf_title), actions::cashflow)
+                ManageRow(Icons.Outlined.EventRepeat, listOf(Color(0xFFEF4444), Color(0xFFF59E0B)), stringResource(R.string.bc_title), actions::billCalendar)
                 ManageRow(Icons.Outlined.Category, listOf(Color(0xFF64748B), Color(0xFFF59E0B)), stringResource(R.string.rv_title), actions::receipts)
                 ManageRow(Icons.Outlined.People, listOf(Color(0xFFEC4899), Color(0xFF8B5CF6)), stringResource(R.string.fam_title), actions::family)
                 ManageRow(Icons.Outlined.Storefront, listOf(Color(0xFF10B981), Color(0xFF06B6D4)), stringResource(R.string.fin_manage_business), actions::businessUnits)

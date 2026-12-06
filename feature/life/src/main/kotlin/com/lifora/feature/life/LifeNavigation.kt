@@ -71,6 +71,8 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
     }
     composable<HabitsRoute> { HabitsScreen(onBack = { nav.popBackStack() }) }
     composable<TimelineRoute> { TimelineScreen(onBack = { nav.popBackStack() }) }
+    composable<MatrixRoute> { MatrixScreen(onBack = { nav.popBackStack() }, onOpenTask = { nav.openRecord(it, RecordKind.TASK.name) }) }
+    composable<FocusRoute> { FocusScreen(onBack = { nav.popBackStack() }) }
     composable<HealthTrendsRoute> { HealthTrendsScreen(onBack = { nav.popBackStack() }) }
     composable<GoalsRoute> { GoalsScreen(onBack = { nav.popBackStack() }) }
     val back: () -> Unit = { nav.popBackStack() }
@@ -79,6 +81,8 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
             onOpenTask = { nav.openRecord(it, RecordKind.TASK.name) },
             onNewTask = { nav.newRecord(RecordKind.TASK) },
             onProjects = { nav.navigate(ProjectsRoute) },
+            onMatrix = { nav.navigate(MatrixRoute) },
+            onFocus = { nav.navigate(FocusRoute) },
         )
     }
     composable<RecordEditRoute> { entry ->

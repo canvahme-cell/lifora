@@ -1,7 +1,12 @@
 package com.lifora.core.model.finance
 
 /** One shared expense: who paid, how much, and who shares it (empty = everyone in the book). */
-data class SharedExpense(val id: String, val paidBy: String, val amountMinor: Long, val note: String, val at: Long, val among: List<String> = emptyList(), val deleted: Boolean = false)
+data class SharedExpense(
+    val id: String, val paidBy: String, val amountMinor: Long, val note: String, val at: Long,
+    val among: List<String> = emptyList(), val deleted: Boolean = false,
+    /** Custom shares (member → amount); when given they are used instead of an even split. */
+    val shares: Map<String, Long> = emptyMap(),
+)
 
 /** "[from] pays [to] [amountMinor]". */
 data class Transfer(val from: String, val to: String, val amountMinor: Long)
@@ -11,6 +16,14 @@ object Settle {
     fun balances(members: List<String>, expenses: List<SharedExpense>): Map<String, Long> {
         val b = members.associateWith { 0L }.toMutableMap()
         expenses.filter { !it.deleted && it.amountMinor > 0 }.forEach { e ->
+            val custom = e.shares.filterKeys { it in members }.filterValues { it > 0 }
+            if (custom.isNotEmpty()) {
+                b[e.paidBy] = (b[e.paidBy] ?: 0) + e.amountMinor
+                custom.forEach { (m, v) -> b[m] = (b[m] ?: 0) - v }
+                // Whatever the custom shares do not cover stays with the payer.
+                b[e.paidBy] = (b[e.paidBy] ?: 0) - (e.amountMinor - custom.values.sum())
+                return@forEach
+            }
             val among = e.among.filter { it in members }.ifEmpty { members }
             if (among.isEmpty()) return@forEach
             val share = e.amountMinor / among.size

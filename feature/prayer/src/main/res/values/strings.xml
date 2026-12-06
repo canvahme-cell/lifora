@@ -35,4 +35,6 @@
     <string name="pr_minutes">%1$s min</string>
     <string name="pr_need_access">Silent and Do not disturb need permission; until then the phone only vibrates.</string>
     <string name="pr_grant">Give permission</string>
+    <string name="pr_log_title">Prayed today: %1$s / 5</string>
+    <string name="pr_streak">%1$s days in a row with all five</string>
 </resources>
