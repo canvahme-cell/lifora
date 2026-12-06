@@ -119,6 +119,63 @@ class FinanceHomeViewModel @Inject constructor(
         }
     }
 
+    /**
+     * A one-file web page of your money (balances, dues, every transaction with search) to open in any browser on a
+     * computer. It is made on the phone and needs no server; it is a snapshot, not a live copy.
+     */
+    fun exportWeb(context: android.content.Context) {
+        viewModelScope.launch {
+            val s = state.value
+            val cat = s.catalog
+            val rows = txns.allActive().sortedByDescending { it.occurredAt }.take(5000)
+            fun esc(v: String?) = v.orEmpty().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+            fun money(minor: Long, cur: String = cat.baseCurrency): String {
+                val d = com.lifora.core.model.Currencies.byCode(cur).minorDigits
+                return com.lifora.core.model.Currencies.byCode(cur).symbol + " " + java.text.NumberFormat.getNumberInstance(java.util.Locale.ENGLISH).apply { maximumFractionDigits = d; minimumFractionDigits = 0 }.format(java.math.BigDecimal.valueOf(minor).movePointLeft(d))
+            }
+            fun name(n: String?, key: String?) = n?.takeIf { it.isNotBlank() } ?: key.orEmpty()
+            val zone = ZoneId.systemDefault()
+            val html = buildString {
+                append("<!DOCTYPE html><html lang=\"bn\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Lifora</title><style>")
+                append("body{font-family:system-ui,'Noto Sans Bengali',sans-serif;margin:0;background:#f5f6fb;color:#1e1b4b}header{background:linear-gradient(120deg,#6366f1,#9333ea,#db2777);color:#fff;padding:24px}")
+                append("main{max-width:1000px;margin:auto;padding:16px}section{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 1px 4px #0001}")
+                append("table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}td.n{text-align:right;white-space:nowrap}.in{color:#059669}.out{color:#dc2626}")
+                append("input{width:100%;padding:10px;border-radius:10px;border:1px solid #ccd;font-size:15px;box-sizing:border-box}small{color:#667}</style></head><body>")
+                append("<header><h1>Lifora</h1><small style=\"color:#fff\">").append(esc(java.time.LocalDateTime.now().toString().take(16).replace('T', ' '))).append(" · snapshot from the phone</small></header><main>")
+                append("<section><h2>Accounts</h2><table>")
+                cat.accounts.filter { !it.account.archived }.forEach { a -> append("<tr><td>").append(esc(name(a.account.name, a.account.systemKey))).append("</td><td class=n>").append(esc(money(a.balanceMinor, a.account.currency))).append("</td></tr>") }
+                append("<tr><th>Total</th><th class=n>").append(esc(money(cat.totalCashBase))).append("</th></tr></table></section>")
+                val open = s.dues.filter { !it.settled }
+                if (open.isNotEmpty()) {
+                    append("<section><h2>Dues</h2><table>")
+                    open.forEach { d ->
+                        val rec = d.due.direction == com.lifora.core.model.finance.DueDirection.RECEIVABLE
+                        append("<tr><td>").append(esc(cat.personById[d.due.personId]?.name)).append("</td><td>").append(if (rec) "owes you" else "you owe").append("</td><td class=\"n ").append(if (rec) "in" else "out").append("\">").append(esc(money(d.remainingMinor, d.due.currency))).append("</td></tr>")
+                    }
+                    append("</table></section>")
+                }
+                append("<section><h2>Transactions</h2><input id=q placeholder=\"Search / খুঁজুন\" oninput=\"f()\"><table id=t><tr><th>Date</th><th>Details</th><th>Category</th><th>Account</th><th class=n>Amount</th></tr>")
+                rows.forEach { t ->
+                    val sign = when (t.type) {
+                        com.lifora.core.model.finance.TxnType.INCOME, com.lifora.core.model.finance.TxnType.LOAN_TAKEN, com.lifora.core.model.finance.TxnType.REPAYMENT_RECEIVED, com.lifora.core.model.finance.TxnType.ADJUST_IN -> "in"
+                        com.lifora.core.model.finance.TxnType.TRANSFER, com.lifora.core.model.finance.TxnType.BUSINESS_TRANSFER -> ""
+                        else -> "out"
+                    }
+                    append("<tr><td>").append(java.time.Instant.ofEpochMilli(t.occurredAt).atZone(zone).toLocalDate()).append("</td><td>").append(esc(t.description.ifBlank { t.type.name.lowercase() }))
+                        .append("</td><td>").append(esc(t.categoryId?.let { cat.categoryById[it] }?.let { name(it.name, it.systemKey) }))
+                        .append("</td><td>").append(esc(cat.accountById[t.accountId]?.let { name(it.name, it.systemKey) }))
+                        .append("</td><td class=\"n ").append(sign).append("\">").append(esc(money(t.amountMinor, t.currency))).append("</td></tr>")
+                }
+                append("</table></section><small>Made by the Lifora app on your phone. This page is a copy; changes here are not saved.</small></main>")
+                append("<script>function f(){var q=document.getElementById('q').value.toLowerCase();document.querySelectorAll('#t tr').forEach(function(r,i){if(i)r.style.display=r.textContent.toLowerCase().indexOf(q)>=0?'':'none'})}</script></body></html>")
+            }
+            val dir = java.io.File(context.cacheDir, "share").apply { mkdirs() }
+            val file = java.io.File(dir, "lifora-web.html")
+            file.writeText(html)
+            runCatching { shareFile(context, file, "text/html") }
+        }
+    }
+
     /** Writes every transaction to a CSV file (opens in Excel / Google Sheets) and shares it. */
     fun exportCsv(context: android.content.Context) {
         viewModelScope.launch {

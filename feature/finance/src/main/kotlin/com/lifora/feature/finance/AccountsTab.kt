@@ -43,7 +43,7 @@ import com.lifora.core.ui.label
 import com.lifora.core.ui.labelRes
 
 @Composable
-internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions, onExport: () -> Unit = {}, onExportXlsx: () -> Unit = {}) {
+internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions, onExport: () -> Unit = {}, onExportXlsx: () -> Unit = {}, onExportWeb: () -> Unit = {}) {
     val f = LocalAppFormatter.current
     val cat = state.catalog
     // Accounts grouped under their business; tapping a business opens its page.
@@ -101,6 +101,7 @@ internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions, onExp
                 ManageRow(Icons.Outlined.People, listOf(Color(0xFF0EA5E9), Color(0xFF6366F1)), stringResource(R.string.fin_people), actions::people)
                 ManageRow(Icons.Outlined.CurrencyExchange, listOf(Color(0xFF8B5CF6), Color(0xFFC084FC)), stringResource(R.string.fin_manage_rates), actions::rates)
                 ManageRow(Icons.Outlined.FileDownload, listOf(Color(0xFF64748B), Color(0xFF94A3B8)), stringResource(R.string.fin_export_csv), onExport)
+                ManageRow(Icons.Outlined.FileDownload, listOf(Color(0xFF6366F1), Color(0xFFDB2777)), stringResource(R.string.fin_export_web), onExportWeb)
                 ManageRow(Icons.Outlined.FileDownload, listOf(Color(0xFF059669), Color(0xFF10B981)), stringResource(R.string.fin_export_xlsx_all), onExportXlsx)
             }
         }
