@@ -200,6 +200,47 @@ class SmartInboxRepository @Inject constructor(
      * Files [item] as [p] in one step: a task / note / idea, or an expense / income with the usual account. Transfers
      * (cash in / out) need two accounts, so they go to the editor. The captured note moves to Trash (undo there).
      */
+    /** Where Lifora would put [text] (as [p]) from the user's habits, e.g. "Idea → LifOra project". */
+    suspend fun suggestPlace(text: String, p: SmartProposal): com.lifora.core.model.smart.Destination? =
+        if (p.rule != null) null else brain().placeFor(text, p.kind)
+
+    /**
+     * Files [item] where the user chose: a kind (as [accept]), straight into a project (as idea, task or note), the
+     * medicine list or the price book. Lifora learns the choice and suggests it next time.
+     */
+    suspend fun fileTo(item: InboxItem, dest: com.lifora.core.model.smart.Destination, base: SmartProposal, medicinesTitle: String = "Medicines"): AcceptResult {
+        if (dest.type == com.lifora.core.model.smart.Destination.Type.INBOX) return AcceptResult.NEEDS_EDITOR
+        if (dest.type == com.lifora.core.model.smart.Destination.Type.KIND) return accept(item, base.copy(kind = dest.kind!!), corrected = dest.kind != base.kind)
+        val text = item.text.trim()
+        val first = text.lineSequence().first().trim().take(120)
+        val rest = text.substringAfter(first, "").trim()
+        when (dest.type) {
+            com.lifora.core.model.smart.Destination.Type.PROJECT -> {
+                val kind = dest.kind ?: SmartKind.IDEA
+                val rk = when (kind) { SmartKind.TASK -> RecordKind.TASK; SmartKind.NOTE -> RecordKind.NOTE; else -> RecordKind.IDEA }
+                val title = if (text.length > 100 && rk == RecordKind.IDEA) first.take(80).let { s -> s.substringBeforeLast(' ', s) } + "…" else first
+                val body = if (title.endsWith("…")) text else rest
+                lastCreated = "record" to records.save(
+                    Record("", rk, title = title, body = body, projectId = dest.projectId, status = if (rk == RecordKind.TASK) "TODO" else ""),
+                )
+                learn(item.text, kind, null, corrected = kind != base.kind)
+            }
+            com.lifora.core.model.smart.Destination.Type.MEDICINE -> {
+                // Added to the medicine list (one health record that holds them), without reminders until set.
+                val holder = records.observeKind(RecordKind.HEALTH).first().firstOrNull { it.title == medicinesTitle }
+                val data = holder?.let { runCatching { it.typed<com.lifora.core.model.records.HealthData>() }.getOrNull() } ?: com.lifora.core.model.records.HealthData()
+                val updated = data.copy(medicines = data.medicines + com.lifora.core.model.records.Medicine(first.take(60), dose = rest.take(60)))
+                val rec = (holder ?: Record("", RecordKind.HEALTH, title = medicinesTitle)).withData(com.lifora.core.model.records.HealthData.serializer(), updated)
+                lastCreated = "record" to records.save(rec)
+            }
+            com.lifora.core.model.smart.Destination.Type.PRODUCT -> lastCreated = "record" to records.save(Record("", RecordKind.PRODUCT, title = first, body = rest))
+            else -> Unit
+        }
+        change { it.learnPlace(item.text, base.kind, dest.key) }
+        inbox.moveToTrash(item.id)
+        return AcceptResult.SAVED
+    }
+
     suspend fun accept(item: InboxItem, p: SmartProposal, corrected: Boolean): AcceptResult {
         val zone = ZoneId.systemDefault()
         var categoryId: String? = null
@@ -264,7 +305,10 @@ class SmartInboxRepository @Inject constructor(
         }
         learn(item.text, p.kind, categoryId, corrected)
         val ai = p.reasons.any { it.code == com.lifora.core.model.smart.ReasonCode.AI }
-        change { it.countFiled(month(), ai) }
+        change {
+            it.countFiled(month(), ai)
+            it.learnPlace(item.text, p.kind, com.lifora.core.model.smart.Destination.DEFAULT)
+        }
         inbox.moveToTrash(item.id)
         return AcceptResult.SAVED
     }

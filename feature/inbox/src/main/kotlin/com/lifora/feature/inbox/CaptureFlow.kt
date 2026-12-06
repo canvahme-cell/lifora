@@ -103,8 +103,14 @@ class CaptureFlowViewModel @Inject constructor(
     private val inbox: InboxRepository,
     private val smart: SmartInboxRepository,
     finance: FinanceRepository,
+    records: com.lifora.core.data.records.RecordRepository,
 ) : ViewModel() {
     val text = MutableStateFlow("")
+    /** Projects, for "put it straight into a project". */
+    val projects: StateFlow<List<com.lifora.core.model.records.Record>> = records.observeKind(com.lifora.core.model.records.RecordKind.PROJECT)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** The place the user picked in "Where to?" (null = Lifora's suggestion). */
+    val chosen = MutableStateFlow<com.lifora.core.model.smart.Destination?>(null)
     val phase = MutableStateFlow<CapturePhase>(CapturePhase.Editing)
     val categories: StateFlow<Map<String, Category>> = finance.catalog.map { it.categoryById }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     val people: StateFlow<List<String>> = finance.catalog.map { c -> c.people.map { it.name }.filter { it.isNotBlank() } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -112,6 +118,29 @@ class CaptureFlowViewModel @Inject constructor(
     /** What Lifora would suggest for the text so far (on the phone, no AI). */
     val suggestion: StateFlow<SmartProposal?> = text.debounce(250).mapLatest { t -> if (t.isBlank()) null else runCatching { smart.analyze(t) }.getOrNull() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Lifora's own idea of where it goes: a learned habit ("Idea → LifOra"), else the suggested kind. */
+    val place: StateFlow<com.lifora.core.model.smart.Destination?> = suggestion.mapLatest { p ->
+        p?.let { runCatching { smart.suggestPlace(text.value, it) }.getOrNull() ?: com.lifora.core.model.smart.Destination.of(it.kind) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Saves straight to [dest] (after the user confirmed): a project, the medicine list, the price book or a kind. */
+    fun saveTo(dest: com.lifora.core.model.smart.Destination, medicinesTitle: String) {
+        if (dest.type == com.lifora.core.model.smart.Destination.Type.INBOX) return save()
+        val t = text.value.trim().ifEmpty { return }
+        phase.value = CapturePhase.Saving
+        viewModelScope.launch {
+            val id = inbox.capture(t) ?: run { phase.value = CapturePhase.Editing; return@launch }
+            val now = System.currentTimeMillis()
+            val item = InboxItem(id, t, now, now)
+            val p = smart.analyze(t)
+            phase.value = when (smart.fileTo(item, dest, p, medicinesTitle)) {
+                AcceptResult.SAVED -> CapturePhase.Added(dest.kind ?: p.kind)
+                AcceptResult.NEEDS_EDITOR -> CapturePhase.Saved(item, p.copy(kind = dest.kind ?: p.kind))
+            }
+            chosen.value = null
+        }
+    }
 
     fun setText(t: String) { text.value = t }
 
@@ -168,6 +197,7 @@ class CaptureFlowViewModel @Inject constructor(
 
     /** "Write more": a fresh, empty capture. */
     fun reset() {
+        chosen.value = null
         text.value = ""
         phase.value = CapturePhase.Editing
     }
@@ -345,6 +375,10 @@ internal fun CaptureReview(
                 val people by vm.people.collectAsStateWithLifecycle()
                 CompletionChips(text, categories, people, vm::setText)
                 LiveSuggestion(suggestion, categories)
+                val projects by vm.projects.collectAsStateWithLifecycle()
+                val chosen by vm.chosen.collectAsStateWithLifecycle()
+                val place by vm.place.collectAsStateWithLifecycle()
+                if (canAddNow && text.isNotBlank()) PlaceChip(chosen ?: place, projects) { vm.chosen.value = it }
                 if (lockedHint) Text(stringResource(R.string.cap_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onOpenApp != null) com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.Inbox, stringResource(R.string.cap_open_app), onOpenApp)
@@ -352,17 +386,32 @@ internal fun CaptureReview(
                     if (phase == CapturePhase.Saving) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     GlassButton(stringResource(R.string.cap_keep_inbox), { vm.save() })
                     val s = suggestion
-                    if (canAddNow && s != null && s.kind != SmartKind.TRANSFER) {
+                    val target = vm.chosen.collectAsStateWithLifecycle().value ?: vm.place.collectAsStateWithLifecycle().value
+                    val direct = target != null && target.type != com.lifora.core.model.smart.Destination.Type.KIND
+                    if (canAddNow && s != null && (direct || s.kind != SmartKind.TRANSFER) && target?.type != com.lifora.core.model.smart.Destination.Type.INBOX) {
                         GradientButton(stringResource(R.string.cap_add_now), { confirming = true }, enabled = text.isNotBlank(), icon = Icons.Outlined.Check)
+                    }
+                    if (confirming && direct) {
+                        val projects by vm.projects.collectAsStateWithLifecycle()
+                        val medicines = stringResource(R.string.place_medicines_title)
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { confirming = false },
+                            title = { Text(stringResource(R.string.place_confirm_title)) },
+                            text = { Text(placeLabel(target!!, projects) + "\n\n" + text.take(300)) },
+                            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirming = false; vm.saveTo(target!!, medicines) }) { Text(stringResource(R.string.cap_add_now)) } },
+                            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.place_cancel)) } },
+                        )
                     }
                 }
                 val s = suggestion
-                if (confirming && s != null) {
+                val target = vm.chosen.collectAsStateWithLifecycle().value ?: vm.place.collectAsStateWithLifecycle().value
+                if (confirming && s != null && (target == null || target.type == com.lifora.core.model.smart.Destination.Type.KIND)) {
                     val now = System.currentTimeMillis()
+                    val kind = target?.kind ?: s.kind
                     ConfirmDialog(
-                        Confirm.Add(InboxCardState(InboxItem("", text, now, now), s)), categories,
+                        Confirm.Add(InboxCardState(InboxItem("", text, now, now), s.copy(kind = kind))), categories,
                         onDismiss = { confirming = false },
-                        onConfirm = { confirming = false; vm.addNow() },
+                        onConfirm = { confirming = false; if (kind == s.kind) vm.addNow() else vm.saveTo(com.lifora.core.model.smart.Destination.of(kind), "") },
                     )
                 }
             }

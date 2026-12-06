@@ -125,4 +125,23 @@ class SmartInboxTest {
         assertEquals(0, again.ids.size)
         assertEquals(2, again.skipped)
     }
+
+    @Test
+    fun fileStraightIntoAProjectOrTheMedicineListAndLearnIt() = runBlocking {
+        val project = recordRepo.save(com.lifora.core.model.records.Record("", RecordKind.PROJECT, title = "LifOra"))
+        val dest = com.lifora.core.model.smart.Destination.project(project, SmartKind.IDEA)
+        repeat(2) { i ->
+            val id = inbox.capture("app idea: feature number $i")!!
+            val item = inbox.items.first().first { it.id == id }
+            assertEquals(AcceptResult.SAVED, smart.fileTo(item, dest, smart.analyze(item.text)))
+        }
+        assertEquals(2, recordRepo.observeProject(project).first().count { it.kind == RecordKind.IDEA })
+        val next = smart.analyze("app idea: dark mode")
+        assertEquals(dest, smart.suggestPlace("app idea: dark mode", next.copy(kind = SmartKind.IDEA)))
+
+        val med = inbox.capture("Napa Extra\n1 tab")!!
+        smart.fileTo(inbox.items.first().first { it.id == med }, com.lifora.core.model.smart.Destination.MEDICINE, smart.analyze("Napa Extra"), "My medicines")
+        val holder = recordRepo.observeKind(RecordKind.HEALTH).first().single { it.title == "My medicines" }
+        assertEquals("Napa Extra", holder.typed<com.lifora.core.model.records.HealthData>().medicines.single().name)
+    }
 }

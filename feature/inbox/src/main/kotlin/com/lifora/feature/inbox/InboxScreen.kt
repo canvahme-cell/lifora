@@ -111,6 +111,7 @@ fun InboxScreen(
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
     var showRules by remember { mutableStateOf(false) }
+    val medicinesTitle = stringResource(R.string.place_medicines_title)
     val movedMsg = stringResource(R.string.inbox_moved_to_trash)
     val undo = stringResource(UiR.string.action_undo)
     val savedLabels = SmartKind.entries.associateWith { kindLabel(it) }
@@ -225,6 +226,8 @@ fun InboxScreen(
             onEdit = { viewModel.edit(card) },
             onAi = { viewModel.arrangeWithAi(card.item) },
             onChoose = { viewModel.choose(card.item, it) },
+            projects = viewModel.projects.collectAsStateWithLifecycle().value,
+            onPlace = { d -> openId = null; viewModel.fileTo(card, d, medicinesTitle) },
             onEditText = { editing = card.item },
             onDelete = { confirm = Confirm.Delete(card) },
         )
@@ -399,8 +402,11 @@ private fun DetailSheet(
     onChoose: (SmartKind) -> Unit,
     onEditText: () -> Unit,
     onDelete: () -> Unit,
+    projects: List<com.lifora.core.model.records.Record> = emptyList(),
+    onPlace: (com.lifora.core.model.smart.Destination) -> Unit = {},
 ) {
     val p = card.proposal
+    var placing by remember { mutableStateOf<com.lifora.core.model.smart.Destination?>(null) }
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -452,6 +458,17 @@ private fun DetailSheet(
                         AssistChip(onClick = { onChoose(k) }, label = { Text(kindLabel(k)) }, leadingIcon = { Icon(kindIcon(k), null, Modifier.size(16.dp)) })
                     }
                 }
+            }
+            // Anywhere else: a project, the medicine list, the price book… (asks before saving).
+            PlaceChip(null, projects) { placing = it }
+            placing?.let { d ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { placing = null },
+                    title = { Text(stringResource(R.string.place_confirm_title)) },
+                    text = { Text(placeLabel(d, projects)) },
+                    confirmButton = { TextButton(onClick = { placing = null; onPlace(d) }) { Text(stringResource(R.string.cap_add_now)) } },
+                    dismissButton = { TextButton(onClick = { placing = null }) { Text(stringResource(R.string.place_cancel)) } },
+                )
             }
             if (card.aiBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
             card.aiError?.let {

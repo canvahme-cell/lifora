@@ -43,3 +43,17 @@ class NamesTest {
         assertFalse(Names.same("রহিম", "করিম"))
     }
 }
+
+class DestinationTest {
+    @Test
+    fun keysRoundTripAndHabitsAreLearned() {
+        val d = com.lifora.core.model.smart.Destination.project("p1", SmartKind.IDEA)
+        assertEquals(d, com.lifora.core.model.smart.Destination.parse(d.key))
+        val b = SmartBrain()
+        b.learnPlace("app idea: dark mode", SmartKind.IDEA, d.key)
+        b.learnPlace("app idea: widget", SmartKind.IDEA, d.key)
+        b.learnPlace("সিনেমা দেখার আইডিয়া", SmartKind.IDEA, com.lifora.core.model.smart.Destination.DEFAULT)
+        assertEquals(d, b.placeFor("app idea: share sheet", SmartKind.IDEA))
+        assertNull(b.placeFor("বাজার ৫০০ টাকা", SmartKind.EXPENSE))
+    }
+}

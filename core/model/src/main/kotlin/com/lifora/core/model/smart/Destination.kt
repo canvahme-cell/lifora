@@ -1,0 +1,38 @@
+package com.lifora.core.model.smart
+
+/**
+ * Where a captured note goes: the Inbox, a kind (task, note, expense…), a project (as idea, task or note), the
+ * medicine list or the price book. [key] is how it is remembered for learning.
+ */
+data class Destination(val type: Type, val kind: SmartKind? = null, val projectId: String? = null) {
+    enum class Type { INBOX, KIND, PROJECT, MEDICINE, PRODUCT }
+
+    val key: String get() = when (type) {
+        Type.INBOX -> "inbox"
+        Type.KIND -> "kind:${kind!!.name}"
+        Type.PROJECT -> "project:$projectId:${kind?.name ?: SmartKind.IDEA.name}"
+        Type.MEDICINE -> "medicine"
+        Type.PRODUCT -> "product"
+    }
+
+    companion object {
+        const val DEFAULT = "default"
+        val INBOX = Destination(Type.INBOX)
+        val MEDICINE = Destination(Type.MEDICINE)
+        val PRODUCT = Destination(Type.PRODUCT)
+        fun of(kind: SmartKind) = Destination(Type.KIND, kind)
+        fun project(id: String, kind: SmartKind) = Destination(Type.PROJECT, kind, id)
+
+        fun parse(key: String): Destination? {
+            val p = key.split(':')
+            return when (p[0]) {
+                "inbox" -> INBOX
+                "medicine" -> MEDICINE
+                "product" -> PRODUCT
+                "kind" -> SmartKind.entries.firstOrNull { it.name == p.getOrNull(1) }?.let { of(it) }
+                "project" -> p.getOrNull(1)?.takeIf { it.isNotEmpty() }?.let { id -> project(id, SmartKind.entries.firstOrNull { it.name == p.getOrNull(2) } ?: SmartKind.IDEA) }
+                else -> null
+            }
+        }
+    }
+}

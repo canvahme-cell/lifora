@@ -97,4 +97,16 @@
     <string name="rule_delete_q">Delete this rule?</string>
     <string name="cap_many_saved">Saved %1$d items to Inbox</string>
     <string name="cap_many_skipped">%1$d already in Lifora, skipped</string>
+    <string name="place_where">Where to: %1$s</string>
+    <string name="place_change">Change where it goes</string>
+    <string name="place_title">Where should it go?</string>
+    <string name="place_as">Save in the project as</string>
+    <string name="place_inbox">Inbox (decide later)</string>
+    <string name="place_project">A project…</string>
+    <string name="place_medicine">Medicine list</string>
+    <string name="place_product">Product (price book)</string>
+    <string name="place_no_projects">No projects yet.</string>
+    <string name="place_cancel">Cancel</string>
+    <string name="place_confirm_title">Save it here?</string>
+    <string name="place_medicines_title">My medicines</string>
 </resources>

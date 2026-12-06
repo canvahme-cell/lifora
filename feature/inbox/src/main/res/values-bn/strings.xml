@@ -97,4 +97,16 @@
     <string name="rule_delete_q">এই নিয়মটি মুছবেন?</string>
     <string name="cap_many_saved">%1$dটি ইনবক্সে রাখা হয়েছে</string>
     <string name="cap_many_skipped">%1$dটি আগেই ছিল, বাদ দেওয়া হলো</string>
+    <string name="place_where">কোথায় যাবে: %1$s</string>
+    <string name="place_change">কোথায় যাবে বদলান</string>
+    <string name="place_title">কোথায় রাখবেন?</string>
+    <string name="place_as">প্রজেক্টে কী হিসেবে রাখবেন</string>
+    <string name="place_inbox">ইনবক্স (পরে ঠিক করব)</string>
+    <string name="place_project">কোনো প্রজেক্টে…</string>
+    <string name="place_medicine">ওষুধের তালিকা</string>
+    <string name="place_product">প্রোডাক্ট (দামের খাতা)</string>
+    <string name="place_no_projects">এখনো কোনো প্রজেক্ট নেই।</string>
+    <string name="place_cancel">বাতিল</string>
+    <string name="place_confirm_title">এখানে রাখবেন?</string>
+    <string name="place_medicines_title">আমার ওষুধ</string>
 </resources>

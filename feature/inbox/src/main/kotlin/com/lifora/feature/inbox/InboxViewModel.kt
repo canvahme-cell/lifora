@@ -63,7 +63,18 @@ class InboxViewModel @Inject constructor(
     private val sorter: InboxSorter,
     private val scan: com.lifora.core.scan.ScanEngine,
     finance: FinanceRepository,
+    records: com.lifora.core.data.records.RecordRepository,
 ) : ViewModel() {
+    val projects: StateFlow<List<com.lifora.core.model.records.Record>> = records.observeKind(com.lifora.core.model.records.RecordKind.PROJECT)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** "Where to?" from an Inbox item: a kind, a project, the medicine list or the price book. */
+    fun fileTo(card: InboxCardState, d: com.lifora.core.model.smart.Destination, medicinesTitle: String) = viewModelScope.launch {
+        when (smart.fileTo(card.item, d, card.proposal, medicinesTitle)) {
+            AcceptResult.SAVED -> _events.emit(InboxEvent.Saved(d.kind ?: card.proposal.kind))
+            AcceptResult.NEEDS_EDITOR -> if (d.type == com.lifora.core.model.smart.Destination.Type.KIND) edit(card.copy(proposal = card.proposal.copy(kind = d.kind!!)))
+        }
+    }
     val rules: StateFlow<List<com.lifora.core.model.smart.SmartRule>> = smart.rules
     val ruleSuggestion: StateFlow<com.lifora.core.model.smart.RuleSuggestion?> = smart.ruleSuggestion
     val autoFiled: StateFlow<List<com.lifora.core.data.smart.AutoFiled>> = smart.autoFiled

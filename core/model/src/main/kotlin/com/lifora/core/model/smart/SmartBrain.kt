@@ -19,6 +19,8 @@ class Classifier(
 ) {
     val examples: Int get() = docs.values.sum()
 
+    fun count(label: String): Int = docs[label] ?: 0
+
     fun learn(text: String, label: String, weight: Double = 1.0) {
         docs[label] = (docs[label] ?: 0) + 1
         val m = tokens.getOrPut(label) { HashMap() }
@@ -111,6 +113,8 @@ data class BrainState(
     val dismissed: Set<String> = emptySet(),
     /** "yyyyMM|B" (sorted on the phone) / "yyyyMM|A" (by AI) → items filed, for the monthly AI report. */
     val filed: Map<String, Int> = emptyMap(),
+    /** Per suggested kind: where the user actually put such notes ("default", "project:<id>:IDEA", "medicine"…). */
+    val places: Map<String, Classifier> = emptyMap(),
 )
 
 /** Rules first, then what this phone has learned; the two are blended by how much has been learned so far. */
@@ -188,6 +192,21 @@ class SmartBrain(var state: BrainState = BrainState()) {
         if (n < times || m.values.sum() - n > n / 4) return@firstNotNullOfOrNull null
         val kind = runCatching { SmartKind.valueOf(k.substringBefore('|')) }.getOrNull() ?: return@firstNotNullOfOrNull null
         RuleSuggestion(phrase, kind, k.substringAfter('|').ifEmpty { null })
+    }
+
+    /** The user put [text], suggested as [kind], at [place] ([Destination.key]). */
+    fun learnPlace(text: String, kind: SmartKind, place: String) {
+        val c = state.places[kind.name] ?: Classifier()
+        c.learn(text, place, 2.0)
+        state = state.copy(places = state.places + (kind.name to c))
+    }
+
+    /** Where notes like [text] of [kind] usually go, when the user has a clear habit (else null). */
+    fun placeFor(text: String, kind: SmartKind): Destination? {
+        val c = state.places[kind.name] ?: return null
+        val (label, prob) = c.predict(text).firstOrNull() ?: return null
+        if (label == Destination.DEFAULT || prob < 0.6 || c.count(label) < 2) return null
+        return Destination.parse(label)
     }
 
     fun countFiled(month: String, ai: Boolean) {
