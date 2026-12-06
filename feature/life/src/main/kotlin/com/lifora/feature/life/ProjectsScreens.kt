@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -122,7 +128,7 @@ class ProjectsViewModel @Inject constructor(private val records: RecordRepositor
 }
 
 @Composable
-fun ProjectsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: () -> Unit, onOpenIdea: (String) -> Unit = {}, viewModel: ProjectsViewModel = hiltViewModel()) {
+fun ProjectsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: () -> Unit, onOpenIdea: (String) -> Unit = {}, onNewIdea: (projectId: String?) -> Unit = {}, viewModel: ProjectsViewModel = hiltViewModel()) {
     val projects by viewModel.projects.collectAsStateWithLifecycle()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val ideas by viewModel.ideas.collectAsStateWithLifecycle()
@@ -159,9 +165,7 @@ fun ProjectsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: () -> Un
                 }
                 item {
                     SectionLabel(stringResource(R.string.ideas_loose))
-                    LiforaTextField(idea, { idea = it }, stringResource(R.string.idea_hint), leading = Icons.Outlined.Lightbulb, trailing = {
-                        TextButton(onClick = { viewModel.addIdea(idea, null); idea = "" }) { Text(stringResource(R.string.life_add)) }
-                    })
+                    NewIdeaButton { onNewIdea(null) }
                 }
                 items(ideas.filter { it.projectId == null }, key = { it.id }) { i -> IdeaRow(i, { viewModel.ideaToTask(i) }, { onOpenIdea(i.id) }) }
             }
@@ -213,6 +217,7 @@ fun ProjectDetailScreen(
     onOpenNote: (String) -> Unit,
     onNewNote: (projectId: String) -> Unit,
     onOpenIdea: (String) -> Unit = {},
+    onNewIdea: (projectId: String?) -> Unit = {},
     viewModel: ProjectDetailViewModel = hiltViewModel(),
 ) {
     val p by viewModel.project.collectAsStateWithLifecycle()
@@ -272,7 +277,7 @@ fun ProjectDetailScreen(
                 }
                 1 -> item { Board(tasks, viewModel, onOpenTask) }
                 2 -> {
-                    item { QuickAdd(input, { input = it }, stringResource(R.string.idea_hint)) { viewModel.addIdea(input); input = "" } }
+                    item { NewIdeaButton { onNewIdea(project.id) } }
                     if (ideas.isEmpty()) item { Text(stringResource(R.string.ideas_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     items(ideas, key = { it.id }) { i -> IdeaRow(i, { viewModel.ideaToTask(i) }, { onOpenIdea(i.id) }) }
                 }
@@ -372,3 +377,28 @@ fun ProjectEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = h
     }
 }
 
+
+/** Opens the full idea editor at once (text, photos, files, drawing, links), with a gentle glow to invite a thought. */
+@Composable
+internal fun NewIdeaButton(onClick: () -> Unit) {
+    val glow by androidx.compose.animation.core.rememberInfiniteTransition(label = "idea").animateFloat(
+        0.85f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1400), androidx.compose.animation.core.RepeatMode.Reverse), label = "glow",
+    )
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .then(androidx.compose.ui.Modifier.clip(shape))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFF59E0B), androidx.compose.ui.graphics.Color(0xFFEC4899), androidx.compose.ui.graphics.Color(0xFF8B5CF6))), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Lightbulb, null, Modifier.size(30.dp).graphicsLayer { scaleX = glow; scaleY = glow; alpha = glow }, tint = androidx.compose.ui.graphics.Color.White)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.idea_new_btn), style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color.White)
+            Text(stringResource(R.string.idea_new_sub), style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f))
+        }
+        Icon(Icons.Filled.Add, null, tint = androidx.compose.ui.graphics.Color.White)
+    }
+}

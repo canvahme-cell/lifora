@@ -101,7 +101,7 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
         }
     }
     composable<ProjectsRoute> {
-        ProjectsScreen(back, onOpen = { nav.navigate(ProjectRoute(it)) }, onNew = { nav.newRecord(RecordKind.PROJECT) }, onOpenIdea = { nav.navigate(IdeaRoute(it)) })
+        ProjectsScreen(back, onOpen = { nav.navigate(ProjectRoute(it)) }, onNew = { nav.newRecord(RecordKind.PROJECT) }, onOpenIdea = { nav.navigate(IdeaRoute(it)) }, onNewIdea = { nav.newRecord(RecordKind.IDEA, projectId = it.orEmpty()) })
     }
     composable<IdeaRoute> {
         IdeaScreen(onBack = back, onEdit = { nav.navigate(RecordEditRoute(id = it, kind = RecordKind.IDEA.name)) })
@@ -114,6 +114,7 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
             onOpenNote = { nav.openRecord(it, RecordKind.NOTE.name) },
             onNewNote = { nav.newRecord(RecordKind.NOTE, projectId = it) },
             onOpenIdea = { nav.navigate(IdeaRoute(it)) },
+            onNewIdea = { nav.newRecord(RecordKind.IDEA, projectId = it.orEmpty()) },
         )
     }
     composable<NotesRoute> {

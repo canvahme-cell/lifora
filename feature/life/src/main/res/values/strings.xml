@@ -361,4 +361,6 @@
     <string name="call_phone">Phone number to call</string>
     <string name="call_pick">Pick from contacts</string>
     <string name="call_now">Call now</string>
+    <string name="idea_new_btn">Write a new idea</string>
+    <string name="idea_new_sub">Text, photos, files, drawing or a link</string>
 </resources>

@@ -361,4 +361,6 @@
     <string name="call_phone">যে নম্বরে কল করবেন</string>
     <string name="call_pick">কন্টাক্ট থেকে বাছুন</string>
     <string name="call_now">এখন কল করুন</string>
+    <string name="idea_new_btn">নতুন আইডিয়া লিখুন</string>
+    <string name="idea_new_sub">লেখা, ছবি, ফাইল, আঁকা বা লিংক — সব এক জায়গায়</string>
 </resources>
