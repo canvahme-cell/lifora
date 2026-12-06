@@ -130,6 +130,16 @@ class SyncRepository @Inject constructor(
         }.toString()
     }
 
+    /** Runs [block] with a fresh session (refreshed when about to expire); null when signed out. */
+    internal suspend fun <T> withSession(block: (SupabaseApi, Session) -> T): T? = withContext(Dispatchers.IO) {
+        var s = session() ?: return@withContext null
+        if (s.expiresAt - 60_000 < System.currentTimeMillis()) {
+            s = api.refresh(s)
+            saveSession(s)
+        }
+        block(api, s)
+    }
+
     /** Stops syncing. Data stays on this phone. */
     suspend fun signOut() {
         session()?.let { s -> withContext(Dispatchers.IO) { api.signOut(s) } }

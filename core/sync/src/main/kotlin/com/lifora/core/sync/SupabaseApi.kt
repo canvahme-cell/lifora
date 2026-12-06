@@ -113,6 +113,39 @@ class SupabaseApi(private val url: String, private val key: String) {
         }
     }
 
+    // ---------------------------------------------------------------- Family books (entries arrive already encrypted)
+
+    fun createBook(s: Session, id: String, joinHash: String, nameEnc: String) {
+        call("/rest/v1/rpc/create_book", buildJsonObject { put("p_id", id); put("p_join_hash", joinHash); put("p_name_enc", nameEnc) }, s.accessToken)
+    }
+
+    fun joinBook(s: Session, id: String, token: String, nameEnc: String): Boolean =
+        call("/rest/v1/rpc/join_book", buildJsonObject { put("p_id", id); put("p_token", token); put("p_name_enc", nameEnc) }, s.accessToken).jsonPrimitive.content == "true"
+
+    /** Members as (user id, encrypted name). */
+    fun bookMembers(s: Session, id: String): List<Pair<String, String>> =
+        call("/rest/v1/shared_member?select=user_id,name_enc&book_id=eq.$id", null, s.accessToken, "GET").jsonArray.map { e ->
+            e.jsonObject["user_id"]!!.jsonPrimitive.content to e.jsonObject["name_enc"]!!.jsonPrimitive.content
+        }
+
+    /** Entries changed after [sinceRev]: (id, payload, updatedAt, deleted, rev). */
+    fun bookEntries(s: Session, id: String, sinceRev: Long): List<RemoteRow> =
+        call("/rest/v1/shared_entry?select=id,payload,updated_at,deleted,rev&book_id=eq.$id&rev=gt.$sinceRev&order=rev.asc&limit=500", null, s.accessToken, "GET").jsonArray.map { e ->
+            val o = e.jsonObject
+            RemoteRow(
+                "shared_entry", o["id"]!!.jsonPrimitive.content, buildJsonObject { put("payload", o["payload"]!!.jsonPrimitive.content) },
+                o["updated_at"]?.jsonPrimitive?.longOrNull ?: 0, o["deleted"]?.jsonPrimitive?.content == "true", o["rev"]?.jsonPrimitive?.longOrNull ?: 0,
+            )
+        }
+
+    fun pushBookEntries(s: Session, id: String, rows: List<Triple<String, String, Pair<Long, Boolean>>>): Int {
+        val body = buildJsonObject {
+            put("p_book", id)
+            put("p_rows", JsonArray(rows.map { (eid, payload, meta) -> buildJsonObject { put("id", eid); put("payload", payload); put("updated_at", meta.first); put("deleted", meta.second) } }))
+        }
+        return call("/rest/v1/rpc/push_book_entries", body, s.accessToken).jsonPrimitive.content.toIntOrNull() ?: 0
+    }
+
     fun push(s: Session, rows: List<RemoteRow>): Int {
         val body = buildJsonObject {
             put("rows", JsonArray(rows.map { r ->

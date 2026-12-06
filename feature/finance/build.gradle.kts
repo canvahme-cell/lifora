@@ -10,6 +10,9 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(projects.core.scan)
     implementation(projects.core.recordui)
+    implementation(projects.core.sync)
+    implementation(libs.zxing.core)
+    implementation(libs.play.services.code.scanner)
 }
 
 dependencies {

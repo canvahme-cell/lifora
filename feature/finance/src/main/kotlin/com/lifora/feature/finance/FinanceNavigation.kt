@@ -111,12 +111,15 @@ private fun NavController.actions() = object : FinanceActions {
     override fun budgets() = navigate(BudgetsRoute)
     override fun cashflow() = navigate(CashflowRoute)
     override fun receipts() = navigate(ReceiptsRoute)
+    override fun family() = navigate(FamilyBooksRoute)
     override fun scanReceipt() = navigate(ReceiptRoute())
 }
 
 fun NavGraphBuilder.financeGraph(nav: NavController) {
     composable<ZakatRoute> { ZakatScreen(onBack = { nav.popBackStack() }) }
     composable<CashflowRoute> { CashflowScreen(onBack = { nav.popBackStack() }) }
+    composable<FamilyBooksRoute> { FamilyBooksScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(FamilyBookRoute(it)) }) }
+    composable<FamilyBookRoute> { FamilyBookScreen(it.toRoute<FamilyBookRoute>().id, onBack = { nav.popBackStack() }) }
     composable<ReceiptsRoute> { ReceiptsScreen(onBack = { nav.popBackStack() }, onOpenTxn = { nav.navigate(TxnEditorRoute(id = it)) }) }
     composable<FinanceHomeRoute> { FinanceHomeScreen(nav.actions()) }
     composable<FinanceTabRoute> { FinanceHomeScreen(nav.actions(), initialTab = it.toRoute<FinanceTabRoute>().tab) }
