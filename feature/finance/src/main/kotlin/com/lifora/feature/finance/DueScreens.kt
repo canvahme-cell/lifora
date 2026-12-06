@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -151,7 +152,9 @@ fun DueEditorScreen(onBack: () -> Unit, onSaved: (String) -> Unit, viewModel: Du
                     ChipSelector(accountChips(cat, form.accountId), form.accountId, viewModel::setAccount)
                 }
             }
-            LiforaTextField(form.note, { v -> viewModel.update { it.copy(note = v) } }, stringResource(R.string.fin_note), singleLine = false)
+            DueItemsCard(form.loaded, form.note, onChange = { note, total ->
+                viewModel.update { it.copy(note = note, amount = total.ifEmpty { it.amount }, moneyMoved = if (total.isNotEmpty() && it.id.isEmpty()) false else it.moneyMoved) }
+            })
             Spacer(Modifier.height(8.dp))
         }
         Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
@@ -365,3 +368,35 @@ private fun PaymentSheet(
     }
 }
 
+
+/**
+ * Goods taken on credit: name × qty @ price rows whose sum becomes the due amount, plus the free note.
+ * Both are kept in the due's note (see DueItems).
+ */
+@Composable
+private fun DueItemsCard(loaded: Boolean, note: String, onChange: (String, String) -> Unit) {
+    val start = androidx.compose.runtime.remember(loaded) { com.lifora.core.model.finance.DueItems.parse(note) }
+    val items = androidx.compose.runtime.remember(loaded) { androidx.compose.runtime.mutableStateListOf(*start.first.toTypedArray()) }
+    var rest by androidx.compose.runtime.remember(loaded) { mutableStateOf(start.second) }
+    fun push() = onChange(com.lifora.core.model.finance.DueItems.compose(items, rest), com.lifora.core.model.finance.DueItems.sum(items))
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.due_items_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            com.lifora.core.designsystem.component.InfoTip(stringResource(R.string.due_items_title), stringResource(R.string.due_items_info))
+        }
+        items.forEachIndexed { i, it ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LiforaTextField(it.name, { v -> items[i] = items[i].copy(name = v); push() }, stringResource(R.string.due_item_name), Modifier.weight(2f))
+                LiforaTextField(it.qty, { v -> items[i] = items[i].copy(qty = com.lifora.core.common.MoneyInput.sanitize(v)); push() }, stringResource(R.string.due_item_qty), Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                LiforaTextField(it.price, { v -> items[i] = items[i].copy(price = com.lifora.core.common.MoneyInput.sanitize(v)); push() }, stringResource(R.string.due_item_price), Modifier.weight(1.3f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                com.lifora.core.designsystem.component.ActionIcon(androidx.compose.material.icons.Icons.Outlined.Close, stringResource(R.string.due_item_remove), { items.removeAt(i); push() })
+            }
+        }
+        if (items.isNotEmpty()) {
+            val total = com.lifora.core.model.finance.DueItems.sum(items)
+            if (total.isNotEmpty()) Text(stringResource(R.string.due_items_total, total), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        androidx.compose.material3.TextButton(onClick = { items.add(com.lifora.core.model.finance.DueItem("")) }) { Text(stringResource(R.string.due_item_add)) }
+    }
+    LiforaTextField(rest, { v -> rest = v; push() }, stringResource(R.string.fin_note), singleLine = false)
+}

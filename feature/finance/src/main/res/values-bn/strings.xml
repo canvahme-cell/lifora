@@ -2,7 +2,7 @@
 <resources>
     <string name="fin_title">হিসাব</string>
     <string name="fin_tab_txns">লেনদেন</string>
-    <string name="fin_tab_ledger">ধার ও দেনা-পাওনা</string>
+    <string name="fin_tab_ledger">পাওনা-দেনা</string>
     <string name="fin_tab_reports">রিপোর্ট</string>
     <string name="fin_tab_accounts">অ্যাকাউন্ট</string>
     <string name="fin_total_cash">মোট নগদ</string>
@@ -470,4 +470,14 @@
     <string name="mt_subs_none">বিল হিসেবে কোনো সাবস্ক্রিপশন নেই।</string>
     <string name="mt_subs_seen">আপনার লেনদেনে দেখা গেছে</string>
     <string name="mt_subs_seen_hint">নবায়নের আগে মনে করাতে এগুলো বিল হিসেবে রাখুন (টাকা → অ্যাকাউন্ট → বিল)।</string>
+    <string name="fin_show_dues">ধার ও ফেরত দেখান</string>
+    <string name="fin_show_dues_info">ধার দেওয়া, ধার নেওয়া বা ফেরত পাওয়া টাকা পাওনা-দেনায় থাকে, তাই এখানে লুকানো থাকে এবং আয়-খরচে কখনো গোনা হয় না। তবে অ্যাকাউন্টের ব্যালেন্সে ঠিকই যোগ-বিয়োগ হয়। এগুলো তালিকায় দেখতে এটা চালু করুন।</string>
+    <string name="due_items_title">পণ্যের তালিকা (বাকিতে নেওয়া)</string>
+    <string name="due_items_info">নগদের বদলে কেউ পণ্য নিলে এখানে নাম, পরিমাণ ও দাম লিখুন। মোট টাকাই পাওনার পরিমাণ হবে, আর তালিকাটা নোটে থাকবে। অ্যাকাউন্ট থেকে টাকা যায়নি, তাই "টাকা লেনদেন হয়েছে" বন্ধ হয়ে যায়।</string>
+    <string name="due_item_name">পণ্য</string>
+    <string name="due_item_qty">পরিমাণ</string>
+    <string name="due_item_price">দাম</string>
+    <string name="due_item_remove">পণ্য বাদ দিন</string>
+    <string name="due_item_add">+ পণ্য যোগ</string>
+    <string name="due_items_total">মোট: %1$s</string>
 </resources>

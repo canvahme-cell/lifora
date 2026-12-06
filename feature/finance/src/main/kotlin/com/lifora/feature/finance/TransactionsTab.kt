@@ -101,6 +101,16 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
                 }
             }
         }
+        item(key = "dues") {
+            // Loans and paybacks live in Dues; they still move account balances. One tap shows them here too.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.FilterChip(
+                    selected = state.filter.showDues, onClick = { vm.setShowDues(!state.filter.showDues) },
+                    label = { Text(stringResource(R.string.fin_show_dues)) },
+                )
+                com.lifora.core.designsystem.component.InfoTip(stringResource(R.string.fin_show_dues), stringResource(R.string.fin_show_dues_info))
+            }
+        }
         if (state.monthTxns.isEmpty()) {
             item(key = "empty") {
                 EmptyState(

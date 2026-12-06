@@ -232,3 +232,7 @@ object Schedules {
         return next.toInstant().toEpochMilli()
     }
 }
+
+/** Money lent, borrowed or paid back: it belongs to Dues, not to everyday income and spending. */
+val TxnType.isDueMove: Boolean
+    get() = this == TxnType.LOAN_GIVEN || this == TxnType.LOAN_TAKEN || this == TxnType.REPAYMENT_RECEIVED || this == TxnType.REPAYMENT_PAID

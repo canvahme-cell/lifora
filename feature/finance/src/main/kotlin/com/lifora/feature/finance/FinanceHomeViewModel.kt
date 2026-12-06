@@ -15,6 +15,7 @@ import com.lifora.core.model.finance.PeriodSummary
 import com.lifora.core.model.finance.Reports
 import com.lifora.core.model.finance.Transaction
 import com.lifora.core.model.finance.TxnType
+import com.lifora.core.model.finance.isDueMove
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,8 @@ data class TxnFilter(
     val type: TxnType? = null,
     val minMinor: Long? = null,
     val maxMinor: Long? = null,
+    /** Show loans and repayments too (they live in Dues; hidden here by default). */
+    val showDues: Boolean = false,
 ) {
     /** How many of the extra filters (behind the Filters button) are on. */
     val extraCount: Int get() = listOfNotNull(accountId, categoryId, personId, type, minMinor, maxMinor).size
@@ -183,6 +186,7 @@ class FinanceHomeViewModel @Inject constructor(
                 (f.categoryId == null || t.categoryId == f.categoryId || t.categoryId?.let { c -> cat.categoryById[c]?.parentId } == f.categoryId) &&
                 (f.personId == null || t.personId == f.personId) &&
                 (f.type == null || t.type == f.type || (f.type == TxnType.TRANSFER && t.type.isTransfer)) &&
+                (f.showDues || f.type != null || f.personId != null || !t.type.isDueMove) &&
                 (f.minMinor == null || cat.base(t) >= f.minMinor) &&
                 (f.maxMinor == null || cat.base(t) <= f.maxMinor) &&
                 (f.query.isBlank() || matches(t, f.query, cat))
@@ -254,6 +258,7 @@ class FinanceHomeViewModel @Inject constructor(
     fun nextMonth() = month.update { it.plusMonths(1) }
     fun setBusinessFilter(id: String?) = filter.update { it.copy(businessId = id) }
     fun setAccountFilter(id: String?) = filter.update { it.copy(accountId = id) }
+    fun setShowDues(on: Boolean) = filter.update { it.copy(showDues = on) }
     fun setQuery(q: String) = filter.update { it.copy(query = q) }
     fun setExtraFilters(f: TxnFilter) = filter.update { it.copy(accountId = f.accountId, categoryId = f.categoryId, personId = f.personId, type = f.type, minMinor = f.minMinor, maxMinor = f.maxMinor) }
     fun setPeriod(p: ReportPeriod) { period.value = p }

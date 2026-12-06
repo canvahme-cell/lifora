@@ -2,7 +2,7 @@
 <resources>
     <string name="fin_title">Finance</string>
     <string name="fin_tab_txns">Transactions</string>
-    <string name="fin_tab_ledger">Loans &amp; dues</string>
+    <string name="fin_tab_ledger">Dues</string>
     <string name="fin_tab_reports">Reports</string>
     <string name="fin_tab_accounts">Accounts</string>
     <string name="fin_total_cash">Total cash</string>
@@ -470,4 +470,14 @@
     <string name="mt_subs_none">No subscriptions set up as bills.</string>
     <string name="mt_subs_seen">Seen in your payments</string>
     <string name="mt_subs_seen_hint">Make them bills (Finance → Accounts → Bills) to be reminded before renewal.</string>
+    <string name="fin_show_dues">Show loans &amp; paybacks</string>
+    <string name="fin_show_dues_info">Money you lend, borrow or get back is kept in Dues, so it is hidden here and never counted as income or spending. It still changes your account balance. Turn this on to see those entries in the list too.</string>
+    <string name="due_items_title">Items (goods taken)</string>
+    <string name="due_items_info">If someone took goods instead of cash, list them here: name, quantity and price. The total becomes the due amount, and the list is kept in the note. No money left an account, so Money moved turns off.</string>
+    <string name="due_item_name">Item</string>
+    <string name="due_item_qty">Qty</string>
+    <string name="due_item_price">Price</string>
+    <string name="due_item_remove">Remove item</string>
+    <string name="due_item_add">+ Add item</string>
+    <string name="due_items_total">Total: %1$s</string>
 </resources>
