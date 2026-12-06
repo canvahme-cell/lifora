@@ -4,6 +4,11 @@ import com.lifora.core.designsystem.component.ActionIcon
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -102,9 +107,13 @@ fun PriceBookScreen(onBack: () -> Unit, onOpenProduct: (String) -> Unit, onNewPr
     var item by rememberSaveable { mutableStateOf("") }
     var editPlace by rememberSaveable { mutableStateOf<String?>(null) }
     var buying by rememberSaveable { mutableStateOf<String?>(null) }
+    var quick by rememberSaveable { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            LiforaTopBar(stringResource(R.string.pb_title), onBack = onBack, backDescription = stringResource(com.lifora.core.ui.R.string.action_back))
+            LiforaTopBar(stringResource(R.string.pb_title), onBack = onBack, backDescription = stringResource(com.lifora.core.ui.R.string.action_back)) {
+                GlassIconButton(Icons.Outlined.Edit, stringResource(R.string.pb_new_product), onNewProduct)
+            }
             SegmentedTabs(listOf(R.string.pb_tab_products, R.string.pb_tab_places, R.string.pb_tab_list).map { stringResource(it) }, tab, { tab = it }, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(8.dp))
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,6 +180,12 @@ fun PriceBookScreen(onBack: () -> Unit, onOpenProduct: (String) -> Unit, onNewPr
                                     item = ""
                                 }) { Text("+") }
                             })
+                            if (item.isNotBlank()) {
+                                val sug = matchProducts(products, item).filter { !it.title.equals(item.trim(), true) }.take(5)
+                                if (sug.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    sug.forEach { p -> androidx.compose.material3.AssistChip(onClick = { viewModel.addToList(p.title, p.id); item = "" }, label = { Text(p.title) }) }
+                                }
+                            }
                         }
                         // Buy again: things you usually buy by now (from your purchase history).
                         val onList = shopping.mapNotNull { runCatching { it.typed<ShoppingData>().productId }.getOrNull() }.toSet()
@@ -217,7 +232,7 @@ fun PriceBookScreen(onBack: () -> Unit, onOpenProduct: (String) -> Unit, onNewPr
             }
         }
         when (tab) {
-            0 -> GradientButton(stringResource(R.string.pb_new_product), onNewProduct, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
+            0 -> GradientButton(stringResource(R.string.pb_quick_price), { quick = true }, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
             1 -> GradientButton(stringResource(R.string.pb_new_place), { editPlace = "" }, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
         }
     }
@@ -226,6 +241,60 @@ fun PriceBookScreen(onBack: () -> Unit, onOpenProduct: (String) -> Unit, onNewPr
         PlaceSheet(existing, viewModel, onSaved = { name, data -> viewModel.savePlace(id, name, data) }, onDismiss = { editPlace = null })
     }
     buying?.let { pid -> products.firstOrNull { it.id == pid }?.let { PriceSheet(viewModel, it) { buying = null } } }
+    if (quick) ProductPicker(products, { viewModel.observations(it).firstOrNull()?.let { o -> f.money(o.record.amountMinor ?: 0) } }, onPick = { id -> quick = false; buying = id }, onCreate = { name ->
+        quick = false
+        scope.launch { buying = viewModel.createProduct(name) }
+    }, onDismiss = { quick = false })
+}
+
+/** Products whose name matches what is typed: starts-with first, then contains (case and spaces ignored). */
+internal fun matchProducts(all: List<com.lifora.core.model.records.Record>, typed: String): List<com.lifora.core.model.records.Record> {
+    val t = typed.trim().lowercase().replace(Regex("\\s+"), " ")
+    if (t.isEmpty()) return all.sortedByDescending { it.updatedAt }.take(8)
+    val starts = all.filter { it.title.lowercase().startsWith(t) }
+    val has = all.filter { it !in starts && it.title.lowercase().contains(t) }
+    return (starts + has).take(8)
+}
+
+/**
+ * Type a product name: saved products that match drop down with their last price; pick one, or keep the new name
+ * and a new product is made. Then the price form opens.
+ */
+@Composable
+private fun ProductPicker(
+    products: List<com.lifora.core.model.records.Record>,
+    lastPrice: (String) -> String?,
+    onPick: (String) -> Unit,
+    onCreate: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    val matches = matchProducts(products, name)
+    val exact = products.firstOrNull { it.title.trim().equals(name.trim(), true) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pb_quick_price)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LiforaTextField(name, { name = it }, stringResource(R.string.pb_name), leading = Icons.Outlined.Search)
+                matches.forEach { p ->
+                    Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable { onPick(p.id) }.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Sell, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(10.dp))
+                        Text(p.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        lastPrice(p.id)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
+                if (name.isNotBlank() && exact == null) {
+                    androidx.compose.material3.OutlinedButton(onClick = { onCreate(name.trim()) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.pb_create_named, name.trim()))
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(com.lifora.core.ui.R.string.action_cancel)) } },
+    )
 }
 
 @Composable
@@ -266,6 +335,15 @@ fun ProductDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel:
                                     }
                                 }
                                 if (obs.size > 1) {
+                                    val last = obs[0].unitPrice
+                                    val before = obs[1].unitPrice
+                                    if (before > 0) {
+                                        val pct = kotlin.math.round((last - before) * 100.0 / before).toLong()
+                                        Text(
+                                            stringResource(if (pct > 0) R.string.pb_trend_up else if (pct < 0) R.string.pb_trend_down else R.string.pb_trend_same, f.number(kotlin.math.abs(pct))),
+                                            color = Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp),
+                                        )
+                                    }
                                     val series = obs.reversed().map { it.unitPrice }
                                     val lo = series.min().toFloat()
                                     val hi = series.max().toFloat().coerceAtLeast(lo + 1)
@@ -325,16 +403,36 @@ fun ProductDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel:
                         }
                     }
                     item { Text(stringResource(R.string.pb_entries), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) }
-                    items(obs, key = { it.record.id }) { o ->
-                        GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(f.money(o.record.amountMinor ?: 0) + "  ·  " + f.digits(o.data.quantity) + " " + stringResource(unitLabel(o.data.unit)), style = MaterialTheme.typography.titleSmall)
-                                    val pl = places.firstOrNull { it.id == o.data.placeId }?.title
-                                    Text(listOfNotNull(f.date(o.at), pl, stringResource(if (o.data.purchased) R.string.pb_bought else R.string.pb_checked_price)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Timeline: newest first, each entry compared with the one before it.
+                    itemsIndexed(obs, key = { _, o -> o.record.id }) { i, o ->
+                        val prev = obs.getOrNull(i + 1)
+                        val change = prev?.takeIf { it.unitPrice > 0 }?.let { (o.unitPrice - it.unitPrice) * 100.0 / it.unitPrice }
+                        val up = (change ?: 0.0) > 0.5
+                        val down = (change ?: 0.0) < -0.5
+                        val ext = com.lifora.core.designsystem.theme.LiforaThemeExtras.colors
+                        val tone = when { up -> ext.expense; down -> ext.income; else -> MaterialTheme.colorScheme.onSurfaceVariant }
+                        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                            Column(Modifier.width(22.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.width(2.dp).height(14.dp).background(if (i == 0) Color.Transparent else MaterialTheme.colorScheme.outlineVariant))
+                                Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(tone))
+                                Box(Modifier.width(2.dp).weight(1f).background(if (i == obs.lastIndex) Color.Transparent else MaterialTheme.colorScheme.outlineVariant))
+                            }
+                            GlassCard(Modifier.weight(1f).padding(bottom = 6.dp), contentPadding = PaddingValues(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(f.money(o.record.amountMinor ?: 0) + "  ·  " + f.digits(o.data.quantity) + " " + stringResource(unitLabel(o.data.unit)), style = MaterialTheme.typography.titleSmall)
+                                        val pl = places.firstOrNull { it.id == o.data.placeId }?.title
+                                        Text(listOfNotNull(f.date(o.at), pl, stringResource(if (o.data.purchased) R.string.pb_bought else R.string.pb_checked_price)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(f.money(o.unitPrice) + "/" + base, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                        if (change != null) Text(
+                                            when { up -> "▲ "; down -> "▼ "; else -> "= " } + f.number(kotlin.math.abs(kotlin.math.round(change)).toLong()) + "%",
+                                            style = MaterialTheme.typography.labelMedium, color = tone,
+                                        )
+                                    }
+                                    ActionIcon(Icons.Outlined.DeleteOutline, stringResource(R.string.pb_delete), { deleting = o.record.id })
                                 }
-                                Text(f.money(o.unitPrice) + "/" + base, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                                ActionIcon(Icons.Outlined.DeleteOutline, stringResource(R.string.pb_delete), { deleting = o.record.id })
                             }
                         }
                     }

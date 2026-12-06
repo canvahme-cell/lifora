@@ -61,6 +61,9 @@ class PriceBookViewModel @Inject constructor(
 
     fun recordPrice(input: PurchaseInput) = viewModelScope.launch { pricebook.recordPrice(input) }
 
+    /** A new product with just a name (details can be added later). Returns its id. */
+    suspend fun createProduct(name: String): String = records.save(Record("", RecordKind.PRODUCT, title = name.trim().take(200)))
+
     fun deletePrice(id: String) = viewModelScope.launch { records.moveToTrash(id) }
 
     fun addToList(title: String, productId: String?) = viewModelScope.launch {

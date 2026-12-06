@@ -143,7 +143,7 @@ class LifeSmokeTest {
         scrollTo("Price Book")
         click("Price Book")
         wait("Know what everything costs")
-        click("New product")
+        clickDesc("New product")
         type("Product name", "Fresh milk")
         click("Save")
         compose.waitUntilDoesNotExist(hasText("Product name"), 45_000)
@@ -158,7 +158,7 @@ class LifeSmokeTest {
         wait("Lowest")
         shot("life_07_product")
         clickDesc("Back")
-        wait("New product")
+        wait("Add a price")
         clickDesc("Back")
 
         // Search finds all of them.

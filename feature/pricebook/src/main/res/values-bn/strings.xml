@@ -67,4 +67,9 @@
     <string name="pb_link_product">পণ্যের সাথে যুক্ত করুন</string>
     <string name="pb_unknown_place">দোকান নেই</string>
     <string name="pb_buy_again">আবার কেনার সময়</string>
+    <string name="pb_trend_up">▲ আগের বারের চেয়ে %1$s%% বেশি</string>
+    <string name="pb_trend_down">▼ আগের বারের চেয়ে %1$s%% কম</string>
+    <string name="pb_trend_same">আগের বারের মতোই</string>
+    <string name="pb_quick_price">দাম লিখুন</string>
+    <string name="pb_create_named">+ নতুন পণ্য “%1$s”</string>
 </resources>

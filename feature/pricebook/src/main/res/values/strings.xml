@@ -67,4 +67,9 @@
     <string name="pb_link_product">Link to a product</string>
     <string name="pb_unknown_place">No shop</string>
     <string name="pb_buy_again">Buy again</string>
+    <string name="pb_trend_up">▲ %1$s%% dearer than last time</string>
+    <string name="pb_trend_down">▼ %1$s%% cheaper than last time</string>
+    <string name="pb_trend_same">Same as last time</string>
+    <string name="pb_quick_price">Add a price</string>
+    <string name="pb_create_named">+ New product “%1$s”</string>
 </resources>
