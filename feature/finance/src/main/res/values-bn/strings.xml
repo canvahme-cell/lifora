@@ -517,4 +517,20 @@
     <string name="fin_bal_adjust">ব্যালেন্স ঠিক করা</string>
     <string name="fin_bal_now">এখনকার ব্যালেন্স</string>
     <string name="fin_bal_hint">নিচের প্রতিটা এন্ট্রি (🤝 পাওনা-দেনাসহ) তার পরের ব্যালেন্স দেখায়।</string>
+    <string name="sc_title">দোকানের বাকির খাতা</string>
+    <string name="sc_info">যারা বাকিতে পণ্য বা টাকা নিয়েছেন (পাওনা-দেনা → আপনি পাবেন), কাস্টমার ধরে সাজানো, পণ্যের তালিকাসহ। + বোতামে বাকি বিক্রি যোগ করুন: কাস্টমার বেছে পণ্য লিখুন। টাকা পেলে সেই কাস্টমারের পাওনায় আগের মতো লিখুন।</string>
+    <string name="sc_total">দোকানের মোট পাওনা</string>
+    <string name="sc_customers">%1$d জন কাস্টমার</string>
+    <string name="sc_shop_name">মেসেজে দোকানের নাম</string>
+    <string name="sc_shop_hint">তাগাদার মেসেজে বসবে</string>
+    <string name="sc_sort_amount">বেশি বাকি আগে</string>
+    <string name="sc_sort_oldest">পুরোনো আগে</string>
+    <string name="sc_empty">দোকানের কোনো বাকি নেই।</string>
+    <string name="sc_since">%1$s থেকে · %2$s দিন</string>
+    <string name="sc_call">কল</string>
+    <string name="sc_sms">SMS তাগাদা</string>
+    <string name="sc_whatsapp">হোয়াটসঅ্যাপ</string>
+    <string name="sc_new">নতুন বাকি বিক্রি</string>
+    <string name="sc_message">আসসালামু আলাইকুম %1$s, %3$s-এ আপনার বাকি %2$s। সুবিধামতো পরিশোধ করবেন। ধন্যবাদ।</string>
+    <string name="sc_our_shop">আমাদের দোকান</string>
 </resources>

@@ -192,4 +192,6 @@
     <string name="kt_shopspend_d">আসছে: বাজারের তালিকা থেকে একটাই খরচ</string>
     <string name="kt_shopspend_soon">শিগগির আসছে</string>
     <string name="kt_shopspend_plan">সেকশনটা তৈরি; আপনি আপনার অ্যাপের সোর্স দিলে সেই ধরনে বানানো হবে।</string>
+    <string name="kt_shopcredit">দোকানের বাকির খাতা</string>
+    <string name="kt_shopcredit_d">কার কাছে কত বাকি, কবে থেকে; হোয়াটসঅ্যাপে তাগাদা</string>
 </resources>

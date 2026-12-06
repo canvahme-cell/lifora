@@ -47,9 +47,9 @@ import kotlinx.serialization.Serializable
 @Serializable data object ToolsRoute
 @Serializable data class ToolRoute(val tool: String, val id: String = "")
 
-fun NavGraphBuilder.kitGraph(nav: NavController) {
+fun NavGraphBuilder.kitGraph(nav: NavController, onShopCredit: () -> Unit = {}) {
     val back: () -> Unit = { nav.popBackStack() }
-    composable<ToolsRoute> { ToolsScreen(back, onOpen = { nav.navigate(ToolRoute(it.name)) }) }
+    composable<ToolsRoute> { ToolsScreen(back, onOpen = { nav.navigate(ToolRoute(it.name)) }, onShopCredit = onShopCredit) }
     composable<ToolRoute> { entry ->
         val r = entry.toRoute<ToolRoute>()
         val open: (String) -> Unit = { id -> nav.navigate(ToolRoute(r.tool, id)) }
@@ -86,11 +86,18 @@ internal val Tools = listOf(
 )
 
 @Composable
-fun ToolsScreen(onBack: () -> Unit, onOpen: (KitTool) -> Unit, viewModel: KitViewModel = hiltViewModel()) {
+fun ToolsScreen(onBack: () -> Unit, onOpen: (KitTool) -> Unit, onShopCredit: () -> Unit = {}, viewModel: KitViewModel = hiltViewModel()) {
     val all by viewModel.all.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         LiforaTopBar(stringResource(R.string.kt_title), onBack = onBack, backDescription = stringResource(R.string.kt_back))
         LazyVerticalGrid(GridCells.Adaptive(160.dp), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(key = "shop_credit") {
+                GlassCard(Modifier.fillMaxWidth(), onClick = onShopCredit) {
+                    EmojiBadge("🏪", listOf(Color(0xFF10B981), Color(0xFF06B6D4)), Modifier.padding(bottom = 6.dp))
+                    Text(stringResource(R.string.kt_shopcredit), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.kt_shopcredit_d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+                }
+            }
             items(Tools, key = { it.tool.name }) { t ->
                 val n = all.count { it.status == t.tool.name }
                 GlassCard(Modifier.fillMaxWidth().reveal(Tools.indexOf(t)), onClick = { onOpen(t.tool) }) {

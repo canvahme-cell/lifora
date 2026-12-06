@@ -192,4 +192,6 @@
     <string name="kt_shopspend_d">Coming: turn a finished shopping list into one expense</string>
     <string name="kt_shopspend_soon">Coming soon</string>
     <string name="kt_shopspend_plan">This section is ready and will be built from the design of your own app that you will share.</string>
+    <string name="kt_shopcredit">Shop credit book</string>
+    <string name="kt_shopcredit_d">Who owes the shop, since when; reminder on WhatsApp</string>
 </resources>

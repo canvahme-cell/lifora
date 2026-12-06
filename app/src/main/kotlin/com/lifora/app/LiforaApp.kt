@@ -305,7 +305,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 searchScreen(onBack = navController::popBackStack)
                 assistantGraph(navController)
                 prayerScreen(onBack = { navController.popBackStack() })
-                kitGraph(navController)
+                kitGraph(navController, onShopCredit = { navController.navigate(com.lifora.feature.finance.ShopCreditRoute) })
                 moreScreen(
                     onOpen = { section ->
                         when (section) {

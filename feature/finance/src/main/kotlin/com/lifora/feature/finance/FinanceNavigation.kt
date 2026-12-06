@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
+import com.lifora.core.model.finance.DueDirection
 
 /** Bottom-bar destination. */
 @Serializable data object FinanceHomeRoute
@@ -125,6 +126,13 @@ fun NavGraphBuilder.financeGraph(nav: NavController) {
     composable<BillCalendarRoute> { BillCalendarScreen(onBack = { nav.popBackStack() }) }
     composable<LegacyRoute> { LegacyScreen(onBack = { nav.popBackStack() }) }
     composable<StatementImportRoute> { StatementImportScreen(onBack = { nav.popBackStack() }) }
+    composable<ShopCreditRoute> {
+        ShopCreditScreen(
+            onBack = { nav.popBackStack() },
+            onOpenPerson = { nav.navigate(PersonRoute(it)) },
+            onNewCredit = { nav.navigate(DueEditorRoute(direction = DueDirection.RECEIVABLE.name)) },
+        )
+    }
     composable<MoneyToolsRoute> { MoneyToolsScreen(onBack = { nav.popBackStack() }) }
     composable<FamilyBooksRoute> { FamilyBooksScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(FamilyBookRoute(it)) }) }
     composable<FamilyBookRoute> { FamilyBookScreen(it.toRoute<FamilyBookRoute>().id, onBack = { nav.popBackStack() }) }

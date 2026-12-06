@@ -517,4 +517,20 @@
     <string name="fin_bal_adjust">Balance corrections</string>
     <string name="fin_bal_now">Balance now</string>
     <string name="fin_bal_hint">Every entry below, with the 🤝 Dues ones, shows the balance after it.</string>
+    <string name="sc_title">Shop credit book</string>
+    <string name="sc_info">Everyone who took goods or money on credit (Dues → owed to you), grouped by customer, with the goods listed. Add a credit sale with the + button: choose the customer and list the goods. Payments are recorded on the customer’s due as usual.</string>
+    <string name="sc_total">Owed to the shop</string>
+    <string name="sc_customers">%1$d customers</string>
+    <string name="sc_shop_name">Shop name for messages</string>
+    <string name="sc_shop_hint">Used in the reminder message</string>
+    <string name="sc_sort_amount">Most owed</string>
+    <string name="sc_sort_oldest">Oldest first</string>
+    <string name="sc_empty">Nobody owes the shop.</string>
+    <string name="sc_since">since %1$s · %2$s days</string>
+    <string name="sc_call">Call</string>
+    <string name="sc_sms">SMS reminder</string>
+    <string name="sc_whatsapp">WhatsApp</string>
+    <string name="sc_new">New credit sale</string>
+    <string name="sc_message">Assalamu alaikum %1$s, your due at %3$s is %2$s. Please pay when convenient. Thank you.</string>
+    <string name="sc_our_shop">our shop</string>
 </resources>
