@@ -50,4 +50,18 @@ class NotificationCenterTest {
         NotificationCenter.setBriefingAt(c, LocalTime.of(6, 15))
         assertEquals(LocalTime.of(6, 15), NotificationCenter.prefs(c).briefingAt)
     }
+
+    @Test
+    fun alarmStylesAndSounds() {
+        val c: Context = ApplicationProvider.getApplicationContext()
+        assertEquals(com.lifora.core.model.records.AlertStyle.ALARM, NotificationCenter.defaultAlert(c, NotifyType.TASKS))
+        assertEquals(com.lifora.core.model.records.AlertStyle.SOUND, NotificationCenter.defaultAlert(c, NotifyType.HABITS))
+        NotificationCenter.setDefaultAlert(c, NotifyType.TASKS, com.lifora.core.model.records.AlertStyle.SOUND)
+        assertEquals(com.lifora.core.model.records.AlertStyle.SOUND, com.lifora.core.data.reminders.ReminderScheduler.styleOf(c, "task:1", ""))
+        assertEquals(com.lifora.core.model.records.AlertStyle.SILENT, com.lifora.core.data.reminders.ReminderScheduler.styleOf(c, "task:1", "SILENT"))
+        assertEquals("MEDICINE", com.lifora.core.data.reminders.ReminderScheduler.soundKind("snooze:med:a:b"))
+        assertEquals("CALL", com.lifora.core.data.reminders.ReminderScheduler.soundKind("call:9"))
+        NotificationCenter.setSound(c, "AZAN", "file:///x")
+        assertEquals("file:///x", NotificationCenter.sound(c, "AZAN"))
+    }
 }

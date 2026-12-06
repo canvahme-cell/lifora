@@ -199,6 +199,7 @@ fun HealthEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hi
                                 Text(stringResource(R.string.health_med_insist), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                 androidx.compose.material3.Switch(m.insist, { upd(m.copy(insist = it)) })
                             }
+                            AlertChoice(m.alert) { upd(m.copy(alert = it)) }
                         }
                     }
                 }

@@ -62,7 +62,14 @@ data class TaskData(
     val remindAtTime: Boolean = false,
     /** Important: the reminder keeps coming back every few minutes until Done or snoozed. */
     val insist: Boolean = false,
+    /** How the reminder rings; null = the default for tasks (Settings → Notifications). */
+    val alert: AlertStyle? = null,
+    /** A phone number to call from the reminder (call reminders). */
+    val phone: String = "",
 )
+
+/** How a reminder rings: a full alarm (card on screen, sound until answered), a notification with sound, or silent. */
+enum class AlertStyle { ALARM, SOUND, SILENT }
 
 @Serializable
 data class ProjectData(val businessUnitId: String? = null, val goal: String = "")
@@ -83,6 +90,8 @@ data class Medicine(
     val until: Long? = null,
     /** Keeps reminding every few minutes until "Taken" or snoozed (on by default for medicines). */
     val insist: Boolean = true,
+    /** How it rings; null = the default for medicines. */
+    val alert: AlertStyle? = null,
 )
 
 /** A habit to keep: how many days a week, and an optional daily reminder time ("21:00"). */

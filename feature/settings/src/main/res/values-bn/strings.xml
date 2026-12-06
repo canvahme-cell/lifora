@@ -189,4 +189,28 @@
     <string name="nf_islamic_desc">যাকাতের বছর শেষের এক সপ্তাহ আগে; রমজানের তিন দিন আগে</string>
     <string name="nf_emergency">জরুরি তথ্য কার্ড</string>
     <string name="nf_emergency_desc">লক স্ক্রিনের কার্ড (স্বাস্থ্য → জরুরি তথ্য কার্ড)</string>
+    <string name="al_title">অ্যালার্ম ও শব্দ</string>
+    <string name="al_info">অ্যালার্ম = স্ক্রিনে কার্ড আসবে আর শব্দ বাজতেই থাকবে (অ্যালার্মের ভলিউমে), যতক্ষণ না শেষ করেছি, পরে বা বন্ধ চাপেন। শব্দ = শব্দসহ নোটিফিকেশন। নীরব = শব্দ ছাড়া। ডিফল্ট বদলাতে লাইনে চাপুন; প্রতিটি কাজ বা ওষুধের এডিটরে আলাদা করে বাছা যায়। ফোনের যেকোনো রিংটোন বা নিজের অডিও ফাইল (যেমন আযানের রেকর্ডিং) বাছুন।</string>
+    <string name="al_alarm">অ্যালার্ম (উত্তর না দেওয়া পর্যন্ত বাজবে)</string>
+    <string name="al_sound">শব্দসহ নোটিফিকেশন</string>
+    <string name="al_silent">নীরব</string>
+    <string name="al_tasks">সময়সহ কাজ</string>
+    <string name="al_medicine">ওষুধ</string>
+    <string name="al_habits">অভ্যাস</string>
+    <string name="al_prayer">নামাজের সময়</string>
+    <string name="al_snd_tasks">শব্দ: কাজ</string>
+    <string name="al_snd_medicine">শব্দ: ওষুধ</string>
+    <string name="al_snd_call">শব্দ: কল রিমাইন্ডার</string>
+    <string name="al_snd_azan">শব্দ: আযান</string>
+    <string name="al_snd_jamaat">শব্দ: জামাতের রিমাইন্ডার</string>
+    <string name="al_ring_for">অ্যালার্ম বাজবে</string>
+    <string name="al_vibrate">অ্যালার্মে কম্পন</string>
+    <string name="al_test">অ্যালার্ম পরীক্ষা</string>
+    <string name="al_test_desc">কাজের শব্দে এখনই বাজবে</string>
+    <string name="al_choose_sound">শব্দ বাছুন</string>
+    <string name="al_pick_phone">ফোনের শব্দ থেকে</string>
+    <string name="al_pick_file">নিজের অডিও ফাইল</string>
+    <string name="al_sound_default">ফোনের অ্যালার্মের শব্দ</string>
+    <string name="al_sound_own">নিজের ফাইল</string>
+    <string name="al_close">বন্ধ</string>
 </resources>

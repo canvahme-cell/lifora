@@ -43,4 +43,6 @@
     <string name="w_no_task">আজ কোনো কাজ বাকি নেই</string>
     <string name="shared_link_saved">লিংক সেকশনে রাখা হয়েছে</string>
     <string name="shared_link_open">খুলুন</string>
+    <string name="pop_call">এখনই কল করুন</string>
+    <string name="pop_prayed">পড়েছি</string>
 </resources>

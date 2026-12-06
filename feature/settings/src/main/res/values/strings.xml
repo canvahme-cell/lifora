@@ -189,4 +189,28 @@
     <string name="nf_islamic_desc">A week before your zakat year ends; three days before Ramadan</string>
     <string name="nf_emergency">Emergency card</string>
     <string name="nf_emergency_desc">The card on the lock screen (Health → Emergency card)</string>
+    <string name="al_title">Alarms and sounds</string>
+    <string name="al_info">Alarm = a card on the screen and the sound keeps ringing (alarm volume) until you tap Done, Later or Stop. Sound = a notification with its sound. Silent = no sound. Tap a row to change the default; each task or medicine can choose its own in its editor. Pick any phone ringtone or your own audio file (for example an azan recording).</string>
+    <string name="al_alarm">Alarm (rings until answered)</string>
+    <string name="al_sound">Notification with sound</string>
+    <string name="al_silent">Silent</string>
+    <string name="al_tasks">Tasks with a time</string>
+    <string name="al_medicine">Medicines</string>
+    <string name="al_habits">Habits</string>
+    <string name="al_prayer">Prayer times</string>
+    <string name="al_snd_tasks">Sound: tasks</string>
+    <string name="al_snd_medicine">Sound: medicines</string>
+    <string name="al_snd_call">Sound: call reminders</string>
+    <string name="al_snd_azan">Sound: azan</string>
+    <string name="al_snd_jamaat">Sound: jamaat reminder</string>
+    <string name="al_ring_for">An alarm rings for</string>
+    <string name="al_vibrate">Vibrate with alarms</string>
+    <string name="al_test">Test an alarm</string>
+    <string name="al_test_desc">Rings now with the tasks sound</string>
+    <string name="al_choose_sound">Choose a sound</string>
+    <string name="al_pick_phone">From the phone’s sounds</string>
+    <string name="al_pick_file">My own audio file</string>
+    <string name="al_sound_default">Phone’s alarm sound</string>
+    <string name="al_sound_own">My own file</string>
+    <string name="al_close">Close</string>
 </resources>

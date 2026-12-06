@@ -171,6 +171,13 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
                 { NotificationCenter.setEnabled(context, t, it); changed() }, enabled = p.master,
             )
 
+            // ---------------------------------------------------- Alarms and sounds
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionHeader(stringResource(R.string.al_title), Modifier.weight(1f))
+                InfoTip(stringResource(R.string.al_title), stringResource(R.string.al_info))
+            }
+            AlarmSettingsSection(tick, ::changed)
+
             // ---------------------------------------------------- Important reminders
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionHeader(stringResource(R.string.nf_insist), Modifier.weight(1f))

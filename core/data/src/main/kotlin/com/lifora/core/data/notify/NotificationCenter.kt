@@ -95,6 +95,29 @@ object NotificationCenter {
     fun setInsist(c: Context, every: Int, forMin: Int) = edit(c) { putInt("insist_every", every.coerceIn(1, 60)).putInt("insist_for", forMin.coerceIn(5, 240)) }
     fun setPopupOverApps(c: Context, on: Boolean) = edit(c) { putBoolean("popup_over_apps", on) }
 
+    // ---------------------------------------------------------------- Alarms
+
+    /** How reminders of [t] ring unless a reminder says otherwise. Tasks and medicines ring as alarms by default. */
+    fun defaultAlert(c: Context, t: NotifyType): com.lifora.core.model.records.AlertStyle {
+        val d = when (t) {
+            NotifyType.TASKS, NotifyType.MEDICINE -> com.lifora.core.model.records.AlertStyle.ALARM
+            else -> com.lifora.core.model.records.AlertStyle.SOUND
+        }
+        val v = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("alert_${t.name}", null)
+        return com.lifora.core.model.records.AlertStyle.entries.firstOrNull { it.name == v } ?: d
+    }
+    fun setDefaultAlert(c: Context, t: NotifyType, s: com.lifora.core.model.records.AlertStyle) = edit(c) { putString("alert_${t.name}", s.name) }
+
+    /** Alarm sound for a kind ("TASKS", "MEDICINE", "CALL", "AZAN", "JAMAAT"): a ringtone URI or our own file; "" = phone's alarm. */
+    fun sound(c: Context, kind: String): String = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("sound_$kind", "").orEmpty()
+    fun setSound(c: Context, kind: String, uri: String) = edit(c) { putString("sound_$kind", uri) }
+
+    /** How long an alarm rings before it stops by itself (minutes), and whether it vibrates. */
+    fun ringMinutes(c: Context): Int = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("ring_minutes", 3)
+    fun setRingMinutes(c: Context, m: Int) = edit(c) { putInt("ring_minutes", m.coerceIn(1, 15)) }
+    fun vibrate(c: Context): Boolean = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("vibrate", true)
+    fun setVibrate(c: Context, on: Boolean) = edit(c) { putBoolean("vibrate", on) }
+
     /** Until when a focus session keeps Lifora's notifications silent (0 = none). */
     fun focusUntil(c: Context): Long = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("focus_until", 0)
     fun setFocusUntil(c: Context, until: Long) = edit(c) { putLong("focus_until", until) }
@@ -146,7 +169,19 @@ object NotificationCenter {
         },
     )
 
+    /** The channel of a ringing alarm: high importance, no sound of its own (the alarm service plays it). */
+    const val ALARM_CHANNEL = "alarm_ringing"
+
     fun ensureChannels(c: Context) {
+        c.getSystemService(NotificationManager::class.java)?.let { nm ->
+            if (nm.getNotificationChannel(ALARM_CHANNEL) == null) {
+                nm.createNotificationChannel(
+                    android.app.NotificationChannel(ALARM_CHANNEL, c.getString(R.string.nt_alarm_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+                        setSound(null, null); enableVibration(false); lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                    },
+                )
+            }
+        }
         if (Build.VERSION.SDK_INT < 26) return
         val nm = c.getSystemService(NotificationManager::class.java) ?: return
         mapOf("reminders" to R.string.ng_reminders, "prayer" to R.string.ng_prayer, "money" to R.string.ng_money, "daily" to R.string.ng_daily, "other" to R.string.ng_other)

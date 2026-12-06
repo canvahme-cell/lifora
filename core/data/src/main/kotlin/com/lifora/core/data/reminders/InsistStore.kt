@@ -11,11 +11,11 @@ internal class InsistStore(context: Context) {
     fun get(key: String): InsistState? = p.getString(key, null)?.let { s ->
         runCatching {
             val o = JSONObject(s)
-            InsistState(key, o.getString("t"), o.optString("x"), o.getLong("s"), o.optInt("c", 1))
+            InsistState(key, o.getString("t"), o.optString("x"), o.getLong("s"), o.optInt("c", 1), o.optString("a"))
         }.getOrNull()
     }
 
-    fun put(s: InsistState) = p.edit().putString(s.key, JSONObject().put("t", s.title).put("x", s.text).put("s", s.startedAt).put("c", s.count).toString()).apply()
+    fun put(s: InsistState) = p.edit().putString(s.key, JSONObject().put("t", s.title).put("x", s.text).put("s", s.startedAt).put("c", s.count).put("a", s.alert).toString()).apply()
 
     fun remove(key: String) = p.edit().remove(key).apply()
 

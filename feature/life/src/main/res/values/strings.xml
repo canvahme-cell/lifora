@@ -350,4 +350,10 @@
     <string name="health_vaccine_given">Given on</string>
     <string name="health_vaccine_next">Next dose</string>
     <string name="health_add_vaccine">Add vaccine</string>
+    <string name="alert_how">How it rings</string>
+    <string name="alert_default">Default</string>
+    <string name="alert_alarm">⏰ Alarm</string>
+    <string name="alert_sound">🔔 Sound</string>
+    <string name="alert_silent">🔕 Silent</string>
+    <string name="alert_allow_overlay">Allow the alarm card over other apps</string>
 </resources>

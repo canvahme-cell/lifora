@@ -5,7 +5,7 @@ package com.lifora.core.model.records
  * the user acts; "later" (snooze) moves the next one to the chosen time, after which the repeats start again; after
  * [forMin] minutes without any answer it stops and counts as missed. Pure, unit tested.
  */
-data class InsistState(val key: String, val title: String, val text: String, val startedAt: Long, val count: Int = 1)
+data class InsistState(val key: String, val title: String, val text: String, val startedAt: Long, val count: Int = 1, val alert: String = "")
 
 object Insist {
     sealed interface Next {

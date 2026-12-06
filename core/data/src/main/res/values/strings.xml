@@ -96,4 +96,8 @@
     <string name="em_conditions">Conditions: %1$s</string>
     <string name="em_medicines">Medicines: %1$s</string>
     <string name="nt_vaccines_title">Vaccine due soon (%1$d)</string>
+    <string name="nt_alarm_channel">Ringing alarms</string>
+    <string name="nt_alarm_ringing">Reminder</string>
+    <string name="nt_stop_sound">Stop sound</string>
+    <string name="rem_call">Call %1$s</string>
 </resources>

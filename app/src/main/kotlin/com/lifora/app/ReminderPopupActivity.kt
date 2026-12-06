@@ -41,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -71,7 +73,8 @@ class ReminderPopupActivity : ComponentActivity() {
         val title = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()
         val text = intent.getStringExtra(ReminderScheduler.EXTRA_TEXT).orEmpty()
         val base = key.removePrefix("snooze:")
-        val canDone = base.startsWith("task:") || base.startsWith("habit:") || base.startsWith("med:")
+        val canDone = base.startsWith("task:") || base.startsWith("habit:") || base.startsWith("med:") || base.startsWith("call:") || base.startsWith("prayer:")
+        val phone = if (base.startsWith("call:")) Regex("""\+?\d[\d\s-]{5,}\d""").find(text)?.value?.filter { it.isDigit() || it == '+' } else null
         setContent {
             LiforaTheme(darkTheme = isSystemInDarkTheme()) {
                 var shown by remember { mutableStateOf(false) }
@@ -79,7 +82,8 @@ class ReminderPopupActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { shown = true }
                 Box(
                     Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f))
-                        .clickable(remember { MutableInteractionSource() }, null) { finish() },
+                        // Touching outside closes the card and stops the sound (an important one comes back later).
+                        .clickable(remember { MutableInteractionSource() }, null) { send(ReminderScheduler.ACTION_STOP_SOUND, id, key, title, text); finish() },
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedVisibility(shown, enter = scaleIn(initialScale = 0.85f) + fadeIn()) {
@@ -91,12 +95,21 @@ class ReminderPopupActivity : ComponentActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            GradientIcon(Icons.Outlined.Alarm, LiforaThemeExtras.colors.accentGradient, size = 56.dp, iconSize = 28.dp, shape = RoundedCornerShape(18.dp))
+                            val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "ring")
+                            val scale by pulse.animateFloat(1f, 1.12f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(500), androidx.compose.animation.core.RepeatMode.Reverse), label = "s")
+                            GradientIcon(Icons.Outlined.Alarm, LiforaThemeExtras.colors.accentGradient, size = 56.dp, iconSize = 28.dp, shape = RoundedCornerShape(18.dp), modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
                             Text(title, style = MaterialTheme.typography.headlineSmall)
                             if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (phone != null) {
+                                GradientButton(stringResource(R.string.pop_call), onClick = {
+                                    send(ReminderScheduler.ACTION_DONE, id, key, title, text)
+                                    runCatching { startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                    finish()
+                                }, modifier = Modifier.fillMaxWidth())
+                            }
                             if (canDone) {
                                 GradientButton(
-                                    stringResource(if (base.startsWith("med:")) R.string.pop_taken else R.string.pop_done),
+                                    stringResource(if (base.startsWith("med:")) R.string.pop_taken else if (base.startsWith("prayer:")) R.string.pop_prayed else R.string.pop_done),
                                     onClick = { send(ReminderScheduler.ACTION_DONE, id, key, title, text); finish() },
                                     icon = Icons.Outlined.Check, modifier = Modifier.fillMaxWidth(),
                                 )

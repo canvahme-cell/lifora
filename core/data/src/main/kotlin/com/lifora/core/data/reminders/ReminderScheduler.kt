@@ -40,6 +40,8 @@ data class Reminder(
     val key: String, val at: Long, val title: String, val text: String, val action: String = ReminderScheduler.ACTION, val mode: String? = null,
     /** Keeps reminding until answered (important tasks, medicines). */
     val insist: Boolean = false,
+    /** AlertStyle name, or "" for the kind's default. */
+    val alert: String = "",
 )
 
 /**
@@ -64,7 +66,12 @@ class ReminderScheduler @Inject constructor(
             val due = t.dueAt ?: return@forEach
             val data = runCatching { t.typed<TaskData>() }.getOrDefault(TaskData())
             if (data.remindAtTime && t.doneAt == null && due in now..horizon) {
-                out += Reminder("task:${t.id}", due, "✓ " + t.title, context.getString(R.string.rem_task), insist = data.insist)
+                val call = data.phone.isNotBlank()
+                out += Reminder(
+                    (if (call) "call:" else "task:") + t.id, due, (if (call) "📞 " else "✓ ") + t.title,
+                    if (call) context.getString(R.string.rem_call, data.phone) else context.getString(R.string.rem_task),
+                    insist = data.insist, alert = data.alert?.name.orEmpty(),
+                )
             }
         }
         records.observeKind(RecordKind.HEALTH).first().forEach { h ->
@@ -73,7 +80,7 @@ class ReminderScheduler @Inject constructor(
                 m.times.forEach { time ->
                     nextTimes(time, now, horizon, zone).forEach { at ->
                         if (at <= (m.until ?: Long.MAX_VALUE - 86_400_000L) + 86_400_000L) {
-                            out += Reminder("med:${h.id}:${m.name}:$time:$at", at, "💊 " + m.name, listOf(m.dose, h.title).filter { it.isNotBlank() }.joinToString(" · "), insist = m.insist)
+                            out += Reminder("med:${h.id}:${m.name}:$time:$at", at, "💊 " + m.name, listOf(m.dose, h.title).filter { it.isNotBlank() }.joinToString(" · "), insist = m.insist, alert = m.alert?.name.orEmpty())
                         }
                     }
                 }
@@ -162,7 +169,7 @@ class ReminderScheduler @Inject constructor(
      * "Later": the same reminder again in [minutes]. Kept outside the regular plan so a re-plan does not drop it. An
      * insisting reminder stops repeating until then, and starts again after it.
      */
-    fun snooze(key: String, title: String, text: String, minutes: Int = 10) {
+    fun snooze(key: String, title: String, text: String, minutes: Int = 10, alert: String = "") {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         val base = key.removePrefix("snooze:")
         val at = System.currentTimeMillis() + minutes.coerceIn(1, 24 * 60) * 60_000L
@@ -172,7 +179,7 @@ class ReminderScheduler @Inject constructor(
         val code = ("snooze:$base").hashCode()
         val i = Intent(context, ReminderReceiver::class.java).setAction(ACTION)
             .putExtra(EXTRA_TITLE, title).putExtra(EXTRA_TEXT, text).putExtra(EXTRA_ID, code).putExtra(EXTRA_KEY, "snooze:$base")
-            .putExtra(EXTRA_INSIST, active != null)
+            .putExtra(EXTRA_INSIST, active != null).putExtra(EXTRA_ALERT, alert)
         setAlarm(am, at, PendingIntent.getBroadcast(context, code, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     }
 
@@ -193,9 +200,9 @@ class ReminderScheduler @Inject constructor(
     }
 
     /** An important reminder was shown: remind again every few minutes until it is answered. */
-    fun startInsist(key: String, title: String, text: String) {
+    fun startInsist(key: String, title: String, text: String, alert: String = "") {
         val base = key.removePrefix("snooze:")
-        val s = com.lifora.core.model.records.InsistState(base, title, text, System.currentTimeMillis())
+        val s = com.lifora.core.model.records.InsistState(base, title, text, System.currentTimeMillis(), alert = alert)
         insist.put(s)
         nagNext(s)
     }
@@ -205,7 +212,7 @@ class ReminderScheduler @Inject constructor(
         val s = insist.get(key) ?: return false
         val next = s.copy(count = s.count + 1)
         insist.put(next)
-        show(context, key.hashCode(), s.title, s.text, key, insisting = true, repeat = next.count)
+        show(context, key.hashCode(), s.title, s.text, key, insisting = true, repeat = next.count, alert = s.alert)
         nagNext(next)
         return true
     }
@@ -247,7 +254,7 @@ class ReminderScheduler @Inject constructor(
         val i = Intent(context, ReminderReceiver::class.java).setAction(r?.action ?: ACTION)
         if (r != null) {
             i.putExtra(EXTRA_TITLE, r.title).putExtra(EXTRA_TEXT, r.text).putExtra(EXTRA_ID, code).putExtra(EXTRA_MODE, r.mode).putExtra(EXTRA_KEY, r.key)
-                .putExtra(EXTRA_INSIST, r.insist)
+                .putExtra(EXTRA_INSIST, r.insist).putExtra(EXTRA_ALERT, r.alert)
         }
         return PendingIntent.getBroadcast(context, code, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
@@ -265,6 +272,22 @@ class ReminderScheduler @Inject constructor(
         const val EXTRA_INSIST = "insist"
         const val EXTRA_MINUTES = "minutes"
         const val EXTRA_REPEAT = "repeat"
+        const val EXTRA_ALERT = "alert"
+        const val ACTION_STOP_SOUND = "com.lifora.REMINDER_STOP_SOUND"
+
+        /** Which alarm sound a reminder uses. */
+        fun soundKind(key: String): String = when (key.removePrefix("snooze:").substringBefore(':')) {
+            "med" -> "MEDICINE"
+            "call" -> "CALL"
+            "azan" -> "AZAN"
+            "jamaat" -> "JAMAAT"
+            else -> "TASKS"
+        }
+
+        /** The style a reminder rings with: its own, else the kind's default. */
+        fun styleOf(context: Context, key: String, alert: String): com.lifora.core.model.records.AlertStyle =
+            com.lifora.core.model.records.AlertStyle.entries.firstOrNull { it.name == alert }
+                ?: (typeOf(key)?.let { com.lifora.core.data.notify.NotificationCenter.defaultAlert(context, it) } ?: com.lifora.core.model.records.AlertStyle.SOUND)
 
         /** The reminder card shown over the screen (lives in the app module). */
         const val POPUP_CLASS = "com.lifora.app.ReminderPopupActivity"
@@ -276,7 +299,8 @@ class ReminderScheduler @Inject constructor(
 
         /** "task:<id>", "med:…", "habit:<id>:<day>", "prayer:…", "snooze:<key>" → the kind of notification. */
         fun typeOf(key: String): com.lifora.core.data.notify.NotifyType? = when (key.removePrefix("snooze:").substringBefore(':')) {
-            "task" -> com.lifora.core.data.notify.NotifyType.TASKS
+            "task", "call" -> com.lifora.core.data.notify.NotifyType.TASKS
+            "azan", "jamaat" -> com.lifora.core.data.notify.NotifyType.PRAYER
             "med" -> com.lifora.core.data.notify.NotifyType.MEDICINE
             "habit" -> com.lifora.core.data.notify.NotifyType.HABITS
             "prayer" -> com.lifora.core.data.notify.NotifyType.PRAYER
@@ -316,9 +340,18 @@ class ReminderScheduler @Inject constructor(
         const val CHANNEL = "reminders"
 
         /** Shows a reminder through the notification center, with Done (tasks, habits) and Snooze buttons. */
-        fun show(context: Context, id: Int, title: String, text: String, key: String = "", insisting: Boolean = false, repeat: Int = 1) {
+        fun show(context: Context, id: Int, title: String, text: String, key: String = "", insisting: Boolean = false, repeat: Int = 1, alert: String = "") {
             val type = typeOf(key) ?: com.lifora.core.data.notify.NotifyType.TASKS
             val shownText = if (repeat > 1) context.getString(R.string.nt_repeat, repeat) + (if (text.isNotBlank()) " · $text" else "") else text
+            val style = styleOf(context, key, alert)
+            val center = com.lifora.core.data.notify.NotificationCenter
+            val p = center.prefs(context)
+            if (!p.enabled(type) || !center.canPost(context)) return
+            val quiet = p.inQuiet(java.time.LocalTime.now()) && !(type.bypassesQuiet && p.prayerMedicineInQuiet)
+            // A full alarm: rings with its own sound until answered (not during quiet hours or a focus session).
+            if (style == com.lifora.core.model.records.AlertStyle.ALARM && !quiet && center.focusUntil(context) < System.currentTimeMillis()) {
+                if (AlarmService.start(context, id, key, title, shownText, center.sound(context, soundKind(key)))) return
+            }
             val b = com.lifora.core.data.notify.NotificationCenter.builder(context, type).setContentTitle(title).setContentText(shownText)
                 .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(shownText))
                 .setCategory(
@@ -327,7 +360,8 @@ class ReminderScheduler @Inject constructor(
                 )
             fun action(act: String, label: Int, req: Int) = PendingIntent.getBroadcast(
                 context, id * 4 + req,
-                Intent(context, ReminderReceiver::class.java).setAction(act).putExtra(EXTRA_KEY, key).putExtra(EXTRA_ID, id).putExtra(EXTRA_TITLE, title).putExtra(EXTRA_TEXT, text),
+                Intent(context, ReminderReceiver::class.java).setAction(act).putExtra(EXTRA_KEY, key).putExtra(EXTRA_ID, id).putExtra(EXTRA_TITLE, title).putExtra(EXTRA_TEXT, text)
+                    .putExtra(EXTRA_ALERT, alert),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ).let { androidx.core.app.NotificationCompat.Action(0, context.getString(label), it) }
             val base = key.removePrefix("snooze:")
@@ -341,9 +375,9 @@ class ReminderScheduler @Inject constructor(
                 b.addAction(androidx.core.app.NotificationCompat.Action(0, context.getString(R.string.nt_other_time), card))
                 if (insisting && com.lifora.core.data.notify.NotificationCenter.canFullScreen(context)) b.setFullScreenIntent(card, true)
             }
+            if (style == com.lifora.core.model.records.AlertStyle.SILENT) b.setSilent(true)
             val shown = com.lifora.core.data.notify.NotificationCenter.post(context, type, id, b)
             // Over other apps too, when the user turned it on and Android allows it.
-            val p = com.lifora.core.data.notify.NotificationCenter.prefs(context)
             if (shown && type != com.lifora.core.data.notify.NotifyType.PRAYER && key.isNotEmpty() && p.popupOverApps &&
                 com.lifora.core.data.notify.NotificationCenter.canOverlay(context)
             ) {
@@ -385,10 +419,17 @@ class ReminderReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()
         val text = intent.getStringExtra(ReminderScheduler.EXTRA_TEXT).orEmpty()
         val insisting = intent.getBooleanExtra(ReminderScheduler.EXTRA_INSIST, false)
+        val alert = intent.getStringExtra(ReminderScheduler.EXTRA_ALERT).orEmpty()
         if (intent.action == ReminderScheduler.ACTION) {
-            ReminderScheduler.show(context, id, title, text, key, insisting = insisting)
-            if (insisting) scheduler.startInsist(key, title, text)
+            ReminderScheduler.show(context, id, title, text, key, insisting = insisting, alert = alert)
+            if (insisting) scheduler.startInsist(key, title, text, alert)
         }
+        // Any answer stops a ringing alarm.
+        if (intent.action in setOf(ReminderScheduler.ACTION_DONE, ReminderScheduler.ACTION_SNOOZE, ReminderScheduler.ACTION_STOP_SOUND)) {
+            AlarmService.stop(context)
+            androidx.core.app.NotificationManagerCompat.from(context).cancel(id)
+        }
+        if (intent.action == ReminderScheduler.ACTION_STOP_SOUND) return
         if (intent.action == ReminderScheduler.ACTION_NAG) {
             scheduler.nag(key)
             return
@@ -403,7 +444,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         val base = key.removePrefix("snooze:")
                         val parts = base.split(':')
                         when (parts.firstOrNull()) {
-                            "task" -> parts.getOrNull(1)?.let { records.setTaskDone(it, true) }.also { refreshTodayWidget(context) }
+                            "task", "call" -> parts.getOrNull(1)?.let { records.setTaskDone(it, true) }.also { refreshTodayWidget(context) }
                             "habit" -> parts.getOrNull(1)?.let { h -> if (!habits.isDone(h)) habits.toggle(h) }
                             // "med:<record>:<name>:<time>:<at>" and "prayer:<PRAYER>:<date>": kept in the daily log.
                             "med" -> parts.getOrNull(2)?.let { log.took(it) }
@@ -412,7 +453,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     }
                     ReminderScheduler.ACTION_SNOOZE -> {
                         androidx.core.app.NotificationManagerCompat.from(context).cancel(id)
-                        scheduler.snooze(key.removePrefix("snooze:"), title, text, intent.getIntExtra(ReminderScheduler.EXTRA_MINUTES, 10))
+                        scheduler.snooze(key.removePrefix("snooze:"), title, text, intent.getIntExtra(ReminderScheduler.EXTRA_MINUTES, 10), alert)
                     }
                 }
                 scheduler.reschedule()

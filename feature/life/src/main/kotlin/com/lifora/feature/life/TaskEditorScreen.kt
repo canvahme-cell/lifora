@@ -86,6 +86,7 @@ fun TaskEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hilt
                     }
                     androidx.compose.material3.Switch(data.insist, { setData(data.copy(insist = it)) })
                 }
+                AlertChoice(data.alert) { setData(data.copy(alert = it)) }
             }
             SectionLabel(stringResource(R.string.task_repeat))
             ChipSelector(
