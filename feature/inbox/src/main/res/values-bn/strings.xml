@@ -77,4 +77,24 @@
     <string name="inbox_kind_borrow">ধার নিলাম (দেনা)</string>
     <string name="cap_pasted_chip">কপি করা লেখা বসানো হয়েছে</string>
     <string name="cap_pasted_remove">সরান</string>
+    <string name="rule_suggest_title">নিয়ম বানাবেন?</string>
+    <string name="rule_suggest_text">“%1$s” আপনি প্রায়ই %2$s হিসেবে রাখেন। সবসময় এভাবে করবে?</string>
+    <string name="rule_auto_add">না জিজ্ঞেস করে যোগ</string>
+    <string name="rule_not_now">এখন না</string>
+    <string name="rule_make">নিয়ম বানান</string>
+    <string name="rule_auto_added">আপনার নিয়মে যোগ হয়েছে: %1$d</string>
+    <string name="rule_ok">ঠিক আছে</string>
+    <string name="rules_title">নিয়ম</string>
+    <string name="rules_info">যে লেখায় নিয়মের শব্দ থাকবে, সেটি বেছে নেওয়া ধরনে রাখা হবে। “না জিজ্ঞেস করে যোগ” চালু থাকলে সাথে সাথে সেভ হবে, ইনবক্স থেকে ফেরানো যাবে।</string>
+    <string name="rules_empty">এখনো কোনো নিয়ম নেই। একই জিনিস কয়েকবার একইভাবে রাখলে Lifora নিজেই একটি নিয়মের পরামর্শ দেবে।</string>
+    <string name="rule_auto_on">না জিজ্ঞেস করে যোগ করে</string>
+    <string name="rule_auto_off">শুধু পরামর্শ দেয়</string>
+    <string name="rule_delete">নিয়ম মুছুন</string>
+    <string name="rule_add">নিয়ম যোগ</string>
+    <string name="rule_phrase">যে শব্দ মিলবে</string>
+    <string name="rule_save">সেভ</string>
+    <string name="rule_cancel">বাতিল</string>
+    <string name="rule_delete_q">এই নিয়মটি মুছবেন?</string>
+    <string name="cap_many_saved">%1$dটি ইনবক্সে রাখা হয়েছে</string>
+    <string name="cap_many_skipped">%1$dটি আগেই ছিল, বাদ দেওয়া হলো</string>
 </resources>

@@ -20,6 +20,10 @@ interface InboxDao {
     @Query("SELECT * FROM inbox_item WHERE deleted_at IS NULL")
     suspend fun allActive(): List<InboxItemEntity>
 
+    /** Any item (also filed ones still in Trash) whose text holds [needle]: finds a message added before. */
+    @Query("SELECT COUNT(*) FROM inbox_item WHERE text LIKE '%' || :needle || '%'")
+    suspend fun countContaining(needle: String): Int
+
     @Query("SELECT COUNT(*) FROM inbox_item WHERE deleted_at IS NULL")
     fun observeActiveCount(): Flow<Int>
 

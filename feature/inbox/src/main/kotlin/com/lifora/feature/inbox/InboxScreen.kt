@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
@@ -109,6 +110,7 @@ fun InboxScreen(
     var editing by remember { mutableStateOf<InboxItem?>(null) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
+    var showRules by remember { mutableStateOf(false) }
     val movedMsg = stringResource(R.string.inbox_moved_to_trash)
     val undo = stringResource(UiR.string.action_undo)
     val savedLabels = SmartKind.entries.associateWith { kindLabel(it) }
@@ -151,6 +153,7 @@ fun InboxScreen(
                 onBack = onBack,
                 backDescription = stringResource(UiR.string.action_back),
                 actions = {
+                    com.lifora.core.designsystem.component.GlassIconButton(Icons.AutoMirrored.Outlined.Rule, stringResource(R.string.rules_title), { showRules = true })
                     if (sure >= 2) {
                         com.lifora.core.designsystem.component.GlassIconButton(Icons.Outlined.DoneAll, stringResource(R.string.inbox_add_all_sure), {
                             confirm = Confirm.AddAll(viewModel.sureCards())
@@ -158,6 +161,14 @@ fun InboxScreen(
                     }
                 },
             )
+            val suggestion by viewModel.ruleSuggestion.collectAsStateWithLifecycle()
+            val auto by viewModel.autoFiled.collectAsStateWithLifecycle()
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AutoFiledBanner(auto, onUndo = viewModel::undoAuto, onClear = viewModel::clearAuto)
+                suggestion?.let { sg ->
+                    RuleSuggestionCard(sg, onDismiss = { viewModel.dismissSuggestion(sg.phrase) }, onMake = { viewModel.makeRule(sg, it) })
+                }
+            }
             when (val s = state) {
                 InboxUiState.Loading -> Box(Modifier.fillMaxSize())
                 is InboxUiState.Ready -> if (s.cards.isEmpty()) {
@@ -217,6 +228,11 @@ fun InboxScreen(
             onEditText = { editing = card.item },
             onDelete = { confirm = Confirm.Delete(card) },
         )
+    }
+
+    if (showRules) {
+        val rules by viewModel.rules.collectAsStateWithLifecycle()
+        RulesSheet(rules, onDismiss = { showRules = false }, onSave = viewModel::saveRule, onDelete = viewModel::deleteRule)
     }
 
     confirm?.let { c ->

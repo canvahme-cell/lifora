@@ -77,4 +77,24 @@
     <string name="inbox_kind_borrow">Borrowed (to pay)</string>
     <string name="cap_pasted_chip">Copied text added</string>
     <string name="cap_pasted_remove">Remove</string>
+    <string name="rule_suggest_title">Make it a rule?</string>
+    <string name="rule_suggest_text">You often file “%1$s” as %2$s. Always do this?</string>
+    <string name="rule_auto_add">Add without asking</string>
+    <string name="rule_not_now">Not now</string>
+    <string name="rule_make">Make rule</string>
+    <string name="rule_auto_added">Added by your rules: %1$d</string>
+    <string name="rule_ok">OK</string>
+    <string name="rules_title">Rules</string>
+    <string name="rules_info">A rule files every note containing its words as the chosen kind. With “Add without asking” it is saved at once and you can undo it from the Inbox.</string>
+    <string name="rules_empty">No rules yet. Lifora suggests one when you file the same thing the same way a few times.</string>
+    <string name="rule_auto_on">Adds without asking</string>
+    <string name="rule_auto_off">Suggests only</string>
+    <string name="rule_delete">Delete rule</string>
+    <string name="rule_add">Add rule</string>
+    <string name="rule_phrase">Words to match</string>
+    <string name="rule_save">Save</string>
+    <string name="rule_cancel">Cancel</string>
+    <string name="rule_delete_q">Delete this rule?</string>
+    <string name="cap_many_saved">Saved %1$d items to Inbox</string>
+    <string name="cap_many_skipped">%1$d already in Lifora, skipped</string>
 </resources>

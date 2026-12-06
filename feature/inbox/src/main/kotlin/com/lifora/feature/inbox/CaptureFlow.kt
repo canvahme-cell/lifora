@@ -72,6 +72,7 @@ import com.lifora.core.model.finance.Category
 import com.lifora.core.model.smart.SmartKind
 import com.lifora.core.model.smart.SmartProposal
 import com.lifora.core.ui.label
+import androidx.compose.foundation.horizontalScroll
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -91,6 +92,8 @@ sealed interface CapturePhase {
     data object Saving : CapturePhase
     data class Saved(val item: InboxItem, val proposal: SmartProposal) : CapturePhase
     data class Added(val kind: SmartKind) : CapturePhase
+    /** Several messages pasted at once were saved as [added] items; [skipped] were already in Lifora. */
+    data class Many(val added: Int, val skipped: Int) : CapturePhase
 }
 
 /** One capture: live suggestion while typing, save to Inbox, or add it straight away. Used by every way in. */
@@ -104,6 +107,7 @@ class CaptureFlowViewModel @Inject constructor(
     val text = MutableStateFlow("")
     val phase = MutableStateFlow<CapturePhase>(CapturePhase.Editing)
     val categories: StateFlow<Map<String, Category>> = finance.catalog.map { it.categoryById }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    val people: StateFlow<List<String>> = finance.catalog.map { c -> c.people.map { it.name }.filter { it.isNotBlank() } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** What Lifora would suggest for the text so far (on the phone, no AI). */
     val suggestion: StateFlow<SmartProposal?> = text.debounce(250).mapLatest { t -> if (t.isBlank()) null else runCatching { smart.analyze(t) }.getOrNull() }
@@ -121,6 +125,17 @@ class CaptureFlowViewModel @Inject constructor(
         if (t.isEmpty() || phase.value != CapturePhase.Editing) return
         phase.value = CapturePhase.Saving
         viewModelScope.launch {
+            if (com.lifora.core.model.smart.Batch.split(t).size > 1 || com.lifora.core.model.smart.Batch.trxId(t) != null) {
+                val r = inbox.captureMany(t)
+                if (r.ids.size != 1 || r.skipped > 0) {
+                    phase.value = CapturePhase.Many(r.ids.size, r.skipped)
+                    return@launch
+                }
+                val id = r.ids.single()
+                val now = System.currentTimeMillis()
+                phase.value = CapturePhase.Saved(InboxItem(id, t, now, now), smart.analyze(t))
+                return@launch
+            }
             val id = inbox.capture(t)
             if (id == null) {
                 phase.value = CapturePhase.Editing
@@ -164,6 +179,30 @@ internal fun rememberConfirmHaptic(): () -> Unit {
     val view = LocalView.current
     return remember(view) {
         { view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY) }
+    }
+}
+
+/**
+ * Typing hints for the last word: categories, people and the short commands (/খ …). A tap finishes the word.
+ */
+@Composable
+internal fun CompletionChips(text: String, categories: Map<String, Category>, people: List<String>, onText: (String) -> Unit) {
+    val last = text.takeLastWhile { !it.isWhitespace() }
+    val labels = categories.values.map { it.label() }
+    val options = remember(last, labels, people) {
+        if (last.length < 2 && last != "/") return@remember emptyList()
+        val pool = if (last.startsWith("/")) com.lifora.core.model.smart.SmartRules.commandWords else (labels + people)
+        pool.distinct().filter { it.startsWith(last, ignoreCase = true) && !it.equals(last, ignoreCase = true) }.take(6)
+    }
+    androidx.compose.animation.AnimatedVisibility(options.isNotEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            options.forEach { o ->
+                androidx.compose.material3.SuggestionChip(onClick = { onText(text.dropLast(last.length) + o + " ") }, label = { Text(o) })
+            }
+        }
     }
 }
 
@@ -224,6 +263,13 @@ internal fun CaptureResult(
         SuccessTick()
         when (phase) {
             is CapturePhase.Added -> Text(stringResource(R.string.inbox_saved_as, kindLabel(phase.kind)), style = MaterialTheme.typography.titleMedium)
+            is CapturePhase.Many -> {
+                Text(stringResource(R.string.cap_many_saved, phase.added), style = MaterialTheme.typography.titleMedium)
+                if (phase.skipped > 0) {
+                    Text(stringResource(R.string.cap_many_skipped, phase.skipped), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (onOpenInbox != null) GlassButton(stringResource(R.string.cap_view_inbox), { touched = true; onOpenInbox() })
+            }
             is CapturePhase.Saved -> {
                 Text(stringResource(R.string.capture_saved), style = MaterialTheme.typography.titleMedium)
                 val p = phase.proposal
@@ -282,7 +328,7 @@ internal fun CaptureReview(
     val categories by vm.categories.collectAsStateWithLifecycle()
     var confirming by remember { mutableStateOf(false) }
     AnimatedContent(
-        targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added,
+        targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many,
         transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.96f)).togetherWith(fadeOut()) },
         label = "review",
     ) { done ->
@@ -296,6 +342,8 @@ internal fun CaptureReview(
                     modifier = Modifier.fillMaxWidth().height(130.dp),
                     shape = RoundedCornerShape(20.dp),
                 )
+                val people by vm.people.collectAsStateWithLifecycle()
+                CompletionChips(text, categories, people, vm::setText)
                 LiveSuggestion(suggestion, categories)
                 if (lockedHint) Text(stringResource(R.string.cap_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

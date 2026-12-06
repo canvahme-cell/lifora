@@ -89,7 +89,7 @@ fun CaptureSheet(
                 .imePadding(),
         ) {
             androidx.compose.animation.AnimatedContent(
-                targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added,
+                targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many,
                 transitionSpec = { (androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.96f)).togetherWith(androidx.compose.animation.fadeOut()) },
                 label = "capture",
             ) { done ->
@@ -117,6 +117,8 @@ fun CaptureSheet(
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         )
                         Spacer(Modifier.size(6.dp))
+                        val people by flow.people.collectAsStateWithLifecycle()
+                        CompletionChips(text, categories, people, flow::setText)
                         LiveSuggestion(suggestion, categories)
                         Spacer(Modifier.size(6.dp))
                         val voice = com.lifora.core.ui.rememberVoiceInput { heard -> flow.setText(if (text.isBlank()) heard else "$text $heard") }
@@ -133,12 +135,12 @@ fun CaptureSheet(
                             )
                             val context = androidx.compose.ui.platform.LocalContext.current
                             val reading by viewModel.readingPhoto.collectAsStateWithLifecycle()
-                            val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-                                if (uri != null) {
-                                    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()?.let {
-                                        viewModel.capturePhoto(it)
-                                        close()
-                                    }
+                            // Up to 10 photos at once (receipts, screenshots of messages): one Inbox item each.
+                            val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
+                                val photos = uris.mapNotNull { uri -> runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() }
+                                if (photos.isNotEmpty()) {
+                                    viewModel.capturePhotos(photos)
+                                    close()
                                 }
                             }
                             AssistChip(

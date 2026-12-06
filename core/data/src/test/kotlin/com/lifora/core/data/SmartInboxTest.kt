@@ -115,4 +115,14 @@ class SmartInboxTest {
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         Unit
     }
+
+    @Test
+    fun pastedMessagesSplitAndRepeatsAreSkipped() = runBlocking {
+        val sms = "Cash In Tk 500.00 from 017. TrxID AAA111BBB at 01/12\nPayment Tk 250.00 to Daraz. TrxID AAA111CCC at 02/12"
+        val first = inbox.captureMany(sms)
+        assertEquals(2, first.ids.size)
+        val again = inbox.captureMany(sms)
+        assertEquals(0, again.ids.size)
+        assertEquals(2, again.skipped)
+    }
 }

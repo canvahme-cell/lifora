@@ -83,6 +83,9 @@ object SmartRules {
     fun bareAmount(text: String): Long? =
         Regex("""(?<![\d.])(\d{1,9}(?:\.\d{1,2})?)(?![\d])""").find(latinDigits(text))?.groupValues?.get(1)?.let { minor(it) }
 
+    /** The short commands, for the typing hints ("/খ" …). */
+    val commandWords: List<String> get() = COMMANDS.keys.toList()
+
     fun command(text: String): SmartKind? = COMMANDS[text.trim().substringBefore(' ').lowercase()]
 
     /** The text without a leading command word. */

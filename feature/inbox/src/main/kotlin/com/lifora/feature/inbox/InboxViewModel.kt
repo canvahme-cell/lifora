@@ -64,6 +64,21 @@ class InboxViewModel @Inject constructor(
     private val scan: com.lifora.core.scan.ScanEngine,
     finance: FinanceRepository,
 ) : ViewModel() {
+    val rules: StateFlow<List<com.lifora.core.model.smart.SmartRule>> = smart.rules
+    val ruleSuggestion: StateFlow<com.lifora.core.model.smart.RuleSuggestion?> = smart.ruleSuggestion
+    val autoFiled: StateFlow<List<com.lifora.core.data.smart.AutoFiled>> = smart.autoFiled
+
+    init { viewModelScope.launch { smart.loadRules() } }
+
+    fun makeRule(s: com.lifora.core.model.smart.RuleSuggestion, autoAdd: Boolean) = viewModelScope.launch {
+        smart.saveRule(com.lifora.core.model.smart.SmartRule(java.util.UUID.randomUUID().toString(), s.phrase, s.kind, s.categoryId, null, autoAdd))
+    }
+    fun saveRule(r: com.lifora.core.model.smart.SmartRule) = viewModelScope.launch { smart.saveRule(r) }
+    fun deleteRule(id: String) = viewModelScope.launch { smart.deleteRule(id) }
+    fun dismissSuggestion(phrase: String) = viewModelScope.launch { smart.dismissSuggestion(phrase) }
+    fun undoAuto(a: com.lifora.core.data.smart.AutoFiled) = viewModelScope.launch { smart.undo(a) }
+    fun clearAuto() { smart.autoFiled.value = emptyList() }
+
     private val overrides = MutableStateFlow<Map<String, CardChoice>>(emptyMap())
     private val cache = HashMap<String, SmartProposal>()
     private val _events = MutableSharedFlow<InboxEvent>(extraBufferCapacity = 4)
@@ -160,18 +175,31 @@ class InboxViewModel @Inject constructor(
      * A photo for the Inbox: its text is read on the phone; Bangla or unclear photos go to the AI when one is set up.
      * The text becomes an Inbox item, so the brain can propose where it belongs.
      */
-    fun capturePhoto(bytes: ByteArray) = viewModelScope.launch {
+    fun capturePhoto(bytes: ByteArray) = capturePhotos(listOf(bytes))
+
+    /** Several photos, read one after another; a photo of several messages is split like pasted text. */
+    fun capturePhotos(photos: List<ByteArray>) = viewModelScope.launch {
         readingPhoto.value = true
         try {
+            photos.forEach { bytes -> readOne(bytes) }
+        } finally {
+            readingPhoto.value = false
+        }
+    }
+
+    private suspend fun readOne(bytes: ByteArray) {
+        run {
             val small = scan.shrink(bytes)
             val local = runCatching { scan.readText(small) }.getOrDefault("").trim()
             val letters = local.count { it.isLetter() }
             val text = if (letters >= 12) local else runCatching {
                 scan.describe(small)
             }.getOrNull()?.takeIf { it.isNotBlank() } ?: local
-            repo.capture("📷 " + text.ifBlank { "Photo" }.take(1500))
-        } finally {
-            readingPhoto.value = false
+            if (com.lifora.core.model.smart.Batch.split(text).size > 1) {
+                repo.captureMany(text)
+            } else {
+                repo.capture("📷 " + text.ifBlank { "Photo" }.take(1500))
+            }
         }
     }
 

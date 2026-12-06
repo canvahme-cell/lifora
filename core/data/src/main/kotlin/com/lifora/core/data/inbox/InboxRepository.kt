@@ -49,6 +49,23 @@ class InboxRepository @Inject constructor(
         return id
     }
 
+    /** Several messages pasted at once: one item each; a message whose transaction ID is already here is skipped. */
+    suspend fun captureMany(text: String): BatchResult {
+        val parts = com.lifora.core.model.smart.Batch.split(text)
+        val seen = HashSet<String>()
+        var skipped = 0
+        val ids = parts.mapNotNull { part ->
+            val trx = com.lifora.core.model.smart.Batch.trxId(part)
+            if (trx != null && (!seen.add(trx) || dao.countContaining(trx) > 0)) {
+                skipped++
+                null
+            } else {
+                capture(part)
+            }
+        }
+        return BatchResult(ids, skipped)
+    }
+
     suspend fun updateText(id: String, text: String) {
         val trimmed = text.trim()
         if (trimmed.isNotEmpty()) {
@@ -78,3 +95,6 @@ class InboxRepository @Inject constructor(
         const val ENTITY_TYPE = "inbox_item"
     }
 }
+
+/** What [InboxRepository.captureMany] did: the new items, and how many were already here. */
+data class BatchResult(val ids: List<String>, val skipped: Int)
