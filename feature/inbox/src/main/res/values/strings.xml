@@ -134,4 +134,9 @@
     <string name="ln_add">Add link</string>
     <string name="ln_paste">Paste a link</string>
     <string name="ln_save">Save</string>
+    <string name="cap_view_links">View Links</string>
+    <string name="inbox_moved_links">Moved %1$d to Links</string>
+    <string name="inbox_links_found">%1$d link(s) here belong in Links</string>
+    <string name="inbox_links_move_all">Move all</string>
+    <string name="inbox_to_links">Move to Links</string>
 </resources>

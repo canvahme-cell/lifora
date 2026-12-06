@@ -56,7 +56,7 @@ class InboxTriageWorker @AssistedInject constructor(
             val items = inbox.items.first()
             if (items.isEmpty()) return
             val proposals = items.take(6).map { it to smart.analyze(it.text) }
-            val sure = items.count { smart.analyze(it.text).let { p -> p.confident && p.kind != SmartKind.TRANSFER } }
+            val sure = items.count { smart.analyze(it.text).let { p -> p.confident && p.kind != SmartKind.TRANSFER && com.lifora.core.model.records.LinkTools.onlyLink(it.text) == null } }
             val title = context.getString(R.string.tr_title, items.size)
             val style = NotificationCompat.InboxStyle()
             proposals.forEach { (item, p) ->
@@ -128,7 +128,7 @@ class TriageReceiver : BroadcastReceiver() {
                 var n = 0
                 inbox.items.first().forEach { item ->
                     val p = smart.analyze(item.text)
-                    if (p.confident && p.kind != SmartKind.TRANSFER && smart.accept(item, p, corrected = false) == AcceptResult.SAVED) n++
+                    if (p.confident && p.kind != SmartKind.TRANSFER && com.lifora.core.model.records.LinkTools.onlyLink(item.text) == null && smart.accept(item, p, corrected = false) == AcceptResult.SAVED) n++
                 }
                 NotificationManagerCompat.from(context).cancel(InboxTriageWorker.ID)
                 if (n > 0) {

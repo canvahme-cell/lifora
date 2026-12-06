@@ -1,5 +1,17 @@
 # Changelog
 
+## Links fixes (version 0.15.1)
+
+### Fixed
+- The Links section had no way in: it is now in More (next to Inbox), and "View Links" appears after a link is saved
+  (capture sheet, floating sheet, clipboard sheet).
+- Text shared into the app itself went to the Inbox even when it was just a link: it now goes to Links.
+- Search showed a link as "Collection item" and opened it in the note editor: it now shows as a link and opens Links.
+- "Add the sure ones" (Inbox and the evening summary) could file a link as a note: links are left for Links.
+
+### What was built
+- Links already in the Inbox: "Move to Links" on each such item (card and details), and "Move all" when several are there.
+
 ## Links, family split, prayer log, focus, money tools and more (version 0.15.0)
 
 ### What was built

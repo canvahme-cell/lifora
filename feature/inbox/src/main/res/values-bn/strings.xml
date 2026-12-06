@@ -134,4 +134,9 @@
     <string name="ln_add">লিংক যোগ</string>
     <string name="ln_paste">লিংক পেস্ট করুন</string>
     <string name="ln_save">রাখুন</string>
+    <string name="cap_view_links">লিংক দেখুন</string>
+    <string name="inbox_moved_links">%1$dটি লিংক সেকশনে সরানো হয়েছে</string>
+    <string name="inbox_links_found">এখানে %1$dটি লিংক আছে, লিংক সেকশনে রাখা যায়</string>
+    <string name="inbox_links_move_all">সব সরান</string>
+    <string name="inbox_to_links">লিংকে নিন</string>
 </resources>

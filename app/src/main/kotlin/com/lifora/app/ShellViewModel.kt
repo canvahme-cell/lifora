@@ -10,9 +10,14 @@ import javax.inject.Inject
 class ShellViewModel @Inject constructor(
     private val records: RecordRepository,
     private val inbox: com.lifora.core.data.inbox.InboxRepository,
+    private val links: com.lifora.core.ai.LinkRepository,
 ) : ViewModel() {
-    /** Text shared from another app lands in the Inbox. */
-    suspend fun captureShared(text: String) = inbox.capture(text)
+    /** Saves shared text: just a link goes to Links (returns true), anything else to the Inbox. */
+    suspend fun captureShared(text: String): Boolean {
+        com.lifora.core.model.records.LinkTools.onlyLink(text)?.let { (url, hint) -> links.save(url, hint); return true }
+        inbox.capture(text)
+        return false
+    }
 
     /** A price entry opens its product's page. */
     suspend fun parentOf(id: String): String? = records.get(id)?.parentId?.takeIf { it.isNotEmpty() }

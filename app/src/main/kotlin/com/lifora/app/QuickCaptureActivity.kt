@@ -74,6 +74,13 @@ class QuickCaptureActivity : ComponentActivity() {
                             finish()
                         },
                         onDone = { finish() },
+                        onOpenLinks = {
+                            startActivity(
+                                Intent(this, MainActivity::class.java).setAction(com.lifora.app.widget.QUICK_ACTION)
+                                    .setData(android.net.Uri.parse("lifora://quick/links")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                            finish()
+                        },
                     )
                 }
             }

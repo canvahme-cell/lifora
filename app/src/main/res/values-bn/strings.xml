@@ -41,4 +41,6 @@
     <string name="w_done">শেষ হয়েছে</string>
     <string name="w_budget_today">আজ খরচ করা যাবে: %1$s</string>
     <string name="w_no_task">আজ কোনো কাজ বাকি নেই</string>
+    <string name="shared_link_saved">লিংক সেকশনে রাখা হয়েছে</string>
+    <string name="shared_link_open">খুলুন</string>
 </resources>

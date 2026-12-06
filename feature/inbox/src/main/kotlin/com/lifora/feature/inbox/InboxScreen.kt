@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MoveToInbox
 import androidx.compose.material.icons.outlined.Payments
@@ -102,6 +103,7 @@ fun InboxScreen(
     onEditRecord: (kind: String, title: String, body: String, dueAt: Long, inboxId: String) -> Unit = { _, _, _, _, _ -> },
     onMoneyTxn: (type: String, note: String, amount: String, accountType: String, incoming: Boolean, inboxId: String) -> Unit = { _, _, _, _, _, _ -> },
     onLoan: (direction: String, amount: String, person: String, reason: String, dueAt: Long, inboxId: String) -> Unit = { _, _, _, _, _, _ -> },
+    onOpenLinks: () -> Unit = {},
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -117,12 +119,18 @@ fun InboxScreen(
     val savedLabels = SmartKind.entries.associateWith { kindLabel(it) }
     val savedMsg = stringResource(R.string.inbox_saved_as)
     val savedManyMsg = stringResource(R.string.inbox_saved_many)
+    val movedLinksMsg = stringResource(R.string.inbox_moved_links)
+    val openLinksLabel = stringResource(R.string.cap_view_links)
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { e ->
             when (e) {
                 is InboxEvent.Saved -> scope.launch { snackbar.showSnackbar(savedMsg.format(savedLabels[e.kind]), duration = SnackbarDuration.Short) }
                 is InboxEvent.SavedMany -> scope.launch { snackbar.showSnackbar(savedManyMsg.format(e.count), duration = SnackbarDuration.Short) }
+                is InboxEvent.MovedToLinks -> scope.launch {
+                    val r = snackbar.showSnackbar(movedLinksMsg.format(e.count), actionLabel = openLinksLabel, duration = SnackbarDuration.Short)
+                    if (r == SnackbarResult.ActionPerformed) onOpenLinks()
+                }
                 is InboxEvent.OpenEditor -> {
                     openId = null
                     val p = e.card.proposal
@@ -166,6 +174,15 @@ fun InboxScreen(
             val auto by viewModel.autoFiled.collectAsStateWithLifecycle()
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AutoFiledBanner(auto, onUndo = viewModel::undoAuto, onClear = viewModel::clearAuto)
+                val linkCount = ready?.cards?.count { com.lifora.core.model.records.LinkTools.onlyLink(it.item.text) != null } ?: 0
+                if (linkCount > 0) {
+                    com.lifora.core.designsystem.component.GlassCard(Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.inbox_links_found, linkCount), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            TextButton(onClick = viewModel::allLinksToLinks) { Text(stringResource(R.string.inbox_links_move_all)) }
+                        }
+                    }
+                }
                 suggestion?.let { sg ->
                     RuleSuggestionCard(sg, onDismiss = { viewModel.dismissSuggestion(sg.phrase) }, onMake = { viewModel.makeRule(sg, it) })
                 }
@@ -199,6 +216,7 @@ fun InboxScreen(
                                 onEdit = { viewModel.edit(card) },
                                 onAi = { viewModel.arrangeWithAi(card.item) },
                                 modifier = Modifier.animateItem().reveal(index),
+                                onToLinks = if (com.lifora.core.model.records.LinkTools.onlyLink(card.item.text) != null) ({ viewModel.toLinks(card) }) else null,
                             )
                         }
                     }
@@ -228,6 +246,7 @@ fun InboxScreen(
             onChoose = { viewModel.choose(card.item, it) },
             projects = viewModel.projects.collectAsStateWithLifecycle().value,
             onPlace = { d -> openId = null; viewModel.fileTo(card, d, medicinesTitle) },
+            onToLinks = if (com.lifora.core.model.records.LinkTools.onlyLink(card.item.text) != null) ({ openId = null; viewModel.toLinks(card) }) else null,
             onEditText = { editing = card.item },
             onDelete = { confirm = Confirm.Delete(card) },
         )
@@ -351,6 +370,7 @@ private fun CompactCard(
     onEdit: () -> Unit,
     onAi: () -> Unit,
     modifier: Modifier = Modifier,
+    onToLinks: (() -> Unit)? = null,
 ) {
     val p = card.proposal
     val details = detailsOf(p, categoryName).joinToString(" · ") { it.second }
@@ -382,7 +402,11 @@ private fun CompactCard(
         if (card.aiBusy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(LocalAppFormatter.current.dateTime(card.item.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f).padding(start = 48.dp))
-            ActionIcon(Icons.Outlined.Check, stringResource(R.string.inbox_act_add), onAccept, tint = LiforaThemeExtras.colors.income)
+            if (onToLinks != null) {
+                ActionIcon(Icons.Outlined.Link, stringResource(R.string.inbox_to_links), onToLinks, tint = MaterialTheme.colorScheme.primary)
+            } else {
+                ActionIcon(Icons.Outlined.Check, stringResource(R.string.inbox_act_add), onAccept, tint = LiforaThemeExtras.colors.income)
+            }
             ActionIcon(Icons.Outlined.Edit, stringResource(UiR.string.action_edit), onEdit)
             ActionIcon(Icons.Outlined.AutoAwesome, stringResource(R.string.inbox_act_ai), onAi, enabled = !card.aiBusy, tint = Color(0xFF8B5CF6))
         }
@@ -404,6 +428,7 @@ private fun DetailSheet(
     onDelete: () -> Unit,
     projects: List<com.lifora.core.model.records.Record> = emptyList(),
     onPlace: (com.lifora.core.model.smart.Destination) -> Unit = {},
+    onToLinks: (() -> Unit)? = null,
 ) {
     val p = card.proposal
     var placing by remember { mutableStateOf<com.lifora.core.model.smart.Destination?>(null) }
@@ -458,6 +483,9 @@ private fun DetailSheet(
                         AssistChip(onClick = { onChoose(k) }, label = { Text(kindLabel(k)) }, leadingIcon = { Icon(kindIcon(k), null, Modifier.size(16.dp)) })
                     }
                 }
+            }
+            if (onToLinks != null) {
+                GradientButton(stringResource(R.string.inbox_to_links), onToLinks, icon = Icons.Outlined.Link, modifier = Modifier.fillMaxWidth())
             }
             // Anywhere else: a project, the medicine list, the price book… (asks before saving).
             PlaceChip(null, projects) { placing = it }

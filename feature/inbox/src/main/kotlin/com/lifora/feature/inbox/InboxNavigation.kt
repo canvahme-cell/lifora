@@ -16,7 +16,8 @@ fun NavGraphBuilder.inboxScreen(
     onEditRecord: (kind: String, title: String, body: String, dueAt: Long, inboxId: String) -> Unit = { _, _, _, _, _ -> },
     onMoneyTxn: (type: String, note: String, amount: String, accountType: String, incoming: Boolean, inboxId: String) -> Unit = { _, _, _, _, _, _ -> },
     onLoan: (direction: String, amount: String, person: String, reason: String, dueAt: Long, inboxId: String) -> Unit = { _, _, _, _, _, _ -> },
+    onOpenLinks: () -> Unit = {},
 ) {
     composable<LinksRoute> { LinksScreen(onBack = onBack) }
-    composable<InboxRoute> { InboxScreen(onBack = onBack, onCapture = onCapture, onEditRecord = onEditRecord, onMoneyTxn = onMoneyTxn, onLoan = onLoan) }
+    composable<InboxRoute> { InboxScreen(onBack = onBack, onCapture = onCapture, onEditRecord = onEditRecord, onMoneyTxn = onMoneyTxn, onLoan = onLoan, onOpenLinks = onOpenLinks) }
 }

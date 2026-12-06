@@ -41,4 +41,6 @@
     <string name="w_done">Mark done</string>
     <string name="w_budget_today">Can spend today: %1$s</string>
     <string name="w_no_task">No tasks due today</string>
+    <string name="shared_link_saved">Link saved to Links</string>
+    <string name="shared_link_open">Open</string>
 </resources>

@@ -58,6 +58,7 @@ fun CaptureSheet(
     onDismiss: () -> Unit,
     onOpenInbox: () -> Unit = {},
     onScanReceipt: () -> Unit = {},
+    onOpenLinks: () -> Unit = {},
     viewModel: InboxViewModel = hiltViewModel(),
     flow: CaptureFlowViewModel = hiltViewModel(),
 ) {
@@ -100,6 +101,7 @@ fun CaptureSheet(
                         onOpenInbox = { onOpenInbox(); onDismiss() },
                         onMore = { flow.reset(); scope.launch { runCatching { focus.requestFocus() } } },
                         onDone = close,
+                        onOpenLinks = { onOpenLinks(); onDismiss() },
                     )
                 } else {
                     Column {

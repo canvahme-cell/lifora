@@ -192,6 +192,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                         shell.parentOf(ref.id)?.let { navController.navigate(ProductRoute(it)) }
                     }
                     RecordKind.PLACE.name, RecordKind.SHOPPING.name -> navController.navigate(PriceBookRoute)
+                    RecordKind.LINK.name -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
                     else -> navController.openRecord(ref.id, ref.kind)
                 }
             }
@@ -207,6 +208,8 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
 
     val shared by SharedIntake.pending.collectAsState()
     val sharedSaved = stringResource(R.string.shared_saved)
+    val linkSaved = stringResource(R.string.shared_link_saved)
+    val linkOpen = stringResource(R.string.shared_link_open)
     val moneyAdd = stringResource(R.string.clip_money_add)
     val moneyFound = stringResource(R.string.clip_money_found)
     LaunchedEffect(shared, locked) {
@@ -217,8 +220,14 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
         scope.launch {
             when (item) {
                 is Shared.Text -> {
-                    shell.captureShared(item.text)
-                    snackbar.showSnackbar(sharedSaved)
+                    // Just a link goes to Links (with its title), anything else to the Inbox.
+                    val toLinks = shell.captureShared(item.text)
+                    if (toLinks) {
+                        val r = snackbar.showSnackbar(linkSaved, actionLabel = linkOpen)
+                        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) navController.navigate(com.lifora.feature.inbox.LinksRoute)
+                    } else {
+                        snackbar.showSnackbar(sharedSaved)
+                    }
                 }
                 is Shared.Image -> navController.navigate(com.lifora.feature.finance.ReceiptRoute(item.uri.toString()))
                 Shared.ClipOffer -> clipOffer = true
@@ -228,6 +237,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     "note" -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.NOTE.name))
                     "scan" -> navController.navigate(com.lifora.feature.finance.ReceiptRoute())
                     "inbox" -> navController.navigateToInbox()
+                    "links" -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
                     else -> showCapture = true
                 }
             }
@@ -328,6 +338,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onMoneyTxn = { type, note, amount, accountType, incoming, inboxId ->
                         navController.navigate(TxnEditorRoute(type = type, note = note.take(200), amount = amount, accountType = accountType, incoming = incoming, inboxId = inboxId))
                     },
+                    onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
                     onLoan = { direction, amount, person, reason, dueAt, inboxId ->
                         navController.navigate(
                             com.lifora.feature.finance.DueEditorRoute(direction = direction, amount = amount, personName = person.take(80), reason = reason.take(200), dueAt = dueAt, inboxId = inboxId),
@@ -362,6 +373,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 },
                 onDismiss = { showCapture = false },
                 onOpenInbox = { navController.navigateToInbox() },
+                onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
             )
         }
 
@@ -376,7 +388,10 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
             },
         )
         clipText?.let { t ->
-            com.lifora.feature.inbox.CaptureReviewSheet(t, onDismiss = { clipText = null }, onOpenInbox = { navController.navigateToInbox() })
+            com.lifora.feature.inbox.CaptureReviewSheet(
+                t, onDismiss = { clipText = null }, onOpenInbox = { navController.navigateToInbox() },
+                onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
+            )
         }
 
         if (locked) {

@@ -51,6 +51,7 @@ sealed interface InboxEvent {
     data class Saved(val kind: SmartKind) : InboxEvent
     data class SavedMany(val count: Int) : InboxEvent
     data class OpenEditor(val card: InboxCardState) : InboxEvent
+    data class MovedToLinks(val count: Int) : InboxEvent
 }
 
 private data class CardChoice(val kind: SmartKind? = null, val ai: SmartProposal? = null, val aiBusy: Boolean = false, val aiError: String? = null)
@@ -64,7 +65,24 @@ class InboxViewModel @Inject constructor(
     private val scan: com.lifora.core.scan.ScanEngine,
     finance: FinanceRepository,
     records: com.lifora.core.data.records.RecordRepository,
+    private val links: com.lifora.core.ai.LinkRepository,
 ) : ViewModel() {
+    /** Moves a link that sits in the Inbox to Links (title and description are filled in there). */
+    fun toLinks(card: InboxCardState) = viewModelScope.launch {
+        val (url, hint) = com.lifora.core.model.records.LinkTools.onlyLink(card.item.text) ?: return@launch
+        links.save(url, hint)
+        repo.moveToTrash(card.item.id)
+        _events.emit(InboxEvent.MovedToLinks(1))
+    }
+
+    /** Every Inbox item that is just a link, moved to Links at once. */
+    fun allLinksToLinks() = viewModelScope.launch {
+        val cards = (state.value as? InboxUiState.Ready)?.cards.orEmpty().filter { com.lifora.core.model.records.LinkTools.onlyLink(it.item.text) != null }
+        cards.forEach { c ->
+            com.lifora.core.model.records.LinkTools.onlyLink(c.item.text)?.let { (u, h) -> links.save(u, h); repo.moveToTrash(c.item.id) }
+        }
+        if (cards.isNotEmpty()) _events.emit(InboxEvent.MovedToLinks(cards.size))
+    }
     val projects: StateFlow<List<com.lifora.core.model.records.Record>> = records.observeKind(com.lifora.core.model.records.RecordKind.PROJECT)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -141,7 +159,10 @@ class InboxViewModel @Inject constructor(
 
     /** How many items "add all sure ones" would file. */
     fun sureCards(): List<InboxCardState> =
-        (state.value as? InboxUiState.Ready)?.cards?.filter { it.proposal.confident && it.proposal.kind != SmartKind.TRANSFER }.orEmpty()
+        (state.value as? InboxUiState.Ready)?.cards?.filter {
+            // Links are not "sure" notes: they belong in Links, moved with their own button.
+            it.proposal.confident && it.proposal.kind != SmartKind.TRANSFER && com.lifora.core.model.records.LinkTools.onlyLink(it.item.text) == null
+        }.orEmpty()
 
     /** ✨ — ask the AI to arrange it again; shown as the same card, nothing saved until ✓. */
     fun arrangeWithAi(item: InboxItem) {

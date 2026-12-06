@@ -331,6 +331,7 @@ internal fun CaptureResult(
     onOpenInbox: (() -> Unit)?,
     onMore: () -> Unit,
     onDone: () -> Unit,
+    onOpenLinks: (() -> Unit)? = null,
 ) {
     var touched by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
@@ -347,6 +348,7 @@ internal fun CaptureResult(
             is CapturePhase.LinkSaved -> {
                 Text(stringResource(R.string.cap_link_saved), style = MaterialTheme.typography.titleMedium)
                 Text(phase.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (onOpenLinks != null) GlassButton(stringResource(R.string.cap_view_links), { touched = true; onOpenLinks() })
             }
             is CapturePhase.Many -> {
                 Text(stringResource(R.string.cap_many_saved, phase.added), style = MaterialTheme.typography.titleMedium)
@@ -406,6 +408,7 @@ internal fun CaptureReview(
     lockedHint: Boolean,
     onOpenApp: (() -> Unit)?,
     onDone: () -> Unit,
+    onOpenLinks: (() -> Unit)? = null,
 ) {
     val text by vm.text.collectAsStateWithLifecycle()
     val phase by vm.phase.collectAsStateWithLifecycle()
@@ -418,7 +421,7 @@ internal fun CaptureReview(
         label = "review",
     ) { done ->
         if (done) {
-            CaptureResult(phase, categories, canAddNow, onAddNow = vm::addNow, onOpenInbox = onOpenApp, onMore = vm::reset, onDone = onDone)
+            CaptureResult(phase, categories, canAddNow, onAddNow = vm::addNow, onOpenInbox = onOpenApp, onMore = vm::reset, onDone = onDone, onOpenLinks = onOpenLinks)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 androidx.compose.material3.OutlinedTextField(
@@ -484,7 +487,7 @@ internal fun CaptureReview(
 /** Bottom sheet that reviews text from the clipboard before it goes to the Inbox. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun CaptureReviewSheet(initialText: String, onDismiss: () -> Unit, onOpenInbox: () -> Unit) {
+fun CaptureReviewSheet(initialText: String, onDismiss: () -> Unit, onOpenInbox: () -> Unit, onOpenLinks: () -> Unit = {}) {
     val vm: CaptureFlowViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(key = "review")
     LaunchedEffect(initialText) {
         vm.reset()
@@ -499,7 +502,7 @@ fun CaptureReviewSheet(initialText: String, onDismiss: () -> Unit, onOpenInbox: 
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding()) {
             Text(stringResource(R.string.cap_clip_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(12.dp))
-            CaptureReview(vm, canAddNow = true, lockedHint = false, onOpenApp = { onOpenInbox(); onDismiss() }, onDone = onDismiss)
+            CaptureReview(vm, canAddNow = true, lockedHint = false, onOpenApp = { onOpenInbox(); onDismiss() }, onDone = onDismiss, onOpenLinks = { onOpenLinks(); onDismiss() })
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -510,7 +513,7 @@ fun CaptureReviewSheet(initialText: String, onDismiss: () -> Unit, onOpenInbox: 
  * Lifora does not open; after saving the user is back where they were.
  */
 @Composable
-fun FloatingCapture(initialText: String, canAddNow: Boolean, onOpenApp: () -> Unit, onDone: () -> Unit, pastedText: String? = null) {
+fun FloatingCapture(initialText: String, canAddNow: Boolean, onOpenApp: () -> Unit, onDone: () -> Unit, pastedText: String? = null, onOpenLinks: (() -> Unit)? = null) {
     val vm: CaptureFlowViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
     LaunchedEffect(Unit) { vm.start(initialText) }
     // Copied text is put in only while the sheet is still empty; a chip says so and can take it out again.
@@ -553,7 +556,7 @@ fun FloatingCapture(initialText: String, canAddNow: Boolean, onOpenApp: () -> Un
                     )
                     Spacer(Modifier.height(8.dp))
                 }
-                CaptureReview(vm, canAddNow = canAddNow, lockedHint = !canAddNow, onOpenApp = onOpenApp, onDone = onDone)
+                CaptureReview(vm, canAddNow = canAddNow, lockedHint = !canAddNow, onOpenApp = onOpenApp, onDone = onDone, onOpenLinks = onOpenLinks)
             }
         }
     }
