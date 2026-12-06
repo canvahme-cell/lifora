@@ -59,6 +59,17 @@
             </intent-filter>
         </activity>
 
+        <!-- The reminder card over the screen and the lock screen. -->
+        <activity
+            android:name=".ReminderPopupActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.Lifora.Floating" />
+
         <service
             android:name=".CaptureTileService"
             android:exported="true"

@@ -77,4 +77,8 @@
     <string name="nt_ai_cap_title">AI spending limit</string>
     <string name="nt_ai_cap_80">%1$s has used about $%2$s of its $%3$s monthly limit (80%%).</string>
     <string name="nt_ai_cap_full">%1$s reached its $%3$s monthly limit ($%2$s). Lifora now uses your next model until next month.</string>
+    <string name="nt_taken">Taken</string>
+    <string name="nt_other_time">Other time</string>
+    <string name="nt_missed">Missed: %1$s</string>
+    <string name="nt_repeat">Reminder %1$d</string>
 </resources>

@@ -176,4 +176,13 @@
     <string name="nf_backup">ব্যাকআপ</string>
     <string name="nf_backup_desc">সাপ্তাহিক Google Drive ব্যাকআপে আপনার কিছু করতে হলে।</string>
     <string name="nf_system">Android-এর নোটিফিকেশন সেটিংস</string>
+    <string name="nf_s_full">লক স্ক্রিনে রিমাইন্ডার কার্ড</string>
+    <string name="nf_insist">জরুরি রিমাইন্ডার</string>
+    <string name="nf_insist_info">“বারবার মনে করাও” চালু থাকা কাজ আর ওষুধ কয়েক মিনিট পর পর ফিরে আসবে, যতক্ষণ না শেষ করেছি/নিয়েছি চাপেন বা পরের সময় দেন। সীমা পেরোলে থেমে যাবে আর “মিস হয়েছে” জানাবে। নামাজের সময় বারবার আসে না।</string>
+    <string name="nf_insist_every">আবার মনে করাবে প্রতি</string>
+    <string name="nf_insist_for">থামবে</string>
+    <string name="nf_minutes">%1$d মিনিট</string>
+    <string name="nf_popup">অন্য অ্যাপের উপরে কার্ড দেখাও</string>
+    <string name="nf_popup_desc">রিমাইন্ডার কার্ড স্ক্রিনের মাঝে আসবে; বাইরে ছুঁলে বন্ধ হবে।</string>
+    <string name="nf_popup_needs">Android-এর “অন্য অ্যাপের উপরে দেখানো” অনুমতি লাগবে — চাপুন।</string>
 </resources>

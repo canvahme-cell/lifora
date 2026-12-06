@@ -77,4 +77,8 @@
     <string name="nt_ai_cap_title">AI খরচের সীমা</string>
     <string name="nt_ai_cap_80">%1$s মাসিক $%3$s সীমার প্রায় $%2$s খরচ করেছে (৮০%%)।</string>
     <string name="nt_ai_cap_full">%1$s মাসিক $%3$s সীমায় পৌঁছেছে ($%2$s)। পরের মাস পর্যন্ত Lifora আপনার পরের মডেল ব্যবহার করবে।</string>
+    <string name="nt_taken">নিয়েছি</string>
+    <string name="nt_other_time">অন্য সময়</string>
+    <string name="nt_missed">মিস হয়েছে: %1$s</string>
+    <string name="nt_repeat">%1$d বার মনে করানো হলো</string>
 </resources>

@@ -55,7 +55,12 @@ data class Record(
 val RecordJson = Json { ignoreUnknownKeys = true; encodeDefaults = false; isLenient = true }
 
 @Serializable
-data class TaskData(val repeat: Repeat = Repeat.NONE, val remindAtTime: Boolean = false)
+data class TaskData(
+    val repeat: Repeat = Repeat.NONE,
+    val remindAtTime: Boolean = false,
+    /** Important: the reminder keeps coming back every few minutes until Done or snoozed. */
+    val insist: Boolean = false,
+)
 
 @Serializable
 data class ProjectData(val businessUnitId: String? = null, val goal: String = "")
@@ -74,6 +79,8 @@ data class Medicine(
     val remind: Boolean = false,
     /** Last day to take it (start of day millis); null = no end. */
     val until: Long? = null,
+    /** Keeps reminding every few minutes until "Taken" or snoozed (on by default for medicines). */
+    val insist: Boolean = true,
 )
 
 /** A habit to keep: how many days a week, and an optional daily reminder time ("21:00"). */

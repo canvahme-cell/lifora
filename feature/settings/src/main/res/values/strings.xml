@@ -176,4 +176,13 @@
     <string name="nf_backup">Backup</string>
     <string name="nf_backup_desc">When the weekly Google Drive backup needs you.</string>
     <string name="nf_system">Android notification settings</string>
+    <string name="nf_s_full">Reminder card on the lock screen</string>
+    <string name="nf_insist">Important reminders</string>
+    <string name="nf_insist_info">Tasks marked “Keep reminding” and medicines come back every few minutes until you tap Done / Taken or choose a later time. After the limit, they stop and you are told it was missed. Prayer times are not repeated.</string>
+    <string name="nf_insist_every">Remind again every</string>
+    <string name="nf_insist_for">Stop after</string>
+    <string name="nf_minutes">%1$d minutes</string>
+    <string name="nf_popup">Show the card over other apps</string>
+    <string name="nf_popup_desc">The reminder card opens in the middle of the screen; touch outside to close it.</string>
+    <string name="nf_popup_needs">Needs Android’s “Display over other apps” — tap to allow.</string>
 </resources>

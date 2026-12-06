@@ -31,4 +31,11 @@
     <string name="tile_capture">Lifora capture</string>
     <string name="share_shortcut_long">Lifora Inbox</string>
     <string name="share_shortcut_short">Inbox</string>
+    <string name="pop_done">Done</string>
+    <string name="pop_taken">Taken</string>
+    <string name="pop_later">Later</string>
+    <string name="pop_minutes">%1$d min</string>
+    <string name="pop_custom">Minutes</string>
+    <string name="pop_set">Set</string>
+    <string name="pop_open">Open Lifora</string>
 </resources>

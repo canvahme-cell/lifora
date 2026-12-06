@@ -141,6 +141,16 @@ class RecordsTest {
         assertTrue(plan.count { it.title.contains("Napa") } >= 2)
         assertTrue(plan.any { it.title.contains("Walk") })
         assertTrue(plan.all { it.at > now })
+        // Medicines keep reminding by default; a task only when marked important.
+        assertTrue(plan.filter { it.title.contains("Napa") }.all { it.insist })
+        assertTrue(plan.filter { it.title.contains("Call bank") }.none { it.insist })
+
+        // The repeat cycle: started, shown again, stopped by Done.
+        org.robolectric.Shadows.shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        scheduler.startInsist("med:x", "Napa", "1 tab")
+        assertTrue(scheduler.nag("med:x"))
+        scheduler.stopInsist("med:x")
+        assertTrue(!scheduler.nag("med:x"))
 
         // A habit already done that day gets no reminder for that day.
         plan.filter { it.title.contains("Walk") }.forEach { r ->

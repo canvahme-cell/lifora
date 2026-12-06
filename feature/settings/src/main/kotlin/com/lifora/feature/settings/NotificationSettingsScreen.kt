@@ -88,6 +88,8 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
     val canExact = remember(tick) { NotificationCenter.canExact(context) }
     val canDnd = remember(tick) { NotificationCenter.canDnd(context) }
     val unrestricted = remember(tick) { NotificationCenter.unrestricted(context) }
+    val canFull = remember(tick) { NotificationCenter.canFullScreen(context) }
+    val canOverlay = remember(tick) { NotificationCenter.canOverlay(context) }
     var tested by remember { mutableStateOf<Boolean?>(null) }
     fun changed() { tick++; onChanged() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
@@ -119,6 +121,9 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
                 }
                 Status(Icons.Outlined.DoNotDisturbOn, stringResource(R.string.nf_s_dnd), canDnd, stringResource(R.string.nf_allow)) {
                     open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                }
+                Status(Icons.Outlined.AccessAlarm, stringResource(R.string.nf_s_full), canFull, stringResource(R.string.nf_allow)) {
+                    if (Build.VERSION.SDK_INT >= 34) open(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + context.packageName)))
                 }
             }
 
@@ -165,6 +170,31 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
                 icon, colors, stringResource(title), stringResource(desc), p.enabled(t),
                 { NotificationCenter.setEnabled(context, t, it); changed() }, enabled = p.master,
             )
+
+            // ---------------------------------------------------- Important reminders
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionHeader(stringResource(R.string.nf_insist), Modifier.weight(1f))
+                InfoTip(stringResource(R.string.nf_insist), stringResource(R.string.nf_insist_info))
+            }
+            Group(6) {
+                ValueRow(Icons.Outlined.AccessAlarm, G_PINK, stringResource(R.string.nf_insist_every), stringResource(R.string.nf_minutes, p.insistEvery)) {
+                    val next = listOf(2, 5, 10, 15).let { l -> l[(l.indexOf(p.insistEvery) + 1) % l.size] }
+                    NotificationCenter.setInsist(context, next, p.insistFor); changed()
+                }
+                ValueRow(Icons.Outlined.AccessAlarm, G_VIOLET, stringResource(R.string.nf_insist_for), stringResource(R.string.nf_minutes, p.insistFor)) {
+                    val next = listOf(15, 30, 60, 120).let { l -> l[(l.indexOf(p.insistFor) + 1) % l.size] }
+                    NotificationCenter.setInsist(context, p.insistEvery, next); changed()
+                }
+                SwitchRow(
+                    Icons.Outlined.NotificationsActive, G_BLUE, stringResource(R.string.nf_popup),
+                    stringResource(if (canOverlay) R.string.nf_popup_desc else R.string.nf_popup_needs), p.popupOverApps && canOverlay, { on ->
+                        if (on && !canOverlay) {
+                            open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
+                        }
+                        NotificationCenter.setPopupOverApps(context, on); changed()
+                    },
+                )
+            }
 
             SectionHeader(stringResource(R.string.nf_g_reminders))
             Group(2) {

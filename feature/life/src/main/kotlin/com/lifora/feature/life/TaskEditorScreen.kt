@@ -77,6 +77,16 @@ fun TaskEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hilt
             }
             DateRow(stringResource(R.string.task_due), task.dueAt, { v -> viewModel.update { it.copy(dueAt = v) } }, clearable = true)
             if (task.dueAt != null) TimeRow(task.dueAt, data.remindAtTime) { m, has -> viewModel.update { it.copy(dueAt = m) }; setData(data.copy(remindAtTime = has)) }
+            if (task.dueAt != null && data.remindAtTime) {
+                // Important: the reminder keeps coming back until Done (or a later time is chosen).
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.task_insist), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.task_insist_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(data.insist, { setData(data.copy(insist = it)) })
+                }
+            }
             SectionLabel(stringResource(R.string.task_repeat))
             ChipSelector(
                 Repeat.entries.map { ChipOption(it, stringResource(repeatLabel(it))) },

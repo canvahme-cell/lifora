@@ -191,6 +191,10 @@ fun HealthEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hi
                                 supporting = stringResource(R.string.health_med_times_hint),
                             )
                             com.lifora.core.ui.DateRow(stringResource(R.string.health_med_until), m.until, { upd(m.copy(until = it)) }, clearable = true)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.health_med_insist), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                androidx.compose.material3.Switch(m.insist, { upd(m.copy(insist = it)) })
+                            }
                         }
                     }
                 }

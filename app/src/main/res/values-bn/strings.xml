@@ -31,4 +31,11 @@
     <string name="tile_capture">Lifora ক্যাপচার</string>
     <string name="share_shortcut_long">Lifora ইনবক্স</string>
     <string name="share_shortcut_short">ইনবক্স</string>
+    <string name="pop_done">শেষ করেছি</string>
+    <string name="pop_taken">নিয়েছি</string>
+    <string name="pop_later">পরে মনে করাও</string>
+    <string name="pop_minutes">%1$d মিনিট</string>
+    <string name="pop_custom">কত মিনিট পরে</string>
+    <string name="pop_set">ঠিক আছে</string>
+    <string name="pop_open">Lifora খুলুন</string>
 </resources>

@@ -282,4 +282,7 @@
     <string name="idea_delete_q">Delete this idea?</string>
     <string name="idea_delete_msg">It goes to Trash; you can bring it back from there.</string>
     <string name="idea_cancel">Cancel</string>
+    <string name="task_insist">Keep reminding</string>
+    <string name="task_insist_hint">Every few minutes until Done or a later time</string>
+    <string name="health_med_insist">Keep reminding until taken</string>
 </resources>

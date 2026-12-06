@@ -46,6 +46,11 @@ data class NotifyPrefs(
     val prayerMedicineInQuiet: Boolean = true,
     val briefingAt: LocalTime = LocalTime.of(7, 0),
     val triageAt: LocalTime = LocalTime.of(19, 30),
+    /** Important reminders: again every [insistEvery] minutes, for at most [insistFor] minutes. */
+    val insistEvery: Int = 5,
+    val insistFor: Int = 60,
+    /** Show the reminder card over other apps (needs Android's "display over other apps"). */
+    val popupOverApps: Boolean = false,
 ) {
     fun enabled(t: NotifyType) = master && t !in off
 
@@ -75,6 +80,7 @@ object NotificationCenter {
             quietFrom = time("quiet_from", LocalTime.of(22, 30)), quietTo = time("quiet_to", LocalTime.of(7, 0)),
             prayerMedicineInQuiet = p.getBoolean("pm_in_quiet", true),
             briefingAt = time("briefing_at", LocalTime.of(7, 0)), triageAt = time("triage_at", LocalTime.of(19, 30)),
+            insistEvery = p.getInt("insist_every", 5), insistFor = p.getInt("insist_for", 60), popupOverApps = p.getBoolean("popup_over_apps", false),
         )
     }
 
@@ -84,6 +90,15 @@ object NotificationCenter {
         edit(c) { putBoolean("quiet", on).putString("quiet_from", from.toString()).putString("quiet_to", to.toString()).putBoolean("pm_in_quiet", prayerMedicine) }
     fun setBriefingAt(c: Context, t: LocalTime) = edit(c) { putString("briefing_at", t.toString()) }
     fun setTriageAt(c: Context, t: LocalTime) = edit(c) { putString("triage_at", t.toString()) }
+    fun setInsist(c: Context, every: Int, forMin: Int) = edit(c) { putInt("insist_every", every.coerceIn(1, 60)).putInt("insist_for", forMin.coerceIn(5, 240)) }
+    fun setPopupOverApps(c: Context, on: Boolean) = edit(c) { putBoolean("popup_over_apps", on) }
+
+    /** Android 14+: allowed to show a reminder full screen on the lock screen. */
+    fun canFullScreen(c: Context): Boolean =
+        Build.VERSION.SDK_INT < 34 || c.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
+
+    /** Allowed to show the reminder card over other apps. */
+    fun canOverlay(c: Context): Boolean = android.provider.Settings.canDrawOverlays(c)
 
     private fun edit(c: Context, block: android.content.SharedPreferences.Editor.() -> android.content.SharedPreferences.Editor) =
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().block().apply()
