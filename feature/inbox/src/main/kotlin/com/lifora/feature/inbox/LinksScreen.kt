@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Language
@@ -89,7 +90,7 @@ class LinksViewModel @Inject constructor(val repo: LinkRepository) : ViewModel()
  * Tap to open; copy, share, read the details again, or delete.
  */
 @Composable
-fun LinksScreen(onBack: () -> Unit, viewModel: LinksViewModel = hiltViewModel()) {
+fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: LinksViewModel = hiltViewModel()) {
     val all by viewModel.links.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -118,10 +119,7 @@ fun LinksScreen(onBack: () -> Unit, viewModel: LinksViewModel = hiltViewModel())
             } else {
                 LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(rows, key = { it.first.id }) { (r, d) ->
-                        GlassCard(Modifier.fillMaxWidth(), onClick = {
-                            viewModel.opened(r)
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        }) {
+                        GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(r.id) }) {
                             Row(verticalAlignment = Alignment.Top) {
                                 GradientIcon(
                                     if (d.video) Icons.Outlined.PlayCircle else Icons.Outlined.Language,
@@ -133,12 +131,16 @@ fun LinksScreen(onBack: () -> Unit, viewModel: LinksViewModel = hiltViewModel())
                                     Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (r.body.isNotBlank()) Text(r.body, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        listOfNotNull(d.site.ifBlank { null }, f.date(r.createdAt), if (d.source == "ai") stringResource(R.string.ln_by_ai) else null, if (!d.opened) stringResource(R.string.ln_new) else null).joinToString(" · "),
+                                        listOfNotNull(d.site.ifBlank { null }, f.date(r.createdAt), if (d.source == "ai") stringResource(R.string.ln_by_ai) else null, if (d.video && LinkTools.embedUrl(d.url) != null) "▶" else null, if (!d.opened) stringResource(R.string.ln_new) else null).joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                ActionIcon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.ln_open_app), {
+                                    viewModel.opened(r)
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                })
                                 ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.ln_copy), {
                                     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("link", d.url))
                                 })

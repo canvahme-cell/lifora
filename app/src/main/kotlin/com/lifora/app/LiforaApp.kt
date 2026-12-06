@@ -339,6 +339,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                         navController.navigate(TxnEditorRoute(type = type, note = note.take(200), amount = amount, accountType = accountType, incoming = incoming, inboxId = inboxId))
                     },
                     onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
+                    onOpenLink = { navController.navigate(com.lifora.feature.inbox.LinkDetailRoute(it)) },
                     onLoan = { direction, amount, person, reason, dueAt, inboxId ->
                         navController.navigate(
                             com.lifora.feature.finance.DueEditorRoute(direction = direction, amount = amount, personName = person.take(80), reason = reason.take(200), dueAt = dueAt, inboxId = inboxId),

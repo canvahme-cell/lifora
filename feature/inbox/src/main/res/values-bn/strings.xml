@@ -117,7 +117,7 @@
     <string name="cap_save_link">লিংকে রাখুন</string>
     <string name="ln_title">লিংক</string>
     <string name="ln_back">ফিরে যান</string>
-    <string name="ln_info">শুধু একটা লিংক কপি বা শেয়ার করলে (WhatsApp, YouTube, Facebook, যেকোনো সাইট) Lifora সেটা ইনবক্সে না রেখে এখানে রাখে। পেজ থেকে শিরোনাম আর বর্ণনা পড়ে নেয়; পেজে কাজের কিছু না থাকলে আর AI সেট করা থাকলে AI একটা ছোট বর্ণনা লিখে দেয় (“AI লিখেছে” চিহ্ন থাকে)। নেট না থাকলে পরে হালনাগাদ চাপুন।</string>
+    <string name="ln_info">শুধু একটা লিংক কপি বা শেয়ার করলে (হোয়াটসঅ্যাপ, ইউটিউব, ফেসবুক, যেকোনো সাইট) সেটা ইনবক্সে না গিয়ে এখানে থাকে। শিরোনাম আর বিবরণ শুধু পেজ থেকেই নেওয়া হয়, কিছুই অনুমান করা হয় না। লিংকে চাপ দিলে ভিডিও এখানেই দেখা যাবে, লেখা বদলানো যাবে, বা AI দিয়ে পেজের ছোট সারাংশ করা যাবে।</string>
     <string name="ln_search">লিংক খুঁজুন</string>
     <string name="ln_all">সব</string>
     <string name="ln_videos">ভিডিও</string>
@@ -139,4 +139,17 @@
     <string name="inbox_links_found">এখানে %1$dটি লিংক আছে, লিংক সেকশনে রাখা যায়</string>
     <string name="inbox_links_move_all">সব সরান</string>
     <string name="inbox_to_links">লিংকে নিন</string>
+    <string name="ln_detail">লিংক</string>
+    <string name="ln_open_app">নিজের অ্যাপে খুলুন</string>
+    <string name="ln_f_title">শিরোনাম</string>
+    <string name="ln_f_desc">বিবরণ</string>
+    <string name="ln_src_ai">পেজের লেখা পড়ে আপনার AI-এর ছোট সারাংশ</string>
+    <string name="ln_src_page">পেজ থেকেই নেওয়া</string>
+    <string name="ln_src_you">আপনার লেখা</string>
+    <string name="ln_src_none">পেজে কোনো বিবরণ নেই। নিজে লিখুন, বা নিচে AI দিয়ে সারাংশ করুন।</string>
+    <string name="ln_ai_title">AI সারাংশ</string>
+    <string name="ln_ai_hint">পেজটা পড়ে এক-দুই লাইনে লেখে। কিছুই অনুমান করে না।</string>
+    <string name="ln_ai_none">পেজে পড়ার মতো লেখা নেই (ফেসবুক আর ছোট ভিডিওতে প্রায়ই এমন হয়)। নিজে লিখে দিন।</string>
+    <string name="ln_ai_fail">সারাংশ হলো না: ইন্টারনেট আর সেটিংসে AI সেট করা আছে কিনা দেখুন।</string>
+    <string name="ln_ai_btn">সারাংশ</string>
 </resources>

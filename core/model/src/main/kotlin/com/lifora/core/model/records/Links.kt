@@ -12,6 +12,8 @@ data class LinkData(
     /** "page" (read from the site), "ai" (described by your AI), "" (not yet). */
     val source: String = "",
     val opened: Boolean = false,
+    /** You changed the title or description by hand: reading the page again leaves them alone. */
+    val edited: Boolean = false,
 )
 
 /** What a page says about itself. */
@@ -71,6 +73,34 @@ object LinkTools {
     /** Titles that only say "log in" (Facebook, Instagram) carry no meaning. */
     fun meaningless(title: String): Boolean = title.isBlank() || title.lowercase().let { t ->
         t == "facebook" || t == "instagram" || t.startsWith("log in") || t.contains("log into facebook") || t == "youtube" || t == "tiktok - make your day"
+    }
+
+    /** A player address that can be shown inside the app (YouTube, Facebook and Vimeo videos), or null. */
+    fun embedUrl(url: String): String? {
+        val h = host(url)
+        val u = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+        return when {
+            h == "youtu.be" -> u.path.trim('/').substringBefore('/').takeIf { it.isNotBlank() }?.let { "https://www.youtube.com/embed/$it" }
+            h.endsWith("youtube.com") -> {
+                val q = u.rawQuery.orEmpty().split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
+                val id = q["v"]?.takeIf { it.isNotBlank() }
+                    ?: Regex("""/(?:shorts|embed|live)/([A-Za-z0-9_-]+)""").find(u.path.orEmpty())?.groupValues?.get(1)
+                id?.let { "https://www.youtube.com/embed/$it" }
+            }
+            h == "fb.watch" || (h.endsWith("facebook.com") && (u.path.orEmpty().contains("/videos/") || u.path.orEmpty().startsWith("/watch") || u.path.orEmpty().startsWith("/reel"))) ->
+                "https://www.facebook.com/plugins/video.php?show_text=false&href=" + java.net.URLEncoder.encode(url, "UTF-8")
+            h.endsWith("vimeo.com") -> Regex("""/(\d+)""").find(u.path.orEmpty())?.groupValues?.get(1)?.let { "https://player.vimeo.com/video/$it" }
+            else -> null
+        }
+    }
+
+    /** The readable words of a page (no scripts, styles or tags), for a short summary. */
+    fun pageText(html: String, max: Int = 6000): String {
+        val body = html.take(800_000)
+            .replace(Regex("""<(script|style|noscript|svg|head)[^>]*>.*?</\1>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), " ")
+            .replace(Regex("""<[^>]+>"""), " ")
+        return body.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ")
+            .replace(Regex("\\s+"), " ").trim().take(max)
     }
 
     fun clean(s: String): String = s.replace(Regex("<[^>]+>"), "")

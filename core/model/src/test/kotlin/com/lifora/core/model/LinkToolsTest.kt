@@ -30,4 +30,15 @@ class LinkToolsTest {
         assertEquals("Hello", LinkTools.parse("<title>\n Hello </title>").title)
         assertTrue(LinkTools.meaningless("Log in or sign up to view"))
     }
+
+    @Test
+    fun embedsAndText() {
+        assertEquals("https://www.youtube.com/embed/abc123", LinkTools.embedUrl("https://youtu.be/abc123?si=x"))
+        assertEquals("https://www.youtube.com/embed/abc123", LinkTools.embedUrl("https://m.youtube.com/watch?v=abc123&t=4"))
+        assertEquals("https://www.youtube.com/embed/xyz", LinkTools.embedUrl("https://www.youtube.com/shorts/xyz"))
+        assertEquals("https://player.vimeo.com/video/42", LinkTools.embedUrl("https://vimeo.com/42"))
+        assertTrue(LinkTools.embedUrl("https://www.facebook.com/user/videos/123")!!.startsWith("https://www.facebook.com/plugins/video.php"))
+        assertEquals(null, LinkTools.embedUrl("https://example.com/page"))
+        assertEquals("Hi there & you", LinkTools.pageText("<head><title>x</title></head><body><script>var a=1</script><p>Hi  there</p> &amp; you</body>"))
+    }
 }

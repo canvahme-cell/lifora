@@ -21,9 +21,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The Links section: a copied or shared link is kept with its title and a short description. The page's own title and
- * description are read first (YouTube through its public oEmbed); when they say nothing useful and an AI is set up,
- * the AI writes one line from the link and title. Offline, the link is kept and filled in later.
+ * The Links section: a copied or shared link is kept with the page's own title and description (YouTube through its
+ * public oEmbed). Nothing is guessed. An AI summary is written only when you ask, from the page's real text.
+ * Offline, the link is kept and filled in later.
  */
 @Singleton
 class LinkRepository @Inject constructor(
@@ -45,23 +45,57 @@ class LinkRepository @Inject constructor(
         return id
     }
 
-    /** Reads the page (and asks the AI if needed) and updates the saved link. */
+    /**
+     * Reads the page's own title and description and updates the saved link. Nothing is guessed: when the page says
+     * nothing, the description stays empty. Text you edited by hand is never replaced.
+     */
     suspend fun fill(id: String) {
         val r = records.get(id) ?: return
         val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return
         val meta = withContext(Dispatchers.IO) { runCatching { fetch(d.url) }.getOrNull() } ?: LinkMeta()
-        var title = meta.title.takeIf { !LinkTools.meaningless(it) } ?: r.title
-        var desc = meta.description
-        var source = if (meta.title.isNotBlank() || meta.description.isNotBlank()) "page" else ""
-        if (desc.isBlank() || LinkTools.meaningless(title) || title == d.site) {
-            runCatching { describe(d.url, title, meta) }.getOrNull()?.let { (t, s) ->
-                if (LinkTools.meaningless(title) || title == d.site) title = t.ifBlank { title }
-                desc = s
-                source = "ai"
-            }
+        val title = if (d.edited) r.title else meta.title.takeIf { !LinkTools.meaningless(it) } ?: r.title
+        val desc = if (d.edited) r.body else meta.description
+        val source = when {
+            d.edited -> d.source
+            meta.title.isNotBlank() || meta.description.isNotBlank() -> "page"
+            else -> ""
         }
         records.save(r.copy(title = title.take(200), body = desc.take(600)).withData(LinkData.serializer(), d.copy(site = meta.site.ifBlank { d.site }, image = meta.image, source = source)))
     }
+
+    /** Your own title and description; reading the page again will not change them. */
+    suspend fun edit(id: String, title: String, description: String) {
+        val r = records.get(id) ?: return
+        val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return
+        records.save(r.copy(title = title.trim().ifBlank { r.title }.take(200), body = description.trim().take(600)).withData(LinkData.serializer(), d.copy(edited = true, source = "you")))
+    }
+
+    /**
+     * Opens the page, gives its real text to your AI and keeps a very short summary. When the page has too little
+     * text (videos often do), the AI says so and nothing is saved. Returns the summary, or null.
+     */
+    suspend fun summarize(id: String): String? {
+        val r = records.get(id) ?: return null
+        val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return null
+        val text = withContext(Dispatchers.IO) {
+            val html = runCatching { get(d.url) }.getOrNull().orEmpty()
+            val meta = runCatching { fetch(d.url) }.getOrNull() ?: LinkMeta()
+            listOf(meta.title, meta.description, LinkTools.pageText(html)).filter { it.isNotBlank() }.joinToString("\n")
+        }
+        if (text.length < 40) return null
+        val system = """
+            Summarize a saved web page or video for a personal app in Bangladesh, using ONLY the page text given.
+            Reply with one or two very short sentences (under 220 characters) on what it is about. No guessing.
+            If the text does not say what the page or video is about (for example only a login wall), reply exactly: UNKNOWN
+            Write in Bangla if the page is mostly Bangla, otherwise English.
+        """.trimIndent()
+        val reply = assistant.complete(system, "Link: ${d.url}\nPage text:\n$text").trim().removeSurrounding("\"")
+        if (reply.isBlank() || reply.contains("UNKNOWN")) return null
+        records.save(r.copy(body = reply.take(600)).withData(LinkData.serializer(), d.copy(source = "ai", edited = true)))
+        return reply
+    }
+
+    suspend fun link(id: String): Record? = records.get(id)
 
     private fun get(url: String): String? {
         val req = Request.Builder().url(url)
@@ -85,18 +119,6 @@ class LinkRepository @Inject constructor(
             }
         }
         return get(url)?.let { LinkTools.parse(it) } ?: LinkMeta()
-    }
-
-    /** One short title and one or two lines about the link, from the AI (it sees the link and what the page said). */
-    private suspend fun describe(url: String, title: String, meta: LinkMeta): Pair<String, String> {
-        val system = """
-            You describe a saved link for a personal app in Bangladesh. You cannot open it: use the address, the site and any title given.
-            Reply with two lines only: line 1 a short title (under 60 characters); line 2 one or two short sentences on what the
-            video or page is about. Write in Bangla if the title is Bangla, otherwise English. If you cannot tell, say what kind of site it is.
-        """.trimIndent()
-        val reply = assistant.complete(system, "Link: $url\nSite: ${LinkTools.siteName(url)}\nTitle: $title\nPage text: ${meta.description}")
-        val lines = reply.lines().map { it.trim().removePrefix("1.").removePrefix("2.").trim() }.filter { it.isNotEmpty() }
-        return (lines.firstOrNull().orEmpty()) to lines.drop(1).joinToString(" ")
     }
 
     suspend fun markOpened(r: Record) {
