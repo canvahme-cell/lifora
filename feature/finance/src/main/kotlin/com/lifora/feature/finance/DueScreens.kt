@@ -117,7 +117,9 @@ fun DueEditorScreen(onBack: () -> Unit, onSaved: (String) -> Unit, viewModel: Du
             )
             PickerRow(
                 stringResource(R.string.fin_person),
-                form.personId?.let { cat.personById[it]?.name } ?: stringResource(R.string.fin_err_person),
+                form.personId?.let { cat.personById[it]?.name }
+                    ?: form.newPersonName.takeIf { it.isNotBlank() }?.let { stringResource(R.string.fin_new_person, it) }
+                    ?: stringResource(R.string.fin_err_person),
                 Icons.Outlined.Person,
                 onClick = { if (cat.people.isEmpty()) addPerson = true else pickPerson = true },
             )
@@ -161,7 +163,7 @@ fun DueEditorScreen(onBack: () -> Unit, onSaved: (String) -> Unit, viewModel: Du
             title = stringResource(R.string.fin_person),
             items = personItems(cat),
             selected = form.personId,
-            onPick = { id -> viewModel.update { it.copy(personId = id) } },
+            onPick = { id -> viewModel.update { it.copy(personId = id, newPersonName = "") } },
             onDismiss = { pickPerson = false },
             onAdd = {
                 pickPerson = false

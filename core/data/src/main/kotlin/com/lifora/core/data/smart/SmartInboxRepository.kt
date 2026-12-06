@@ -245,7 +245,7 @@ class SmartInboxRepository @Inject constructor(
                 val lend = p.kind == SmartKind.LEND
                 // Find the person by name (or start them in People).
                 val person = cat.people.firstOrNull { it.name.equals(name, true) }
-                    ?: cat.people.firstOrNull { it.name.split(' ').any { w -> w.equals(name, true) } }
+                    ?: cat.people.firstOrNull { com.lifora.core.model.smart.Names.same(it.name, name) }
                 val personId = person?.id ?: finance.savePerson(com.lifora.core.model.finance.Person("", name))
                 val last = txns.lastUsed(if (lend) TxnType.LOAN_GIVEN else TxnType.LOAN_TAKEN)
                 val active = cat.accounts.map { it.account }.filter { !it.archived }

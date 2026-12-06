@@ -2,7 +2,7 @@
 <resources>
     <string name="fin_title">Finance</string>
     <string name="fin_tab_txns">Transactions</string>
-    <string name="fin_tab_ledger">Dues</string>
+    <string name="fin_tab_ledger">Loans &amp; dues</string>
     <string name="fin_tab_reports">Reports</string>
     <string name="fin_tab_accounts">Accounts</string>
     <string name="fin_total_cash">Total cash</string>
@@ -80,8 +80,8 @@
     <string name="fin_person_phone">Phone (optional)</string>
     <string name="fin_new_due">New due</string>
     <string name="fin_edit_due">Edit due</string>
-    <string name="fin_dir_receivable">They owe me</string>
-    <string name="fin_dir_payable">I owe them</string>
+    <string name="fin_dir_receivable">They owe me (I lent)</string>
+    <string name="fin_dir_payable">I owe them (I borrowed)</string>
     <string name="fin_given_date">Date</string>
     <string name="fin_due_date">Due date (reminder)</string>
     <string name="fin_reason">What for</string>
@@ -333,4 +333,8 @@
     <string name="pdf_transactions">Transactions (%1$d)</string>
     <string name="pdf_none">No transactions in this period.</string>
     <string name="zk_nisab_info">Nisab is the least wealth on which zakat is due: 612.36 g of silver or 87.48 g of gold, at today\'s price. Many scholars in Bangladesh use silver because it protects more people in need. Zakat is due when your wealth stays above the nisab for one lunar year.</string>
+    <string name="fin_new_person">New person: %1$s ✓ (added when you save)</string>
+    <string name="fin_by_person">By person</string>
+    <string name="fin_net_gets">You get %1$s</string>
+    <string name="fin_net_owes">You owe %1$s</string>
 </resources>

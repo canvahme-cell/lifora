@@ -94,14 +94,12 @@ object SmartRules {
     /** A name in the text: "Rahim" in "gave Rahim 5000", "রহিম" in "রহিমকে ৫০০ দিলাম" or "করিমের কাছ থেকে". */
     fun person(text: String): String? {
         val verbs = """(?:[Gg]ave|[Ll]ent|[Tt]o|[Ff]rom|[Bb]orrowed from|[Pp]ay|[Pp]aid)"""
-        Regex("""\b$verbs\s+([A-Z][a-zA-Z]{1,20})""").find(text)?.let { return it.groupValues[1] }
+        Regex("""\b$verbs\s+((?:(?:Md|Mr|Mrs|Mst)\.?\s+)?[A-Z][a-zA-Z]{1,20}(?:\s+[A-Z][a-zA-Z]{1,20})?)""").find(text)?.let { return it.groupValues[1] }
         Regex("""\b([A-Z][a-zA-Z]{1,20})\s+(?:owes|will return|will pay)""").find(text)?.let { return it.groupValues[1] }
-        // Bangla: a whole word ending in -র/-ের before "কাছ/থেকে", or in -কে ("রহিমকে").
-        Regex("""(?<![\u0980-\u09FF])([\u0980-\u09FF]{2,15}?)(?:ের|র)\s+(?:কাছ|কাছে|থেকে)""").find(text)?.let { m -> m.groupValues[1].takeIf { it !in BN_NOT_NAMES }?.let { return it } }
-        Regex("""(?<![\u0980-\u09FF])([\u0980-\u09FF]{2,15}?)কে(?![\u0980-\u09FF])""").find(text)?.let { m -> m.groupValues[1].takeIf { it !in BN_NOT_NAMES }?.let { return it } }
+        Names.bangla(text)?.let { return it }
         return null
     }
-    private val BN_NOT_NAMES = setOf("আমা", "আমি", "তোমা", "তা", "আপনা", "দোকান", "অফিস", "বাসা", "ব্যাংক", "মা", "বাবা", "থে", "এখান", "ওখান")
+
 
     private val IDEA = listOf("আইডিয়া", "আইডিয়া", "ভাবনা", "পরিকল্পনা", "idea", "maybe", "what if", "plan to", "হয়তো", "চিন্তা")
 

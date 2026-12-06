@@ -2,7 +2,7 @@
 <resources>
     <string name="fin_title">হিসাব</string>
     <string name="fin_tab_txns">লেনদেন</string>
-    <string name="fin_tab_ledger">দেনা-পাওনা</string>
+    <string name="fin_tab_ledger">ধার ও দেনা-পাওনা</string>
     <string name="fin_tab_reports">রিপোর্ট</string>
     <string name="fin_tab_accounts">অ্যাকাউন্ট</string>
     <string name="fin_total_cash">মোট নগদ</string>
@@ -80,8 +80,8 @@
     <string name="fin_person_phone">ফোন (ঐচ্ছিক)</string>
     <string name="fin_new_due">নতুন দেনা-পাওনা</string>
     <string name="fin_edit_due">দেনা-পাওনা সম্পাদনা</string>
-    <string name="fin_dir_receivable">আমি পাবো</string>
-    <string name="fin_dir_payable">আমি দেবো</string>
+    <string name="fin_dir_receivable">আমি পাবো (ধার দিয়েছি)</string>
+    <string name="fin_dir_payable">আমি দেবো (ধার নিয়েছি)</string>
     <string name="fin_given_date">তারিখ</string>
     <string name="fin_due_date">ফেরতের তারিখ (রিমাইন্ডার)</string>
     <string name="fin_reason">কিসের জন্য</string>
@@ -333,4 +333,8 @@
     <string name="pdf_transactions">লেনদেন (%1$d)</string>
     <string name="pdf_none">এই সময়ে কোনো লেনদেন নেই।</string>
     <string name="zk_nisab_info">নিসাব হলো যাকাত ফরজ হওয়ার সর্বনিম্ন সম্পদ: আজকের দামে ৬১২.৩৬ গ্রাম রুপা বা ৮৭.৪৮ গ্রাম সোনার মূল্য। বাংলাদেশের অনেক আলেম রুপা ধরেন, কারণ এতে বেশি অসহায় মানুষ উপকৃত হন। এক চান্দ্র বছর সম্পদ নিসাবের বেশি থাকলে যাকাত ফরজ।</string>
+    <string name="fin_new_person">নতুন ব্যক্তি: %1$s ✓ (সেভ করলে যোগ হবে)</string>
+    <string name="fin_by_person">মানুষ অনুযায়ী</string>
+    <string name="fin_net_gets">পাবেন %1$s</string>
+    <string name="fin_net_owes">দেবেন %1$s</string>
 </resources>

@@ -42,6 +42,8 @@ data class DueForm(
     val errorAmount: Boolean = false,
     val loaded: Boolean = false,
     val savedId: String? = null,
+    /** A name from the Inbox that is not in People yet: created when the due is saved. */
+    val newPersonName: String = "",
 )
 
 @HiltViewModel
@@ -84,17 +86,23 @@ class DueEditorViewModel @Inject constructor(
                 val last = txns.lastUsed(if (dir == DueDirection.RECEIVABLE) TxnType.LOAN_GIVEN else TxnType.LOAN_TAKEN)
                 val acc = cat.accounts.map { it.account }.filter { !it.archived }.let { l -> l.firstOrNull { it.id == last.accountId } ?: l.firstOrNull() }
                 // A name from the Inbox picks the person with that name, if there is one.
-                val named = startName.takeIf { it.isNotEmpty() }?.let { n -> cat.people.firstOrNull { it.name.trim().equals(n, ignoreCase = true) }?.id }
+                val named = startName.takeIf { it.isNotEmpty() }?.let { n ->
+                    (cat.people.firstOrNull { it.name.trim().equals(n, ignoreCase = true) } ?: cat.people.firstOrNull { com.lifora.core.model.smart.Names.same(it.name, n) })?.id
+                }
                 _form.value = DueForm(
                     direction = dir, personId = startPerson ?: named, currency = acc?.currency ?: cat.baseCurrency,
                     accountId = acc?.id, businessUnitId = last.businessUnitId ?: acc?.defaultBusinessUnitId,
                     amount = startAmount, reason = startReason.take(200), dueAt = startDue, loaded = true,
+                    newPersonName = if (startPerson == null && named == null) startName.take(80) else "",
                 )
             }
         }
     }
 
     fun update(block: (DueForm) -> DueForm) = _form.update { block(it).copy(errorAmount = false, errorPerson = false) }
+
+    /** Picking someone else (or adding a person) drops the suggested new name. */
+    fun clearNewName() = _form.update { it.copy(newPersonName = "") }
 
     fun setAccount(id: String) = update { it.copy(accountId = id, currency = catalog.value.accountById[id]?.currency ?: it.currency) }
 
@@ -108,13 +116,16 @@ class DueEditorViewModel @Inject constructor(
     fun save() {
         val f = _form.value
         val amount = MoneyInput.toMinor(f.amount, Currencies.byCode(f.currency).minorDigits)
-        if (f.personId == null || amount == null || amount <= 0) {
-            _form.update { it.copy(errorPerson = f.personId == null, errorAmount = amount == null || amount <= 0) }
+        val willCreate = f.personId == null && f.newPersonName.isNotBlank()
+        if ((f.personId == null && !willCreate) || amount == null || amount <= 0) {
+            _form.update { it.copy(errorPerson = f.personId == null && !willCreate, errorAmount = amount == null || amount <= 0) }
             return
         }
         viewModelScope.launch {
+            // A new name from the Inbox becomes a person in People now.
+            val personId = f.personId ?: finance.savePerson(Person("", f.newPersonName.trim()))
             val id = ledger.saveDue(
-                Due(f.id, f.personId, f.businessUnitId, f.direction, amount, f.currency, f.givenAt, f.dueAt, f.reason, f.note),
+                Due(f.id, personId, f.businessUnitId, f.direction, amount, f.currency, f.givenAt, f.dueAt, f.reason, f.note),
                 accountId = if (f.moneyMoved) f.accountId else null,
             )
             inboxId?.let { i ->

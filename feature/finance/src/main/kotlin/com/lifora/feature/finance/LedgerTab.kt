@@ -43,6 +43,7 @@ import com.lifora.core.ui.SegmentedTabs
 import com.lifora.core.ui.label
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
 
@@ -82,6 +83,26 @@ internal fun LedgerTab(state: FinanceHomeState, actions: FinanceActions) {
                             Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                             if (rec > 0) Text("+" + f.money(rec), style = MaterialTheme.typography.titleSmall, color = ext.income)
                             if (pay > 0) Text("  −" + f.money(pay), style = MaterialTheme.typography.titleSmall, color = ext.expense)
+                        }
+                    }
+                }
+            }
+        }
+        // Each person's balance: what they owe you minus what you owe them (open loans only).
+        val perPerson = state.dues.filter { !it.settled }.groupBy { it.due.personId }.mapValues { (_, l) ->
+            l.sumOf { d -> (state.catalog.toBase(d.remainingMinor, d.due.currency) ?: 0) * if (d.due.direction == DueDirection.RECEIVABLE) 1 else -1 }
+        }.filterValues { it != 0L }.entries.sortedByDescending { kotlin.math.abs(it.value) }
+        if (perPerson.isNotEmpty()) {
+            item(key = "perperson") {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.fin_by_person), style = MaterialTheme.typography.titleSmall)
+                    perPerson.take(6).forEach { (pid, net) ->
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(state.catalog.personById[pid]?.name ?: "?", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text(
+                                stringResource(if (net > 0) R.string.fin_net_gets else R.string.fin_net_owes, f.money(kotlin.math.abs(net))),
+                                style = MaterialTheme.typography.titleSmall, color = if (net > 0) ext.income else ext.expense,
+                            )
                         }
                     }
                 }
