@@ -41,6 +41,13 @@ class PriceBookViewModel @Inject constructor(
     val shopping: StateFlow<List<Record>> = records.observeKind(RecordKind.SHOPPING).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
 
+    /** Every price seen, for trends and "buy again". */
+    fun points(): List<com.lifora.core.model.records.PricePoint> = prices.value.mapNotNull { r ->
+        val d = runCatching { r.typed<PriceData>() }.getOrNull() ?: return@mapNotNull null
+        val pid = r.parentId ?: return@mapNotNull null
+        com.lifora.core.model.records.PricePoint(pid, d.placeId, d.unitPriceMinor ?: (r.amountMinor ?: 0), r.startAt ?: r.createdAt, d.purchased)
+    }
+
     fun observations(productId: String): List<Obs> = prices.value.filter { it.parentId == productId }
         .map { Obs(it, runCatching { it.typed<PriceData>() }.getOrDefault(PriceData())) }
         .sortedByDescending { it.at }

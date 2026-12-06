@@ -227,6 +227,7 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
             Group(5) {
                 Kind(NotifyType.DOCUMENTS, Icons.Outlined.Description, G_SLATE, R.string.nf_docs, R.string.nf_docs_desc)
                 Kind(NotifyType.BACKUP, Icons.Outlined.Backup, G_TEAL, R.string.nf_backup, R.string.nf_backup_desc)
+                Kind(NotifyType.EMERGENCY, Icons.Outlined.Description, G_PINK, R.string.nf_emergency, R.string.nf_emergency_desc)
             }
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = { open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) {

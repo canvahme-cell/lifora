@@ -413,4 +413,27 @@
     <string name="bc_get">Money to get back</string>
     <string name="bc_pay">Loan to repay</string>
     <string name="bc_month_total">This month: out %1$s · in %2$s</string>
+    <string name="memo_title">Cash memo</string>
+    <string name="memo_customer">Customer</string>
+    <string name="memo_date">Date</string>
+    <string name="memo_item">Item</string>
+    <string name="memo_qty">Qty</string>
+    <string name="memo_amount">Amount</string>
+    <string name="memo_thanks">Thank you. Made with Lifora.</string>
+    <string name="memo_shop">My shop</string>
+    <string name="memo_paid">Paid in full</string>
+    <string name="memo_part_credit">Part on credit (see dues)</string>
+    <string name="memo_share">Share cash memo (PDF)</string>
+    <string name="lg_title">Legacy note</string>
+    <string name="lg_info">What a trusted person would need if something happened to you: accounts and balances, money owed both ways, assets and documents (made from your data), and your own instructions. It stays in Lifora’s encrypted storage; sharing makes a PDF that is NOT protected — give it only to someone you trust, or keep it printed in a safe place.</string>
+    <string name="lg_accounts">Accounts and balances</string>
+    <string name="lg_owed_to_me">Money owed to me</string>
+    <string name="lg_i_owe">Money I owe</string>
+    <string name="lg_assets">Assets</string>
+    <string name="lg_documents">Documents (in Lifora’s vault)</string>
+    <string name="lg_instructions">My instructions (who gets what, where things are, passwords hint, wishes)</string>
+    <string name="lg_save">Save instructions</string>
+    <string name="lg_share">Make PDF to share</string>
+    <string name="lg_share_q">Make an unprotected PDF?</string>
+    <string name="lg_share_warn">The PDF is not password-protected. Anyone who gets it can read your balances and instructions. Share it only with someone you trust.</string>
 </resources>

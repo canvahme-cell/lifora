@@ -199,7 +199,11 @@ fun DocEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hiltV
             SectionLabel(stringResource(R.string.life_notes))
             MarkdownEditor(doc.body, { v -> viewModel.update { it.copy(body = v) } })
             TagEditor(doc.tags, { t -> viewModel.update { it.copy(tags = t) } })
-            RecordExtras(EntityTypes.RECORD, savedId, encrypt = true, onSaveFirst = { viewModel.save(close = false) })
+            RecordExtras(
+                EntityTypes.RECORD, savedId, encrypt = true, onSaveFirst = { viewModel.save(close = false) },
+                // A scanned passport / NID / licence fills in its expiry date if none is set yet.
+                onExpiryFound = { at -> if (viewModel.record.value?.dueAt == null) viewModel.update { it.copy(dueAt = at) } },
+            )
             Spacer(Modifier.height(12.dp))
         }
         Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {

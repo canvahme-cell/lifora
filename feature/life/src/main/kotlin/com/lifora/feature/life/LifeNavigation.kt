@@ -74,6 +74,7 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
     composable<MatrixRoute> { MatrixScreen(onBack = { nav.popBackStack() }, onOpenTask = { nav.openRecord(it, RecordKind.TASK.name) }) }
     composable<FocusRoute> { FocusScreen(onBack = { nav.popBackStack() }) }
     composable<HealthTrendsRoute> { HealthTrendsScreen(onBack = { nav.popBackStack() }) }
+    composable<EmergencyRoute> { EmergencyScreen(onBack = { nav.popBackStack() }) }
     composable<GoalsRoute> { GoalsScreen(onBack = { nav.popBackStack() }) }
     val back: () -> Unit = { nav.popBackStack() }
     composable<TasksHomeRoute> {
@@ -121,7 +122,7 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
         )
     }
     composable<HealthRoute> {
-        HealthScreen(back, onOpen = { nav.openRecord(it, RecordKind.HEALTH.name) }, onNew = { nav.newRecord(RecordKind.HEALTH, personId = it) }, onTrends = { nav.navigate(HealthTrendsRoute) })
+        HealthScreen(back, onOpen = { nav.openRecord(it, RecordKind.HEALTH.name) }, onNew = { nav.newRecord(RecordKind.HEALTH, personId = it) }, onTrends = { nav.navigate(HealthTrendsRoute) }, onEmergency = { nav.navigate(EmergencyRoute) })
     }
     composable<DocsRoute> {
         DocsScreen(back, onOpen = { nav.openRecord(it, RecordKind.DOCUMENT.name) }, onNew = { nav.newRecord(RecordKind.DOCUMENT) })

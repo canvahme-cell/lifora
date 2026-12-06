@@ -329,4 +329,20 @@
     <string name="fc_min">%1$d min</string>
     <string name="fc_on_what">On what (optional)</string>
     <string name="fc_start">Start</string>
+    <string name="em_screen">Emergency card</string>
+    <string name="em_info">What others need if something happens to you. Kept only on this phone. With “Show on lock screen”, a quiet card stays in the notifications and can be read without unlocking — anyone holding the phone can read it, so put only what you are happy to share.</string>
+    <string name="em_name">Name</string>
+    <string name="em_blood_label">Blood group (e.g. B+)</string>
+    <string name="em_allergies_label">Allergies</string>
+    <string name="em_conditions_label">Conditions (e.g. diabetes)</string>
+    <string name="em_medicines_label">Medicines</string>
+    <string name="em_fill_meds">Use my current medicines</string>
+    <string name="em_contacts">Who to call</string>
+    <string name="em_contact_name">Name</string>
+    <string name="em_contact_phone">Phone</string>
+    <string name="em_note">Note (e.g. insulin in bag)</string>
+    <string name="em_lock">Show on lock screen</string>
+    <string name="em_lock_hint">Readable without unlocking</string>
+    <string name="em_saved">Saved.</string>
+    <string name="em_save">Save</string>
 </resources>

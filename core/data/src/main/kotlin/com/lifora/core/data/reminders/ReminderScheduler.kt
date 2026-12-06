@@ -373,6 +373,9 @@ class ReminderReceiver : BroadcastReceiver() {
     lateinit var scope: CoroutineScope
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            runCatching { com.lifora.core.data.notify.EmergencyCard.refresh(context) }
+        }
         when (intent.action) {
             ReminderScheduler.ACTION_MODE_ON -> ReminderScheduler.applyMode(context, intent.getStringExtra(ReminderScheduler.EXTRA_MODE))
             ReminderScheduler.ACTION_MODE_OFF -> ReminderScheduler.restore(context)

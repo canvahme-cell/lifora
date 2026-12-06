@@ -187,4 +187,6 @@
     <string name="nf_popup_needs">Needs Android’s “Display over other apps” — tap to allow.</string>
     <string name="nf_islamic">Zakat and Ramadan</string>
     <string name="nf_islamic_desc">A week before your zakat year ends; three days before Ramadan</string>
+    <string name="nf_emergency">Emergency card</string>
+    <string name="nf_emergency_desc">The card on the lock screen (Health → Emergency card)</string>
 </resources>

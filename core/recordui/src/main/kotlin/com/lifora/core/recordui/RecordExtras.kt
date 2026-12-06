@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.History
@@ -100,6 +101,8 @@ fun RecordExtras(
     encrypt: Boolean = false,
     showLinks: Boolean = true,
     onSaveFirst: (() -> Unit)? = null,
+    /** Called when a scanned document shows an expiry date (Documents use it for the reminder). */
+    onExpiryFound: ((Long) -> Unit)? = null,
     viewModel: RecordExtrasViewModel = hiltViewModel(key = "extras-$type-$id"),
 ) {
     if (id.isEmpty()) {
@@ -123,6 +126,15 @@ fun RecordExtras(
     var viewing by remember { mutableStateOf<Attachment?>(null) }
     var deleting by remember { mutableStateOf<Attachment?>(null) }
     var drawing by rememberSaveable { mutableStateOf(false) }
+    val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.fromActivityResultIntent(res.data)?.let { r ->
+            r.pdf?.uri?.let { pdf -> viewModel.importScan(pdf, r.pages?.firstOrNull()?.imageUri, encrypt) }
+        }
+    }
+    val expiry by viewModel.foundExpiry.collectAsStateWithLifecycle()
+    LaunchedEffect(expiry) {
+        expiry?.let { d -> onExpiryFound?.invoke(d.atTime(9, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()) }
+    }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) cameraUri?.let { viewModel.import(it, encrypt) } }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { viewModel.import(it, encrypt) } }
@@ -168,6 +180,20 @@ fun RecordExtras(
                 runCatching { document.launch(arrayOf("*/*")) }
             }
             SmallAction(Icons.Outlined.Draw, stringResource(R.string.extras_draw)) { drawing = true }
+            SmallAction(Icons.Outlined.DocumentScanner, stringResource(R.string.extras_scan)) {
+                // Google's document scanner: finds the page edges, straightens it, makes a PDF. Runs on the phone.
+                val activity = context as? android.app.Activity ?: return@SmallAction
+                viewModel.beforeExternalApp()
+                val opts = com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.Builder()
+                    .setGalleryImportAllowed(true).setPageLimit(10)
+                    .setResultFormats(
+                        com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG,
+                        com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_PDF,
+                    )
+                    .setScannerMode(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL).build()
+                com.google.mlkit.vision.documentscanner.GmsDocumentScanning.getClient(opts).getStartScanIntent(activity)
+                    .addOnSuccessListener { sender -> scanner.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build()) }
+            }
         }
         if (drawing) {
             DoodleDialog(onDismiss = { drawing = false }, onSave = { png ->

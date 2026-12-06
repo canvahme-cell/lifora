@@ -413,4 +413,27 @@
     <string name="bc_get">পাওনা ফেরত</string>
     <string name="bc_pay">দেনা শোধ</string>
     <string name="bc_month_total">এ মাসে: যাবে %1$s · আসবে %2$s</string>
+    <string name="memo_title">ক্যাশ মেমো</string>
+    <string name="memo_customer">ক্রেতা</string>
+    <string name="memo_date">তারিখ</string>
+    <string name="memo_item">পণ্য</string>
+    <string name="memo_qty">পরিমাণ</string>
+    <string name="memo_amount">টাকা</string>
+    <string name="memo_thanks">ধন্যবাদ। Lifora দিয়ে তৈরি।</string>
+    <string name="memo_shop">আমার দোকান</string>
+    <string name="memo_paid">সম্পূর্ণ পরিশোধিত</string>
+    <string name="memo_part_credit">কিছু বাকি (দেনা-পাওনায় দেখুন)</string>
+    <string name="memo_share">ক্যাশ মেমো শেয়ার (PDF)</string>
+    <string name="lg_title">উত্তরাধিকার নোট</string>
+    <string name="lg_info">আপনার কিছু হলে বিশ্বস্ত কারো যা জানা দরকার: অ্যাকাউন্ট ও ব্যালান্স, কার কাছে পাবেন আর কাকে দেবেন, সম্পদ আর দলিলপত্র (আপনার তথ্য থেকে তৈরি), আর আপনার নিজের নির্দেশনা। এটা Lifora-র এনক্রিপ্টেড স্টোরেজে থাকে; শেয়ার করলে যে PDF তৈরি হয় তাতে পাসওয়ার্ড থাকে না — শুধু বিশ্বস্ত মানুষকে দিন, বা প্রিন্ট করে নিরাপদে রাখুন।</string>
+    <string name="lg_accounts">অ্যাকাউন্ট ও ব্যালান্স</string>
+    <string name="lg_owed_to_me">যাদের কাছে পাবো</string>
+    <string name="lg_i_owe">যাদের দেবো</string>
+    <string name="lg_assets">সম্পদ</string>
+    <string name="lg_documents">দলিলপত্র (Lifora-র ভল্টে)</string>
+    <string name="lg_instructions">আমার নির্দেশনা (কে কী পাবে, কোথায় কী আছে, পাসওয়ার্ডের ইঙ্গিত, ইচ্ছা)</string>
+    <string name="lg_save">নির্দেশনা সেভ</string>
+    <string name="lg_share">শেয়ারের জন্য PDF</string>
+    <string name="lg_share_q">পাসওয়ার্ডহীন PDF বানাবেন?</string>
+    <string name="lg_share_warn">PDF-এ পাসওয়ার্ড থাকবে না। যার হাতে যাবে সে আপনার ব্যালান্স আর নির্দেশনা পড়তে পারবে। শুধু বিশ্বস্ত কাউকে দিন।</string>
 </resources>

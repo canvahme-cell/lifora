@@ -339,6 +339,21 @@ private fun DocSummary(form: TxnForm, lines: List<TxnLine>, cat: FinanceCatalog,
             }
         }
         if (form.description.isNotBlank()) Text(form.description, style = MaterialTheme.typography.bodyMedium)
+        if (form.docKind == DocKind.SALE && lines.isNotEmpty()) {
+            // Cash memo: a PDF of this sale to send to the customer.
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val labels = MemoLabels(
+                stringResource(R.string.memo_title), stringResource(R.string.memo_customer), stringResource(R.string.memo_date), stringResource(R.string.memo_item),
+                stringResource(R.string.memo_qty), stringResource(R.string.memo_amount), stringResource(R.string.fin_total), stringResource(R.string.memo_thanks),
+            )
+            val shop = form.businessUnitId?.let { cat.businessById[it]?.label() } ?: stringResource(R.string.memo_shop)
+            val customer = form.personId?.let { cat.personById[it]?.name }.orEmpty()
+            val total = f.money(com.lifora.core.common.MoneyInput.toMinor(form.amount, Currencies.byCode(cur).minorDigits) ?: 0, cur)
+            val paid = if (form.refDueId != null) stringResource(R.string.memo_part_credit) else stringResource(R.string.memo_paid)
+            GradientButton(stringResource(R.string.memo_share), onClick = {
+                CashMemo.share(context, Memo(shop, customer, f.date(form.occurredAt), form.id.takeLast(6).uppercase(), lines.map { Triple(it.name, CashMemo.qty(it), f.money(it.totalMinor, cur)) }, total, paid, labels))
+            }, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 

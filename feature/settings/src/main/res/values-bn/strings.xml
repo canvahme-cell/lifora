@@ -187,4 +187,6 @@
     <string name="nf_popup_needs">Android-এর “অন্য অ্যাপের উপরে দেখানো” অনুমতি লাগবে — চাপুন।</string>
     <string name="nf_islamic">যাকাত ও রমজান</string>
     <string name="nf_islamic_desc">যাকাতের বছর শেষের এক সপ্তাহ আগে; রমজানের তিন দিন আগে</string>
+    <string name="nf_emergency">জরুরি তথ্য কার্ড</string>
+    <string name="nf_emergency_desc">লক স্ক্রিনের কার্ড (স্বাস্থ্য → জরুরি তথ্য কার্ড)</string>
 </resources>

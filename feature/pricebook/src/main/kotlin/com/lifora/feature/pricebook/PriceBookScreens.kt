@@ -38,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -127,6 +128,15 @@ fun PriceBookScreen(onBack: () -> Unit, onOpenProduct: (String) -> Unit, onNewPr
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         latest?.let { Text(f.money(it.record.amountMinor ?: 0), style = MaterialTheme.typography.titleMedium) }
+                                        // Price alert: up or down 10% or more since the last time.
+                                        val trend = remember(prices) { com.lifora.core.model.records.Shopping.trend(p.id, viewModel.points(), System.currentTimeMillis()) }
+                                        trend?.takeIf { it.alert }?.changePercent?.let { c ->
+                                            Text(
+                                                (if (c > 0) "↑ " else "↓ ") + f.number(kotlin.math.abs(c).toLong()) + "%",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (c > 0) LiforaThemeExtras.colors.expense else LiforaThemeExtras.colors.income,
+                                            )
+                                        }
                                         low?.let { l -> places.firstOrNull { it.id == l.data.placeId }?.let { Text("↓ " + it.title, style = MaterialTheme.typography.labelSmall, color = LiforaThemeExtras.colors.income) } }
                                     }
                                 }
@@ -162,8 +172,23 @@ fun PriceBookScreen(onBack: () -> Unit, onOpenProduct: (String) -> Unit, onNewPr
                                 }) { Text("+") }
                             })
                         }
+                        // Buy again: things you usually buy by now (from your purchase history).
+                        val onList = shopping.mapNotNull { runCatching { it.typed<ShoppingData>().productId }.getOrNull() }.toSet()
+                        val again = com.lifora.core.model.records.Shopping.dueAgain(viewModel.points(), onList, System.currentTimeMillis())
+                            .mapNotNull { id -> products.firstOrNull { it.id == id } }
+                        if (again.isNotEmpty()) item {
+                            Text(stringResource(R.string.pb_buy_again), style = MaterialTheme.typography.labelLarge)
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                again.forEach { p -> androidx.compose.material3.AssistChip(onClick = { viewModel.addToList(p.title, p.id) }, label = { Text("+ " + p.title) }) }
+                            }
+                        }
                         if (shopping.isEmpty()) item { Text(stringResource(R.string.pb_list_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp)) }
-                        val sorted = shopping.sortedBy { runCatching { it.typed<ShoppingData>().checked }.getOrDefault(false) }
+                        // Grouped by the shop where each thing is cheapest, so one trip per shop.
+                        fun shopOf(s: com.lifora.core.model.records.Record): String {
+                            val pid = runCatching { s.typed<ShoppingData>().productId }.getOrNull() ?: products.firstOrNull { it.title.equals(s.title, true) }?.id
+                            return pid?.let { viewModel.observations(it).minByOrNull { o -> o.unitPrice }?.data?.placeId }?.let { id -> places.firstOrNull { it.id == id }?.title }.orEmpty()
+                        }
+                        val sorted = shopping.sortedWith(compareBy<com.lifora.core.model.records.Record> { runCatching { it.typed<ShoppingData>().checked }.getOrDefault(false) }.thenBy { shopOf(it) })
                         items(sorted, key = { it.id }) { s ->
                             val d = runCatching { s.typed<ShoppingData>() }.getOrDefault(ShoppingData())
                             val pid = d.productId ?: products.firstOrNull { it.title.equals(s.title, true) }?.id

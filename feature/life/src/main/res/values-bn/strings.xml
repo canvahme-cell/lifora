@@ -329,4 +329,20 @@
     <string name="fc_min">%1$d মিনিট</string>
     <string name="fc_on_what">কোন কাজে (ঐচ্ছিক)</string>
     <string name="fc_start">শুরু</string>
+    <string name="em_screen">জরুরি তথ্য কার্ড</string>
+    <string name="em_info">আপনার কিছু হলে অন্যদের যা জানা দরকার। শুধু এই ফোনে থাকে। “লক স্ক্রিনে দেখাও” চালু করলে নোটিফিকেশনে একটা চুপচাপ কার্ড থাকবে, আনলক না করেই পড়া যাবে — ফোন যার হাতে থাকবে সে-ই পড়তে পারবে, তাই যতটুকু জানাতে চান ততটুকুই লিখুন।</string>
+    <string name="em_name">নাম</string>
+    <string name="em_blood_label">রক্তের গ্রুপ (যেমন B+)</string>
+    <string name="em_allergies_label">অ্যালার্জি</string>
+    <string name="em_conditions_label">রোগ (যেমন ডায়াবেটিস)</string>
+    <string name="em_medicines_label">ওষুধ</string>
+    <string name="em_fill_meds">আমার চলতি ওষুধ বসাও</string>
+    <string name="em_contacts">কাকে ফোন করবেন</string>
+    <string name="em_contact_name">নাম</string>
+    <string name="em_contact_phone">ফোন</string>
+    <string name="em_note">নোট (যেমন ব্যাগে ইনসুলিন)</string>
+    <string name="em_lock">লক স্ক্রিনে দেখাও</string>
+    <string name="em_lock_hint">আনলক না করেই পড়া যাবে</string>
+    <string name="em_saved">সেভ হয়েছে।</string>
+    <string name="em_save">সেভ</string>
 </resources>

@@ -89,4 +89,10 @@
     <string name="rm_n_title">Ramadan is coming</string>
     <string name="rm_n_text">Ramadan starts around %1$s (moon sighting may change it by a day).</string>
     <string name="nt_prayed">Prayed</string>
+    <string name="nt_emergency">Emergency card</string>
+    <string name="em_title">Emergency information</string>
+    <string name="em_blood">Blood group: %1$s</string>
+    <string name="em_allergies">Allergies: %1$s</string>
+    <string name="em_conditions">Conditions: %1$s</string>
+    <string name="em_medicines">Medicines: %1$s</string>
 </resources>

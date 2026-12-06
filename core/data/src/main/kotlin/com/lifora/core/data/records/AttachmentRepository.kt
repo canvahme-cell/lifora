@@ -53,6 +53,11 @@ class AttachmentRepository @Inject constructor(
         l.map { Attachment(it.id, it.ownerType, it.ownerId, it.name, it.mime, it.size, it.encrypted, it.createdAt) }
     }
 
+    /** Bytes behind a content Uri (e.g. a scanned page), at most the attachment limit. */
+    suspend fun readUri(uri: Uri): ByteArray? = withContext(io) {
+        runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()?.takeIf { it.size <= MAX_BYTES }
+    }
+
     fun observeAllOf(ownerType: String): Flow<List<Attachment>> = dao.observeByType(ownerType).map { l ->
         l.map { Attachment(it.id, it.ownerType, it.ownerId, it.name, it.mime, it.size, it.encrypted, it.createdAt) }
     }

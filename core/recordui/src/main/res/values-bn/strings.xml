@@ -20,4 +20,5 @@
     <string name="doodle_undo">ফিরিয়ে নিন</string>
     <string name="doodle_clear">সব মুছুন</string>
     <string name="doodle_save">সেভ</string>
+    <string name="extras_scan">স্ক্যান</string>
 </resources>

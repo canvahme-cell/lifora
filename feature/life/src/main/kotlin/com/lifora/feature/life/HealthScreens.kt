@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.MedicalInformation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -85,7 +86,7 @@ class HealthViewModel @Inject constructor(records: RecordRepository, finance: Fi
 }
 
 @Composable
-fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId: String) -> Unit, onTrends: () -> Unit = {}, viewModel: HealthViewModel = hiltViewModel()) {
+fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId: String) -> Unit, onTrends: () -> Unit = {}, onEmergency: () -> Unit = {}, viewModel: HealthViewModel = hiltViewModel()) {
     val all by viewModel.records.collectAsStateWithLifecycle()
     val cat by viewModel.catalog.collectAsStateWithLifecycle()
     val f = LocalAppFormatter.current
@@ -97,6 +98,7 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             LiforaTopBar(stringResource(R.string.health_title), onBack = onBack, backDescription = stringResource(com.lifora.core.ui.R.string.action_back), actions = {
+                com.lifora.core.designsystem.component.GlassIconButton(androidx.compose.material.icons.Icons.Outlined.MedicalInformation, stringResource(R.string.em_screen), onEmergency)
                 com.lifora.core.designsystem.component.GlassIconButton(androidx.compose.material.icons.Icons.Outlined.MonitorHeart, stringResource(R.string.ht_title), onTrends)
             })
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

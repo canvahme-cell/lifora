@@ -66,4 +66,5 @@
     <string name="pb_delete">ট্র্যাশে পাঠান</string>
     <string name="pb_link_product">পণ্যের সাথে যুক্ত করুন</string>
     <string name="pb_unknown_place">দোকান নেই</string>
+    <string name="pb_buy_again">আবার কেনার সময়</string>
 </resources>

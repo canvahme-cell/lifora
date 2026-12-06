@@ -66,4 +66,5 @@
     <string name="pb_delete">Move to Trash</string>
     <string name="pb_link_product">Link to a product</string>
     <string name="pb_unknown_place">No shop</string>
+    <string name="pb_buy_again">Buy again</string>
 </resources>

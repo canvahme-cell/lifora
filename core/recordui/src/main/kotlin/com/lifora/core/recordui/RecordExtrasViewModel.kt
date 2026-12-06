@@ -82,6 +82,21 @@ class RecordExtrasViewModel @Inject constructor(
         }
     }
 
+    /** Expiry date read from a scanned document (passport, NID, licence), for the editor to offer. */
+    val foundExpiry = kotlinx.coroutines.flow.MutableStateFlow<java.time.LocalDate?>(null)
+
+    /** A scanned document: the PDF is kept; the first page is read for an expiry date (on the phone). */
+    fun importScan(pdf: Uri, firstPage: Uri?, encrypt: Boolean) {
+        import(pdf, encrypt)
+        val page = firstPage ?: return
+        viewModelScope.launch {
+            runCatching {
+                val bytes = attachments.readUri(page) ?: return@launch
+                com.lifora.core.model.records.Shopping.expiryDate(scan.readText(scan.shrink(bytes)))?.let { foundExpiry.value = it }
+            }
+        }
+    }
+
     fun deleteFile(id: String) = viewModelScope.launch { attachments.delete(id) }
 
     fun cameraUri(): Uri = attachments.newCameraUri()

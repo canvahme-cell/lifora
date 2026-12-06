@@ -13,6 +13,7 @@ dependencies {
     implementation(projects.core.designsystem)
     api(projects.core.data)
     implementation(projects.core.scan)
+    implementation(libs.play.services.doc.scanner)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
