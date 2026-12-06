@@ -80,4 +80,21 @@
     <string name="rpt_ai_fail">লেখা গেল না: ইন্টারনেট আর সেটিংসে AI সেট করা আছে কিনা দেখুন।</string>
     <string name="rpt_ai_btn">সারাংশ লিখুন</string>
     <string name="rpt_ai_again">আবার লিখুন</string>
+    <string name="wr_title">সাপ্তাহিক রিভিউ</string>
+    <string name="wr_entry_title">সাপ্তাহিক রিভিউ — %1$s</string>
+    <string name="wr_money">এ সপ্তাহের টাকা</string>
+    <string name="wr_more">আগের সপ্তাহের চেয়ে %1$s%% বেশি খরচ</string>
+    <string name="wr_less">আগের সপ্তাহের চেয়ে %1$s%% কম খরচ</string>
+    <string name="wr_tasks">কাজ</string>
+    <string name="wr_done">এ সপ্তাহে শেষ</string>
+    <string name="wr_overdue">সময় পেরিয়ে গেছে</string>
+    <string name="wr_next">আগামী সপ্তাহে:</string>
+    <string name="wr_habits">অভ্যাস</string>
+    <string name="wr_prayers">নামাজ লেখা হয়েছে</string>
+    <string name="wr_reflect">তিনটি প্রশ্ন</string>
+    <string name="wr_q_good">কী ভালো হলো?</string>
+    <string name="wr_q_better">কী আরও ভালো হতে পারত?</string>
+    <string name="wr_q_focus">আগামী সপ্তাহের একটা লক্ষ্য</string>
+    <string name="wr_save">জার্নালে রাখুন</string>
+    <string name="wr_saved">আপনার জার্নালে রাখা হলো।</string>
 </resources>

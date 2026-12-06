@@ -102,4 +102,5 @@
     <string name="rem_call">Call %1$s</string>
     <string name="rem_azan">Azan: %1$s</string>
     <string name="rem_jamaat">%1$s jamaat in %2$d min</string>
+    <string name="brief_week_review">Tap to do your weekly review.</string>
 </resources>

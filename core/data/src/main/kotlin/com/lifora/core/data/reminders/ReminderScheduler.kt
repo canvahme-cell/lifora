@@ -402,9 +402,17 @@ class ReminderScheduler @Inject constructor(
         }
 
         /** Briefings and summaries (no buttons). */
-        fun showInfo(context: Context, type: com.lifora.core.data.notify.NotifyType, id: Int, title: String, text: String) {
+        fun showInfo(context: Context, type: com.lifora.core.data.notify.NotifyType, id: Int, title: String, text: String, quick: String? = null) {
             val b = com.lifora.core.data.notify.NotificationCenter.builder(context, type).setContentTitle(title).setContentText(text.lineSequence().first())
                 .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
+            // Opens one screen of the app ("lifora://quick/<quick>"), e.g. the weekly review.
+            quick?.let { q ->
+                context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { launch ->
+                    val i = launch.setAction("com.lifora.app.QUICK").setData(android.net.Uri.parse("lifora://quick/$q"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    b.setContentIntent(PendingIntent.getActivity(context, id, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                }
+            }
             com.lifora.core.data.notify.NotificationCenter.post(context, type, id, b)
         }
     }

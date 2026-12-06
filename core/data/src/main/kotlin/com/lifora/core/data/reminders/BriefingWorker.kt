@@ -50,7 +50,10 @@ class BriefingWorker @AssistedInject constructor(
         val type = if (weekly) com.lifora.core.data.notify.NotifyType.WEEKLY else com.lifora.core.data.notify.NotifyType.BRIEFING
         if (!com.lifora.core.data.notify.NotificationCenter.prefs(context).enabled(type)) return Result.success()
         val (title, lines) = if (weekly) weekly() else daily()
-        if (lines.isNotEmpty()) ReminderScheduler.showInfo(context, type, if (weekly) 7702 else 7701, title, lines.joinToString("\n"))
+        if (lines.isNotEmpty()) ReminderScheduler.showInfo(
+            context, type, if (weekly) 7702 else 7701, title,
+            lines.joinToString("\n") + if (weekly) "\n" + context.getString(R.string.brief_week_review) else "", if (weekly) "review" else null,
+        )
         return Result.success()
     }
 

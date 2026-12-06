@@ -111,7 +111,7 @@ private val MOODS = listOf("😞", "🙁", "😐", "🙂", "😄")
 
 /** The month as a card: money in / out / kept, top spending, tasks done, habits, journal mood — save or share as a picture. */
 @Composable
-fun ReportCardScreen(onBack: () -> Unit, viewModel: ReportCardViewModel = hiltViewModel()) {
+fun ReportCardScreen(onBack: () -> Unit, onWeekly: () -> Unit = {}, viewModel: ReportCardViewModel = hiltViewModel()) {
     val r by viewModel.report.collectAsStateWithLifecycle()
     val month by viewModel.month.collectAsStateWithLifecycle()
     val yearMode by viewModel.yearMode.collectAsStateWithLifecycle()
@@ -141,6 +141,7 @@ fun ReportCardScreen(onBack: () -> Unit, viewModel: ReportCardViewModel = hiltVi
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                 androidx.compose.material3.FilterChip(!yearMode, { viewModel.yearMode.value = false }, label = { Text(stringResource(R.string.rpt_month)) })
                 androidx.compose.material3.FilterChip(yearMode, { viewModel.yearMode.value = true }, label = { Text(stringResource(R.string.rpt_year)) })
+                androidx.compose.material3.AssistChip(onClick = onWeekly, label = { Text("🗓 " + stringResource(R.string.wr_title)) })
             }
             Column(
                 Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF6366F1), Color(0xFF06B6D4))), RoundedCornerShape(28.dp)).padding(22.dp),

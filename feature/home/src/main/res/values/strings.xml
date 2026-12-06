@@ -80,4 +80,21 @@
     <string name="rpt_ai_fail">Could not write it: check the internet and that an AI is set up in Settings.</string>
     <string name="rpt_ai_btn">Write summary</string>
     <string name="rpt_ai_again">Write again</string>
+    <string name="wr_title">Weekly review</string>
+    <string name="wr_entry_title">Weekly review — %1$s</string>
+    <string name="wr_money">Money this week</string>
+    <string name="wr_more">%1$s%% more spent than the week before</string>
+    <string name="wr_less">%1$s%% less spent than the week before</string>
+    <string name="wr_tasks">Tasks</string>
+    <string name="wr_done">Done this week</string>
+    <string name="wr_overdue">Overdue now</string>
+    <string name="wr_next">Due next week:</string>
+    <string name="wr_habits">Habits</string>
+    <string name="wr_prayers">Prayers logged</string>
+    <string name="wr_reflect">Three questions</string>
+    <string name="wr_q_good">What went well?</string>
+    <string name="wr_q_better">What could be better?</string>
+    <string name="wr_q_focus">One focus for next week</string>
+    <string name="wr_save">Save to journal</string>
+    <string name="wr_saved">Saved in your journal.</string>
 </resources>

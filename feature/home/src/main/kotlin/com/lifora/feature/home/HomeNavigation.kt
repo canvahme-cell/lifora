@@ -48,8 +48,10 @@ fun NavGraphBuilder.homeScreen(
     onOpenTimeline: () -> Unit = {},
     onOpenReport: () -> Unit = {},
     onBackFromReport: () -> Unit = {},
+    onOpenWeekly: () -> Unit = {},
 ) {
-    composable<ReportCardRoute> { ReportCardScreen(onBack = onBackFromReport) }
+    composable<ReportCardRoute> { ReportCardScreen(onBack = onBackFromReport, onWeekly = onOpenWeekly) }
+    composable<WeeklyReviewRoute> { WeeklyReviewScreen(onBack = onBackFromReport) }
     composable<HomeRoute> {
         HomeScreen(HomeActions(onOpenInbox, onOpenSettings, onCapture, onNewTxn, onNewDue, onOpenFinanceTab, onOpenTxn, onOpenDue, onSearch, onOpenTask, onOpenTasks, onMakeBill, onOpenBudgets, onOpenCashflow, onOpenGoals, onOpenTimeline, onOpenReport))
     }

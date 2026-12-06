@@ -240,6 +240,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     "scan" -> navController.navigate(com.lifora.feature.finance.ReceiptRoute())
                     "inbox" -> navController.navigateToInbox()
                     "links" -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
+                    "review" -> navController.navigate(com.lifora.feature.home.WeeklyReviewRoute)
                     else -> showCapture = true
                 }
             }
@@ -294,6 +295,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenTimeline = { navController.navigate(com.lifora.feature.life.TimelineRoute) },
                     onOpenReport = { navController.navigate(com.lifora.feature.home.ReportCardRoute) },
                     onBackFromReport = { navController.popBackStack() },
+                    onOpenWeekly = { navController.navigate(com.lifora.feature.home.WeeklyReviewRoute) },
                 )
                 financeGraph(navController)
                 secretsGraph(navController)
