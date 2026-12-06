@@ -1,5 +1,25 @@
 # Changelog
 
+## Links, family split, prayer log, focus, money tools and more (version 0.15.0)
+
+### What was built
+- **Links**: copying, sharing or typing just a link (WhatsApp, YouTube, Facebook, any site) saves it in the new Links
+  section instead of the Inbox, with the page's title and description (YouTube via oEmbed); when the page says nothing
+  useful and an AI is set up, the AI writes a short line (marked "by AI"). Search, videos / websites, open, copy, share.
+- **Family books**: who shares an expense and different amounts per person.
+- **Bill calendar**: every bill, income and loan date of the month.
+- **Prayer log**: tick prayers (also "Prayed" on the notification), streak of complete days; "Taken" on medicine
+  reminders is logged; both show in the Timeline.
+- **Priorities** (urgent / important, today's top three) and **Focus** timer (notifications silent meanwhile).
+- **Price Book**: price change alerts (±10%), "Buy again" suggestions, list ordered by the cheapest shop.
+- **Scan** documents into a PDF from any record; a document's expiry date is read from the scan.
+- **Emergency card** (Health), optionally readable on the lock screen.
+- **Legacy note** (Finance): overview of accounts, dues, assets and documents plus instructions; PDF after a warning.
+- **Cash memo** PDF for sales.
+- **Money tools**: Bangladesh tax estimate (2024-25 rules), save-first share of income, subscriptions with yearly cost.
+- **Home**: hide or show cards; **Report card** for a month or a whole year.
+- **Vaccines** with next-dose reminders on health profiles.
+
 ## Ideas, insisting reminders, choose where it goes, timeline and family books (version 0.14.0)
 
 ### Fixed
