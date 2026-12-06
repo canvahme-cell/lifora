@@ -57,4 +57,19 @@
     <string name="ins_see_forecast">See forecast</string>
     <string name="ins_see_goals">See goals</string>
     <string name="home_timeline">Timeline</string>
+    <string name="rpt_title">Month report</string>
+    <string name="rpt_back">Back</string>
+    <string name="rpt_prev">Previous month</string>
+    <string name="rpt_next">Next month</string>
+    <string name="rpt_share">Save or share as picture</string>
+    <string name="rpt_heading">My %1$s</string>
+    <string name="rpt_spent">Spent</string>
+    <string name="rpt_earned">Earned</string>
+    <string name="rpt_saved">Kept</string>
+    <string name="rpt_top">Spent most on</string>
+    <string name="rpt_tasks">Tasks done</string>
+    <string name="rpt_habits">Habits kept</string>
+    <string name="rpt_journal">Journal days</string>
+    <string name="rpt_notes">Notes and ideas</string>
+    <string name="rpt_open">Report card</string>
 </resources>

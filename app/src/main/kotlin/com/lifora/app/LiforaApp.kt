@@ -280,6 +280,8 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenCashflow = { navController.navigate(com.lifora.feature.finance.CashflowRoute) },
                     onOpenGoals = { navController.navigate(com.lifora.feature.life.GoalsRoute) },
                     onOpenTimeline = { navController.navigate(com.lifora.feature.life.TimelineRoute) },
+                    onOpenReport = { navController.navigate(com.lifora.feature.home.ReportCardRoute) },
+                    onBackFromReport = { navController.popBackStack() },
                 )
                 financeGraph(navController)
                 secretsGraph(navController)

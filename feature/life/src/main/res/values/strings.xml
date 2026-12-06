@@ -293,4 +293,24 @@
     <string name="tl_money">Spent %1$s · earned %2$s</string>
     <string name="goals_pace_ok">On track · about %1$s a week from now</string>
     <string name="goals_pace_behind">Behind · about %1$s a week needed to make it</string>
+    <string name="ht_title">Health trends</string>
+    <string name="ht_holder">Vitals</string>
+    <string name="ht_report_title">Health report</string>
+    <string name="ht_pdf">PDF for the doctor</string>
+    <string name="ht_add">Add a measurement</string>
+    <string name="ht_info">Weight, blood pressure, sugar and pulse over time. Values outside the usual healthy range are marked; this is general guidance, not a diagnosis. The PDF has your recent measurements and medicines to share with a doctor.</string>
+    <string name="ht_empty">No measurements yet. Tap + to add one.</string>
+    <string name="ht_change">Change: %1$s</string>
+    <string name="ht_high">High</string>
+    <string name="ht_low">Low</string>
+    <string name="ht_weight">Weight</string>
+    <string name="ht_bp">Pressure</string>
+    <string name="ht_sugar">Sugar</string>
+    <string name="ht_pulse">Pulse</string>
+    <string name="ht_sys">Upper (systolic)</string>
+    <string name="ht_dia">Lower (diastolic, mmHg)</string>
+    <string name="ht_value">Value</string>
+    <string name="ht_note">Note (e.g. fasting)</string>
+    <string name="ht_save">Save</string>
+    <string name="health_trends">Trends</string>
 </resources>

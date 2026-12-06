@@ -109,4 +109,6 @@
     <string name="place_cancel">বাতিল</string>
     <string name="place_confirm_title">এখানে রাখবেন?</string>
     <string name="place_medicines_title">আমার ওষুধ</string>
+    <string name="cap_split_title">এখানে %1$dটি আলাদা জিনিস আছে</string>
+    <string name="cap_split_save">%1$dটি আলাদা এন্ট্রি হিসেবে রাখুন</string>
 </resources>

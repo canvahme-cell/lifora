@@ -85,7 +85,7 @@ class HealthViewModel @Inject constructor(records: RecordRepository, finance: Fi
 }
 
 @Composable
-fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId: String) -> Unit, viewModel: HealthViewModel = hiltViewModel()) {
+fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId: String) -> Unit, onTrends: () -> Unit = {}, viewModel: HealthViewModel = hiltViewModel()) {
     val all by viewModel.records.collectAsStateWithLifecycle()
     val cat by viewModel.catalog.collectAsStateWithLifecycle()
     val f = LocalAppFormatter.current
@@ -96,7 +96,9 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
     val shown = all.filter { (it.personId ?: "") == profile }.sortedByDescending { it.startAt ?: it.createdAt }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            LiforaTopBar(stringResource(R.string.health_title), onBack = onBack, backDescription = stringResource(com.lifora.core.ui.R.string.action_back))
+            LiforaTopBar(stringResource(R.string.health_title), onBack = onBack, backDescription = stringResource(com.lifora.core.ui.R.string.action_back), actions = {
+                com.lifora.core.designsystem.component.GlassIconButton(androidx.compose.material.icons.Icons.Outlined.MonitorHeart, stringResource(R.string.ht_title), onTrends)
+            })
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item {
                     ChipSelector(

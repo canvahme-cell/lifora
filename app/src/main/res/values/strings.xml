@@ -38,4 +38,7 @@
     <string name="pop_custom">Minutes</string>
     <string name="pop_set">Set</string>
     <string name="pop_open">Open Lifora</string>
+    <string name="w_done">Mark done</string>
+    <string name="w_budget_today">Can spend today: %1$s</string>
+    <string name="w_no_task">No tasks due today</string>
 </resources>

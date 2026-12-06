@@ -70,6 +70,7 @@ class TodayWidget : AppWidgetProvider() {
     @Inject lateinit var records: RecordRepository
     @Inject lateinit var prayers: PrayerSettings
     @Inject lateinit var settings: com.lifora.core.data.settings.SettingsRepository
+    @Inject lateinit var planning: com.lifora.core.data.finance.PlanningRepository
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val pending = goAsync()
@@ -91,8 +92,20 @@ class TodayWidget : AppWidgetProvider() {
         val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val cat = finance.catalog.first()
         val spent = Reports.summary(txns.observeRange(start, end).first()) { cat.toBase(it.amountMinor, it.currency) ?: 0 }.expenseMinor
-        val tasks = records.observeKind(RecordKind.TASK).first().count { it.status != TaskStatus.DONE.name && (it.dueAt ?: Long.MAX_VALUE) < end }
         val f = AppFormatter.from(settings.settings.first(), context.resources.configuration.locales[0])
+        val open = records.observeKind(RecordKind.TASK).first().filter { it.status != TaskStatus.DONE.name && it.doneAt == null && (it.dueAt ?: Long.MAX_VALUE) < end }
+        val tasks = open.size
+        val next = open.minByOrNull { it.dueAt ?: Long.MAX_VALUE }
+        // What can still be spent today: the overall monthly budget left, shared over the days left.
+        val budgetLine = runCatching {
+            val overall = planning.budgets.first().filter { it.categoryId == null && it.businessUnitId == null }
+            if (overall.isEmpty()) return@runCatching ""
+            val monthStart = today.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val month = txns.observeRange(monthStart, Long.MAX_VALUE).first()
+            val left = overall.sumOf { b -> b.amountMinor - com.lifora.core.data.finance.BudgetMath.spent(b, month, { cat.topCategoryOf(it) }) { cat.toBase(it.amountMinor, it.currency) ?: 0 } }
+            val days = (today.lengthOfMonth() - today.dayOfMonth + 1).coerceAtLeast(1)
+            context.getString(R.string.w_budget_today, f.money((left / days).coerceAtLeast(0)))
+        }.getOrDefault("")
         val (hd, hm, hy) = PrayerTimes.hijri(today)
         val date = today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) + " · " + f.number(hd.toLong()) + "/" + f.number(hm.toLong()) + "/" + f.number(hy.toLong())
         val prayerLine = runCatching {
@@ -108,6 +121,21 @@ class TodayWidget : AppWidgetProvider() {
             setTextViewText(R.id.w_spent, context.getString(R.string.w_spent_today, f.money(spent)))
             setTextViewText(R.id.w_tasks, context.getString(R.string.w_tasks_due, f.number(tasks.toLong())))
             setTextViewText(R.id.w_prayer, prayerLine)
+            setTextViewText(R.id.w_budget, budgetLine)
+            setViewVisibility(R.id.w_budget, if (budgetLine.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
+            if (next != null) {
+                setTextViewText(R.id.w_next_task, "→ " + next.title)
+                setViewVisibility(R.id.w_task_done, android.view.View.VISIBLE)
+                // ✓ marks it done right from the home screen.
+                val done = Intent(context, com.lifora.core.data.reminders.ReminderReceiver::class.java)
+                    .setAction(com.lifora.core.data.reminders.ReminderScheduler.ACTION_DONE)
+                    .putExtra(com.lifora.core.data.reminders.ReminderScheduler.EXTRA_KEY, "task:${next.id}")
+                    .putExtra(com.lifora.core.data.reminders.ReminderScheduler.EXTRA_ID, ("task:${next.id}").hashCode())
+                setOnClickPendingIntent(R.id.w_task_done, PendingIntent.getBroadcast(context, 77, done, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            } else {
+                setTextViewText(R.id.w_next_task, context.getString(R.string.w_no_task))
+                setViewVisibility(R.id.w_task_done, android.view.View.GONE)
+            }
         }
     }
 

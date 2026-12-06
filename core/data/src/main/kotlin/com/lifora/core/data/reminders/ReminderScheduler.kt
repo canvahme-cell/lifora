@@ -384,7 +384,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         val base = key.removePrefix("snooze:")
                         val parts = base.split(':')
                         when (parts.firstOrNull()) {
-                            "task" -> parts.getOrNull(1)?.let { records.setTaskDone(it, true) }
+                            "task" -> parts.getOrNull(1)?.let { records.setTaskDone(it, true) }.also { refreshTodayWidget(context) }
                             "habit" -> parts.getOrNull(1)?.let { h -> if (!habits.isDone(h)) habits.toggle(h) }
                         }
                     }
@@ -397,6 +397,20 @@ class ReminderReceiver : BroadcastReceiver() {
             } finally {
                 done.finish()
             }
+        }
+    }
+}
+
+/** Asks the home-screen Today widget (in the app module) to redraw, e.g. after a task was ticked. */
+internal fun refreshTodayWidget(context: Context) {
+    runCatching {
+        val component = android.content.ComponentName(context.packageName, "com.lifora.app.widget.TodayWidget")
+        val ids = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetIds(component)
+        if (ids.isNotEmpty()) {
+            context.sendBroadcast(
+                Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(component)
+                    .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
+            )
         }
     }
 }

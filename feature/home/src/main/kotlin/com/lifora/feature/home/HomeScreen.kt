@@ -172,6 +172,7 @@ fun HomeScreen(
                             Spacer(Modifier.height(14.dp))
                             InsightsCard(insights, state.catalog, actions, viewModel::dismissInsight)
                         }
+                        TextButton(onClick = actions.openReport) { Text(stringResource(R.string.rpt_title)) }
                     }
                 }
             }

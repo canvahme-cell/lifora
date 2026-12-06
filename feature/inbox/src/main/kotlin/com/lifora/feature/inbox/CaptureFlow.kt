@@ -144,6 +144,20 @@ class CaptureFlowViewModel @Inject constructor(
 
     fun setText(t: String) { text.value = t }
 
+    /** One sentence with several things in it, as separate parts (voice diary). Empty when it is one thing. */
+    val parts: StateFlow<List<String>> = text.debounce(300).mapLatest { t -> com.lifora.core.model.smart.Diary.split(t).takeIf { it.size > 1 }.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Saves each part as its own Inbox item, where Lifora suggests a kind for each. */
+    fun saveParts(list: List<String>) {
+        if (list.isEmpty() || phase.value != CapturePhase.Editing) return
+        phase.value = CapturePhase.Saving
+        viewModelScope.launch {
+            val n = list.count { inbox.capture(it) != null }
+            phase.value = CapturePhase.Many(n, 0)
+        }
+    }
+
     fun start(initial: String) {
         if (phase.value == CapturePhase.Editing && text.value.isEmpty()) text.value = initial
     }
@@ -232,6 +246,21 @@ internal fun CompletionChips(text: String, categories: Map<String, Category>, pe
             options.forEach { o ->
                 androidx.compose.material3.SuggestionChip(onClick = { onText(text.dropLast(last.length) + o + " ") }, label = { Text(o) })
             }
+        }
+    }
+}
+
+/** "This is 2 entries: … · Save separately" — for a sentence with several things in it. */
+@Composable
+internal fun SplitHint(parts: List<String>, onSplit: () -> Unit) {
+    androidx.compose.animation.AnimatedVisibility(parts.size > 1) {
+        Column(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f), RoundedCornerShape(16.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(stringResource(R.string.cap_split_title, parts.size), style = MaterialTheme.typography.titleSmall)
+            parts.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            androidx.compose.material3.TextButton(onClick = onSplit) { Text(stringResource(R.string.cap_split_save, parts.size)) }
         }
     }
 }
@@ -374,6 +403,8 @@ internal fun CaptureReview(
                 )
                 val people by vm.people.collectAsStateWithLifecycle()
                 CompletionChips(text, categories, people, vm::setText)
+                val parts by vm.parts.collectAsStateWithLifecycle()
+                SplitHint(parts) { vm.saveParts(parts) }
                 LiveSuggestion(suggestion, categories)
                 val projects by vm.projects.collectAsStateWithLifecycle()
                 val chosen by vm.chosen.collectAsStateWithLifecycle()

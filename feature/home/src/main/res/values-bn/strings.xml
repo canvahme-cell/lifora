@@ -57,4 +57,19 @@
     <string name="ins_see_forecast">পূর্বাভাস দেখুন</string>
     <string name="ins_see_goals">লক্ষ্য দেখুন</string>
     <string name="home_timeline">টাইমলাইন</string>
+    <string name="rpt_title">মাসের রিপোর্ট</string>
+    <string name="rpt_back">ফিরে যান</string>
+    <string name="rpt_prev">আগের মাস</string>
+    <string name="rpt_next">পরের মাস</string>
+    <string name="rpt_share">ছবি হিসেবে সেভ বা শেয়ার</string>
+    <string name="rpt_heading">আমার %1$s</string>
+    <string name="rpt_spent">খরচ</string>
+    <string name="rpt_earned">আয়</string>
+    <string name="rpt_saved">জমেছে</string>
+    <string name="rpt_top">সবচেয়ে বেশি খরচ</string>
+    <string name="rpt_tasks">শেষ করা কাজ</string>
+    <string name="rpt_habits">অভ্যাস রক্ষা</string>
+    <string name="rpt_journal">ডায়েরির দিন</string>
+    <string name="rpt_notes">নোট আর আইডিয়া</string>
+    <string name="rpt_open">রিপোর্ট কার্ড</string>
 </resources>

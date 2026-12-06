@@ -38,4 +38,7 @@
     <string name="pop_custom">কত মিনিট পরে</string>
     <string name="pop_set">ঠিক আছে</string>
     <string name="pop_open">Lifora খুলুন</string>
+    <string name="w_done">শেষ হয়েছে</string>
+    <string name="w_budget_today">আজ খরচ করা যাবে: %1$s</string>
+    <string name="w_no_task">আজ কোনো কাজ বাকি নেই</string>
 </resources>

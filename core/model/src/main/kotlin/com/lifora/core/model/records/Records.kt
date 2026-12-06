@@ -106,7 +106,42 @@ data class HealthData(
     val outcome: String = "",
     val medicines: List<Medicine> = emptyList(),
     val tests: List<LabTest> = emptyList(),
+    /** Body measurements over time (kept in one "Vitals" health record). */
+    val vitals: List<Vital> = emptyList(),
 )
+
+/** One measurement: weight (kg), blood pressure ([value] / [value2] mmHg), blood sugar (mmol/L) or pulse (bpm). */
+@Serializable
+data class Vital(val type: VitalType, val value: Double, val value2: Double? = null, val at: Long, val note: String = "")
+
+enum class VitalType { WEIGHT, BP, SUGAR, PULSE }
+
+/** How a measurement compares with the usual healthy range (general guidance, not a diagnosis). */
+enum class VitalFlag { LOW, NORMAL, HIGH }
+
+object Vitals {
+    fun flag(v: Vital): VitalFlag = when (v.type) {
+        VitalType.BP -> when {
+            v.value >= 140 || (v.value2 ?: 0.0) >= 90 -> VitalFlag.HIGH
+            v.value < 90 || (v.value2 ?: 70.0) < 60 -> VitalFlag.LOW
+            else -> VitalFlag.NORMAL
+        }
+        VitalType.SUGAR -> when {
+            v.value >= 7.8 -> VitalFlag.HIGH
+            v.value < 3.9 -> VitalFlag.LOW
+            else -> VitalFlag.NORMAL
+        }
+        VitalType.PULSE -> when {
+            v.value > 100 -> VitalFlag.HIGH
+            v.value < 50 -> VitalFlag.LOW
+            else -> VitalFlag.NORMAL
+        }
+        VitalType.WEIGHT -> VitalFlag.NORMAL
+    }
+
+    /** Change from the first to the last of [list] (same type), e.g. weight −2.5 kg. */
+    fun change(list: List<Vital>): Double? = list.sortedBy { it.at }.takeIf { it.size >= 2 }?.let { it.last().value - it.first().value }
+}
 
 /** Something valuable the user owns. Record.amountMinor = what it is worth now; Record.dueAt = warranty end. */
 @Serializable

@@ -26,6 +26,7 @@ class HomeActions(
     val openCashflow: () -> Unit = {},
     val openGoals: () -> Unit = {},
     val openTimeline: () -> Unit = {},
+    val openReport: () -> Unit = {},
 )
 
 fun NavGraphBuilder.homeScreen(
@@ -45,8 +46,11 @@ fun NavGraphBuilder.homeScreen(
     onOpenCashflow: () -> Unit = {},
     onOpenGoals: () -> Unit = {},
     onOpenTimeline: () -> Unit = {},
+    onOpenReport: () -> Unit = {},
+    onBackFromReport: () -> Unit = {},
 ) {
+    composable<ReportCardRoute> { ReportCardScreen(onBack = onBackFromReport) }
     composable<HomeRoute> {
-        HomeScreen(HomeActions(onOpenInbox, onOpenSettings, onCapture, onNewTxn, onNewDue, onOpenFinanceTab, onOpenTxn, onOpenDue, onSearch, onOpenTask, onOpenTasks, onMakeBill, onOpenBudgets, onOpenCashflow, onOpenGoals, onOpenTimeline))
+        HomeScreen(HomeActions(onOpenInbox, onOpenSettings, onCapture, onNewTxn, onNewDue, onOpenFinanceTab, onOpenTxn, onOpenDue, onSearch, onOpenTask, onOpenTasks, onMakeBill, onOpenBudgets, onOpenCashflow, onOpenGoals, onOpenTimeline, onOpenReport))
     }
 }

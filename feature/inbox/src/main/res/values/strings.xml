@@ -109,4 +109,6 @@
     <string name="place_cancel">Cancel</string>
     <string name="place_confirm_title">Save it here?</string>
     <string name="place_medicines_title">My medicines</string>
+    <string name="cap_split_title">This has %1$d separate things</string>
+    <string name="cap_split_save">Save as %1$d entries</string>
 </resources>

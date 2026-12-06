@@ -293,4 +293,24 @@
     <string name="tl_money">খরচ %1$s · আয় %2$s</string>
     <string name="goals_pace_ok">ঠিক পথে · এখন থেকে সপ্তাহে প্রায় %1$s</string>
     <string name="goals_pace_behind">পিছিয়ে · সময়মতো পৌঁছাতে সপ্তাহে প্রায় %1$s দরকার</string>
+    <string name="ht_title">স্বাস্থ্যের প্রবণতা</string>
+    <string name="ht_holder">শরীরের মাপ</string>
+    <string name="ht_report_title">স্বাস্থ্য রিপোর্ট</string>
+    <string name="ht_pdf">ডাক্তারের জন্য PDF</string>
+    <string name="ht_add">মাপ যোগ করুন</string>
+    <string name="ht_info">সময়ের সাথে ওজন, প্রেসার, সুগার আর পালস। স্বাভাবিক সীমার বাইরে গেলে চিহ্ন দেয়; এটা সাধারণ নির্দেশনা, রোগনির্ণয় নয়। PDF-এ সাম্প্রতিক মাপ আর ওষুধের তালিকা থাকে, ডাক্তারকে দেখাতে পারেন।</string>
+    <string name="ht_empty">এখনো কোনো মাপ নেই। + চেপে যোগ করুন।</string>
+    <string name="ht_change">পরিবর্তন: %1$s</string>
+    <string name="ht_high">বেশি</string>
+    <string name="ht_low">কম</string>
+    <string name="ht_weight">ওজন</string>
+    <string name="ht_bp">প্রেসার</string>
+    <string name="ht_sugar">সুগার</string>
+    <string name="ht_pulse">পালস</string>
+    <string name="ht_sys">ওপরের (সিস্টোলিক)</string>
+    <string name="ht_dia">নিচের (ডায়াস্টোলিক, mmHg)</string>
+    <string name="ht_value">মান</string>
+    <string name="ht_note">নোট (যেমন খালি পেটে)</string>
+    <string name="ht_save">সেভ</string>
+    <string name="health_trends">প্রবণতা</string>
 </resources>

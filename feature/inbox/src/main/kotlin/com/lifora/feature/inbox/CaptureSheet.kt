@@ -119,6 +119,8 @@ fun CaptureSheet(
                         Spacer(Modifier.size(6.dp))
                         val people by flow.people.collectAsStateWithLifecycle()
                         CompletionChips(text, categories, people, flow::setText)
+                        val parts by flow.parts.collectAsStateWithLifecycle()
+                        SplitHint(parts) { flow.saveParts(parts) }
                         LiveSuggestion(suggestion, categories)
                         Spacer(Modifier.size(6.dp))
                         val voice = com.lifora.core.ui.rememberVoiceInput { heard -> flow.setText(if (text.isBlank()) heard else "$text $heard") }

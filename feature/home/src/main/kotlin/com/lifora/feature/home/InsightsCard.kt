@@ -93,6 +93,9 @@ internal fun InsightsCard(
                             is Insight.BudgetPace -> TextButton(onClick = actions.openBudgets, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                                 Text(stringResource(R.string.ins_see_budgets))
                             }
+                            is Insight.MonthStory -> TextButton(onClick = actions.openReport, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                                Text(stringResource(R.string.rpt_open))
+                            }
                             is Insight.CashShort -> TextButton(onClick = actions.openCashflow, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                                 Text(stringResource(R.string.ins_see_forecast))
                             }
