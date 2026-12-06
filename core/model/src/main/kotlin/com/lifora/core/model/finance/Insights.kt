@@ -27,6 +27,12 @@ sealed interface Insight {
     /** At this pace a budget will run out before the month ends. */
     data class BudgetPace(override val key: String, val categoryId: String?, val spent: Long, val limit: Long, val projected: Long, val crossDay: Int) : Insight
 
+    /** At the usual pace the money runs out on [date] (lowest [lowest]); see the forecast. */
+    data class CashShort(override val key: String, val date: LocalDate, val lowest: Long) : Insight
+
+    /** A savings goal is behind: about [perWeek] a week is needed to reach it in time. */
+    data class GoalBehind(override val key: String, val goalId: String, val name: String, val perWeek: Long) : Insight
+
     /** Last month in one line: total, change from the month before, biggest category. */
     data class MonthStory(
         override val key: String, val month: YearMonth, val total: Long, val previous: Long, val topCategoryId: String?, val topAmount: Long,

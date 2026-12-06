@@ -70,6 +70,7 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
         )
     }
     composable<HabitsRoute> { HabitsScreen(onBack = { nav.popBackStack() }) }
+    composable<TimelineRoute> { TimelineScreen(onBack = { nav.popBackStack() }) }
     composable<GoalsRoute> { GoalsScreen(onBack = { nav.popBackStack() }) }
     val back: () -> Unit = { nav.popBackStack() }
     composable<TasksHomeRoute> {

@@ -89,6 +89,8 @@ internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions, onExp
             GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 6.dp)) {
                 ManageRow(Icons.Outlined.EventRepeat, listOf(Color(0xFFEC4899), Color(0xFFF472B6)), stringResource(R.string.fin_recurring), actions::recurring)
                 ManageRow(Icons.Outlined.Savings, listOf(Color(0xFF22C55E), Color(0xFF84CC16)), stringResource(R.string.fin_budgets), actions::budgets)
+                ManageRow(Icons.Outlined.EventRepeat, listOf(Color(0xFF6366F1), Color(0xFF06B6D4)), stringResource(R.string.cf_title), actions::cashflow)
+                ManageRow(Icons.Outlined.Category, listOf(Color(0xFF64748B), Color(0xFFF59E0B)), stringResource(R.string.rv_title), actions::receipts)
                 ManageRow(Icons.Outlined.Storefront, listOf(Color(0xFF10B981), Color(0xFF06B6D4)), stringResource(R.string.fin_manage_business), actions::businessUnits)
                 ManageRow(Icons.Outlined.Category, listOf(Color(0xFFF59E0B), Color(0xFFF97316)), stringResource(R.string.fin_manage_categories), actions::categories)
                 ManageRow(Icons.Outlined.People, listOf(Color(0xFF0EA5E9), Color(0xFF6366F1)), stringResource(R.string.fin_people), actions::people)

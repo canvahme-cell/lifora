@@ -194,6 +194,8 @@ fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: 
             }
             DateRow(stringResource(R.string.fin_date), form.occurredAt, { v -> v?.let { m -> viewModel.update { it.copy(occurredAt = m) } } })
             LiforaTextField(form.description, { v -> viewModel.update { it.copy(description = v) } }, stringResource(R.string.fin_note), singleLine = false)
+            // Receipt photos (and other files) kept with the transaction; they show in Finance → Receipts.
+            if (form.id.isNotEmpty()) com.lifora.core.recordui.RecordExtras(com.lifora.core.model.records.EntityTypes.TXN, form.id, showLinks = false)
             Spacer(Modifier.height(8.dp))
         }
         Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {

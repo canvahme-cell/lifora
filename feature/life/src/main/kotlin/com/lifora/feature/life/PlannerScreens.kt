@@ -468,6 +468,20 @@ fun GoalsScreen(onBack: () -> Unit, viewModel: GoalsViewModel = hiltViewModel())
                         )
                         if (r.data.accountId == null) TextButton(onClick = { adding = r.goal.id }) { Text(stringResource(R.string.goals_add_progress)) }
                     }
+                    // Pace: how much a week is needed from now, and whether it is on track.
+                    r.goal.dueAt?.let { due ->
+                        val zone = java.time.ZoneId.systemDefault()
+                        val today = java.time.LocalDate.now(zone)
+                        val end = java.time.Instant.ofEpochMilli(due).atZone(zone).toLocalDate()
+                        if (r.current < r.target && end.isAfter(today)) {
+                            val p = com.lifora.core.model.finance.Goals.pace(r.target, r.current, java.time.Instant.ofEpochMilli(r.goal.createdAt).atZone(zone).toLocalDate(), end, today)
+                            Text(
+                                stringResource(if (p.behind) R.string.goals_pace_behind else R.string.goals_pace_ok, fmt(p.perWeek, r.data)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (p.behind) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                 }
             }
         }

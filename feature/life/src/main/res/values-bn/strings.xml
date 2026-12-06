@@ -285,4 +285,12 @@
     <string name="task_insist">জরুরি: বারবার মনে করাও</string>
     <string name="task_insist_hint">শেষ না করা বা পরের সময় না দেওয়া পর্যন্ত কয়েক মিনিট পর পর</string>
     <string name="health_med_insist">না নেওয়া পর্যন্ত বারবার মনে করাও</string>
+    <string name="tl_title">টাইমলাইন</string>
+    <string name="tl_prev">আগের মাস</string>
+    <string name="tl_next">পরের মাস</string>
+    <string name="tl_empty_title">এই দিনে কিছু নেই</string>
+    <string name="tl_empty_msg">টাকা, শেষ করা কাজ, নোট, আইডিয়া, ডায়েরি আর স্বাস্থ্যের রেকর্ড দিন অনুযায়ী এখানে দেখাবে।</string>
+    <string name="tl_money">খরচ %1$s · আয় %2$s</string>
+    <string name="goals_pace_ok">ঠিক পথে · এখন থেকে সপ্তাহে প্রায় %1$s</string>
+    <string name="goals_pace_behind">পিছিয়ে · সময়মতো পৌঁছাতে সপ্তাহে প্রায় %1$s দরকার</string>
 </resources>

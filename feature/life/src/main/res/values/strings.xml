@@ -285,4 +285,12 @@
     <string name="task_insist">Keep reminding</string>
     <string name="task_insist_hint">Every few minutes until Done or a later time</string>
     <string name="health_med_insist">Keep reminding until taken</string>
+    <string name="tl_title">Timeline</string>
+    <string name="tl_prev">Previous month</string>
+    <string name="tl_next">Next month</string>
+    <string name="tl_empty_title">Nothing on this day</string>
+    <string name="tl_empty_msg">Money, tasks done, notes, ideas, journal and health records show up here by day.</string>
+    <string name="tl_money">Spent %1$s · earned %2$s</string>
+    <string name="goals_pace_ok">On track · about %1$s a week from now</string>
+    <string name="goals_pace_behind">Behind · about %1$s a week needed to make it</string>
 </resources>

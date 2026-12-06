@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WbSunny
@@ -131,6 +132,7 @@ fun HomeScreen(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassIconButton(Icons.Outlined.Timeline, stringResource(R.string.home_timeline), actions.openTimeline)
                         GlassIconButton(Icons.Outlined.Search, stringResource(R.string.home_search), actions.search)
                         GlassIconButton(Icons.Outlined.Settings, stringResource(R.string.home_settings), onOpenSettings)
                     }

@@ -202,6 +202,7 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
                 Kind(NotifyType.MEDICINE, Icons.Outlined.Medication, G_PINK, R.string.nf_medicine, R.string.nf_medicine_desc)
                 Kind(NotifyType.HABITS, Icons.Outlined.LocalFireDepartment, G_GREEN, R.string.nf_habits, R.string.nf_habits_desc)
                 Kind(NotifyType.PRAYER, Icons.Outlined.Mosque, G_TEAL, R.string.nf_prayer, R.string.nf_prayer_desc)
+                Kind(NotifyType.ISLAMIC, Icons.Outlined.Mosque, G_GREEN, R.string.nf_islamic, R.string.nf_islamic_desc)
             }
             SectionHeader(stringResource(R.string.nf_g_money))
             Group(3) {

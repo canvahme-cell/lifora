@@ -52,6 +52,8 @@ interface FinanceActions {
     fun exportCsv() {}
     fun recurring() {}
     fun budgets() {}
+    fun cashflow() {}
+    fun receipts() {}
     fun scanReceipt() {}
 }
 

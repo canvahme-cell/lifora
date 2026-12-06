@@ -81,4 +81,11 @@
     <string name="nt_other_time">Other time</string>
     <string name="nt_missed">Missed: %1$s</string>
     <string name="nt_repeat">Reminder %1$d</string>
+    <string name="in_cash_short">Money may run short around %1$s</string>
+    <string name="in_goal_behind">“%1$s” is behind — about %2$s a week needed</string>
+    <string name="nt_islamic">Zakat and Ramadan</string>
+    <string name="zk_n_title">Zakat year ends soon</string>
+    <string name="zk_n_text">Your zakat is due around %1$s. Open Zakat to check the amount.</string>
+    <string name="rm_n_title">Ramadan is coming</string>
+    <string name="rm_n_text">Ramadan starts around %1$s (moon sighting may change it by a day).</string>
 </resources>

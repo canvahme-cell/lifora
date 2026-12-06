@@ -27,13 +27,15 @@ class InsightsRepository @Inject constructor(
     private val finance: FinanceRepository,
     private val txns: TransactionRepository,
     private val planning: PlanningRepository,
+    private val cashflow: CashflowRepository,
+    private val records: com.lifora.core.data.records.RecordRepository,
 ) {
     private val prefs = context.getSharedPreferences("insights", Context.MODE_PRIVATE)
     private val dismissed = MutableStateFlow(prefs.getStringSet("dismissed", emptySet()).orEmpty())
     private val zone = ZoneId.systemDefault()
     private fun since() = YearMonth.now(zone).minusMonths(7).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
 
-    val insights: Flow<List<Insight>> = combine(
+    private val base: Flow<List<Insight>> = combine(
         txns.observeRange(since(), Long.MAX_VALUE), finance.catalog, planning.recurring, planning.budgets, dismissed,
     ) { list, cat, bills, budgets, gone ->
         val today = LocalDate.now(zone)
@@ -46,6 +48,26 @@ class InsightsRepository @Inject constructor(
             Insights.BudgetUse(b.id, b.categoryId, b.amountMinor, BudgetMath.spent(b, month, { cat.topCategoryOf(it) }) { cat.toBase(it.amountMinor, it.currency) ?: 0 })
         }
         Insights.compute(spends, uses, bills.map { it.name to it.amountMinor }, today, { cat.topCategoryOf(it) }, gone)
+    }
+
+    /** Money that may run short, and savings goals that fall behind, come first. */
+    val insights: Flow<List<Insight>> = combine(base, cashflow.forecast, records.observeKind(com.lifora.core.model.records.RecordKind.GOAL), finance.catalog, dismissed) { list, f, goals, cat, gone ->
+        val extra = ArrayList<Insight>()
+        f.shortDay?.let { d ->
+            extra += Insight.CashShort("cash:${YearMonth.from(d.date)}:${d.date.dayOfMonth / 7}", d.date, f.lowest?.balance ?: d.balance)
+        }
+        val today = LocalDate.now(zone)
+        goals.forEach { g ->
+            val data = runCatching { g.typed<com.lifora.core.model.records.GoalData>() }.getOrNull() ?: return@forEach
+            if (!data.money) return@forEach
+            val target = g.amountMinor ?: return@forEach
+            val deadline = g.dueAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: return@forEach
+            val current = data.accountId?.let { id -> cat.accounts.firstOrNull { it.account.id == id }?.balanceMinor } ?: data.current
+            val start = Instant.ofEpochMilli(g.createdAt).atZone(zone).toLocalDate()
+            val p = com.lifora.core.model.finance.Goals.pace(target, current, start, deadline, today)
+            if (p.behind && deadline.isAfter(today)) extra += Insight.GoalBehind("goal:${g.id}:${YearMonth.from(today)}", g.id, g.title, p.perWeek)
+        }
+        extra.filter { it.key !in gone } + list
     }
 
     suspend fun current(): List<Insight> = insights.first()

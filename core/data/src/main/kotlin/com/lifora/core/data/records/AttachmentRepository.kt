@@ -53,6 +53,10 @@ class AttachmentRepository @Inject constructor(
         l.map { Attachment(it.id, it.ownerType, it.ownerId, it.name, it.mime, it.size, it.encrypted, it.createdAt) }
     }
 
+    fun observeAllOf(ownerType: String): Flow<List<Attachment>> = dao.observeByType(ownerType).map { l ->
+        l.map { Attachment(it.id, it.ownerType, it.ownerId, it.name, it.mime, it.size, it.encrypted, it.createdAt) }
+    }
+
     /** A fresh content Uri the camera app can write a photo into. */
     fun newCameraUri(): Uri {
         val f = File(cameraDir, "photo_${clock.millis()}.jpg")

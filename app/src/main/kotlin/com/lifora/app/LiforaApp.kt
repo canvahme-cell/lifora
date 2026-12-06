@@ -277,6 +277,9 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                         navController.navigate(com.lifora.feature.finance.RecurringEditorRoute(name = name, amount = amount, categoryId = categoryId, accountId = accountId, day = day))
                     },
                     onOpenBudgets = { navController.navigate(com.lifora.feature.finance.BudgetsRoute) },
+                    onOpenCashflow = { navController.navigate(com.lifora.feature.finance.CashflowRoute) },
+                    onOpenGoals = { navController.navigate(com.lifora.feature.life.GoalsRoute) },
+                    onOpenTimeline = { navController.navigate(com.lifora.feature.life.TimelineRoute) },
                 )
                 financeGraph(navController)
                 secretsGraph(navController)

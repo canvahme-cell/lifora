@@ -23,6 +23,9 @@ class HomeActions(
     /** From an insight: a bill with this name, amount (e.g. "1200"), category, account and day of month. */
     val makeBill: (name: String, amount: String, categoryId: String, accountId: String, day: Int) -> Unit = { _, _, _, _, _ -> },
     val openBudgets: () -> Unit = {},
+    val openCashflow: () -> Unit = {},
+    val openGoals: () -> Unit = {},
+    val openTimeline: () -> Unit = {},
 )
 
 fun NavGraphBuilder.homeScreen(
@@ -39,8 +42,11 @@ fun NavGraphBuilder.homeScreen(
     onOpenTasks: () -> Unit = {},
     onMakeBill: (String, String, String, String, Int) -> Unit = { _, _, _, _, _ -> },
     onOpenBudgets: () -> Unit = {},
+    onOpenCashflow: () -> Unit = {},
+    onOpenGoals: () -> Unit = {},
+    onOpenTimeline: () -> Unit = {},
 ) {
     composable<HomeRoute> {
-        HomeScreen(HomeActions(onOpenInbox, onOpenSettings, onCapture, onNewTxn, onNewDue, onOpenFinanceTab, onOpenTxn, onOpenDue, onSearch, onOpenTask, onOpenTasks, onMakeBill, onOpenBudgets))
+        HomeScreen(HomeActions(onOpenInbox, onOpenSettings, onCapture, onNewTxn, onNewDue, onOpenFinanceTab, onOpenTxn, onOpenDue, onSearch, onOpenTask, onOpenTasks, onMakeBill, onOpenBudgets, onOpenCashflow, onOpenGoals, onOpenTimeline))
     }
 }

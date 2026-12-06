@@ -55,6 +55,7 @@ class DueReminderWorker @AssistedInject constructor(
         notifyTasksAndDocuments(now, zone)
         runCatching { notifyBillsAndBudgets(now, zone) }
         runCatching { notifyInsights() }
+        runCatching { notifyZakatAndRamadan() }
         if (open.isEmpty()) return Result.success()
         val people = finance.people.first().associateBy { it.id }
         val overdue = open.count { it.due.dueAt!! < now }
@@ -114,6 +115,33 @@ class DueReminderWorker @AssistedInject constructor(
         }
     }
 
+    /** A week before the zakat year ends, and three days before Ramadan (each once a year). */
+    private fun notifyZakatAndRamadan() {
+        val p = context.getSharedPreferences("zakat", Context.MODE_PRIVATE)
+        val today = LocalDate.now()
+        val t = com.lifora.core.data.notify.NotifyType.ISLAMIC
+        p.getLong("hawl_start", 0L).takeIf { it > 0 }?.let { start ->
+            val due = com.lifora.core.model.finance.IslamicCalendar.zakatDue(LocalDate.ofEpochDay(start))
+            val key = "told_zakat_$due"
+            if (!today.isBefore(due.minusDays(7)) && !p.getBoolean(key, false)) {
+                val ok = com.lifora.core.data.notify.NotificationCenter.post(
+                    context, t, NOTIFICATION_ID + 6,
+                    com.lifora.core.data.notify.NotificationCenter.builder(context, t).setContentTitle(context.getString(R.string.zk_n_title)).setContentText(context.getString(R.string.zk_n_text, due.toString())),
+                )
+                if (ok) p.edit().putBoolean(key, true).apply()
+            }
+        }
+        val ramadan = com.lifora.core.model.finance.IslamicCalendar.ramadanStart(today)
+        val rk = "told_ramadan_$ramadan"
+        if (!today.isBefore(ramadan.minusDays(3)) && today.isBefore(ramadan) && !p.getBoolean(rk, false)) {
+            val ok = com.lifora.core.data.notify.NotificationCenter.post(
+                context, t, NOTIFICATION_ID + 7,
+                com.lifora.core.data.notify.NotificationCenter.builder(context, t).setContentTitle(context.getString(R.string.rm_n_title)).setContentText(context.getString(R.string.rm_n_text, ramadan.toString())),
+            )
+            if (ok) p.edit().putBoolean(rk, true).apply()
+        }
+    }
+
     /** New insights (each told once): unusual spending, budget pace, a bill paid every month, last month's story. */
     private suspend fun notifyInsights() {
         val fresh = insights.current().filter { !insights.notified(it.key) }
@@ -127,6 +155,8 @@ class DueReminderWorker @AssistedInject constructor(
                 is com.lifora.core.model.finance.Insight.BudgetPace -> context.getString(R.string.in_pace, name(i.categoryId), i.crossDay)
                 is com.lifora.core.model.finance.Insight.RecurringFound -> context.getString(R.string.in_recurring, i.name, tk(i.amountMinor))
                 is com.lifora.core.model.finance.Insight.MonthStory -> context.getString(R.string.in_story, tk(i.total))
+                is com.lifora.core.model.finance.Insight.CashShort -> context.getString(R.string.in_cash_short, i.date.toString())
+                is com.lifora.core.model.finance.Insight.GoalBehind -> context.getString(R.string.in_goal_behind, i.name, tk(i.perWeek))
             }
         }
         val style = NotificationCompat.InboxStyle()

@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -85,6 +86,7 @@ class ZakatViewModel @Inject constructor(
     finance: FinanceRepository,
     ledger: LedgerRepository,
     records: RecordRepository,
+    txns: com.lifora.core.data.finance.TransactionRepository,
 ) : ViewModel() {
     private val prefs = context.getSharedPreferences("zakat", Context.MODE_PRIVATE)
     private val _form = MutableStateFlow(ZakatForm(goldPrice = prefs.getString("gold", "").orEmpty(), silverPrice = prefs.getString("silver", "").orEmpty()))
@@ -105,6 +107,26 @@ class ZakatViewModel @Inject constructor(
             }
         }
     }
+
+    /** The day savings reached nisab (start of the zakat year), as an epoch day; 0 = not set. */
+    val hawlStart = MutableStateFlow(prefs.getLong("hawl_start", 0L))
+    fun setHawl(day: java.time.LocalDate?) {
+        val v = day?.toEpochDay() ?: 0L
+        hawlStart.value = v
+        prefs.edit().putLong("hawl_start", v).apply()
+    }
+
+    /** Monthly sadaqah goal (minor units) and what went to charity this month. */
+    val sadaqahGoal = MutableStateFlow(prefs.getLong("sadaqah_goal", 0L))
+    fun setSadaqahGoal(v: Long) { sadaqahGoal.value = v; prefs.edit().putLong("sadaqah_goal", v).apply() }
+    val givenThisMonth: StateFlow<Long> = kotlinx.coroutines.flow.combine(
+        finance.catalog,
+        txns.observeRange(java.time.YearMonth.now().atDay(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), Long.MAX_VALUE),
+    ) { cat, list ->
+        val charity = cat.categories.filter { it.systemKey in setOf("charity", "zakat") }.map { it.id }.toSet()
+        list.filter { it.type == com.lifora.core.model.finance.TxnType.EXPENSE && (it.categoryId in charity || it.categoryId?.let { c -> cat.topCategoryOf(c) } in charity) }
+            .sumOf { cat.toBase(it.amountMinor, it.currency) ?: 0 }
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), 0L)
 
     fun set(f: ZakatForm) {
         _form.value = f
@@ -167,6 +189,7 @@ fun ZakatScreen(onBack: () -> Unit, viewModel: ZakatViewModel = hiltViewModel())
             Text(stringResource(R.string.zk_owe), style = MaterialTheme.typography.titleSmall)
             LiforaTextField(form.debts, { viewModel.set(form.copy(debts = MoneyInput.sanitize(it))) }, stringResource(R.string.zk_debts), keyboardType = KeyboardType.Decimal)
             Text(stringResource(R.string.zk_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ZakatCalendarCard(viewModel)
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -177,5 +200,38 @@ private fun ZkLine(label: String, value: String, color: Color = MaterialTheme.co
     Row(Modifier.fillMaxWidth()) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium, color = color)
+    }
+}
+
+/** Zakat year (from the day savings reached nisab), monthly sadaqah goal, and days to Ramadan. */
+@Composable
+private fun ZakatCalendarCard(viewModel: ZakatViewModel) {
+    val f = LocalAppFormatter.current
+    val start by viewModel.hawlStart.collectAsStateWithLifecycle()
+    val goal by viewModel.sadaqahGoal.collectAsStateWithLifecycle()
+    val given by viewModel.givenThisMonth.collectAsStateWithLifecycle()
+    val zone = java.time.ZoneId.systemDefault()
+    val today = java.time.LocalDate.now(zone)
+    fun ms(d: java.time.LocalDate) = d.atStartOfDay(zone).toInstant().toEpochMilli()
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.zc_title), style = MaterialTheme.typography.titleMedium)
+        com.lifora.core.ui.DateRow(
+            stringResource(R.string.zc_nisab_day), start.takeIf { it > 0 }?.let { ms(java.time.LocalDate.ofEpochDay(it)) },
+            { v -> viewModel.setHawl(v?.let { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }) }, clearable = true,
+        )
+        if (start > 0) {
+            val due = com.lifora.core.model.finance.IslamicCalendar.zakatDue(java.time.LocalDate.ofEpochDay(start))
+            ZkLine(stringResource(R.string.zc_due), f.date(ms(due)))
+        }
+        val ramadan = com.lifora.core.model.finance.IslamicCalendar.ramadanStart(today)
+        val days = java.time.temporal.ChronoUnit.DAYS.between(today, ramadan)
+        ZkLine(stringResource(R.string.zc_ramadan), if (days <= 0) stringResource(R.string.zc_ramadan_now) else stringResource(R.string.zc_ramadan_in, days.toInt(), f.date(ms(ramadan))))
+        var typed by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(if (goal > 0) MoneyInput.fromMinor(goal) else "") }
+        LiforaTextField(typed, { v -> typed = MoneyInput.sanitize(v); viewModel.setSadaqahGoal(MoneyInput.toMinor(typed) ?: 0) }, stringResource(R.string.zc_sadaqah_goal), keyboardType = KeyboardType.Decimal)
+        if (goal > 0) {
+            ZkLine(stringResource(R.string.zc_given), f.money(given) + " / " + f.money(goal))
+            androidx.compose.material3.LinearProgressIndicator(progress = { (given.toFloat() / goal).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
+        Text(stringResource(R.string.zc_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

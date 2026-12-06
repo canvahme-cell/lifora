@@ -185,4 +185,6 @@
     <string name="nf_popup">Show the card over other apps</string>
     <string name="nf_popup_desc">The reminder card opens in the middle of the screen; touch outside to close it.</string>
     <string name="nf_popup_needs">Needs Android’s “Display over other apps” — tap to allow.</string>
+    <string name="nf_islamic">Zakat and Ramadan</string>
+    <string name="nf_islamic_desc">A week before your zakat year ends; three days before Ramadan</string>
 </resources>

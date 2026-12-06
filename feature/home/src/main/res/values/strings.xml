@@ -52,4 +52,9 @@
     <string name="ins_make_bill">Make it a bill</string>
     <string name="ins_see_budgets">See budgets</string>
     <string name="ins_hide">Hide</string>
+    <string name="ins_cash_short">At this pace your money may run short around %1$s (lowest %2$s).</string>
+    <string name="ins_goal_behind">“%1$s” is behind: about %2$s a week reaches it in time.</string>
+    <string name="ins_see_forecast">See forecast</string>
+    <string name="ins_see_goals">See goals</string>
+    <string name="home_timeline">Timeline</string>
 </resources>

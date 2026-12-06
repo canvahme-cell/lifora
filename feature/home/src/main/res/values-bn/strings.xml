@@ -52,4 +52,9 @@
     <string name="ins_make_bill">বিল হিসেবে রাখুন</string>
     <string name="ins_see_budgets">বাজেট দেখুন</string>
     <string name="ins_hide">লুকান</string>
+    <string name="ins_cash_short">এভাবে চললে %1$s নাগাদ টাকা কম পড়তে পারে (সবচেয়ে কম %2$s)।</string>
+    <string name="ins_goal_behind">“%1$s” পিছিয়ে আছে: সপ্তাহে প্রায় %2$s রাখলে সময়মতো হবে।</string>
+    <string name="ins_see_forecast">পূর্বাভাস দেখুন</string>
+    <string name="ins_see_goals">লক্ষ্য দেখুন</string>
+    <string name="home_timeline">টাইমলাইন</string>
 </resources>

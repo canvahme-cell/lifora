@@ -59,11 +59,15 @@ internal fun InsightsCard(
                     is Insight.BudgetPace -> Icons.Outlined.Speed to listOf(Color(0xFFF59E0B), Color(0xFFEF4444))
                     is Insight.RecurringFound -> Icons.Outlined.EventRepeat to listOf(Color(0xFF6366F1), Color(0xFF06B6D4))
                     is Insight.MonthStory -> Icons.Outlined.AutoGraph to listOf(Color(0xFF10B981), Color(0xFF06B6D4))
+                    is Insight.CashShort -> Icons.Outlined.Speed to listOf(Color(0xFFEF4444), Color(0xFFB91C1C))
+                    is Insight.GoalBehind -> Icons.Outlined.EventRepeat to listOf(Color(0xFF22C55E), Color(0xFF84CC16))
                 }
                 val text = when (i) {
                     is Insight.Unusual -> stringResource(R.string.ins_unusual, catName(catalog, i.categoryId), i.percentMore, money(i.usual))
                     is Insight.BudgetPace -> stringResource(R.string.ins_pace, catName(catalog, i.categoryId), money(i.spent), money(i.limit), i.crossDay)
                     is Insight.RecurringFound -> stringResource(R.string.ins_recurring, i.name, money(i.amountMinor), i.months)
+                    is Insight.CashShort -> stringResource(R.string.ins_cash_short, f.date(i.date.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), java.time.format.FormatStyle.MEDIUM), money(i.lowest))
+                    is Insight.GoalBehind -> stringResource(R.string.ins_goal_behind, i.name, money(i.perWeek))
                     is Insight.MonthStory -> {
                         val change = i.change
                         val trend = when {
@@ -88,6 +92,12 @@ internal fun InsightsCard(
                             }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(stringResource(R.string.ins_make_bill)) }
                             is Insight.BudgetPace -> TextButton(onClick = actions.openBudgets, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                                 Text(stringResource(R.string.ins_see_budgets))
+                            }
+                            is Insight.CashShort -> TextButton(onClick = actions.openCashflow, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                                Text(stringResource(R.string.ins_see_forecast))
+                            }
+                            is Insight.GoalBehind -> TextButton(onClick = actions.openGoals, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                                Text(stringResource(R.string.ins_see_goals))
                             }
                             else -> Unit
                         }

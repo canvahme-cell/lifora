@@ -114,6 +114,10 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachment WHERE id = :id")
     suspend fun get(id: String): AttachmentEntity?
 
+    /** Every file kept with one kind of item (e.g. all transaction receipts), newest first. */
+    @Query("SELECT * FROM attachment WHERE owner_type = :type AND deleted_at IS NULL ORDER BY created_at DESC")
+    fun observeByType(type: String): Flow<List<AttachmentEntity>>
+
     @Query("DELETE FROM attachment WHERE id = :id")
     suspend fun delete(id: String)
 

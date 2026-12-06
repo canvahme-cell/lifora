@@ -81,4 +81,11 @@
     <string name="nt_other_time">অন্য সময়</string>
     <string name="nt_missed">মিস হয়েছে: %1$s</string>
     <string name="nt_repeat">%1$d বার মনে করানো হলো</string>
+    <string name="in_cash_short">%1$s নাগাদ টাকা কম পড়তে পারে</string>
+    <string name="in_goal_behind">“%1$s” পিছিয়ে — সপ্তাহে প্রায় %2$s দরকার</string>
+    <string name="nt_islamic">যাকাত ও রমজান</string>
+    <string name="zk_n_title">যাকাতের বছর শেষ হচ্ছে</string>
+    <string name="zk_n_text">আপনার যাকাত %1$s নাগাদ দেওয়ার সময়। পরিমাণ দেখতে যাকাত খুলুন।</string>
+    <string name="rm_n_title">রমজান আসছে</string>
+    <string name="rm_n_text">রমজান শুরু %1$s নাগাদ (চাঁদ দেখার ওপর এক দিন এদিক-ওদিক হতে পারে)।</string>
 </resources>

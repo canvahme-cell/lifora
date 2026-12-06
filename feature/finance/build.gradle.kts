@@ -9,6 +9,7 @@ android {
 dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(projects.core.scan)
+    implementation(projects.core.recordui)
 }
 
 dependencies {

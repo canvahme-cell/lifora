@@ -31,6 +31,7 @@ enum class NotifyType(val channel: String, val group: String, val important: Boo
     INBOX_TRIAGE("inbox_triage", "daily", false),
     INSIGHTS("insights", "daily", false),
     BACKUP("backup", "other", false),
+    ISLAMIC("islamic", "prayer", false),
     ;
 
     /** Prayer and medicine come through quiet hours unless the user says otherwise. */
@@ -135,6 +136,7 @@ object NotificationCenter {
             NotifyType.INBOX_TRIAGE -> R.string.nt_triage
             NotifyType.INSIGHTS -> R.string.nt_insights
             NotifyType.BACKUP -> R.string.nt_backup
+            NotifyType.ISLAMIC -> R.string.nt_islamic
         },
     )
 
