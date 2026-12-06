@@ -53,6 +53,7 @@ data class RecordEditRoute(
 fun NavController.openRecord(id: String, kind: String) {
     when (kind) {
         RecordKind.PROJECT.name -> navigate(ProjectRoute(id))
+        RecordKind.IDEA.name -> navigate(IdeaRoute(id))
         else -> navigate(RecordEditRoute(id = id, kind = kind))
     }
 }
@@ -90,7 +91,10 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
         }
     }
     composable<ProjectsRoute> {
-        ProjectsScreen(back, onOpen = { nav.navigate(ProjectRoute(it)) }, onNew = { nav.newRecord(RecordKind.PROJECT) })
+        ProjectsScreen(back, onOpen = { nav.navigate(ProjectRoute(it)) }, onNew = { nav.newRecord(RecordKind.PROJECT) }, onOpenIdea = { nav.navigate(IdeaRoute(it)) })
+    }
+    composable<IdeaRoute> {
+        IdeaScreen(onBack = back, onEdit = { nav.navigate(RecordEditRoute(id = it, kind = RecordKind.IDEA.name)) })
     }
     composable<ProjectRoute> {
         ProjectDetailScreen(
@@ -99,6 +103,7 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
             onOpenTask = { nav.openRecord(it, RecordKind.TASK.name) },
             onOpenNote = { nav.openRecord(it, RecordKind.NOTE.name) },
             onNewNote = { nav.newRecord(RecordKind.NOTE, projectId = it) },
+            onOpenIdea = { nav.navigate(IdeaRoute(it)) },
         )
     }
     composable<NotesRoute> {

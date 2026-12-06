@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.History
@@ -121,6 +122,7 @@ fun RecordExtras(
     var picking by rememberSaveable { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Attachment?>(null) }
     var deleting by remember { mutableStateOf<Attachment?>(null) }
+    var drawing by rememberSaveable { mutableStateOf(false) }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) cameraUri?.let { viewModel.import(it, encrypt) } }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { viewModel.import(it, encrypt) } }
@@ -165,6 +167,14 @@ fun RecordExtras(
                 viewModel.beforeExternalApp()
                 runCatching { document.launch(arrayOf("*/*")) }
             }
+            SmallAction(Icons.Outlined.Draw, stringResource(R.string.extras_draw)) { drawing = true }
+        }
+        if (drawing) {
+            DoodleDialog(onDismiss = { drawing = false }, onSave = { png ->
+                drawing = false
+                val file = java.io.File(context.cacheDir, "doodle-${System.currentTimeMillis()}.png").apply { writeBytes(png) }
+                viewModel.import(Uri.fromFile(file), encrypt)
+            })
         }
         message?.let {
             Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

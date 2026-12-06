@@ -72,6 +72,8 @@ class AttachmentRepository @Inject constructor(
                 }
             }
         }
+        // A picture made in Lifora (a drawing) comes as a file of our own.
+        if (uri.scheme == "file") uri.lastPathSegment?.let { name = it }
         if (size > MAX_BYTES) return@withContext null
         val bytes = runCatching { cr.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: return@withContext null
         if (bytes.size > MAX_BYTES) return@withContext null

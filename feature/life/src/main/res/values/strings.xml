@@ -268,4 +268,18 @@
     <string name="atype_LAND">Land / flat</string>
     <string name="atype_FURNITURE">Furniture</string>
     <string name="atype_OTHER">Other</string>
+    <string name="idea_title">Idea</string>
+    <string name="idea_back">Back</string>
+    <string name="idea_copy">Copy all</string>
+    <string name="idea_share">Share</string>
+    <string name="idea_edit">Edit</string>
+    <string name="idea_in_project">In project: %1$s</string>
+    <string name="idea_loose">Not in a project</string>
+    <string name="idea_copied">Copied. Paste it anywhere.</string>
+    <string name="idea_to_note">To note</string>
+    <string name="idea_move">Move</string>
+    <string name="idea_delete">Delete</string>
+    <string name="idea_delete_q">Delete this idea?</string>
+    <string name="idea_delete_msg">It goes to Trash; you can bring it back from there.</string>
+    <string name="idea_cancel">Cancel</string>
 </resources>

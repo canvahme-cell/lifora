@@ -112,7 +112,7 @@ class ProjectsViewModel @Inject constructor(private val records: RecordRepositor
     val ideas: StateFlow<List<Record>> = records.observeKind(RecordKind.IDEA).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun addIdea(text: String, projectId: String?) = viewModelScope.launch {
-        if (text.isNotBlank()) records.save(Record("", RecordKind.IDEA, title = text.trim(), projectId = projectId))
+        if (text.isNotBlank()) IdeaText.split(text).let { (t, b) -> records.save(Record("", RecordKind.IDEA, title = t, body = b, projectId = projectId)) }
     }
 
     fun ideaToTask(idea: Record) = viewModelScope.launch {
@@ -122,7 +122,7 @@ class ProjectsViewModel @Inject constructor(private val records: RecordRepositor
 }
 
 @Composable
-fun ProjectsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: () -> Unit, viewModel: ProjectsViewModel = hiltViewModel()) {
+fun ProjectsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: () -> Unit, onOpenIdea: (String) -> Unit = {}, viewModel: ProjectsViewModel = hiltViewModel()) {
     val projects by viewModel.projects.collectAsStateWithLifecycle()
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val ideas by viewModel.ideas.collectAsStateWithLifecycle()
@@ -163,22 +163,10 @@ fun ProjectsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: () -> Un
                         TextButton(onClick = { viewModel.addIdea(idea, null); idea = "" }) { Text(stringResource(R.string.life_add)) }
                     })
                 }
-                items(ideas.filter { it.projectId == null }, key = { it.id }) { i -> IdeaRow(i, { viewModel.ideaToTask(i) }) }
+                items(ideas.filter { it.projectId == null }, key = { it.id }) { i -> IdeaRow(i, { viewModel.ideaToTask(i) }, { onOpenIdea(i.id) }) }
             }
         }
         GradientButton(stringResource(R.string.projects_new), onNew, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
-    }
-}
-
-@Composable
-internal fun IdeaRow(idea: Record, onToTask: () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Lightbulb, null, tint = Color(0xFFF59E0B))
-            Spacer(Modifier.width(10.dp))
-            Text(idea.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            TextButton(onClick = onToTask) { Text(stringResource(R.string.idea_to_task)) }
-        }
     }
 }
 
@@ -208,9 +196,11 @@ class ProjectDetailViewModel @Inject constructor(
     fun addTask(title: String) = viewModelScope.launch {
         if (title.isNotBlank()) records.save(Record("", RecordKind.TASK, title = title.trim(), projectId = id, status = TaskStatus.TODO.name))
     }
-    fun addIdea(text: String) = viewModelScope.launch { if (text.isNotBlank()) records.save(Record("", RecordKind.IDEA, title = text.trim(), projectId = id)) }
+    fun addIdea(text: String) = viewModelScope.launch {
+        if (text.isNotBlank()) IdeaText.split(text).let { (t, b) -> records.save(Record("", RecordKind.IDEA, title = t, body = b, projectId = id)) }
+    }
     fun ideaToTask(idea: Record) = viewModelScope.launch {
-        records.save(Record("", RecordKind.TASK, title = idea.title, projectId = id, status = TaskStatus.TODO.name))
+        records.save(Record("", RecordKind.TASK, title = idea.title, body = idea.body, projectId = id, status = TaskStatus.TODO.name))
         records.moveToTrash(idea.id)
     }
 }
@@ -222,6 +212,7 @@ fun ProjectDetailScreen(
     onOpenTask: (String) -> Unit,
     onOpenNote: (String) -> Unit,
     onNewNote: (projectId: String) -> Unit,
+    onOpenIdea: (String) -> Unit = {},
     viewModel: ProjectDetailViewModel = hiltViewModel(),
 ) {
     val p by viewModel.project.collectAsStateWithLifecycle()
@@ -283,7 +274,7 @@ fun ProjectDetailScreen(
                 2 -> {
                     item { QuickAdd(input, { input = it }, stringResource(R.string.idea_hint)) { viewModel.addIdea(input); input = "" } }
                     if (ideas.isEmpty()) item { Text(stringResource(R.string.ideas_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    items(ideas, key = { it.id }) { i -> IdeaRow(i, { viewModel.ideaToTask(i) }) }
+                    items(ideas, key = { it.id }) { i -> IdeaRow(i, { viewModel.ideaToTask(i) }, { onOpenIdea(i.id) }) }
                 }
                 3 -> {
                     item { GradientButton(stringResource(R.string.project_add_note), { onNewNote(project.id) }, icon = Icons.Filled.Add, modifier = Modifier.fillMaxWidth()) }

@@ -14,4 +14,10 @@
     <string name="extras_delete_file">এই ফাইল মুছবেন?</string>
     <string name="extras_delete">মুছুন</string>
     <string name="extras_save_first">আগে সেভ করুন</string>
+    <string name="extras_draw">আঁকুন</string>
+    <string name="doodle_title">হাতে আঁকা</string>
+    <string name="doodle_close">বন্ধ</string>
+    <string name="doodle_undo">ফিরিয়ে নিন</string>
+    <string name="doodle_clear">সব মুছুন</string>
+    <string name="doodle_save">সেভ</string>
 </resources>

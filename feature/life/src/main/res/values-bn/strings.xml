@@ -268,4 +268,18 @@
     <string name="atype_LAND">জমি / ফ্ল্যাট</string>
     <string name="atype_FURNITURE">ফার্নিচার</string>
     <string name="atype_OTHER">অন্যান্য</string>
+    <string name="idea_title">আইডিয়া</string>
+    <string name="idea_back">ফিরে যান</string>
+    <string name="idea_copy">সব কপি</string>
+    <string name="idea_share">শেয়ার</string>
+    <string name="idea_edit">সম্পাদনা</string>
+    <string name="idea_in_project">প্রজেক্ট: %1$s</string>
+    <string name="idea_loose">কোনো প্রজেক্টে নয়</string>
+    <string name="idea_copied">কপি হয়েছে। যেকোনো জায়গায় পেস্ট করুন।</string>
+    <string name="idea_to_note">নোট বানান</string>
+    <string name="idea_move">সরান</string>
+    <string name="idea_delete">মুছুন</string>
+    <string name="idea_delete_q">আইডিয়াটি মুছবেন?</string>
+    <string name="idea_delete_msg">এটি ট্র্যাশে যাবে; সেখান থেকে ফেরানো যাবে।</string>
+    <string name="idea_cancel">বাতিল</string>
 </resources>
