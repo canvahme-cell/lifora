@@ -55,7 +55,14 @@ class HomeViewModel @Inject constructor(
     ledger: LedgerRepository,
     txns: TransactionRepository,
     private val records: RecordRepository,
+    private val insightsRepo: com.lifora.core.data.finance.InsightsRepository,
 ) : ViewModel() {
+
+    /** Money insights worked out on the phone (bills paid monthly, unusual spending, budget pace, last month). */
+    val insights: StateFlow<List<com.lifora.core.model.finance.Insight>> = insightsRepo.insights
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun dismissInsight(key: String) = insightsRepo.dismiss(key)
 
     /** Open tasks due today or overdue, nearest first. */
     val todayTasks: StateFlow<List<Record>> = records.observeKind(RecordKind.TASK).map { list ->

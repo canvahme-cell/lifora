@@ -254,7 +254,22 @@ class RecurringEditorViewModel @Inject constructor(
                 )
             } else {
                 val bu = cat.businessUnits.firstOrNull { !it.archived }?.id
-                RecurringForm(businessUnitId = bu, accountId = accountsOf(cat, bu).firstOrNull()?.id, loaded = true)
+                val startAccount = savedState.get<String>("accountId")?.takeIf { id -> id.isNotEmpty() && cat.accountById[id] != null }
+                val day = savedState.get<Int>("day") ?: 0
+                val next = if (day in 1..31) {
+                    val today = java.time.LocalDate.now()
+                    var d = today.withDayOfMonth(minOf(day, today.lengthOfMonth()))
+                    if (!d.isAfter(today)) d = today.plusMonths(1).let { it.withDayOfMonth(minOf(day, it.lengthOfMonth())) }
+                    d.atTime(9, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                } else {
+                    System.currentTimeMillis()
+                }
+                RecurringForm(
+                    name = savedState.get<String>("name").orEmpty(), amount = savedState.get<String>("amount").orEmpty(),
+                    categoryId = savedState.get<String>("categoryId")?.takeIf { it.isNotEmpty() },
+                    businessUnitId = startAccount?.let { cat.accountById[it]?.defaultBusinessUnitId } ?: bu,
+                    accountId = startAccount ?: accountsOf(cat, bu).firstOrNull()?.id, nextDueAt = next, loaded = true,
+                )
             }
         }
     }

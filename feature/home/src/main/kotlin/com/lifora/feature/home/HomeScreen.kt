@@ -100,6 +100,7 @@ fun HomeScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val todayTasks by viewModel.todayTasks.collectAsStateWithLifecycle()
+    val insights by viewModel.insights.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -165,6 +166,10 @@ fun HomeScreen(
                             onDue = actions.newDue,
                             onNote = onCapture,
                         )
+                        if (insights.isNotEmpty()) {
+                            Spacer(Modifier.height(14.dp))
+                            InsightsCard(insights, state.catalog, actions, viewModel::dismissInsight)
+                        }
                     }
                 }
             }

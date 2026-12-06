@@ -39,4 +39,17 @@
     <string name="home_overdue_count">%1$s dues are overdue</string>
     <string name="home_dues_none">No dues with a date coming up.</string>
     <string name="home_today_no_tasks">No tasks due today. Enjoy the free time.</string>
+    <string name="ins_title">Insights</string>
+    <string name="ins_info">Worked out on your phone from your own entries, no AI and nothing sent anywhere. Close one to hide it.</string>
+    <string name="ins_all">All spending</string>
+    <string name="ins_unusual">%1$s is %2$d%% above usual this month (usually %3$s).</string>
+    <string name="ins_pace">%1$s: %2$s of %3$s spent. At this pace it runs out around day %4$d.</string>
+    <string name="ins_recurring">You paid “%1$s” about %2$s in each of the last %3$d months.</string>
+    <string name="ins_more">%1$d%% more than the month before</string>
+    <string name="ins_less">%1$d%% less than the month before</string>
+    <string name="ins_same">same as the month before</string>
+    <string name="ins_story">Last month: %1$s spent, %2$s. Biggest: %3$s (%4$s).</string>
+    <string name="ins_make_bill">Make it a bill</string>
+    <string name="ins_see_budgets">See budgets</string>
+    <string name="ins_hide">Hide</string>
 </resources>

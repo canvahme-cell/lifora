@@ -273,6 +273,10 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onSearch = { navController.navigate(SearchRoute) },
                     onOpenTask = { navController.openRecord(it, RecordKind.TASK.name) },
                     onOpenTasks = { navController.navigateTopLevel(TopLevelDestination.TASKS) },
+                    onMakeBill = { name, amount, categoryId, accountId, day ->
+                        navController.navigate(com.lifora.feature.finance.RecurringEditorRoute(name = name, amount = amount, categoryId = categoryId, accountId = accountId, day = day))
+                    },
+                    onOpenBudgets = { navController.navigate(com.lifora.feature.finance.BudgetsRoute) },
                 )
                 financeGraph(navController)
                 secretsGraph(navController)

@@ -52,7 +52,15 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object RecurringRoute
 
-@Serializable data class RecurringEditorRoute(val id: String = "")
+@Serializable data class RecurringEditorRoute(
+    val id: String = "",
+    /** Filled in from a Home insight ("you pay this every month"). */
+    val name: String = "",
+    val amount: String = "",
+    val categoryId: String = "",
+    val accountId: String = "",
+    val day: Int = 0,
+)
 
 @Serializable data object BudgetsRoute
 

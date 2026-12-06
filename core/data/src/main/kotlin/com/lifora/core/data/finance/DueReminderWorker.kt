@@ -40,6 +40,7 @@ class DueReminderWorker @AssistedInject constructor(
     private val planning: PlanningRepository,
     private val txns: TransactionRepository,
     private val reminders: com.lifora.core.data.reminders.ReminderScheduler,
+    private val insights: InsightsRepository,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -53,6 +54,7 @@ class DueReminderWorker @AssistedInject constructor(
         val open = ledger.dues.first().filter { !it.settled && it.due.dueAt != null && it.due.dueAt!! < endOfTomorrow }
         notifyTasksAndDocuments(now, zone)
         runCatching { notifyBillsAndBudgets(now, zone) }
+        runCatching { notifyInsights() }
         if (open.isEmpty()) return Result.success()
         val people = finance.people.first().associateBy { it.id }
         val overdue = open.count { it.due.dueAt!! < now }
@@ -110,6 +112,31 @@ class DueReminderWorker @AssistedInject constructor(
             // Marked as sent only when it was really shown, so it comes again otherwise.
             if (shown) warn.forEach { planning.markBudgetAlerted(it, month) }
         }
+    }
+
+    /** New insights (each told once): unusual spending, budget pace, a bill paid every month, last month's story. */
+    private suspend fun notifyInsights() {
+        val fresh = insights.current().filter { !insights.notified(it.key) }
+        if (fresh.isEmpty()) return
+        val cat = finance.catalog.first()
+        fun name(id: String?) = id?.let { cat.categoryById[it] }?.let { it.name ?: it.systemKey } ?: context.getString(R.string.budget_all)
+        fun tk(m: Long) = "৳" + java.text.NumberFormat.getIntegerInstance().format(m / 100)
+        val lines = fresh.take(5).map { i ->
+            when (i) {
+                is com.lifora.core.model.finance.Insight.Unusual -> context.getString(R.string.in_unusual, name(i.categoryId), i.percentMore)
+                is com.lifora.core.model.finance.Insight.BudgetPace -> context.getString(R.string.in_pace, name(i.categoryId), i.crossDay)
+                is com.lifora.core.model.finance.Insight.RecurringFound -> context.getString(R.string.in_recurring, i.name, tk(i.amountMinor))
+                is com.lifora.core.model.finance.Insight.MonthStory -> context.getString(R.string.in_story, tk(i.total))
+            }
+        }
+        val style = NotificationCompat.InboxStyle()
+        lines.forEach { style.addLine(it) }
+        val shown = com.lifora.core.data.notify.NotificationCenter.post(
+            context, com.lifora.core.data.notify.NotifyType.INSIGHTS, NOTIFICATION_ID + 5,
+            com.lifora.core.data.notify.NotificationCenter.builder(context, com.lifora.core.data.notify.NotifyType.INSIGHTS)
+                .setContentTitle(context.getString(R.string.in_title)).setContentText(lines.first()).setStyle(style),
+        )
+        if (shown) insights.markNotified(fresh.map { it.key })
     }
 
     /** Tasks due today or overdue, and documents whose expiry is within their reminder window. */
