@@ -7,6 +7,8 @@ internal object StarterData {
     private val I = SmartKind.IDEA
     private val E = SmartKind.EXPENSE
     private val R = SmartKind.INCOME
+    private val L = SmartKind.LEND
+    private val B = SmartKind.BORROW
 
     val examples: List<Pair<String, SmartKind>> = listOf(
         "কাল সকালে ব্যাংকে যেতে হবে" to T, "বিদ্যুৎ বিল দিতে হবে" to T, "আম্মুকে ফোন দিতে হবে" to T, "শুক্রবার মিটিং আছে" to T,
@@ -34,6 +36,9 @@ internal object StarterData {
         "idea: app for tracking rent" to I, "what if we sell on daraz" to I, "maybe start a podcast" to I, "plan to open a second shop" to I,
         "business idea cloud kitchen" to I, "ভাবছি ছাদে বাগান করবো" to I,
 
+        "রহিমকে ৫০০০ টাকা ধার দিলাম" to L, "করিম ভাইকে ২০০০ টাকা দিলাম, পরের মাসে ফেরত দেবে" to L, "lent Sohel 3000 tk" to L,
+        "gave Rahim 5000 tk, he will return on the 15th" to L, "rahim ke 1000 taka dhar dilam" to L,
+        "করিমের কাছ থেকে ১০০০০ টাকা ধার নিলাম" to B, "ভাইয়ের কাছ থেকে ৫০০০ নিলাম, ফেরত দিতে হবে" to B, "borrowed 2000 tk from Jamal" to B,
         "রহিম ভাইয়ের নম্বর 01712345678" to N, "ওয়াইফাই পাসওয়ার্ড বাসার রাউটারের নিচে" to N, "বইয়ের নাম: আরোগ্য নিকেতন" to N,
         "গাড়ির নম্বর ঢাকা মেট্রো গ ১২-৩৪৫৬" to N, "মিটিংয়ে যা বলা হলো তার সারাংশ" to N, "প্রিয় গানের তালিকা" to N,
         "recipe: chicken curry with yogurt" to N, "notes from the seminar" to N, "parking at level 2 slot 14" to N,

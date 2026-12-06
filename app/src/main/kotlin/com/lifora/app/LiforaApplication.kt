@@ -37,6 +37,8 @@ class LiforaApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var reminders: com.lifora.core.data.reminders.ReminderScheduler
 
+    @Inject lateinit var smartInbox: com.lifora.core.data.smart.SmartInboxRepository
+
     @Inject
     @ApplicationScope
     lateinit var appScope: CoroutineScope
@@ -67,7 +69,11 @@ class LiforaApplication : Application(), Configuration.Provider {
         TrashPurgeWorker.schedule(this)
         DueReminderWorker.schedule(this)
         com.lifora.core.data.reminders.BriefingWorker.schedule(this)
+        com.lifora.core.data.smart.InboxTriageWorker.schedule(this)
+        com.lifora.core.data.notify.NotificationCenter.ensureChannels(this)
         appScope.launch { financeRepository.ensureSeeded() }
+        // Files Inbox items matching the user's "add without asking" rules.
+        smartInbox.start(appScope)
         // Decrypted copies opened earlier are removed; the search index is built on first run after updating.
         appScope.launch {
             runCatching { attachments.clearOpenCache() }

@@ -8,10 +8,19 @@ import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
 
 /** What a captured note can become. */
-enum class SmartKind { TASK, NOTE, IDEA, EXPENSE, INCOME, TRANSFER }
+enum class SmartKind {
+    TASK, NOTE, IDEA, EXPENSE, INCOME, TRANSFER,
+    /** Money given that will come back (a receivable due). */
+    LEND,
+    /** Money taken that must be paid back (a payable due). */
+    BORROW,
+    ;
+
+    val isMoney: Boolean get() = this == EXPENSE || this == INCOME || this == TRANSFER || this == LEND || this == BORROW
+}
 
 /** Why the brain thinks so; shown to the user in one short line. */
-enum class ReasonCode { AMOUNT, DATE, TIME, TASK_WORDS, SPENT_WORDS, EARNED_WORDS, IDEA_WORDS, MONEY_SMS, CATEGORY_WORD, LEARNED, AI }
+enum class ReasonCode { AMOUNT, DATE, TIME, TASK_WORDS, SPENT_WORDS, EARNED_WORDS, IDEA_WORDS, MONEY_SMS, CATEGORY_WORD, LEARNED, AI, LOAN_WORDS, COMMAND, RULE }
 
 data class Reason(val code: ReasonCode, val detail: String = "")
 
@@ -23,6 +32,8 @@ data class Extracted(
     val categoryKey: String? = null,
     val categoryWord: String? = null,
     val money: MoneyMessage? = null,
+    /** A person's name read from the text ("Rahim" in "gave Rahim 500"). */
+    val person: String? = null,
     val cues: Map<SmartKind, Double> = emptyMap(),
     val reasons: List<Reason> = emptyList(),
 )
@@ -50,6 +61,45 @@ object SmartRules {
         "পেলাম", "পেয়েছি", "আয়", "বেতন", "স্যালারি", "বিক্রি", "লাভ", "কমিশন", "জমা হলো", "received", "got paid", "salary", "income",
         "earned", "sold", "profit", "commission", "refund",
     )
+    private val LEND = listOf(
+        "ধার দিলাম", "ধার দিয়েছি", "ধার দিলাম", "ধার দিচ্ছি", "ফেরত দেবে", "ফেরত দিবে", "ফেরত দেবেন", "পাবো", "পাওনা", "lent", "loan to",
+        "will return", "will pay back", "owes me", "dhar dilam",
+    )
+    private val BORROW = listOf(
+        "ধার নিলাম", "ধার নিয়েছি", "ধার নিলাম", "ফেরত দিতে হবে", "দেনা", "borrowed", "loan from", "i owe", "have to pay back", "dhar nilam",
+    )
+
+    /** "/খ 850 বাজার" style commands: the first word decides the kind. */
+    private val COMMANDS = mapOf(
+        "/খ" to SmartKind.EXPENSE, "/খরচ" to SmartKind.EXPENSE, "/e" to SmartKind.EXPENSE, "/exp" to SmartKind.EXPENSE,
+        "/আ" to SmartKind.INCOME, "/আয়" to SmartKind.INCOME, "/আয়" to SmartKind.INCOME, "/i" to SmartKind.INCOME, "/inc" to SmartKind.INCOME,
+        "/কাজ" to SmartKind.TASK, "/k" to SmartKind.TASK, "/t" to SmartKind.TASK, "/task" to SmartKind.TASK,
+        "/নোট" to SmartKind.NOTE, "/n" to SmartKind.NOTE, "/note" to SmartKind.NOTE,
+        "/আইডিয়া" to SmartKind.IDEA, "/idea" to SmartKind.IDEA,
+        "/ধার" to SmartKind.LEND, "/lend" to SmartKind.LEND, "/দেনা" to SmartKind.BORROW, "/borrow" to SmartKind.BORROW,
+    )
+
+    /** Any number in the text as an amount (used when a command or the user's rule already says it is money). */
+    fun bareAmount(text: String): Long? =
+        Regex("""(?<![\d.])(\d{1,9}(?:\.\d{1,2})?)(?![\d])""").find(latinDigits(text))?.groupValues?.get(1)?.let { minor(it) }
+
+    fun command(text: String): SmartKind? = COMMANDS[text.trim().substringBefore(' ').lowercase()]
+
+    /** The text without a leading command word. */
+    fun withoutCommand(text: String): String = if (command(text) != null) text.trim().substringAfter(' ', "").trim() else text
+
+    /** A name in the text: "Rahim" in "gave Rahim 5000", "রহিম" in "রহিমকে ৫০০ দিলাম" or "করিমের কাছ থেকে". */
+    fun person(text: String): String? {
+        val verbs = """(?:[Gg]ave|[Ll]ent|[Tt]o|[Ff]rom|[Bb]orrowed from|[Pp]ay|[Pp]aid)"""
+        Regex("""\b$verbs\s+([A-Z][a-zA-Z]{1,20})""").find(text)?.let { return it.groupValues[1] }
+        Regex("""\b([A-Z][a-zA-Z]{1,20})\s+(?:owes|will return|will pay)""").find(text)?.let { return it.groupValues[1] }
+        // Bangla: a whole word ending in -র/-ের before "কাছ/থেকে", or in -কে ("রহিমকে").
+        Regex("""(?<![\u0980-\u09FF])([\u0980-\u09FF]{2,15}?)(?:ের|র)\s+(?:কাছ|কাছে|থেকে)""").find(text)?.let { m -> m.groupValues[1].takeIf { it !in BN_NOT_NAMES }?.let { return it } }
+        Regex("""(?<![\u0980-\u09FF])([\u0980-\u09FF]{2,15}?)কে(?![\u0980-\u09FF])""").find(text)?.let { m -> m.groupValues[1].takeIf { it !in BN_NOT_NAMES }?.let { return it } }
+        return null
+    }
+    private val BN_NOT_NAMES = setOf("আমা", "আমি", "তোমা", "তা", "আপনা", "দোকান", "অফিস", "বাসা", "ব্যাংক", "মা", "বাবা", "থে", "এখান", "ওখান")
+
     private val IDEA = listOf("আইডিয়া", "আইডিয়া", "ভাবনা", "পরিকল্পনা", "idea", "maybe", "what if", "plan to", "হয়তো", "চিন্তা")
 
     /** Word → built-in category key (Seeds), checked in this order. */
@@ -179,6 +229,17 @@ object SmartRules {
             )
         }
 
+        val cmd = command(text)
+        if (cmd != null) {
+            val rest = withoutCommand(text)
+            val amt = amount(rest) ?: bareAmount(rest)
+            val c = CATEGORY_WORDS.entries.firstNotNullOfOrNull { (k, words) -> words.firstOrNull { it in rest.lowercase() }?.let { k to it.trim() } }
+            return Extracted(
+                amountMinor = amt, date = date(rest, today, cmd != SmartKind.TASK), time = time(rest), categoryKey = c?.first, categoryWord = c?.second,
+                person = if (cmd == SmartKind.LEND || cmd == SmartKind.BORROW) person(rest) else null,
+                cues = mapOf(cmd to 1.0), reasons = listOf(Reason(ReasonCode.COMMAND)),
+            )
+        }
         val amount = amount(text)
         val spent = hit(SPENT)
         val earned = hit(EARNED)
@@ -201,10 +262,24 @@ object SmartRules {
         // "pay the bill tomorrow" is a task, not a spend yet.
         if (task != null && spent != null && !past) cues[SmartKind.EXPENSE] = (cues[SmartKind.EXPENSE] ?: 0.0) * 0.4
         if (idea != null) { cues[SmartKind.IDEA] = 0.7; reasons += Reason(ReasonCode.IDEA_WORDS, idea.trim()) }
+        val lend = hit(LEND)
+        val borrow = hit(BORROW)
+        if (lend != null && amount != null) {
+            cues[SmartKind.LEND] = 0.95; reasons += Reason(ReasonCode.LOAN_WORDS, lend.trim())
+            cues[SmartKind.EXPENSE] = (cues[SmartKind.EXPENSE] ?: 0.0) * 0.3
+            cues[SmartKind.TASK] = (cues[SmartKind.TASK] ?: 0.0) * 0.3
+        }
+        if (borrow != null && amount != null) {
+            cues[SmartKind.BORROW] = 0.95; reasons += Reason(ReasonCode.LOAN_WORDS, borrow.trim())
+            cues[SmartKind.INCOME] = (cues[SmartKind.INCOME] ?: 0.0) * 0.3
+            cues[SmartKind.TASK] = (cues[SmartKind.TASK] ?: 0.0) * 0.3
+        }
         if (cues.isEmpty()) cues[SmartKind.NOTE] = 0.3
 
         val cat = CATEGORY_WORDS.entries.firstNotNullOfOrNull { (k, words) -> words.firstOrNull { it in t }?.let { k to it.trim() } }
         if (cat != null && (amount != null || spent != null || earned != null)) reasons += Reason(ReasonCode.CATEGORY_WORD, cat.second)
-        return Extracted(amount, date, time, cat?.first, cat?.second, null, cues.mapValues { it.value.coerceAtMost(1.0) }, reasons)
+        // A loan's date is when it comes back, so read it as a future date.
+        val loanDate = if (lend != null || borrow != null) date(text, today, past = false) else date
+        return Extracted(amount, loanDate, time, cat?.first, cat?.second, null, person = if (lend != null || borrow != null) person(text) else null, cues = cues.mapValues { it.value.coerceAtMost(1.0) }, reasons = reasons)
     }
 }

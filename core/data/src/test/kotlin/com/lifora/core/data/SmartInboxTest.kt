@@ -44,7 +44,8 @@ class SmartInboxTest {
         override fun read() = saved
         override fun write(text: String) { saved = text }
     }
-    private val smart = SmartInboxRepository(storage, recordRepo, txns, finance, inbox)
+    private val ledger = com.lifora.core.data.finance.LedgerRepository(db, db.dueDao(), db.txnDao(), clock, searchProvider)
+    private val smart = SmartInboxRepository(storage, recordRepo, txns, finance, inbox, ledger)
 
     @After
     fun close() = db.close()
@@ -71,5 +72,47 @@ class SmartInboxTest {
         val r = recordRepo.observeKind(RecordKind.TASK).first().single()
         assertNotNull(r.dueAt)
         assertNotNull("memory saved", saved)
+    }
+
+    @Test
+    fun loanWithNameBecomesDueAndPersonIsCreated() = runBlocking {
+        finance.ensureSeeded()
+        val id = inbox.capture("রহিমকে ৫০০০ টাকা ধার দিলাম")!!
+        val item = inbox.items.first().first { it.id == id }
+        val p = smart.analyze(item.text)
+        assertEquals(SmartKind.LEND, p.kind)
+        assertEquals(AcceptResult.SAVED, smart.accept(item, p, corrected = false))
+        val due = ledger.dues.first().single()
+        assertEquals(500000L, due.due.principalMinor)
+        assertEquals(com.lifora.core.model.finance.DueDirection.RECEIVABLE, due.due.direction)
+        assertTrue(finance.people.first().any { it.name == p.person })
+    }
+
+    @Test
+    fun loanWithoutNameGoesToEditor() = runBlocking {
+        finance.ensureSeeded()
+        val id = inbox.capture("৫০০ টাকা ধার নিলাম")!!
+        val item = inbox.items.first().first { it.id == id }
+        val p = smart.analyze(item.text)
+        assertEquals(SmartKind.BORROW, p.kind)
+        assertEquals(AcceptResult.NEEDS_EDITOR, smart.accept(item, p, corrected = false))
+        assertTrue(inbox.items.first().any { it.id == id })
+    }
+
+    @Test
+    fun autoAddRuleFilesAndUndoBringsItBack() = runBlocking {
+        finance.ensureSeeded()
+        smart.saveRule(com.lifora.core.model.smart.SmartRule("r1", "রিকশা", SmartKind.EXPENSE, null, null, autoAdd = true))
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)
+        smart.start(scope)
+        val id = inbox.capture("রিকশা ৬০")!!
+        val a = kotlinx.coroutines.withTimeout(5_000) { smart.autoFiled.first { it.isNotEmpty() } }.single()
+        assertEquals(id, a.itemId)
+        assertEquals(6000L, txns.allActive().single().amountMinor)
+        smart.undo(a)
+        assertTrue(txns.allActive().isEmpty())
+        assertTrue(inbox.items.first().any { it.id == id })
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        Unit
     }
 }

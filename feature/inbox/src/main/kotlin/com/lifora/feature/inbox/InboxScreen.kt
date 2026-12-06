@@ -100,6 +100,7 @@ fun InboxScreen(
     onCapture: () -> Unit,
     onEditRecord: (kind: String, title: String, body: String, dueAt: Long, inboxId: String) -> Unit = { _, _, _, _, _ -> },
     onMoneyTxn: (type: String, note: String, amount: String, accountType: String, incoming: Boolean, inboxId: String) -> Unit = { _, _, _, _, _, _ -> },
+    onLoan: (direction: String, amount: String, person: String, reason: String, dueAt: Long, inboxId: String) -> Unit = { _, _, _, _, _, _ -> },
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -123,7 +124,11 @@ fun InboxScreen(
                     openId = null
                     val p = e.card.proposal
                     val from = e.card.item.id
-                    if (p.isMoney) {
+                    if (p.kind == SmartKind.LEND || p.kind == SmartKind.BORROW) {
+                        val amount = p.amountMinor?.let { java.math.BigDecimal.valueOf(it).movePointLeft(2).stripTrailingZeros().toPlainString() }.orEmpty()
+                        val due = p.date?.atTime(9, 0)?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0L
+                        onLoan(if (p.kind == SmartKind.LEND) "RECEIVABLE" else "PAYABLE", amount, p.person.orEmpty(), e.card.item.text.lines().joinToString(" ").take(180), due, from)
+                    } else if (p.isMoney) {
                         val amount = p.amountMinor?.let { java.math.BigDecimal.valueOf(it).movePointLeft(2).stripTrailingZeros().toPlainString() }.orEmpty()
                         val type = when (p.kind) { SmartKind.INCOME -> "INCOME"; SmartKind.TRANSFER -> "TRANSFER"; else -> "EXPENSE" }
                         onMoneyTxn(type, e.card.item.text.lines().joinToString(" ").take(180), amount, p.accountType.orEmpty(), p.incoming == true, from)
@@ -262,6 +267,8 @@ internal fun kindIcon(k: SmartKind) = when (k) {
     SmartKind.EXPENSE -> Icons.Outlined.Payments
     SmartKind.INCOME -> Icons.Outlined.Savings
     SmartKind.TRANSFER -> Icons.Outlined.SwapHoriz
+    SmartKind.LEND -> Icons.Outlined.Payments
+    SmartKind.BORROW -> Icons.Outlined.Savings
 }
 
 internal fun kindColors(k: SmartKind): List<Color> = when (k) {
@@ -271,6 +278,8 @@ internal fun kindColors(k: SmartKind): List<Color> = when (k) {
     SmartKind.EXPENSE -> listOf(Color(0xFFF43F5E), Color(0xFFF97316))
     SmartKind.INCOME -> listOf(Color(0xFF10B981), Color(0xFF06B6D4))
     SmartKind.TRANSFER -> listOf(Color(0xFF0EA5E9), Color(0xFF6366F1))
+    SmartKind.LEND -> listOf(Color(0xFF14B8A6), Color(0xFF22C55E))
+    SmartKind.BORROW -> listOf(Color(0xFFE11D48), Color(0xFFA855F7))
 }
 
 @Composable
@@ -282,6 +291,8 @@ internal fun kindLabel(k: SmartKind): String = stringResource(
         SmartKind.EXPENSE -> R.string.inbox_ai_expense
         SmartKind.INCOME -> R.string.inbox_ai_income
         SmartKind.TRANSFER -> R.string.inbox_kind_transfer
+        SmartKind.LEND -> R.string.inbox_kind_lend
+        SmartKind.BORROW -> R.string.inbox_kind_borrow
     },
 )
 

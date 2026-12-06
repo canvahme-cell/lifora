@@ -318,6 +318,11 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onMoneyTxn = { type, note, amount, accountType, incoming, inboxId ->
                         navController.navigate(TxnEditorRoute(type = type, note = note.take(200), amount = amount, accountType = accountType, incoming = incoming, inboxId = inboxId))
                     },
+                    onLoan = { direction, amount, person, reason, dueAt, inboxId ->
+                        navController.navigate(
+                            com.lifora.feature.finance.DueEditorRoute(direction = direction, amount = amount, personName = person.take(80), reason = reason.take(200), dueAt = dueAt, inboxId = inboxId),
+                        )
+                    },
                 )
                 trashScreen(onBack = navController::popBackStack)
                 comingSoonScreen(onBack = navController::popBackStack)
@@ -328,6 +333,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenBusinessUnits = { navController.navigateToBusinessUnits() },
                     onOpenCategories = { navController.navigateToCategories() },
                     onOpenRates = { navController.navigateToRates() },
+                    onOpenNotifications = { navController.navigate(com.lifora.feature.settings.NotificationsRoute) },
                     onOpenSecrets = { navController.navigateToSecrets() },
                     onOpenAccount = { navController.navigate(com.lifora.feature.settings.AccountRoute) },
                 )

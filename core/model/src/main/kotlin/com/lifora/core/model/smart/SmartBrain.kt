@@ -71,43 +71,86 @@ data class SmartProposal(
     val categoryId: String? = null,
     val accountType: String? = null,
     val incoming: Boolean? = null,
+    /** For loans: who (read from the text). */
+    val person: String? = null,
+    /** Account chosen by a rule. */
+    val accountId: String? = null,
+    /** The user's rule that decided this, if any. */
+    val rule: SmartRule? = null,
     val reasons: List<Reason> = emptyList(),
     val alternatives: List<SmartKind> = emptyList(),
 ) {
-    val isMoney: Boolean get() = kind == SmartKind.EXPENSE || kind == SmartKind.INCOME || kind == SmartKind.TRANSFER
+    val isMoney: Boolean get() = kind.isMoney
     val confident: Boolean get() = confidence >= 0.75
 }
 
+/** The user's own rule: text containing [phrase] is always [kind] (with category / account), optionally added without asking. */
 @Serializable
-data class BrainState(val kinds: Classifier = Classifier(), val categories: Classifier = Classifier(), val seeded: Boolean = false)
+data class SmartRule(
+    val id: String,
+    val phrase: String,
+    val kind: SmartKind,
+    val categoryId: String? = null,
+    val accountId: String? = null,
+    val autoAdd: Boolean = false,
+) {
+    fun matches(text: String) = phrase.isNotBlank() && phrase.trim().lowercase() in text.lowercase()
+}
+
+/** "You filed this the same way 5 times: make it a rule?" */
+data class RuleSuggestion(val phrase: String, val kind: SmartKind, val categoryId: String?)
+
+@Serializable
+data class BrainState(
+    val kinds: Classifier = Classifier(),
+    val categories: Classifier = Classifier(),
+    val seeded: Boolean = false,
+    val rules: List<SmartRule> = emptyList(),
+    /** phrase → "KIND|categoryId" → times accepted, to suggest rules. */
+    val habits: Map<String, Map<String, Int>> = emptyMap(),
+    val dismissed: Set<String> = emptySet(),
+)
 
 /** Rules first, then what this phone has learned; the two are blended by how much has been learned so far. */
 class SmartBrain(var state: BrainState = BrainState()) {
 
     fun analyze(text: String, today: LocalDate = LocalDate.now()): SmartProposal {
         val x = SmartRules.extract(text, today)
+        state.rules.firstOrNull { it.matches(text) }?.let { r ->
+            val lines = SmartRules.withoutCommand(text).trim().lines().ifEmpty { listOf("") }
+            return SmartProposal(
+                kind = r.kind, confidence = 1.0, title = lines.first().take(80).trim(), body = lines.drop(1).joinToString("\n").trim(),
+                amountMinor = x.amountMinor ?: if (r.kind.isMoney) SmartRules.bareAmount(text) else null,
+                date = x.date, time = x.time, categoryKey = x.categoryKey, categoryId = r.categoryId,
+                accountId = r.accountId, accountType = x.money?.provider?.name, incoming = x.money?.incoming, person = x.person,
+                reasons = listOf(Reason(ReasonCode.RULE, r.phrase)), rule = r,
+            )
+        }
         val learned = state.kinds.predict(text).toMap()
         val n = state.kinds.examples
         // Trust learning more as examples grow (about half after 40 examples, at most 60%).
-        val w = (n / (n + 40.0)).coerceAtMost(0.6)
+        // Clear loan words ("ধার দিলাম") beat older learning: memory trained before loans existed only knows
+        // expense/income and would otherwise outvote them.
+        val loanWords = x.reasons.any { it.code == ReasonCode.LOAN_WORDS }
+        val w = (n / (n + 40.0)).coerceAtMost(if (loanWords) 0.25 else 0.6)
         val scores = SmartKind.entries.associateWith { k -> (1 - w) * (x.cues[k] ?: 0.0) + w * (learned[k.name] ?: 0.0) }
             .let { s -> if (x.money != null) x.cues.mapValues { it.value } + s.filterKeys { it !in x.cues } else s }
         // Money needs an amount; without one, money words alone mean a note or task.
         val ranked = scores.entries.sortedByDescending { it.value }
-            .filter { it.key !in setOf(SmartKind.EXPENSE, SmartKind.INCOME, SmartKind.TRANSFER) || x.amountMinor != null }
+            .filter { !it.key.isMoney || x.amountMinor != null }
         val best = ranked.firstOrNull()?.takeIf { it.value > 0.05 }?.key ?: SmartKind.NOTE
         val total = ranked.sumOf { it.value }.takeIf { it > 0 } ?: 1.0
         val top = ranked.firstOrNull()?.value ?: 0.0
         val second = ranked.getOrNull(1)?.value ?: 0.0
-        var confidence = if (x.money != null) 0.97 else ((top / total) * 0.6 + (top - second).coerceAtLeast(0.0) * 0.6 + if (top >= 0.6) 0.15 else 0.0).coerceIn(0.05, 0.95)
+        var confidence = if (x.money != null || x.reasons.any { it.code == ReasonCode.COMMAND }) 0.97 else ((top / total) * 0.6 + (top - second).coerceAtLeast(0.0) * 0.6 + if (top >= 0.6) 0.15 else 0.0).coerceIn(0.05, 0.95)
         if (best == SmartKind.NOTE && x.cues[SmartKind.NOTE] != null && n < 10) confidence = 0.4
 
         val reasons = x.reasons.toMutableList()
         if (w > 0.15 && (learned[best.name] ?: 0.0) > 0.6) reasons += Reason(ReasonCode.LEARNED)
         val cat = if (best == SmartKind.EXPENSE || best == SmartKind.INCOME) state.categories.predict(text).firstOrNull()?.takeIf { it.second > 0.55 && state.categories.examples >= 5 } else null
-        val lines = text.trim().lines()
+        val lines = SmartRules.withoutCommand(text).trim().lines().ifEmpty { listOf("") }
         val alternatives = (ranked.map { it.key } + listOf(SmartKind.TASK, SmartKind.NOTE, SmartKind.EXPENSE)).distinct()
-            .filter { it != best && it != SmartKind.TRANSFER && (it !in setOf(SmartKind.EXPENSE, SmartKind.INCOME) || x.amountMinor != null) }.take(2)
+            .filter { it != best && it != SmartKind.TRANSFER && (!it.isMoney || x.amountMinor != null) }.take(2)
         return SmartProposal(
             kind = best,
             confidence = confidence,
@@ -120,6 +163,7 @@ class SmartBrain(var state: BrainState = BrainState()) {
             categoryId = cat?.first,
             accountType = x.money?.provider?.name,
             incoming = x.money?.incoming,
+            person = x.person,
             reasons = reasons,
             alternatives = alternatives,
         )
@@ -129,6 +173,34 @@ class SmartBrain(var state: BrainState = BrainState()) {
     fun learn(text: String, kind: SmartKind, categoryId: String? = null, corrected: Boolean = false) {
         state.kinds.learn(text, kind.name, if (corrected) 2.0 else 1.0)
         if (categoryId != null) state.categories.learn(text, categoryId, if (corrected) 2.0 else 1.0)
+        val key = Phrase.phraseOf(text) ?: return
+        val k = "${kind.name}|${categoryId.orEmpty()}"
+        val m = state.habits[key].orEmpty()
+        state = state.copy(habits = (state.habits + (key to (m + (k to (m[k] ?: 0) + 1)))).entries.toList().takeLast(400).associate { it.toPair() })
+    }
+
+    /** A rule worth suggesting: the same phrase filed the same way at least [times] times, no rule yet. */
+    fun suggestion(times: Int = 5): RuleSuggestion? = state.habits.entries.firstNotNullOfOrNull { (phrase, m) ->
+        if (phrase in state.dismissed || state.rules.any { it.phrase.equals(phrase, true) }) return@firstNotNullOfOrNull null
+        val (k, n) = m.maxByOrNull { it.value } ?: return@firstNotNullOfOrNull null
+        if (n < times || m.values.sum() - n > n / 4) return@firstNotNullOfOrNull null
+        val kind = runCatching { SmartKind.valueOf(k.substringBefore('|')) }.getOrNull() ?: return@firstNotNullOfOrNull null
+        RuleSuggestion(phrase, kind, k.substringAfter('|').ifEmpty { null })
+    }
+
+    fun dismiss(phrase: String) { state = state.copy(dismissed = state.dismissed + phrase) }
+    fun saveRule(r: SmartRule) { state = state.copy(rules = state.rules.filter { it.id != r.id } + r) }
+    fun deleteRule(id: String) { state = state.copy(rules = state.rules.filter { it.id != id }) }
+
+    object Phrase {
+        /** The words that identify a shop, person or thing: amounts, dates and commands removed, first two words kept. */
+        fun phraseOf(text: String): String? {
+            val words = SmartRules.withoutCommand(SmartRules.latinDigits(text)).lowercase()
+                .replace(Regex("""[\d.,৳/:-]+"""), " ").split(Regex("""\s+"""))
+                .filter { it.length >= 2 && it !in STOP }
+            return words.take(2).joinToString(" ").takeIf { it.length >= 3 }
+        }
+        private val STOP = setOf("tk", "taka", "টাকা", "টাকার", "bdt", "আজ", "কাল", "today", "the", "for", "at", "in", "and", "দিয়ে", "থেকে", "এর")
     }
 
     fun seedStarter() {

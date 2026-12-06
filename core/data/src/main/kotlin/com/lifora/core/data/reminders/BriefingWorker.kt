@@ -47,10 +47,10 @@ class BriefingWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val weekly = inputData.getBoolean(KEY_WEEKLY, false)
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean(if (weekly) KEY_WEEKLY else KEY_DAILY, true)) return Result.success()
+        val type = if (weekly) com.lifora.core.data.notify.NotifyType.WEEKLY else com.lifora.core.data.notify.NotifyType.BRIEFING
+        if (!com.lifora.core.data.notify.NotificationCenter.prefs(context).enabled(type)) return Result.success()
         val (title, lines) = if (weekly) weekly() else daily()
-        if (lines.isNotEmpty()) ReminderScheduler.show(context, if (weekly) 7702 else 7701, title, lines.joinToString("\n"))
+        if (lines.isNotEmpty()) ReminderScheduler.showInfo(context, type, if (weekly) 7702 else 7701, title, lines.joinToString("\n"))
         return Result.success()
     }
 
@@ -119,14 +119,15 @@ class BriefingWorker @AssistedInject constructor(
         const val KEY_DAILY = "daily"
         const val KEY_WEEKLY = "weekly"
 
-        /** Morning at 7:00 every day; weekly on Friday at 20:00. */
-        fun schedule(context: Context) {
+        /** Morning at the time set in Settings → Notifications (7:00 by default); weekly on Friday at 20:00. */
+        fun schedule(context: Context, replace: Boolean = false) {
             val wm = WorkManager.getInstance(context)
             val now = LocalDateTime.now()
-            var morning = now.toLocalDate().atTime(LocalTime.of(7, 0))
+            val at = com.lifora.core.data.notify.NotificationCenter.prefs(context).briefingAt
+            var morning = now.toLocalDate().atTime(at)
             if (!morning.isAfter(now)) morning = morning.plusDays(1)
             wm.enqueueUniquePeriodicWork(
-                "lifora_brief_daily", ExistingPeriodicWorkPolicy.KEEP,
+                "lifora_brief_daily", if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP,
                 PeriodicWorkRequestBuilder<BriefingWorker>(1, TimeUnit.DAYS)
                     .setInitialDelay(Duration.between(now, morning).toMinutes(), TimeUnit.MINUTES).build(),
             )
@@ -140,10 +141,11 @@ class BriefingWorker @AssistedInject constructor(
             )
         }
 
-        fun setEnabled(context: Context, weekly: Boolean, on: Boolean) =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(if (weekly) KEY_WEEKLY else KEY_DAILY, on).apply()
+        fun setEnabled(context: Context, weekly: Boolean, on: Boolean) = com.lifora.core.data.notify.NotificationCenter.setEnabled(
+            context, if (weekly) com.lifora.core.data.notify.NotifyType.WEEKLY else com.lifora.core.data.notify.NotifyType.BRIEFING, on,
+        )
 
-        fun isEnabled(context: Context, weekly: Boolean): Boolean =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(if (weekly) KEY_WEEKLY else KEY_DAILY, true)
+        fun isEnabled(context: Context, weekly: Boolean): Boolean = com.lifora.core.data.notify.NotificationCenter.prefs(context)
+            .enabled(if (weekly) com.lifora.core.data.notify.NotifyType.WEEKLY else com.lifora.core.data.notify.NotifyType.BRIEFING)
     }
 }

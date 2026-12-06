@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val ready = state as? MainUiState.Ready ?: return@setContent
             val settings = ready.settings
+            androidx.compose.runtime.LaunchedEffect(ready.locked, settings.onboardingDone) { askNotificationsOnce(ready) }
             val dark = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -80,6 +81,21 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private val notifyPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+
+    /**
+     * Android 13+ shows nothing until the user allows notifications: ask once, after the welcome screens and when
+     * unlocked. Later, Settings → Notifications shows the status and an Allow button.
+     */
+    private fun askNotificationsOnce(ready: MainUiState.Ready) {
+        if (android.os.Build.VERSION.SDK_INT < 33 || ready.locked || !ready.settings.onboardingDone) return
+        val p = getSharedPreferences("notify_center", MODE_PRIVATE)
+        if (p.getBoolean("asked_post", false)) return
+        if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        p.edit().putBoolean("asked_post", true).apply()
+        notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

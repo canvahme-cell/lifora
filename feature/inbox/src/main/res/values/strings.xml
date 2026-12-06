@@ -73,4 +73,6 @@
     <string name="cap_clip_no">No</string>
     <string name="cap_clip_yes">Add</string>
     <string name="cap_tile">Lifora capture</string>
+    <string name="inbox_kind_lend">Lent (to collect)</string>
+    <string name="inbox_kind_borrow">Borrowed (to pay)</string>
 </resources>

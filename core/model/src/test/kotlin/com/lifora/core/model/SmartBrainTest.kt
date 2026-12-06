@@ -31,7 +31,10 @@ class SmartBrainTest {
     fun knowsTheCommonCasesFromDayOne() {
         assertEquals(SmartKind.EXPENSE, kind("করিম স্টোরে বাজার ৮৫০ টাকা"))
         assertEquals(SmartKind.EXPENSE, kind("rickshaw 60 tk"))
-        assertEquals(SmartKind.EXPENSE, kind("Gave Rahim 5000 tk, he will return on the 15th"))
+        val loan = brain.analyze("Gave Rahim 5000 tk, he will return on the 15th", today)
+        assertEquals(SmartKind.LEND, loan.kind)
+        assertEquals("Rahim", loan.person)
+        assertEquals(LocalDate.of(2026, 12, 15), loan.date)
         assertEquals(LocalDate.of(2026, 12, 15), SmartRules.date("return on the 15th", today, past = false))
         assertEquals(SmartKind.INCOME, kind("বেতন পেলাম ৪০০০০ টাকা"))
         assertEquals(SmartKind.TASK, kind("কাল বিদ্যুৎ বিল দিতে হবে"))
@@ -41,6 +44,41 @@ class SmartBrainTest {
         assertEquals(SmartKind.TASK, p.kind)
         assertEquals(today.plusDays(1), p.date)
         assertEquals(LocalTime.of(17, 0), p.time)
+    }
+
+    @Test
+    fun loansCommandsAndNames() {
+        val b = brain.analyze("করিমের কাছ থেকে ১০০০০ টাকা ধার নিলাম", today)
+        assertEquals(SmartKind.BORROW, b.kind)
+        assertEquals("করিম", b.person)
+        assertEquals("রহিম", brain.analyze("রহিমকে ৫০০০ টাকা ধার দিলাম", today).person)
+        val c = brain.analyze("/খ 850 বাজার", today)
+        assertEquals(SmartKind.EXPENSE, c.kind)
+        assertEquals(85000L, c.amountMinor)
+        assertEquals("groceries", c.categoryKey)
+        assertEquals("850 বাজার", c.title)
+        assertTrue(c.confident)
+        assertEquals(SmartKind.TASK, brain.analyze("/কাজ কাল ৫টায় ব্যাংক", today).kind)
+    }
+
+    @Test
+    fun rulesWinAndAreSuggestedFromHabits() {
+        val b = SmartBrain().apply { seedStarter() }
+        repeat(5) { b.learn("করিম স্টোর ${it + 3}00 টাকা", SmartKind.EXPENSE, "cat_g") }
+        val s = b.suggestion()!!
+        assertEquals("করিম স্টোর", s.phrase)
+        assertEquals(SmartKind.EXPENSE, s.kind)
+        assertEquals("cat_g", s.categoryId)
+        b.saveRule(com.lifora.core.model.smart.SmartRule("r1", s.phrase, s.kind, s.categoryId, "acc_cash", autoAdd = true))
+        val p = b.analyze("করিম স্টোর থেকে ডিম 150", today)
+        assertEquals(SmartKind.EXPENSE, p.kind)
+        assertEquals("cat_g", p.categoryId)
+        assertEquals("acc_cash", p.accountId)
+        assertEquals(15000L, p.amountMinor)
+        assertTrue(p.rule!!.autoAdd)
+        assertEquals(null, b.suggestion())
+        val restored = SmartBrain.decode(b.encode())
+        assertEquals(1, restored.state.rules.size)
     }
 
     @Test

@@ -26,7 +26,17 @@ import kotlinx.serialization.Serializable
     val inboxId: String = "",
 )
 
-@Serializable data class DueEditorRoute(val id: String = "", val direction: String = "", val personId: String = "")
+@Serializable data class DueEditorRoute(
+    val id: String = "",
+    val direction: String = "",
+    val personId: String = "",
+    /** Filled in from the Inbox: amount, person's name, reason, due date and the Inbox item to file on save. */
+    val amount: String = "",
+    val personName: String = "",
+    val reason: String = "",
+    val dueAt: Long = 0L,
+    val inboxId: String = "",
+)
 
 @Serializable data class DueDetailRoute(val id: String)
 

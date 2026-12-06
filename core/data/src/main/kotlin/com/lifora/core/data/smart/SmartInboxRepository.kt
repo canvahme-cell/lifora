@@ -20,6 +20,7 @@ import com.lifora.core.security.FileCipher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -56,6 +57,9 @@ abstract class SmartModule {
     abstract fun storage(impl: EncryptedBrainStorage): BrainStorage
 }
 
+/** An item filed by a rule without asking; [created] = ("record" | "txn" | "due", id) for Undo. */
+data class AutoFiled(val itemId: String, val text: String, val kind: SmartKind, val phrase: String, val created: Pair<String, String>?, val at: Long)
+
 /** What happened when the user accepted a proposal. */
 enum class AcceptResult { SAVED, NEEDS_EDITOR }
 
@@ -70,7 +74,18 @@ class SmartInboxRepository @Inject constructor(
     private val txns: TransactionRepository,
     private val finance: FinanceRepository,
     private val inbox: InboxRepository,
+    private val ledger: com.lifora.core.data.finance.LedgerRepository,
 ) {
+    /** What the last accept created ("record" / "txn" / "due" and its id), so an auto-filed item can be undone. */
+    private var lastCreated: Pair<String, String>? = null
+
+    /** Items filed by the user's rules without asking (this session), newest first, each with Undo. */
+    val autoFiled = kotlinx.coroutines.flow.MutableStateFlow<List<AutoFiled>>(emptyList())
+
+    /** "Make it a rule?" after the same thing was filed the same way several times. */
+    val ruleSuggestion = kotlinx.coroutines.flow.MutableStateFlow<com.lifora.core.model.smart.RuleSuggestion?>(null)
+
+    val rules = kotlinx.coroutines.flow.MutableStateFlow<List<com.lifora.core.model.smart.SmartRule>>(emptyList())
     private val lock = Mutex()
     private var brain: SmartBrain? = null
 
@@ -78,6 +93,8 @@ class SmartInboxRepository @Inject constructor(
         brain ?: withContext(Dispatchers.IO) {
             val loaded = storage.read()?.let { SmartBrain.decode(it) } ?: SmartBrain()
             if (!loaded.state.seeded) seed(loaded)
+            rules.value = loaded.state.rules
+            ruleSuggestion.value = loaded.suggestion()
             loaded.also { brain = it }
         }
     }
@@ -111,8 +128,57 @@ class SmartInboxRepository @Inject constructor(
         val b = brain()
         lock.withLock {
             b.learn(text, kind, categoryId, corrected)
+            ruleSuggestion.value = b.suggestion()
             withContext(Dispatchers.IO) { write(b) }
         }
+    }
+
+    private suspend fun change(block: (SmartBrain) -> Unit) {
+        val b = brain()
+        lock.withLock {
+            block(b)
+            rules.value = b.state.rules
+            ruleSuggestion.value = b.suggestion()
+            withContext(Dispatchers.IO) { write(b) }
+        }
+    }
+
+    suspend fun saveRule(r: com.lifora.core.model.smart.SmartRule) = change { it.saveRule(r) }
+    suspend fun deleteRule(id: String) = change { it.deleteRule(id) }
+    suspend fun dismissSuggestion(phrase: String) = change { it.dismiss(phrase) }
+    suspend fun loadRules() { brain() }
+
+    /**
+     * Watches the Inbox: an item matching one of the user's "add without asking" rules is filed straight away and
+     * listed in [autoFiled] with Undo. Started once by the app.
+     */
+    fun start(scope: kotlinx.coroutines.CoroutineScope) {
+        val seen = HashSet<String>()
+        scope.launch {
+            inbox.items.collect { items ->
+                val b = brain()
+                items.filter { it.id !in seen }.forEach { item ->
+                    seen += item.id
+                    val rule = b.state.rules.firstOrNull { it.autoAdd && it.matches(item.text) } ?: return@forEach
+                    val p = analyze(item.text)
+                    if (p.kind == SmartKind.TRANSFER || (p.kind.isMoney && p.amountMinor == null)) return@forEach
+                    if (accept(item, p, corrected = false) == AcceptResult.SAVED) {
+                        autoFiled.value = (listOf(AutoFiled(item.id, item.text, p.kind, rule.phrase, lastCreated, System.currentTimeMillis())) + autoFiled.value).take(30)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Undo an auto-filed item: the created entry goes to Trash and the note comes back to the Inbox. */
+    suspend fun undo(a: AutoFiled) {
+        when (a.created?.first) {
+            "record" -> records.moveToTrash(a.created.second)
+            "txn" -> txns.moveToTrash(a.created.second)
+            "due" -> ledger.moveToTrash(a.created.second)
+        }
+        inbox.restore(a.itemId)
+        autoFiled.value = autoFiled.value.filter { it.itemId != a.itemId }
     }
 
     /**
@@ -138,7 +204,7 @@ class SmartInboxRepository @Inject constructor(
                 val due = if (p.kind == SmartKind.TASK) p.date?.let { d -> d.atTime(p.time ?: LocalTime.of(9, 0)).atZone(zone).toInstant().toEpochMilli() } else null
                 var r = Record(id = "", kind = kind, title = p.title.take(120), body = p.body, status = if (kind == RecordKind.TASK) "TODO" else "", dueAt = due)
                 if (kind == RecordKind.TASK && p.time != null && due != null) r = r.withData(TaskData.serializer(), TaskData(remindAtTime = true))
-                records.save(r)
+                lastCreated = "record" to records.save(r)
             }
             SmartKind.EXPENSE, SmartKind.INCOME -> {
                 val amount = p.amountMinor ?: return AcceptResult.NEEDS_EDITOR
@@ -146,7 +212,8 @@ class SmartInboxRepository @Inject constructor(
                 val cat = finance.catalog.first()
                 val last = txns.lastUsed(type)
                 val active = cat.accounts.map { it.account }.filter { !it.archived }
-                val account = p.accountType?.let { t -> active.firstOrNull { it.type.name == t } }
+                val account = p.accountId?.let { id -> active.firstOrNull { it.id == id } }
+                    ?: p.accountType?.let { t -> active.firstOrNull { it.type.name == t } }
                     ?: last.accountId?.let { id -> active.firstOrNull { it.id == id } }
                     ?: active.firstOrNull { it.type == AccountType.CASH }
                     ?: active.firstOrNull()
@@ -157,7 +224,7 @@ class SmartInboxRepository @Inject constructor(
                     ?: cat.categories.firstOrNull { it.systemKey == if (type == TxnType.INCOME) "other_income" else "other_expense" }?.id
                 val at = p.date?.takeIf { !it.isAfter(LocalDate.now(zone)) }?.atTime(LocalTime.now(zone))?.atZone(zone)?.toInstant()?.toEpochMilli()
                     ?: System.currentTimeMillis()
-                txns.save(
+                lastCreated = "txn" to txns.save(
                     Transaction(
                         id = "", type = type, amountMinor = amount, currency = account.currency, occurredAt = at, accountId = account.id,
                         businessUnitId = account.defaultBusinessUnitId ?: last.businessUnitId, categoryId = categoryId,
@@ -166,6 +233,29 @@ class SmartInboxRepository @Inject constructor(
                 )
             }
             SmartKind.TRANSFER -> return AcceptResult.NEEDS_EDITOR
+            SmartKind.LEND, SmartKind.BORROW -> {
+                val amount = p.amountMinor ?: return AcceptResult.NEEDS_EDITOR
+                val name = p.person?.trim()?.takeIf { it.isNotEmpty() } ?: return AcceptResult.NEEDS_EDITOR
+                val cat = finance.catalog.first()
+                val lend = p.kind == SmartKind.LEND
+                // Find the person by name (or start them in People).
+                val person = cat.people.firstOrNull { it.name.equals(name, true) }
+                    ?: cat.people.firstOrNull { it.name.split(' ').any { w -> w.equals(name, true) } }
+                val personId = person?.id ?: finance.savePerson(com.lifora.core.model.finance.Person("", name))
+                val last = txns.lastUsed(if (lend) TxnType.LOAN_GIVEN else TxnType.LOAN_TAKEN)
+                val active = cat.accounts.map { it.account }.filter { !it.archived }
+                val account = last.accountId?.let { id -> active.firstOrNull { it.id == id } } ?: active.firstOrNull { it.type == AccountType.CASH } ?: active.firstOrNull()
+                val dueAt = p.date?.takeIf { it.isAfter(LocalDate.now(zone)) }?.atTime(9, 0)?.atZone(zone)?.toInstant()?.toEpochMilli()
+                lastCreated = "due" to ledger.saveDue(
+                    com.lifora.core.model.finance.Due(
+                        id = "", personId = personId, businessUnitId = account?.defaultBusinessUnitId,
+                        direction = if (lend) com.lifora.core.model.finance.DueDirection.RECEIVABLE else com.lifora.core.model.finance.DueDirection.PAYABLE,
+                        principalMinor = amount, currency = account?.currency ?: cat.baseCurrency, givenAt = System.currentTimeMillis(), dueAt = dueAt,
+                        reason = item.text.lines().joinToString(" ").take(120),
+                    ),
+                    accountId = account?.id,
+                )
+            }
         }
         learn(item.text, p.kind, categoryId, corrected)
         inbox.moveToTrash(item.id)

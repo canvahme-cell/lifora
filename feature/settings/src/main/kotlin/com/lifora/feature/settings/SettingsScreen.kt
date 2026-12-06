@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Lock
@@ -84,6 +85,7 @@ class SettingsLinks(
     val rates: () -> Unit = {},
     val secrets: () -> Unit = {},
     val account: () -> Unit = {},
+    val notifications: () -> Unit = {},
 )
 
 @Composable
@@ -149,18 +151,9 @@ fun SettingsScreen(
                 )
             }
 
-            SectionHeader(stringResource(R.string.settings_group_briefing))
+            SectionHeader(stringResource(R.string.nf_title))
             Group(6) {
-                var daily by remember { mutableStateOf(com.lifora.core.data.reminders.BriefingWorker.isEnabled(context, false)) }
-                var weekly by remember { mutableStateOf(com.lifora.core.data.reminders.BriefingWorker.isEnabled(context, true)) }
-                SwitchRow(
-                    Icons.Outlined.WbSunny, G_AMBER, stringResource(R.string.settings_brief_daily), stringResource(R.string.settings_brief_daily_desc), daily,
-                    { v -> daily = v; com.lifora.core.data.reminders.BriefingWorker.setEnabled(context, false, v) },
-                )
-                SwitchRow(
-                    Icons.Outlined.DateRange, G_VIOLET, stringResource(R.string.settings_brief_weekly), stringResource(R.string.settings_brief_weekly_desc), weekly,
-                    { v -> weekly = v; com.lifora.core.data.reminders.BriefingWorker.setEnabled(context, true, v) },
-                )
+                ValueRow(Icons.Outlined.NotificationsActive, G_AMBER, stringResource(R.string.nf_title), stringResource(R.string.nf_row), onClick = links.notifications)
                 var clip by remember { mutableStateOf(com.lifora.core.data.capture.ClipOffer.isEnabled(context)) }
                 SwitchRow(
                     Icons.Outlined.Sms, G_GREEN, stringResource(R.string.settings_clip), stringResource(R.string.settings_clip_desc), clip,
@@ -286,7 +279,7 @@ internal val G_AMBER = listOf(Color(0xFFF59E0B), Color(0xFFF97316))
 internal val G_SLATE = listOf(Color(0xFF64748B), Color(0xFF94A3B8))
 
 @Composable
-private fun Group(index: Int, content: @Composable ColumnScope.() -> Unit) {
+internal fun Group(index: Int, content: @Composable ColumnScope.() -> Unit) {
     GlassCard(
         Modifier.fillMaxWidth().reveal(index),
         contentPadding = PaddingValues(vertical = 6.dp),
@@ -295,7 +288,7 @@ private fun Group(index: Int, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun RowShell(
+internal fun RowShell(
     icon: ImageVector,
     colors: List<Color>,
     title: String,
@@ -326,7 +319,7 @@ private fun RowShell(
 }
 
 @Composable
-private fun ValueRow(
+internal fun ValueRow(
     icon: ImageVector,
     colors: List<Color>,
     title: String,
@@ -343,7 +336,7 @@ private fun ValueRow(
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     icon: ImageVector,
     colors: List<Color>,
     title: String,

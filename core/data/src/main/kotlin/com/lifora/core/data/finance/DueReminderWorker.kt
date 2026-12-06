@@ -46,11 +46,7 @@ class DueReminderWorker @AssistedInject constructor(
         // Bills set to "record automatically" are posted even when notifications are off.
         runCatching { planning.postDueAutomatic() }
         runCatching { reminders.reschedule() }
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return Result.success()
-        }
+        if (!com.lifora.core.data.notify.NotificationCenter.canPost(context)) return Result.success()
         val zone = ZoneId.systemDefault()
         val now = System.currentTimeMillis()
         val endOfTomorrow = LocalDate.now(zone).plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
@@ -65,9 +61,6 @@ class DueReminderWorker @AssistedInject constructor(
             val dir = context.getString(if (it.due.direction == DueDirection.RECEIVABLE) R.string.due_notify_receive else R.string.due_notify_pay)
             "$who · $dir ${it.remainingMinor / 100}"
         }
-        ensureChannel(context)
-        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        val pi = launch?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
         val title = if (overdue > 0) {
             context.getString(R.string.due_notify_title_overdue, overdue)
         } else {
@@ -75,16 +68,7 @@ class DueReminderWorker @AssistedInject constructor(
         }
         val style = NotificationCompat.InboxStyle()
         lines.forEach { style.addLine(it) }
-        val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(title)
-            .setContentText(lines.first())
-            .setStyle(style)
-            .setContentIntent(pi)
-            .setAutoCancel(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .build()
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, n) }
+        com.lifora.core.data.notify.NotificationCenter.post(context, com.lifora.core.data.notify.NotifyType.DUES_BILLS, NOTIFICATION_ID, com.lifora.core.data.notify.NotificationCenter.builder(context, com.lifora.core.data.notify.NotifyType.DUES_BILLS).setContentTitle(title).setContentText(lines.first()).setStyle(style))
         return Result.success()
     }
 
@@ -105,30 +89,27 @@ class DueReminderWorker @AssistedInject constructor(
             val spent = BudgetMath.spent(b, monthTxns, { cat.topCategoryOf(it) }) { cat.toBase(it.amountMinor, it.currency) ?: 0 }
             e.amountMinor > 0 && spent * 100 >= e.amountMinor * e.alertPct
         }
-        if (bills.isEmpty() && warn.isEmpty()) return
-        ensureChannel(context)
-        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        val pi = launch?.let { PendingIntent.getActivity(context, 2, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
-        val style = NotificationCompat.InboxStyle()
-        bills.sortedBy { it.nextDueAt }.take(5).forEach { style.addLine("🧾 ${it.name} · ${it.amountMinor / 100}") }
-        warn.take(3).forEach { e ->
-            val name = e.categoryId?.let { cat.categoryById[it] }?.let { it.name ?: it.systemKey } ?: context.getString(R.string.budget_all)
-            style.addLine("⚠ $name")
+        if (bills.isNotEmpty()) {
+            val style = NotificationCompat.InboxStyle()
+            bills.sortedBy { it.nextDueAt }.take(5).forEach { style.addLine("🧾 ${it.name} · ${it.amountMinor / 100}") }
+            com.lifora.core.data.notify.NotificationCenter.post(
+                context, com.lifora.core.data.notify.NotifyType.DUES_BILLS, NOTIFICATION_ID + 2,
+                com.lifora.core.data.notify.NotificationCenter.builder(context, com.lifora.core.data.notify.NotifyType.DUES_BILLS).setContentTitle(context.getString(R.string.nt_bills_title, bills.size)).setStyle(style),
+            )
         }
-        val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(context.getString(R.string.bills_notify_title, bills.size, warn.size))
-            .setStyle(style)
-            .setContentIntent(pi)
-            .setAutoCancel(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .build()
-        if (Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        ) {
-            runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID + 2, n) }
+        if (warn.isNotEmpty()) {
+            val style = NotificationCompat.InboxStyle()
+            warn.take(5).forEach { e ->
+                val name = e.categoryId?.let { cat.categoryById[it] }?.let { it.name ?: it.systemKey } ?: context.getString(R.string.budget_all)
+                style.addLine("⚠ $name")
+            }
+            val shown = com.lifora.core.data.notify.NotificationCenter.post(
+                context, com.lifora.core.data.notify.NotifyType.BUDGETS, NOTIFICATION_ID + 3,
+                com.lifora.core.data.notify.NotificationCenter.builder(context, com.lifora.core.data.notify.NotifyType.BUDGETS).setContentTitle(context.getString(R.string.nt_budgets_title, warn.size)).setStyle(style),
+            )
+            // Marked as sent only when it was really shown, so it comes again otherwise.
+            if (shown) warn.forEach { planning.markBudgetAlerted(it, month) }
         }
-        warn.forEach { planning.markBudgetAlerted(it, month) }
     }
 
     /** Tasks due today or overdue, and documents whose expiry is within their reminder window. */
@@ -139,28 +120,22 @@ class DueReminderWorker @AssistedInject constructor(
             val days = Regex("\"remindDays\":(\\d+)").find(d.data)?.groupValues?.get(1)?.toIntOrNull() ?: 30
             d.dueAt!! - now < days * 86_400_000L
         }
-        if (tasks.isEmpty() && docs.isEmpty()) return
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
+        if (tasks.isNotEmpty()) {
+            val style = NotificationCompat.InboxStyle()
+            tasks.take(6).forEach { style.addLine("✓ " + it.title) }
+            com.lifora.core.data.notify.NotificationCenter.post(
+                context, com.lifora.core.data.notify.NotifyType.TASKS, NOTIFICATION_ID + 1,
+                com.lifora.core.data.notify.NotificationCenter.builder(context, com.lifora.core.data.notify.NotifyType.TASKS).setContentTitle(context.getString(R.string.nt_tasks_title, tasks.size)).setStyle(style),
+            )
         }
-        ensureChannel(context)
-        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        val pi = launch?.let { PendingIntent.getActivity(context, 1, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
-        val style = NotificationCompat.InboxStyle()
-        tasks.take(5).forEach { style.addLine("✓ " + it.title) }
-        docs.take(3).forEach { style.addLine((if (it.kind == "ASSET") "🛡️ " else "📄 ") + it.title) }
-        val title = context.getString(R.string.day_notify_title, tasks.size, docs.size)
-        val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(title)
-            .setStyle(style)
-            .setContentIntent(pi)
-            .setAutoCancel(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .build()
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID + 1, n) }
+        if (docs.isNotEmpty()) {
+            val style = NotificationCompat.InboxStyle()
+            docs.take(5).forEach { style.addLine((if (it.kind == "ASSET") "🛡️ " else "📄 ") + it.title) }
+            com.lifora.core.data.notify.NotificationCenter.post(
+                context, com.lifora.core.data.notify.NotifyType.DOCUMENTS, NOTIFICATION_ID + 4,
+                com.lifora.core.data.notify.NotificationCenter.builder(context, com.lifora.core.data.notify.NotifyType.DOCUMENTS).setContentTitle(context.getString(R.string.nt_docs_title, docs.size)).setStyle(style),
+            )
+        }
     }
 
     companion object {
@@ -168,14 +143,7 @@ class DueReminderWorker @AssistedInject constructor(
         private const val CHANNEL = "dues"
         private const val NOTIFICATION_ID = 4101
 
-        fun ensureChannel(context: Context) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val nm = context.getSystemService(NotificationManager::class.java)
-                nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL, context.getString(R.string.due_channel_name), NotificationManager.IMPORTANCE_DEFAULT),
-                )
-            }
-        }
+        fun ensureChannel(context: Context) = com.lifora.core.data.notify.NotificationCenter.ensureChannels(context)
 
         /** Runs daily around 9 AM. */
         fun schedule(context: Context) {

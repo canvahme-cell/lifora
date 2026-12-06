@@ -50,7 +50,13 @@ class DueEditorViewModel @Inject constructor(
     private val finance: FinanceRepository,
     private val ledger: LedgerRepository,
     private val txns: TransactionRepository,
+    private val smart: com.lifora.core.data.smart.SmartInboxRepository,
 ) : ViewModel() {
+    private val inboxId: String? = savedState.get<String>("inboxId")?.takeIf { it.isNotEmpty() }
+    private val startAmount: String = savedState.get<String>("amount").orEmpty()
+    private val startName: String = savedState.get<String>("personName").orEmpty().trim()
+    private val startReason: String = savedState.get<String>("reason").orEmpty()
+    private val startDue: Long? = savedState.get<Long>("dueAt")?.takeIf { it > 0 }
     private val editId: String? = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
     private val startDirection: String? = savedState.get<String>("direction")
     private val startPerson: String? = savedState.get<String>("personId")?.takeIf { it.isNotEmpty() }
@@ -77,9 +83,12 @@ class DueEditorViewModel @Inject constructor(
                 val dir = DueDirection.entries.firstOrNull { it.name == startDirection } ?: DueDirection.RECEIVABLE
                 val last = txns.lastUsed(if (dir == DueDirection.RECEIVABLE) TxnType.LOAN_GIVEN else TxnType.LOAN_TAKEN)
                 val acc = cat.accounts.map { it.account }.filter { !it.archived }.let { l -> l.firstOrNull { it.id == last.accountId } ?: l.firstOrNull() }
+                // A name from the Inbox picks the person with that name, if there is one.
+                val named = startName.takeIf { it.isNotEmpty() }?.let { n -> cat.people.firstOrNull { it.name.trim().equals(n, ignoreCase = true) }?.id }
                 _form.value = DueForm(
-                    direction = dir, personId = startPerson, currency = acc?.currency ?: cat.baseCurrency,
-                    accountId = acc?.id, businessUnitId = last.businessUnitId ?: acc?.defaultBusinessUnitId, loaded = true,
+                    direction = dir, personId = startPerson ?: named, currency = acc?.currency ?: cat.baseCurrency,
+                    accountId = acc?.id, businessUnitId = last.businessUnitId ?: acc?.defaultBusinessUnitId,
+                    amount = startAmount, reason = startReason.take(200), dueAt = startDue, loaded = true,
                 )
             }
         }
@@ -108,6 +117,10 @@ class DueEditorViewModel @Inject constructor(
                 Due(f.id, f.personId, f.businessUnitId, f.direction, amount, f.currency, f.givenAt, f.dueAt, f.reason, f.note),
                 accountId = if (f.moneyMoved) f.accountId else null,
             )
+            inboxId?.let { i ->
+                val kind = if (f.direction == DueDirection.RECEIVABLE) com.lifora.core.model.smart.SmartKind.LEND else com.lifora.core.model.smart.SmartKind.BORROW
+                runCatching { smart.filed(i, kind) }
+            }
             _form.update { it.copy(savedId = id) }
         }
     }

@@ -82,7 +82,9 @@ class ReminderScheduler @Inject constructor(
             }
         }
         out += prayerReminders(now, horizon, zone)
-        return out.sortedBy { it.at }.take(80)
+        // Kinds switched off in Settings → Notifications are not scheduled (phone-mode alarms are not notifications).
+        val prefs = com.lifora.core.data.notify.NotificationCenter.prefs(context)
+        return out.filter { r -> typeOf(r.key)?.let { prefs.enabled(it) } ?: true }.sortedBy { it.at }.take(80)
     }
 
     /** Prayer time notifications, and phone mode on / off around each prayer. */
@@ -136,14 +138,33 @@ class ReminderScheduler @Inject constructor(
         plan.forEach { r ->
             val code = r.key.hashCode()
             codes += "$code|${r.action}"
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, r.at, pending(code, r))
+            setAlarm(am, r.at, pending(code, r))
         }
         prefs.edit().putStringSet(KEYS, codes).apply()
     }
 
+    /** On time even when the phone sleeps when exact alarms are allowed; otherwise as close as Android permits. */
+    private fun setAlarm(am: AlarmManager, at: Long, pi: PendingIntent) {
+        if (com.lifora.core.data.notify.NotificationCenter.canExact(context)) {
+            runCatching { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) }.onFailure { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) }
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
+    }
+
+    /** Snooze: the same reminder again in [minutes]. Kept outside the regular plan so a re-plan does not drop it. */
+    fun snooze(key: String, title: String, text: String, minutes: Int = 10) {
+        val am = context.getSystemService(AlarmManager::class.java) ?: return
+        val r = Reminder("snooze:$key", System.currentTimeMillis() + minutes * 60_000L, title, text)
+        val code = ("snooze:$key").hashCode()
+        val i = Intent(context, ReminderReceiver::class.java).setAction(ACTION)
+            .putExtra(EXTRA_TITLE, r.title).putExtra(EXTRA_TEXT, r.text).putExtra(EXTRA_ID, code).putExtra(EXTRA_KEY, key)
+        setAlarm(am, r.at, PendingIntent.getBroadcast(context, code, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
+
     private fun pending(code: Int, r: Reminder?): PendingIntent {
         val i = Intent(context, ReminderReceiver::class.java).setAction(r?.action ?: ACTION)
-        if (r != null) i.putExtra(EXTRA_TITLE, r.title).putExtra(EXTRA_TEXT, r.text).putExtra(EXTRA_ID, code).putExtra(EXTRA_MODE, r.mode)
+        if (r != null) i.putExtra(EXTRA_TITLE, r.title).putExtra(EXTRA_TEXT, r.text).putExtra(EXTRA_ID, code).putExtra(EXTRA_MODE, r.mode).putExtra(EXTRA_KEY, r.key)
         return PendingIntent.getBroadcast(context, code, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
@@ -153,6 +174,18 @@ class ReminderScheduler @Inject constructor(
         const val EXTRA_TEXT = "text"
         const val EXTRA_ID = "id"
         const val EXTRA_MODE = "mode"
+        const val EXTRA_KEY = "key"
+        const val ACTION_DONE = "com.lifora.REMINDER_DONE"
+        const val ACTION_SNOOZE = "com.lifora.REMINDER_SNOOZE"
+
+        /** "task:<id>", "med:…", "habit:<id>:<day>", "prayer:…", "snooze:<key>" → the kind of notification. */
+        fun typeOf(key: String): com.lifora.core.data.notify.NotifyType? = when (key.removePrefix("snooze:").substringBefore(':')) {
+            "task" -> com.lifora.core.data.notify.NotifyType.TASKS
+            "med" -> com.lifora.core.data.notify.NotifyType.MEDICINE
+            "habit" -> com.lifora.core.data.notify.NotifyType.HABITS
+            "prayer" -> com.lifora.core.data.notify.NotifyType.PRAYER
+            else -> null
+        }
         const val ACTION_MODE_ON = "com.lifora.MODE_ON"
         const val ACTION_MODE_OFF = "com.lifora.MODE_OFF"
 
@@ -186,26 +219,28 @@ class ReminderScheduler @Inject constructor(
         private const val KEYS = "codes"
         const val CHANNEL = "reminders"
 
-        fun show(context: Context, id: Int, title: String, text: String) {
-            if (Build.VERSION.SDK_INT >= 33 &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) return
-            if (Build.VERSION.SDK_INT >= 26) {
-                context.getSystemService(NotificationManager::class.java)
-                    .createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.rem_channel), NotificationManager.IMPORTANCE_HIGH))
-            }
-            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            val pi = launch?.let { PendingIntent.getActivity(context, 3, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
-            val n = NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle(title)
-                .setContentText(text)
-                .setContentIntent(pi)
-                .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .build()
-            runCatching { NotificationManagerCompat.from(context).notify(id, n) }
+        /** Shows a reminder through the notification center, with Done (tasks, habits) and Snooze buttons. */
+        fun show(context: Context, id: Int, title: String, text: String, key: String = "") {
+            val type = typeOf(key) ?: com.lifora.core.data.notify.NotifyType.TASKS
+            val b = com.lifora.core.data.notify.NotificationCenter.builder(context, type).setContentTitle(title).setContentText(text)
+                .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
+                .setCategory(if (type == com.lifora.core.data.notify.NotifyType.PRAYER) androidx.core.app.NotificationCompat.CATEGORY_ALARM else androidx.core.app.NotificationCompat.CATEGORY_REMINDER)
+            fun action(act: String, label: Int, req: Int) = PendingIntent.getBroadcast(
+                context, id * 4 + req,
+                Intent(context, ReminderReceiver::class.java).setAction(act).putExtra(EXTRA_KEY, key).putExtra(EXTRA_ID, id).putExtra(EXTRA_TITLE, title).putExtra(EXTRA_TEXT, text),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ).let { androidx.core.app.NotificationCompat.Action(0, context.getString(label), it) }
+            val base = key.removePrefix("snooze:")
+            if (base.startsWith("task:") || base.startsWith("habit:")) b.addAction(action(ACTION_DONE, R.string.nt_done, 1))
+            if (type != com.lifora.core.data.notify.NotifyType.PRAYER && key.isNotEmpty()) b.addAction(action(ACTION_SNOOZE, R.string.nt_snooze, 2))
+            com.lifora.core.data.notify.NotificationCenter.post(context, type, id, b)
+        }
+
+        /** Briefings and summaries (no buttons). */
+        fun showInfo(context: Context, type: com.lifora.core.data.notify.NotifyType, id: Int, title: String, text: String) {
+            val b = com.lifora.core.data.notify.NotificationCenter.builder(context, type).setContentTitle(title).setContentText(text.lineSequence().first())
+                .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
+            com.lifora.core.data.notify.NotificationCenter.post(context, type, id, b)
         }
     }
 }
@@ -214,6 +249,8 @@ class ReminderScheduler @Inject constructor(
 @AndroidEntryPoint
 class ReminderReceiver : BroadcastReceiver() {
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var records: RecordRepository
+    @Inject lateinit var habits: HabitRepository
 
     @Inject
     @ApplicationScope
@@ -224,15 +261,29 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderScheduler.ACTION_MODE_ON -> ReminderScheduler.applyMode(context, intent.getStringExtra(ReminderScheduler.EXTRA_MODE))
             ReminderScheduler.ACTION_MODE_OFF -> ReminderScheduler.restore(context)
         }
-        if (intent.action == ReminderScheduler.ACTION) {
-            ReminderScheduler.show(
-                context, intent.getIntExtra(ReminderScheduler.EXTRA_ID, 0),
-                intent.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty(), intent.getStringExtra(ReminderScheduler.EXTRA_TEXT).orEmpty(),
-            )
-        }
+        val id = intent.getIntExtra(ReminderScheduler.EXTRA_ID, 0)
+        val key = intent.getStringExtra(ReminderScheduler.EXTRA_KEY).orEmpty()
+        val title = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()
+        val text = intent.getStringExtra(ReminderScheduler.EXTRA_TEXT).orEmpty()
+        if (intent.action == ReminderScheduler.ACTION) ReminderScheduler.show(context, id, title, text, key)
         val done = goAsync()
         scope.launch {
             try {
+                when (intent.action) {
+                    ReminderScheduler.ACTION_DONE -> {
+                        androidx.core.app.NotificationManagerCompat.from(context).cancel(id)
+                        val base = key.removePrefix("snooze:")
+                        val parts = base.split(':')
+                        when (parts.firstOrNull()) {
+                            "task" -> parts.getOrNull(1)?.let { records.setTaskDone(it, true) }
+                            "habit" -> parts.getOrNull(1)?.let { h -> if (!habits.isDone(h)) habits.toggle(h) }
+                        }
+                    }
+                    ReminderScheduler.ACTION_SNOOZE -> {
+                        androidx.core.app.NotificationManagerCompat.from(context).cancel(id)
+                        scheduler.snooze(key.removePrefix("snooze:"), title, text)
+                    }
+                }
                 scheduler.reschedule()
             } finally {
                 done.finish()

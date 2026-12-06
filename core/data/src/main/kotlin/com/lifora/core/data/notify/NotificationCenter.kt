@@ -1,0 +1,173 @@
+package com.lifora.core.data.notify
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationChannelGroup
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.lifora.core.data.R
+import java.time.LocalTime
+
+/** Every kind of notification Lifora sends; each has its own Android channel and switch. */
+enum class NotifyType(val channel: String, val group: String, val important: Boolean, val defaultOn: Boolean = true) {
+    TASKS("rem_tasks", "reminders", true),
+    MEDICINE("rem_medicine", "reminders", true),
+    HABITS("rem_habits", "reminders", false),
+    PRAYER("prayer", "prayer", true),
+    DUES_BILLS("dues", "money", false),
+    BUDGETS("budgets", "money", false),
+    AI_BUDGET("ai_budget", "money", false),
+    DOCUMENTS("documents", "other", false),
+    BRIEFING("briefing", "daily", false),
+    WEEKLY("weekly", "daily", false),
+    INBOX_TRIAGE("inbox_triage", "daily", false),
+    INSIGHTS("insights", "daily", false),
+    BACKUP("backup", "other", false),
+    ;
+
+    /** Prayer and medicine come through quiet hours unless the user says otherwise. */
+    val bypassesQuiet: Boolean get() = this == PRAYER || this == MEDICINE
+}
+
+data class NotifyPrefs(
+    val master: Boolean = true,
+    val off: Set<NotifyType> = emptySet(),
+    val quiet: Boolean = false,
+    val quietFrom: LocalTime = LocalTime.of(22, 30),
+    val quietTo: LocalTime = LocalTime.of(7, 0),
+    val prayerMedicineInQuiet: Boolean = true,
+    val briefingAt: LocalTime = LocalTime.of(7, 0),
+    val triageAt: LocalTime = LocalTime.of(19, 30),
+) {
+    fun enabled(t: NotifyType) = master && t !in off
+
+    fun inQuiet(now: LocalTime): Boolean = quiet && if (quietFrom <= quietTo) now >= quietFrom && now < quietTo else now >= quietFrom || now < quietTo
+}
+
+/**
+ * The single place notifications go through: one switch for all, one per kind, quiet hours, and Android's own
+ * permission checks. Settings → Notifications controls everything here.
+ */
+object NotificationCenter {
+    private const val PREFS = "notify_center"
+
+    fun prefs(c: Context): NotifyPrefs {
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        fun time(k: String, d: LocalTime) = p.getString(k, null)?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: d
+        val legacy = c.getSharedPreferences("briefing", Context.MODE_PRIVATE)
+        val off = NotifyType.entries.filter { t ->
+            p.getBoolean("on_${t.name}", when (t) {
+                NotifyType.BRIEFING -> legacy.getBoolean("daily", true)
+                NotifyType.WEEKLY -> legacy.getBoolean("weekly", true)
+                else -> t.defaultOn
+            }) == false
+        }.toSet()
+        return NotifyPrefs(
+            master = p.getBoolean("master", true), off = off, quiet = p.getBoolean("quiet", false),
+            quietFrom = time("quiet_from", LocalTime.of(22, 30)), quietTo = time("quiet_to", LocalTime.of(7, 0)),
+            prayerMedicineInQuiet = p.getBoolean("pm_in_quiet", true),
+            briefingAt = time("briefing_at", LocalTime.of(7, 0)), triageAt = time("triage_at", LocalTime.of(19, 30)),
+        )
+    }
+
+    fun setMaster(c: Context, on: Boolean) = edit(c) { putBoolean("master", on) }
+    fun setEnabled(c: Context, t: NotifyType, on: Boolean) = edit(c) { putBoolean("on_${t.name}", on) }
+    fun setQuiet(c: Context, on: Boolean, from: LocalTime, to: LocalTime, prayerMedicine: Boolean) =
+        edit(c) { putBoolean("quiet", on).putString("quiet_from", from.toString()).putString("quiet_to", to.toString()).putBoolean("pm_in_quiet", prayerMedicine) }
+    fun setBriefingAt(c: Context, t: LocalTime) = edit(c) { putString("briefing_at", t.toString()) }
+    fun setTriageAt(c: Context, t: LocalTime) = edit(c) { putString("triage_at", t.toString()) }
+
+    private fun edit(c: Context, block: android.content.SharedPreferences.Editor.() -> android.content.SharedPreferences.Editor) =
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().block().apply()
+
+    // ---------------------------------------------------------------- Android permissions
+
+    fun canPost(c: Context): Boolean = (Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+        NotificationManagerCompat.from(c).areNotificationsEnabled()
+
+    /** Exact alarms (on time even when the phone sleeps). Android 12+ asks the user; earlier versions always allow. */
+    fun canExact(c: Context): Boolean = Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+
+    /** Allowed to change Do Not Disturb (for silent mode around prayers). */
+    fun canDnd(c: Context): Boolean = c.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true
+
+    /** Not held back by battery saving (vivo and others otherwise delay background work). */
+    fun unrestricted(c: Context): Boolean = c.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(c.packageName) == true
+
+    // ---------------------------------------------------------------- Channels and posting
+
+    private fun channelName(c: Context, t: NotifyType): String = c.getString(
+        when (t) {
+            NotifyType.TASKS -> R.string.nt_tasks
+            NotifyType.MEDICINE -> R.string.nt_medicine
+            NotifyType.HABITS -> R.string.nt_habits
+            NotifyType.PRAYER -> R.string.nt_prayer
+            NotifyType.DUES_BILLS -> R.string.nt_dues
+            NotifyType.BUDGETS -> R.string.nt_budgets
+            NotifyType.AI_BUDGET -> R.string.nt_ai_budget
+            NotifyType.DOCUMENTS -> R.string.nt_documents
+            NotifyType.BRIEFING -> R.string.nt_briefing
+            NotifyType.WEEKLY -> R.string.nt_weekly
+            NotifyType.INBOX_TRIAGE -> R.string.nt_triage
+            NotifyType.INSIGHTS -> R.string.nt_insights
+            NotifyType.BACKUP -> R.string.nt_backup
+        },
+    )
+
+    fun ensureChannels(c: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val nm = c.getSystemService(NotificationManager::class.java) ?: return
+        mapOf("reminders" to R.string.ng_reminders, "prayer" to R.string.ng_prayer, "money" to R.string.ng_money, "daily" to R.string.ng_daily, "other" to R.string.ng_other)
+            .forEach { (id, name) -> nm.createNotificationChannelGroup(NotificationChannelGroup(id, c.getString(name))) }
+        NotifyType.entries.forEach { t ->
+            nm.createNotificationChannel(
+                NotificationChannel(t.channel, channelName(c, t), if (t.important) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT).apply { group = t.group },
+            )
+        }
+        // Channels of earlier versions, replaced by the ones above.
+        listOf("reminders").forEach { runCatching { nm.deleteNotificationChannel(it) } }
+    }
+
+    /** A builder with Lifora's icon, colour, privacy and tap-to-open already set. */
+    fun builder(c: Context, t: NotifyType): NotificationCompat.Builder {
+        val launch = c.packageManager.getLaunchIntentForPackage(c.packageName)
+        val pi = launch?.let { PendingIntent.getActivity(c, t.ordinal + 100, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
+        return NotificationCompat.Builder(c, t.channel)
+            .setSmallIcon(R.drawable.ic_stat_lifora)
+            .setColor(0xFF6366F1.toInt())
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPriority(if (t.important) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+    }
+
+    /**
+     * Shows [n] if notifications are allowed, this kind is on and it is not quiet time (prayer and medicine may pass).
+     * During quiet hours other kinds are shown silently. Returns false when nothing was shown.
+     */
+    fun post(c: Context, t: NotifyType, id: Int, n: NotificationCompat.Builder): Boolean {
+        val p = prefs(c)
+        if (!p.enabled(t) || !canPost(c)) return false
+        ensureChannels(c)
+        val quiet = p.inQuiet(LocalTime.now()) && !(t.bypassesQuiet && p.prayerMedicineInQuiet)
+        if (quiet) n.setSilent(true)
+        return runCatching { NotificationManagerCompat.from(c).notify(id, n.build()); true }.getOrDefault(false)
+    }
+
+    /** Settings → Notifications → "Send a test". */
+    fun test(c: Context): Boolean {
+        val b = builder(c, NotifyType.TASKS).setContentTitle(c.getString(R.string.nt_test_title)).setContentText(c.getString(R.string.nt_test_text))
+        if (!canPost(c)) return false
+        ensureChannels(c)
+        return runCatching { NotificationManagerCompat.from(c).notify(7999, b.build()); true }.getOrDefault(false)
+    }
+}
