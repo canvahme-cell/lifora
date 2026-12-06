@@ -1,5 +1,35 @@
 # Changelog
 
+## Alarms with sound, prayer times, dues, links, health, tools and more (version 0.16.0)
+
+### What was built
+- **Alarms**: every reminder can ring as a full alarm (looping sound, vibration, a popup over other apps), ring as a
+  normal sound, or stay silent: per task and medicine, with defaults per kind in Settings → Notifications. Pick the
+  sound per kind (tasks, medicine, calls, azan, jamaat) from the phone's tones or your own file; ring length; test alarm.
+- **Prayer**: azan and jamaat time for each prayer (minutes after the start, or the mosque's fixed time) in one compact
+  table; separate reminders at the start, at azan and before jamaat, each off / silent / sound / alarm.
+- **Call reminders**: pick a contact (no contacts permission) and a time; it rings as an alarm with "Call now".
+- **Dues**: loans and paybacks no longer fill the transaction list (a chip shows them); a due can list goods taken
+  (item × qty @ price); the tab is now "Dues".
+- **Links**: nothing is guessed any more; edit the title and description; watch YouTube / Facebook / Vimeo in the app;
+  "AI summary" reads the page and writes one or two lines; watch-later list with the video's length, a "tonight 9 PM"
+  reminder and a watched tick.
+- **Ideas**: "Write a new idea" opens the full idea editor straight away.
+- **Health**: a card per family member; tabs for medicines, prescriptions (with photos), tests & reports, vaccines.
+- **Price Book**: price timeline with ▲/▼ against the previous price; "Add a price" suggests saved products as you type.
+- **Voice**: বাং / EN switch on the microphone, mic in task, note and idea editors, and a 1×1 voice widget.
+- **Tools** (new section): festival budget, rent & tenants, bike/car log, student mode, sleep & water, lent items, food
+  calories from a photo.
+- **Sales**: paste a WhatsApp order to fill a sale draft.
+- **Report card**: AI month summary in Bangla. **Weekly review** on Friday evening, saved to the journal.
+- **Vault**: expiry calendar of documents and warranties. **Notes**: lock a secret note with fingerprint.
+- **Family books**: shared shopping list, end-to-end encrypted.
+- **Import bank statement** (CSV or PDF) without duplicates.
+- **Appearance**: main color and compact cards.
+- **Translation**: receipts "Show in Bangla" and note translation on the phone; text from a photo (Bangla and
+  handwriting through the photo AI).
+- **Web page for your computer**: a one-file snapshot of balances, dues and transactions with search.
+
 ## Links fixes (version 0.15.1)
 
 ### Fixed
