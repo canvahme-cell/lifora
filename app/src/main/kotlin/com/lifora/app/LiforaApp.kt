@@ -241,6 +241,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     "inbox" -> navController.navigateToInbox()
                     "links" -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
                     "review" -> navController.navigate(com.lifora.feature.home.WeeklyReviewRoute)
+                    "journal" -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.JOURNAL.name))
                     else -> showCapture = true
                 }
             }

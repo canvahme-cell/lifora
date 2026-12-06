@@ -112,7 +112,7 @@
     <string name="g_last">Last backup: %1$s · %2$s MB</string>
     <string name="g_never">No backup yet.</string>
     <string name="g_backup_now">Back up</string>
-    <string name="g_auto">Back up every week (on Wi-Fi)</string>
+    <string name="g_auto">Automatic backup: the same day when new files or documents are added, otherwise weekly (on Wi-Fi)</string>
     <string name="g_restore">Restore</string>
     <string name="g_pick">Choose a backup</string>
     <string name="g_restore_warning">Restoring replaces everything on this phone with the backup. Lifora restarts. Sign in to sync again afterwards.</string>
@@ -217,4 +217,9 @@
     <string name="settings_accent_dynamic">Turn off wallpaper colors above to use this.</string>
     <string name="settings_compact">Compact cards</string>
     <string name="settings_compact_desc">Less space inside cards, so more fits on the screen</string>
+    <string name="nf_night">Day summary before sleep</string>
+    <string name="nf_night_desc">At %1$s: money, tasks, prayers and water today, and what tomorrow starts with</string>
+    <string name="nf_night_at">Summary time</string>
+    <string name="nf_today_card">Today on the lock screen</string>
+    <string name="nf_today_card_desc">Prayer times (next jamaat) and today’s tasks, readable without unlocking</string>
 </resources>

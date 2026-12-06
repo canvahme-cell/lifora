@@ -221,6 +221,19 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
             SectionHeader(stringResource(R.string.nf_g_daily))
             Group(4) {
                 Kind(NotifyType.BRIEFING, Icons.Outlined.WbSunny, G_AMBER, R.string.nf_briefing, R.string.nf_briefing_desc)
+                var night by remember { mutableStateOf(com.lifora.core.data.reminders.BriefingWorker.nightOn(context)) }
+                var nightAt by remember { mutableStateOf(com.lifora.core.data.reminders.BriefingWorker.nightAt(context)) }
+                SwitchRow(Icons.Outlined.Bedtime, G_VIOLET, stringResource(R.string.nf_night), stringResource(R.string.nf_night_desc, nightAt.toString()), night, { v ->
+                    night = v; com.lifora.core.data.reminders.BriefingWorker.setNight(context, v, nightAt)
+                })
+                if (night) ValueRow(Icons.Outlined.AccessAlarm, G_SLATE, stringResource(R.string.nf_night_at), nightAt.toString()) {
+                    pickTime(nightAt) { nightAt = it; com.lifora.core.data.reminders.BriefingWorker.setNight(context, true, it) }
+                }
+                var todayCard by remember { mutableStateOf(com.lifora.core.data.notify.TodayCard.enabled(context)) }
+                SwitchRow(Icons.Outlined.NotificationsActive, G_GREEN, stringResource(R.string.nf_today_card), stringResource(R.string.nf_today_card_desc), todayCard, { v ->
+                    todayCard = v; com.lifora.core.data.notify.TodayCard.setEnabled(context, v)
+                    if (v) com.lifora.core.data.reminders.ReminderScheduler.requestReschedule(context)
+                })
                 ValueRow(Icons.Outlined.AccessAlarm, G_SLATE, stringResource(R.string.nf_briefing_at), p.briefingAt.toString()) {
                     pickTime(p.briefingAt) { NotificationCenter.setBriefingAt(context, it); com.lifora.core.data.reminders.BriefingWorker.schedule(context, replace = true) }
                 }

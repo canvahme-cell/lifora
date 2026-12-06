@@ -104,6 +104,15 @@ class ReminderScheduler @Inject constructor(
         val held = out.map { r -> prayers.heldUntil(r.at, zone).let { h -> if (h == r.at) r else r.copy(at = h) } }
         out.clear(); out += held
         out += prayerReminders(now, horizon, zone)
+        // The lock-screen card changes at midnight and as each prayer passes.
+        if (com.lifora.core.data.notify.TodayCard.enabled(context)) {
+            val today = LocalDate.now(zone)
+            out += Reminder("today:${today.plusDays(1)}", today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() + 60_000, "", "", ACTION_REPLAN)
+            prayers.times(today, prayers.config.value, zone).forEach { (p, t) ->
+                val ms = t.atZone(zone).toInstant().toEpochMilli() + 60_000
+                if (ms in (now + 1)..horizon) out += Reminder("today:$p:$today", ms, "", "", ACTION_REPLAN)
+            }
+        }
         // Kinds switched off in Settings → Notifications are not scheduled (phone-mode alarms are not notifications).
         val prefs = com.lifora.core.data.notify.NotificationCenter.prefs(context)
         return out.filter { r -> typeOf(r.key)?.let { prefs.enabled(it) } ?: true }.sortedBy { it.at }.take(80)
@@ -185,6 +194,32 @@ class ReminderScheduler @Inject constructor(
             setAlarm(am, r.at, pending(code, r))
         }
         prefs.edit().putStringSet(KEYS, codes).apply()
+        runCatching { todayCard() }
+    }
+
+    /** The lock-screen card: prayer times (next jamaat) and today's open tasks. */
+    private suspend fun todayCard() {
+        if (!com.lifora.core.data.notify.TodayCard.enabled(context)) return
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val now = java.time.LocalDateTime.now(zone)
+        val c = prayers.config.value
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("h:mm")
+        val times = prayers.times(today, c, zone).filterKeys { it != com.lifora.core.model.prayer.Prayer.SUNRISE }
+        // The next jamaat still to come today is shown beside its prayer.
+        val nextJamaat = times.entries.mapNotNull { (p, t) -> com.lifora.core.model.prayer.PrayerEvents.at(t, c.jamaat[p].orEmpty())?.let { p to it } }
+            .firstOrNull { it.second.isAfter(now) }
+        val line = times.entries.joinToString(" · ") { (p, t) ->
+            context.getString(prayerName(p)) + " " + t.format(fmt) +
+                (nextJamaat?.takeIf { it.first == p }?.let { " (" + context.getString(R.string.today_jamaat, it.second.format(fmt)) + ")" } ?: "")
+        }
+        val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val tasks = records.observeKind(RecordKind.TASK).first().filter { it.doneAt == null && it.parentId == null && (it.dueAt ?: Long.MAX_VALUE) < end }
+            .sortedBy { it.dueAt }.map { t ->
+                val d = runCatching { t.typed<TaskData>() }.getOrNull()
+                (if (d?.remindAtTime == true) Instant.ofEpochMilli(t.dueAt!!).atZone(zone).toLocalTime().format(fmt) + " " else "") + t.title
+            }
+        com.lifora.core.data.notify.TodayCard.show(context, "🗓 " + context.getString(R.string.today_title), "🕌 $line", tasks)
     }
 
     /** On time even when the phone sleeps when exact alarms are allowed; otherwise as close as Android permits. */
@@ -348,6 +383,13 @@ class ReminderScheduler @Inject constructor(
             "prayer" -> com.lifora.core.data.notify.NotifyType.PRAYER
             else -> null
         }
+        /** Only plans again (and refreshes the lock-screen card). */
+        const val ACTION_REPLAN = "com.lifora.REPLAN"
+
+        fun requestReschedule(context: Context) {
+            context.sendBroadcast(Intent(context, ReminderReceiver::class.java).setAction(ACTION_REPLAN))
+        }
+
         const val ACTION_MODE_ON = "com.lifora.MODE_ON"
         const val ACTION_MODE_OFF = "com.lifora.MODE_OFF"
 

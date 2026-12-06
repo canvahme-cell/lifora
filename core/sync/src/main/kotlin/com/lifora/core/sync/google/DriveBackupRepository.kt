@@ -49,7 +49,10 @@ data class DriveBackupStatus(
     val lastError: String = "",
 )
 
-/** Encrypted full backups in the user's Google Drive (hidden app folder), by hand and once a week. */
+/**
+ * Encrypted full backups (data and every file) in the user's Google Drive (hidden app folder): by hand, and
+ * automatically on Wi-Fi whenever important files changed (checked daily), at least once a week.
+ */
 @Singleton
 class DriveBackupRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -129,10 +132,23 @@ class DriveBackupRepository @Inject constructor(
         }
     }
 
-    /** The weekly job: runs only when Drive access is still granted without asking. */
+    /**
+     * When the last backup is older than the newest important file or record (vault documents, photos, scans, any
+     * attachment, or records changed since). Checked every day; nothing is uploaded when nothing changed.
+     */
+    private suspend fun changedSince(at: Long): Boolean = withContext(Dispatchers.IO) {
+        val sql = db.openHelper.readableDatabase
+        fun max(q: String): Long = runCatching { sql.query(q).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L } }.getOrDefault(0L)
+        maxOf(max("SELECT MAX(created_at) FROM attachment"), max("SELECT MAX(updated_at) FROM record WHERE kind IN ('DOCUMENT','HEALTH','ASSET')")) > at
+    }
+
+    /** The daily check: backs up when important files changed, and at least once a week; only with Drive still granted. */
     suspend fun autoBackup(): Boolean {
         val p = prefs.data.first()
         if (p[CONNECTED] != true || p[AUTO] == false || p[KEY] == null) return true
+        val last = p[LAST_AT] ?: 0L
+        val weekOld = System.currentTimeMillis() - last > 7L * 86_400_000
+        if (!weekOld && !changedSince(last)) return true
         val access = runCatching { GoogleAuth.drive(context) }.getOrNull() ?: return false
         if (access !is DriveAccess.Granted) {
             prefs.edit { it[LAST_ERROR] = ERR_RECONNECT }
@@ -157,8 +173,8 @@ class DriveBackupRepository @Inject constructor(
 
         fun schedule(context: Context) {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                WORK, ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<DriveBackupWorker>(7, TimeUnit.DAYS)
+                WORK, ExistingPeriodicWorkPolicy.UPDATE,
+                PeriodicWorkRequestBuilder<DriveBackupWorker>(1, TimeUnit.DAYS)
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).setRequiresBatteryNotLow(true).build())
                     .build(),
             )

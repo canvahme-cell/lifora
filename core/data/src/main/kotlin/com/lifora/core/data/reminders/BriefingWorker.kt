@@ -46,6 +46,12 @@ class BriefingWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        if (inputData.getBoolean(KEY_NIGHT, false)) {
+            if (!nightOn(context) || !com.lifora.core.data.notify.NotificationCenter.prefs(context).enabled(com.lifora.core.data.notify.NotifyType.BRIEFING)) return Result.success()
+            val (t, l) = night()
+            ReminderScheduler.showInfo(context, com.lifora.core.data.notify.NotifyType.BRIEFING, 7703, t, l.joinToString("\n"), "journal")
+            return Result.success()
+        }
         val weekly = inputData.getBoolean(KEY_WEEKLY, false)
         val type = if (weekly) com.lifora.core.data.notify.NotifyType.WEEKLY else com.lifora.core.data.notify.NotifyType.BRIEFING
         if (!com.lifora.core.data.notify.NotificationCenter.prefs(context).enabled(type)) return Result.success()
@@ -87,6 +93,37 @@ class BriefingWorker @AssistedInject constructor(
         return context.getString(R.string.brief_daily_title) to out
     }
 
+    /** Before sleep: how today went, and what tomorrow starts with. Tapping it opens a journal entry. */
+    private suspend fun night(): Pair<String, List<String>> {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val start = today.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val cat = finance.catalog.first()
+        val out = ArrayList<String>()
+        val rows = txns.observeRange(start, end).first()
+        val spent = rows.filter { it.type == TxnType.EXPENSE }.sumOf { cat.toBase(it.amountMinor, it.currency) ?: 0 }
+        val earned = rows.filter { it.type == TxnType.INCOME }.sumOf { cat.toBase(it.amountMinor, it.currency) ?: 0 }
+        out += context.getString(R.string.night_money, money(spent), money(earned))
+        val tasks = records.observeKind(RecordKind.TASK).first()
+        val done = tasks.count { (it.doneAt ?: 0) in start until end }
+        val left = tasks.filter { it.doneAt == null && it.parentId == null && (it.dueAt ?: Long.MAX_VALUE) < end }
+        out += context.getString(R.string.night_tasks, done, left.size)
+        val acts = records.observeKind(RecordKind.ACTIVITY).first().filter { (it.startAt ?: it.createdAt) in start until end }
+        val prayed = acts.filter { com.lifora.core.model.records.DailyLog.PRAYER in it.tags }.flatMap { it.tags }.filter { it != com.lifora.core.model.records.DailyLog.PRAYER }.distinct().size
+        if (prayed > 0) out += context.getString(R.string.night_prayers, prayed)
+        records.observeKind(RecordKind.KIT).first().firstOrNull { it.status == com.lifora.core.model.records.KitTool.SLEEP_WATER.name }?.let { r ->
+            runCatching { r.typed<com.lifora.core.model.records.SleepWaterData>() }.getOrNull()?.let { d ->
+                out += context.getString(R.string.night_water, d.day(today).glasses, d.glassGoal)
+            }
+        }
+        val tomorrowEnd = today.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
+        val tomorrow = tasks.filter { it.doneAt == null && (it.dueAt ?: -1) in end until tomorrowEnd }.sortedBy { it.dueAt }.take(3)
+        if (tomorrow.isNotEmpty()) out += context.getString(R.string.night_tomorrow, tomorrow.joinToString(", ") { it.title })
+        out += context.getString(R.string.night_write)
+        return context.getString(R.string.night_title) to out
+    }
+
     private suspend fun weekly(): Pair<String, List<String>> {
         val zone = ZoneId.systemDefault()
         val now = System.currentTimeMillis()
@@ -121,9 +158,31 @@ class BriefingWorker @AssistedInject constructor(
         const val PREFS = "briefing"
         const val KEY_DAILY = "daily"
         const val KEY_WEEKLY = "weekly"
+        const val KEY_NIGHT = "night"
+
+        fun nightOn(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("night_on", true)
+        fun nightAt(c: Context): LocalTime = runCatching { LocalTime.parse(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("night_at", "22:00")) }.getOrDefault(LocalTime.of(22, 0))
+        fun setNight(c: Context, on: Boolean, at: LocalTime = nightAt(c)) {
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("night_on", on).putString("night_at", at.toString()).apply()
+            scheduleNight(c, true)
+        }
+
+        /** Every evening at the chosen bedtime (22:00 by default). */
+        fun scheduleNight(context: Context, replace: Boolean = false) {
+            val now = LocalDateTime.now()
+            var at = now.toLocalDate().atTime(nightAt(context))
+            if (!at.isAfter(now)) at = at.plusDays(1)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                "lifora_brief_night", if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP,
+                PeriodicWorkRequestBuilder<BriefingWorker>(1, TimeUnit.DAYS)
+                    .setInitialDelay(Duration.between(now, at).toMinutes(), TimeUnit.MINUTES)
+                    .setInputData(workDataOf(KEY_NIGHT to true)).build(),
+            )
+        }
 
         /** Morning at the time set in Settings → Notifications (7:00 by default); weekly on Friday at 20:00. */
         fun schedule(context: Context, replace: Boolean = false) {
+            scheduleNight(context, replace)
             val wm = WorkManager.getInstance(context)
             val now = LocalDateTime.now()
             val at = com.lifora.core.data.notify.NotificationCenter.prefs(context).briefingAt

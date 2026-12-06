@@ -112,4 +112,14 @@
     <string name="med_u_drop">ফোঁটা</string>
     <string name="med_u_puff">পাফ</string>
     <string name="med_u_injection">ইনজেকশন</string>
+    <string name="today_title">আজ</string>
+    <string name="today_no_tasks">আজ কোনো কাজ বাকি নেই</string>
+    <string name="today_jamaat">জামাত %1$s</string>
+    <string name="night_title">আজকের দিন</string>
+    <string name="night_money">💰 আজ খরচ %1$s, আয় %2$s</string>
+    <string name="night_tasks">✔️ %1$dটি কাজ শেষ, %2$dটি বাকি</string>
+    <string name="night_prayers">🕌 %1$d ওয়াক্ত নামাজ লেখা হয়েছে</string>
+    <string name="night_water">💧 %2$d-এর মধ্যে %1$d গ্লাস পানি</string>
+    <string name="night_tomorrow">📅 আগামীকাল: %1$s</string>
+    <string name="night_write">চাপ দিয়ে আজকের দিন নিয়ে এক লাইন লিখুন।</string>
 </resources>

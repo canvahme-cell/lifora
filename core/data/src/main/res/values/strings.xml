@@ -112,4 +112,14 @@
     <string name="med_u_drop">drop</string>
     <string name="med_u_puff">puff</string>
     <string name="med_u_injection">injection</string>
+    <string name="today_title">Today</string>
+    <string name="today_no_tasks">No tasks left today</string>
+    <string name="today_jamaat">jamaat %1$s</string>
+    <string name="night_title">Your day</string>
+    <string name="night_money">💰 Spent %1$s, earned %2$s today</string>
+    <string name="night_tasks">✔️ %1$d tasks done, %2$d left</string>
+    <string name="night_prayers">🕌 %1$d prayers logged</string>
+    <string name="night_water">💧 %1$d of %2$d glasses of water</string>
+    <string name="night_tomorrow">📅 Tomorrow: %1$s</string>
+    <string name="night_write">Tap to write a line about today.</string>
 </resources>

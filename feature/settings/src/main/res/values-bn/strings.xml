@@ -112,7 +112,7 @@
     <string name="g_last">শেষ ব্যাকআপ: %1$s · %2$s MB</string>
     <string name="g_never">এখনো ব্যাকআপ হয়নি।</string>
     <string name="g_backup_now">ব্যাকআপ</string>
-    <string name="g_auto">প্রতি সপ্তাহে ব্যাকআপ (Wi-Fi-তে)</string>
+    <string name="g_auto">স্বয়ংক্রিয় ব্যাকআপ: নতুন ফাইল বা ডকুমেন্ট এলে সেদিনই, নইলে সপ্তাহে একবার (Wi-Fi-তে)</string>
     <string name="g_restore">ফেরত আনুন</string>
     <string name="g_pick">একটি ব্যাকআপ বাছুন</string>
     <string name="g_restore_warning">ফেরত আনলে এই ফোনের সবকিছু ব্যাকআপ দিয়ে বদলে যাবে। Lifora আবার চালু হবে। পরে আবার সাইন-ইন করে সিঙ্ক চালু করুন।</string>
@@ -217,4 +217,9 @@
     <string name="settings_accent_dynamic">এটা ব্যবহার করতে ওপরের ওয়ালপেপারের রং বন্ধ করুন।</string>
     <string name="settings_compact">ছোট কার্ড</string>
     <string name="settings_compact_desc">কার্ডের ভেতরে জায়গা কম, একসাথে বেশি দেখা যায়</string>
+    <string name="nf_night">ঘুমানোর আগে দিনের সারাংশ</string>
+    <string name="nf_night_desc">%1$s-এ: আজকের টাকা, কাজ, নামাজ ও পানি, আর কাল কী দিয়ে শুরু</string>
+    <string name="nf_night_at">সারাংশের সময়</string>
+    <string name="nf_today_card">লক স্ক্রিনে আজকের দিন</string>
+    <string name="nf_today_card_desc">নামাজের সময় (পরের জামাতসহ) আর আজকের কাজ, ফোন না খুলেই দেখা যাবে</string>
 </resources>
