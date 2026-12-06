@@ -75,4 +75,9 @@
     <string name="home_show_card">Show this card</string>
     <string name="rpt_month">Month</string>
     <string name="rpt_year">Year</string>
+    <string name="rpt_ai_title">AI summary (Bangla)</string>
+    <string name="rpt_ai_hint">Your AI reads the numbers above and writes a short summary in Bangla with one tip for next month. Only these totals are sent.</string>
+    <string name="rpt_ai_fail">Could not write it: check the internet and that an AI is set up in Settings.</string>
+    <string name="rpt_ai_btn">Write summary</string>
+    <string name="rpt_ai_again">Write again</string>
 </resources>

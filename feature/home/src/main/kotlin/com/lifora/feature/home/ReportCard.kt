@@ -60,6 +60,7 @@ import java.io.File
 import java.time.YearMonth
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @Serializable data object ReportCardRoute
 
@@ -70,12 +71,30 @@ class ReportCardViewModel @Inject constructor(
     txns: TransactionRepository,
     habits: HabitRepository,
     finance: FinanceRepository,
+    private val assistant: com.lifora.core.ai.AssistantRepository,
 ) : ViewModel() {
     private val zone = ZoneId.systemDefault()
+
+    /** The AI's short Bangla summary of the shown period: null = not asked, "…" = working, "!" = failed. */
+    val summary = MutableStateFlow<String?>(null)
+
+    fun summarize(heading: String, lines: List<Pair<String, String>>) = viewModelScope.launch {
+        summary.value = "…"
+        summary.value = runCatching {
+            val system = """
+                You write a short, warm month-end summary in Bangla for a personal life and money app in Bangladesh.
+                Use only the numbers given. 4 to 6 short lines: how money went (spent, earned, saved, top spending), tasks and
+                habits, and one practical, kind suggestion for next month. No headings, no English, no made-up facts.
+            """.trimIndent()
+            assistant.complete(system, heading + "\n" + lines.joinToString("\n") { "${it.first}: ${it.second}" }, com.lifora.core.ai.AiTask.ASSISTANT).trim()
+        }.getOrElse { "!" }
+    }
     val month = MutableStateFlow(YearMonth.now().minusMonths(1))
     /** Whole-year report instead of one month. */
     val yearMode = MutableStateFlow(false)
     val catalog = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, com.lifora.core.data.finance.FinanceCatalog())
+    init { viewModelScope.launch { combine(month, yearMode) { _, _ -> }.collect { summary.value = null } } }
+
     val report: StateFlow<LifeReport?> = combine(month, yearMode) { m, y -> m to y }.flatMapLatest { (m, y) ->
         val start = if (y) YearMonth.of(m.year, 1) else m
         val end = if (y) YearMonth.of(m.year + 1, 1) else m.plusMonths(1)
@@ -135,6 +154,27 @@ fun ReportCardScreen(onBack: () -> Unit, viewModel: ReportCardViewModel = hiltVi
                     }
                 }
                 Text("Lifora", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
+            }
+            val summary by viewModel.summary.collectAsStateWithLifecycle()
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 12.dp))
+            com.lifora.core.designsystem.component.GlassCard(Modifier.fillMaxWidth()) {
+                Text("✨ " + stringResource(R.string.rpt_ai_title), style = MaterialTheme.typography.titleMedium)
+                when (val s = summary) {
+                    null -> Text(stringResource(R.string.rpt_ai_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    "…" -> androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                    "!" -> Text(stringResource(R.string.rpt_ai_fail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    else -> Text(s, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedButton(onClick = { viewModel.summarize(heading, lines) }, enabled = lines.isNotEmpty() && summary != "…") {
+                        Text(stringResource(if (summary == null || summary == "!") R.string.rpt_ai_btn else R.string.rpt_ai_again))
+                    }
+                    summary?.takeIf { it.length > 2 }?.let { s ->
+                        ActionIcon(Icons.Outlined.Share, stringResource(R.string.rpt_share), {
+                            runCatching { context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, heading + "\n\n" + s), null)) }
+                        })
+                    }
+                }
             }
         }
     }

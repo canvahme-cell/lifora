@@ -75,4 +75,9 @@
     <string name="home_show_card">এই কার্ড দেখাও</string>
     <string name="rpt_month">মাস</string>
     <string name="rpt_year">বছর</string>
+    <string name="rpt_ai_title">AI সারাংশ (বাংলায়)</string>
+    <string name="rpt_ai_hint">আপনার AI ওপরের হিসাবগুলো পড়ে বাংলায় ছোট সারাংশ আর পরের মাসের জন্য একটা পরামর্শ লিখবে। শুধু এই মোট হিসাবগুলোই পাঠানো হয়।</string>
+    <string name="rpt_ai_fail">লেখা গেল না: ইন্টারনেট আর সেটিংসে AI সেট করা আছে কিনা দেখুন।</string>
+    <string name="rpt_ai_btn">সারাংশ লিখুন</string>
+    <string name="rpt_ai_again">আবার লিখুন</string>
 </resources>
