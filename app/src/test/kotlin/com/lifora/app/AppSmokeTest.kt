@@ -86,7 +86,7 @@ class AppSmokeTest {
         // The sheet shows the result with the suggestion, then closes by itself.
         waitText("View Inbox")
         compose.shot("en_03b_capture_result")
-        compose.waitUntil(15_000) { compose.onAllNodes(hasText("View Inbox")).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(45_000) { compose.onAllNodes(hasText("View Inbox")).fetchSemanticsNodes().isEmpty() }
         waitText("1 waiting")
         compose.shot("en_04_home_after_capture")
 

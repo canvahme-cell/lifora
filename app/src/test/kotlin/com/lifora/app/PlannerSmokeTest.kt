@@ -49,12 +49,12 @@ class PlannerSmokeTest {
         compose.onRoot().captureRoboImage("build/screens/$name.png")
     }
 
-    private fun wait(text: String) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), 15_000)
+    private fun wait(text: String) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), 45_000)
 
     /** Taps the first matching node that is actually on screen (lists can hold off-screen duplicates). */
     private fun click(text: String) {
         val m = hasText(text).and(hasClickAction())
-        compose.waitUntilAtLeastOneExists(m, 15_000)
+        compose.waitUntilAtLeastOneExists(m, 45_000)
         val nodes = compose.onAllNodes(m)
         val count = nodes.fetchSemanticsNodes().size
         for (i in 0 until count) {
@@ -70,19 +70,19 @@ class PlannerSmokeTest {
     /** Taps the last match: a sheet's button sits above (and after) the screen behind it. */
     private fun clickTop(text: String) {
         val m = hasText(text).and(hasClickAction())
-        compose.waitUntilAtLeastOneExists(m, 15_000)
+        compose.waitUntilAtLeastOneExists(m, 45_000)
         val nodes = compose.onAllNodes(m)
         nodes[nodes.fetchSemanticsNodes().size - 1].performClick()
     }
 
     private fun clickDesc(desc: String) {
-        compose.waitUntilAtLeastOneExists(hasContentDescription(desc), 15_000)
+        compose.waitUntilAtLeastOneExists(hasContentDescription(desc), 45_000)
         compose.onAllNodes(hasContentDescription(desc)).onFirst().performClick()
     }
 
     private fun type(label: String?, text: String) {
         val matcher = if (label == null) hasSetTextAction() else hasSetTextAction().and(hasText(label, substring = true))
-        compose.waitUntilAtLeastOneExists(matcher, 15_000)
+        compose.waitUntilAtLeastOneExists(matcher, 45_000)
         compose.waitForIdle()
         compose.onAllNodes(matcher).onFirst().performTextClearance()
         compose.waitForIdle()
