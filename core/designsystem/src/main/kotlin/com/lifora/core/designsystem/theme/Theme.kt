@@ -8,6 +8,9 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -27,7 +30,11 @@ fun LiforaTheme(
     reduceMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
+    val ctx = LocalContext.current
+    androidx.compose.runtime.remember { Appearance.load(ctx) }
+    val accent by Appearance.accent.collectAsState()
+    val compact by Appearance.compact.collectAsState()
+    val base = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -35,9 +42,12 @@ fun LiforaTheme(
         darkTheme -> DarkColors
         else -> LightColors
     }
+    val colorScheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) base else Appearance.apply(base, accent, darkTheme)
+    val ext = (if (darkTheme) DarkExtended else LightExtended).let { e -> if (accent == Accent.INDIGO) e else e.copy(heroGradient = accent.hero.map { Color(it) }) }
     CompositionLocalProvider(
-        LocalExtendedColors provides if (darkTheme) DarkExtended else LightExtended,
+        LocalExtendedColors provides ext,
         LocalReduceMotion provides reduceMotion,
+        LocalCompactCards provides compact,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

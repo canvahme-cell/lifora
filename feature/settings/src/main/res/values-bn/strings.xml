@@ -213,4 +213,8 @@
     <string name="al_sound_default">ফোনের অ্যালার্মের শব্দ</string>
     <string name="al_sound_own">নিজের ফাইল</string>
     <string name="al_close">বন্ধ</string>
+    <string name="settings_accent">মূল রং</string>
+    <string name="settings_accent_dynamic">এটা ব্যবহার করতে ওপরের ওয়ালপেপারের রং বন্ধ করুন।</string>
+    <string name="settings_compact">ছোট কার্ড</string>
+    <string name="settings_compact_desc">কার্ডের ভেতরে জায়গা কম, একসাথে বেশি দেখা যায়</string>
 </resources>

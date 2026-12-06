@@ -213,4 +213,8 @@
     <string name="al_sound_default">Phone’s alarm sound</string>
     <string name="al_sound_own">My own file</string>
     <string name="al_close">Close</string>
+    <string name="settings_accent">Main color</string>
+    <string name="settings_accent_dynamic">Turn off wallpaper colors above to use this.</string>
+    <string name="settings_compact">Compact cards</string>
+    <string name="settings_compact_desc">Less space inside cards, so more fits on the screen</string>
 </resources>

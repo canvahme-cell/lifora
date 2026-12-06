@@ -90,16 +90,17 @@ fun GlassCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     shape: Shape = RoundedCornerShape(24.dp),
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    contentPadding: PaddingValues? = null,
     strong: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val padding = contentPadding ?: PaddingValues(if (com.lifora.core.designsystem.theme.LocalCompactCards.current) 11.dp else 16.dp)
     val outer = if (onClick != null) {
         modifier.springClick(onClick = onClick)
     } else {
         modifier
     }
-    Column(outer.glass(shape, strong).padding(contentPadding), content = content)
+    Column(outer.glass(shape, strong).padding(padding), content = content)
 }
 
 /** The hero surface: a bright gradient with gloss and white content. */

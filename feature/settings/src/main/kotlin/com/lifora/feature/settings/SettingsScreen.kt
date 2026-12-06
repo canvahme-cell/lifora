@@ -1,5 +1,10 @@
 package com.lifora.feature.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.runtime.collectAsState
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -142,6 +147,31 @@ fun SettingsScreen(
                         viewModel::setDynamicColor,
                     )
                 }
+                // Main color and card size (Home and everywhere).
+                val accent by com.lifora.core.designsystem.theme.Appearance.accent.collectAsState()
+                val compact by com.lifora.core.designsystem.theme.Appearance.compact.collectAsState()
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(stringResource(R.string.settings_accent), style = MaterialTheme.typography.bodyLarge)
+                    if (s.dynamicColor) Text(stringResource(R.string.settings_accent_dynamic), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        com.lifora.core.designsystem.theme.Accent.entries.forEach { a ->
+                            val on = a == accent
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.size(if (on) 38.dp else 32.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(androidx.compose.ui.graphics.Brush.linearGradient(a.hero.map { androidx.compose.ui.graphics.Color(it) }))
+                                    .clickable(onClickLabel = a.name) { com.lifora.core.designsystem.theme.Appearance.setAccent(context, a) },
+                                contentAlignment = Alignment.Center,
+                            ) { if (on) Text("✓", color = androidx.compose.ui.graphics.Color.White) }
+                        }
+                    }
+                }
+                SwitchRow(
+                    Icons.Outlined.Palette, G_BLUE,
+                    stringResource(R.string.settings_compact),
+                    stringResource(R.string.settings_compact_desc),
+                    compact,
+                    { com.lifora.core.designsystem.theme.Appearance.setCompact(context, it) },
+                )
                 SwitchRow(
                     Icons.Outlined.Animation, G_AMBER,
                     stringResource(R.string.settings_reduce_motion),
