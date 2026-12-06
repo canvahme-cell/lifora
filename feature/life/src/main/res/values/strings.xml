@@ -363,4 +363,19 @@
     <string name="call_now">Call now</string>
     <string name="idea_new_btn">Write a new idea</string>
     <string name="idea_new_sub">Text, photos, files, drawing or a link</string>
+    <string name="hh_tab_meds">💊 Medicines</string>
+    <string name="hh_tab_visits">📋 Prescriptions</string>
+    <string name="hh_tab_tests">🧪 Tests &amp; reports</string>
+    <string name="hh_tab_vaccines">💉 Vaccines</string>
+    <string name="hh_member_sub">%1$s records · %2$s medicines</string>
+    <string name="hh_no_meds">No medicines</string>
+    <string name="hh_no_meds_msg">Add a visit or prescription and list its medicines; reminders can ring at each time.</string>
+    <string name="hh_active">Taking</string>
+    <string name="hh_done">Finished</string>
+    <string name="hh_no_tests">No tests yet</string>
+    <string name="hh_no_tests_msg">Add tests inside a visit, with the result and a photo of the report.</string>
+    <string name="hh_no_vaccines">No vaccines</string>
+    <string name="hh_no_vaccines_msg">Add vaccines inside a record; Lifora reminds a week before the next dose.</string>
+    <string name="hh_given">Given %1$s</string>
+    <string name="hh_next">Next %1$s</string>
 </resources>

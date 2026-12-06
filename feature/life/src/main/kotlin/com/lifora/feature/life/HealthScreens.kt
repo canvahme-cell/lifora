@@ -79,62 +79,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-@HiltViewModel
-class HealthViewModel @Inject constructor(records: RecordRepository, finance: FinanceRepository) : ViewModel() {
-    val records: StateFlow<List<Record>> = records.observeKind(RecordKind.HEALTH).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
-}
-
-@Composable
-fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId: String) -> Unit, onTrends: () -> Unit = {}, onEmergency: () -> Unit = {}, viewModel: HealthViewModel = hiltViewModel()) {
-    val all by viewModel.records.collectAsStateWithLifecycle()
-    val cat by viewModel.catalog.collectAsStateWithLifecycle()
-    val f = LocalAppFormatter.current
-    var profile by rememberSaveable { mutableStateOf("") } // "" = me
-    var extra by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var pick by rememberSaveable { mutableStateOf(false) }
-    val members = (all.mapNotNull { it.personId } + extra).distinct()
-    val shown = all.filter { (it.personId ?: "") == profile }.sortedByDescending { it.startAt ?: it.createdAt }
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            LiforaTopBar(stringResource(R.string.health_title), onBack = onBack, backDescription = stringResource(com.lifora.core.ui.R.string.action_back), actions = {
-                com.lifora.core.designsystem.component.GlassIconButton(androidx.compose.material.icons.Icons.Outlined.MedicalInformation, stringResource(R.string.em_screen), onEmergency)
-                com.lifora.core.designsystem.component.GlassIconButton(androidx.compose.material.icons.Icons.Outlined.MonitorHeart, stringResource(R.string.ht_title), onTrends)
-            })
-            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item {
-                    ChipSelector(
-                        listOf(ChipOption("", stringResource(R.string.health_me), color = 0xFFF43F5E)) +
-                            members.map { id -> ChipOption(id, cat.personById[id]?.name ?: "?", color = 0xFFEC4899) },
-                        profile, { profile = it },
-                        onAdd = { pick = true }, addLabel = stringResource(R.string.health_add_member),
-                    )
-                }
-                item { Disclaimer() }
-                if (shown.isEmpty()) item { EmptyState(Icons.Outlined.MonitorHeart, stringResource(R.string.health_empty_title), stringResource(R.string.health_empty_msg)) }
-                itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->
-                    val d = runCatching { r.typed<HealthData>() }.getOrDefault(HealthData())
-                    GlassCard(Modifier.fillMaxWidth().reveal(i), onClick = { onOpen(r.id) }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(r.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(f.date(r.startAt ?: r.createdAt), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        val sub = listOf(d.diagnosis, d.doctor, d.medicines.joinToString(", ") { it.name }).filter { it.isNotBlank() }.joinToString(" · ")
-                        if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                    }
-                }
-            }
-        }
-        GradientButton(stringResource(R.string.health_new), { onNew(profile) }, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
-    }
-    if (pick) {
-        PickerSheet(stringResource(R.string.health_add_member), cat.people.map { PickItem(it.id, it.name, it.relationship.ifBlank { null }) }, null, { id ->
-            extra = extra + id
-            profile = id
-        }, { pick = false })
-    }
-}
-
 @Composable
 internal fun Disclaimer() {
     GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {

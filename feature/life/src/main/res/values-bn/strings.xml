@@ -363,4 +363,19 @@
     <string name="call_now">এখন কল করুন</string>
     <string name="idea_new_btn">নতুন আইডিয়া লিখুন</string>
     <string name="idea_new_sub">লেখা, ছবি, ফাইল, আঁকা বা লিংক — সব এক জায়গায়</string>
+    <string name="hh_tab_meds">💊 ওষুধ</string>
+    <string name="hh_tab_visits">📋 প্রেসক্রিপশন</string>
+    <string name="hh_tab_tests">🧪 টেস্ট ও রিপোর্ট</string>
+    <string name="hh_tab_vaccines">💉 টিকা</string>
+    <string name="hh_member_sub">%1$sটি রেকর্ড · %2$sটি ওষুধ</string>
+    <string name="hh_no_meds">কোনো ওষুধ নেই</string>
+    <string name="hh_no_meds_msg">ডাক্তার দেখানো বা প্রেসক্রিপশন যোগ করে তাতে ওষুধ লিখুন; প্রতিটি সময়ে রিমাইন্ডার বাজতে পারে।</string>
+    <string name="hh_active">চলছে</string>
+    <string name="hh_done">শেষ</string>
+    <string name="hh_no_tests">এখনো টেস্ট নেই</string>
+    <string name="hh_no_tests_msg">কোনো ভিজিটের ভেতরে টেস্টের নাম, ফলাফল আর রিপোর্টের ছবি যোগ করুন।</string>
+    <string name="hh_no_vaccines">কোনো টিকা নেই</string>
+    <string name="hh_no_vaccines_msg">রেকর্ডের ভেতরে টিকা যোগ করুন; পরের ডোজের এক সপ্তাহ আগে মনে করিয়ে দেবে।</string>
+    <string name="hh_given">দেওয়া %1$s</string>
+    <string name="hh_next">পরের ডোজ %1$s</string>
 </resources>
