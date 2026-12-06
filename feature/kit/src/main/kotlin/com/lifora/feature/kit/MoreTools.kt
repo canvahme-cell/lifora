@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
@@ -335,7 +336,7 @@ internal fun MeterScreen(id: String, onBack: () -> Unit, viewModel: KitViewModel
             }
         }
         if (d.readings.isEmpty()) item { EmptyTool("📟", stringResource(R.string.kt_meter_no_readings), stringResource(R.string.kt_meter_no_readings_msg)) }
-        items(d.readings.sortedByDescending { it.at }, key = { it.at.toString() + it.kwh }) { m ->
+        itemsIndexed(d.readings.sortedByDescending { it.at }, key = { i, m -> "r$i:" + m.at }) { _, m ->
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

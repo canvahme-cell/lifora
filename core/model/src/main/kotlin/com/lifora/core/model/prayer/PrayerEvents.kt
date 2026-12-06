@@ -16,6 +16,13 @@ object PrayerEvents {
         return start.toLocalDate().atTime(t)
     }
 
+    /** The clock time of a fixed slot ("13:30"); null for "+30" (minutes after the start), "" or anything else. */
+    fun clock(slot: String): LocalTime? {
+        val s = slot.trim()
+        if (!s.contains(':') || s.startsWith("+")) return null
+        return runCatching { LocalTime.parse(s.padStart(5, '0')) }.getOrNull()
+    }
+
     /**
      * The quiet time around each jamaat: from [before] minutes before it to [after] minutes after. Other alarms that
      * fall inside are held until the end, so nothing rings during the prayer.

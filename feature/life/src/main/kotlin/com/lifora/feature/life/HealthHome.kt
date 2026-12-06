@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,7 +117,7 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
     var extra by rememberSaveable { mutableStateOf(listOf<String>()) }
     var pick by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(HealthTab.MEDICINES) }
-    val members = listOf("") + (all.mapNotNull { it.personId } + extra).distinct()
+    val members = (listOf("") + all.mapNotNull { it.personId?.takeIf { p -> p.isNotBlank() } } + extra).distinct()
     val mine = all.filter { (it.personId ?: "") == profile }.sortedByDescending { it.startAt ?: it.createdAt }
     val data = mine.map { it to (runCatching { it.typed<HealthData>() }.getOrNull() ?: HealthData()) }
     val today = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -161,7 +162,7 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
                     HealthTab.MEDICINES -> {
                         val meds = data.flatMap { (r, d) -> d.medicines.map { Triple(r, it, it.until == null || it.until!! >= today) } }.sortedByDescending { it.third }
                         if (meds.isEmpty()) item { EmptyState(Icons.Outlined.MonitorHeart, stringResource(R.string.hh_no_meds), stringResource(R.string.hh_no_meds_msg)) }
-                        items(meds, key = { (r, m, _) -> r.id + m.name }) { (r, m, active) ->
+                        itemsIndexed(meds, key = { i, (r, m, _) -> "m$i:" + r.id + m.name }) { _, (r, m, active) ->
                             GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(r.id) }) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("💊", style = MaterialTheme.typography.titleLarge)
@@ -204,7 +205,7 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
                     HealthTab.TESTS -> {
                         val tests = data.flatMap { (r, d) -> d.tests.map { r to it } }.sortedByDescending { (r, t) -> t.date ?: r.startAt ?: r.createdAt }
                         if (tests.isEmpty()) item { EmptyState(Icons.Outlined.MonitorHeart, stringResource(R.string.hh_no_tests), stringResource(R.string.hh_no_tests_msg)) }
-                        items(tests, key = { (r, t) -> r.id + t.name + t.date }) { (r, t) ->
+                        itemsIndexed(tests, key = { i, (r, t) -> "t$i:" + r.id + t.name }) { _, (r, t) ->
                             val pics = byOwner[r.id].orEmpty()
                             GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(r.id) }) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -223,7 +224,7 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
                     HealthTab.VACCINES -> {
                         val vs = data.flatMap { (r, d) -> d.vaccines.map { r to it } }
                         if (vs.isEmpty()) item { EmptyState(Icons.Outlined.MonitorHeart, stringResource(R.string.hh_no_vaccines), stringResource(R.string.hh_no_vaccines_msg)) }
-                        items(vs, key = { (r, v) -> r.id + v.name + v.givenAt }) { (r, v) ->
+                        itemsIndexed(vs, key = { i, (r, v) -> "v$i:" + r.id + v.name }) { _, (r, v) ->
                             GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(r.id) }) {
                                 Text("💉 " + v.name, style = MaterialTheme.typography.titleMedium)
                                 Text(listOfNotNull(

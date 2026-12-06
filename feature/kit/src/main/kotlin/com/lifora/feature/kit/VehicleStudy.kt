@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
@@ -129,7 +130,7 @@ internal fun VehicleScreen(id: String, onBack: () -> Unit, viewModel: KitViewMod
             }
         }
         if (d.entries.isEmpty()) item { EmptyTool("⛽", stringResource(R.string.kt_veh_no_entries), stringResource(R.string.kt_veh_no_entries_msg)) }
-        items(d.entries.sortedByDescending { it.at }, key = { it.at.toString() + it.odometer }) { e ->
+        itemsIndexed(d.entries.sortedByDescending { it.at }, key = { i, e -> "e$i:" + e.at }) { _, e ->
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(when (e.kind) { VehicleEntryKind.FUEL -> "⛽"; VehicleEntryKind.SERVICE -> "🔧"; else -> "🧾" }, style = MaterialTheme.typography.titleLarge)
@@ -239,7 +240,7 @@ internal fun StudyScreen(onBack: () -> Unit, viewModel: KitViewModel = hiltViewM
         }
         val today = d.routine.filter { it.day == day }.sortedBy { it.time }
         if (today.isEmpty()) item { Text(stringResource(R.string.kt_study_free), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp)) }
-        items(today, key = { it.day.toString() + it.time + it.subject }) { c ->
+        itemsIndexed(today, key = { i, c -> "c$i:" + c.time + c.subject }) { _, c ->
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(c.time, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
@@ -258,7 +259,7 @@ internal fun StudyScreen(onBack: () -> Unit, viewModel: KitViewModel = hiltViewM
             }
         }
         val exams = d.exams.sortedBy { it.at }
-        items(exams, key = { it.subject + it.at }) { e ->
+        itemsIndexed(exams, key = { i, e -> "x$i:" + e.subject }) { _, e ->
             val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), e.at.toDate())
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

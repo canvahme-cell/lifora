@@ -20,4 +20,14 @@ class QuietWindowTest {
         val after = LocalDateTime.of(2026, 12, 7, 13, 45)
         assertEquals(after, PrayerEvents.heldUntil(after, w))
     }
+
+    @Test fun slotClock() {
+        // "+30" is minutes after the start, never hour 30 (this crashed the time picker).
+        assertEquals(null, PrayerEvents.clock("+30"))
+        assertEquals(null, PrayerEvents.clock("+45"))
+        assertEquals(null, PrayerEvents.clock(""))
+        assertEquals(null, PrayerEvents.clock("25:00"))
+        assertEquals(java.time.LocalTime.of(13, 30), PrayerEvents.clock("13:30"))
+        assertEquals(java.time.LocalTime.of(5, 5), PrayerEvents.clock("5:05"))
+    }
 }

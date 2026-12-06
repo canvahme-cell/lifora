@@ -338,9 +338,13 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
     }
     editing?.let { (p, isAzan) ->
         val current = (if (isAzan) c.azan[p] else c.jamaat[p]).orEmpty()
+        // Where the fixed-time picker starts: the time this setting gives today, else the prayer's start.
+        val start = times[p]
+        val shown = start?.let { com.lifora.core.model.prayer.PrayerEvents.at(it, current) ?: it }?.toLocalTime()
         PrayerSlotDialog(
             title = stringResource(if (isAzan) R.string.pr_set_azan else R.string.pr_set_jamaat, p.label()),
             current = current,
+            startAt = shown ?: java.time.LocalTime.of(13, 30),
             onPick = { v -> viewModel.update { cfg -> if (isAzan) cfg.copy(azan = cfg.azan + (p to v)) else cfg.copy(jamaat = cfg.jamaat + (p to v)) }; editing = null },
             onDismiss = { editing = null },
         )
@@ -357,11 +361,13 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
 /** Azan / jamaat time: minutes after the time starts, a fixed clock time (e.g. the mosque's Dhuhr jamaat at 1:30), or none. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun PrayerSlotDialog(title: String, current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+private fun PrayerSlotDialog(title: String, current: String, startAt: java.time.LocalTime, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val f = LocalAppFormatter.current
     var fixed by remember { mutableStateOf(current.contains(':')) }
-    val parts = current.split(':').mapNotNull { it.trim().toIntOrNull() }
-    val state = androidx.compose.material3.rememberTimePickerState(parts.getOrElse(0) { 13 }, parts.getOrElse(1) { 30 }, false)
+    // "+30" means 30 minutes after the start, not 30 o'clock: only a real "13:30" is read as a time.
+    val clock = com.lifora.core.model.prayer.PrayerEvents.clock(current)
+    val initial = clock ?: startAt
+    val state = androidx.compose.material3.rememberTimePickerState(initial.hour.coerceIn(0, 23), initial.minute.coerceIn(0, 59), false)
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

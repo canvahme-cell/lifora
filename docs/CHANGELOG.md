@@ -1,5 +1,13 @@
 # Changelog
 
+## Crash fix (version 0.16.1)
+
+### Fixed
+- Prayer: tapping an azan or jamaat time set as "+30" or "+45" minutes crashed the app (it was read as hour 30).
+  The fixed-time picker now starts at the time that setting gives today.
+- Lists that could show the same entry twice (two medicines with one name in a prescription, the same class added
+  twice, two meter readings at one moment) could crash; every row now has its own key.
+
 ## Alarms with sound, prayer times, dues, links, health, tools and more (version 0.16.0)
 
 ### What was built

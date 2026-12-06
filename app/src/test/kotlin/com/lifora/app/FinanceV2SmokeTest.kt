@@ -52,6 +52,13 @@ class FinanceV2SmokeTest {
     private fun wait(text: String) = compose.waitUntilAtLeastOneExists(hasText(text, substring = true), 45_000)
 
     /** Taps the first matching node that is actually on screen (lists can hold off-screen duplicates). */
+    /** Scrolls whichever list holds [text] until it is on screen. */
+    private fun reveal(text: String) {
+        compose.waitUntilAtLeastOneExists(hasText(text), 45_000)
+        val lists = compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())
+        for (i in 0 until lists.fetchSemanticsNodes().size) runCatching { lists[i].performScrollToNode(hasText(text)) }
+    }
+
     private fun click(text: String) {
         val m = hasText(text).and(hasClickAction())
         compose.waitUntilAtLeastOneExists(m, 45_000)
@@ -99,6 +106,7 @@ class FinanceV2SmokeTest {
         wait("Total cash")
         click("Finance")
         click("Accounts")
+        reveal("Business units")
         click("Business units")
         click("New business")
         type("Name", "Fish")
