@@ -15,6 +15,8 @@ enum class RecordKind {
     COLLECTION_ITEM,
     HABIT, GOAL,
     ASSET,
+    /** A saved web or video link (Links section). */
+    LINK,
 }
 
 enum class TaskStatus { TODO, DOING, DONE }

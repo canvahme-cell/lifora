@@ -111,4 +111,27 @@
     <string name="place_medicines_title">আমার ওষুধ</string>
     <string name="cap_split_title">এখানে %1$dটি আলাদা জিনিস আছে</string>
     <string name="cap_split_save">%1$dটি আলাদা এন্ট্রি হিসেবে রাখুন</string>
+    <string name="cap_link_saved">লিংকে রাখা হয়েছে</string>
+    <string name="cap_link_hint">এটি একটি লিংক: শিরোনাম আর ছোট বর্ণনাসহ লিংক সেকশনে থাকবে।</string>
+    <string name="cap_link_video_hint">এটি ভিডিওর লিংক: শিরোনাম আর কিসের ভিডিও তা সহ লিংক সেকশনে থাকবে।</string>
+    <string name="cap_save_link">লিংকে রাখুন</string>
+    <string name="ln_title">লিংক</string>
+    <string name="ln_back">ফিরে যান</string>
+    <string name="ln_info">শুধু একটা লিংক কপি বা শেয়ার করলে (WhatsApp, YouTube, Facebook, যেকোনো সাইট) Lifora সেটা ইনবক্সে না রেখে এখানে রাখে। পেজ থেকে শিরোনাম আর বর্ণনা পড়ে নেয়; পেজে কাজের কিছু না থাকলে আর AI সেট করা থাকলে AI একটা ছোট বর্ণনা লিখে দেয় (“AI লিখেছে” চিহ্ন থাকে)। নেট না থাকলে পরে হালনাগাদ চাপুন।</string>
+    <string name="ln_search">লিংক খুঁজুন</string>
+    <string name="ln_all">সব</string>
+    <string name="ln_videos">ভিডিও</string>
+    <string name="ln_sites">ওয়েবসাইট</string>
+    <string name="ln_empty_title">এখনো কোনো লিংক নেই</string>
+    <string name="ln_empty_msg">কোনো ভিডিও বা পেজের লিংক কপি/শেয়ার করুন, অথবা লিংক যোগ চাপুন।</string>
+    <string name="ln_by_ai">AI লিখেছে</string>
+    <string name="ln_new">খোলা হয়নি</string>
+    <string name="ln_copy">লিংক কপি</string>
+    <string name="ln_share">শেয়ার</string>
+    <string name="ln_refresh">আবার তথ্য আনুন</string>
+    <string name="ln_delete">মুছুন</string>
+    <string name="ln_delete_q">লিংকটি মুছবেন?</string>
+    <string name="ln_add">লিংক যোগ</string>
+    <string name="ln_paste">লিংক পেস্ট করুন</string>
+    <string name="ln_save">রাখুন</string>
 </resources>

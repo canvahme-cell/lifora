@@ -111,4 +111,27 @@
     <string name="place_medicines_title">My medicines</string>
     <string name="cap_split_title">This has %1$d separate things</string>
     <string name="cap_split_save">Save as %1$d entries</string>
+    <string name="cap_link_saved">Saved to Links</string>
+    <string name="cap_link_hint">A link: it will be kept in Links with its title and a short description.</string>
+    <string name="cap_link_video_hint">A video link: it will be kept in Links with its title and what it is about.</string>
+    <string name="cap_save_link">Save to Links</string>
+    <string name="ln_title">Links</string>
+    <string name="ln_back">Back</string>
+    <string name="ln_info">Copy or share just a link (WhatsApp, YouTube, Facebook, any site) and Lifora keeps it here instead of the Inbox. It reads the title and description from the page; when the page says nothing useful and an AI is set up, the AI writes a short line about it (marked “by AI”). Offline, tap refresh later.</string>
+    <string name="ln_search">Search links</string>
+    <string name="ln_all">All</string>
+    <string name="ln_videos">Videos</string>
+    <string name="ln_sites">Websites</string>
+    <string name="ln_empty_title">No links yet</string>
+    <string name="ln_empty_msg">Copy or share a video or page link, or tap Add link.</string>
+    <string name="ln_by_ai">by AI</string>
+    <string name="ln_new">not opened</string>
+    <string name="ln_copy">Copy link</string>
+    <string name="ln_share">Share</string>
+    <string name="ln_refresh">Read details again</string>
+    <string name="ln_delete">Delete</string>
+    <string name="ln_delete_q">Delete this link?</string>
+    <string name="ln_add">Add link</string>
+    <string name="ln_paste">Paste a link</string>
+    <string name="ln_save">Save</string>
 </resources>

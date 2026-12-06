@@ -152,4 +152,6 @@
     <string name="section_zakat_desc">Work out zakat from your cash, dues, gold, silver and business goods.</string>
     <string name="section_prayer">Prayer times</string>
     <string name="section_prayer_desc">Prayer times for your district, Hijri date, sehri and iftar, reminders and silent mode.</string>
+    <string name="section_links">Links</string>
+    <string name="section_links_desc">Videos and pages you copied or shared, with titles</string>
 </resources>

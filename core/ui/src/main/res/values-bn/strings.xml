@@ -152,4 +152,6 @@
     <string name="section_zakat_desc">নগদ, পাওনা-দেনা, সোনা, রুপা আর ব্যবসার মাল থেকে যাকাত হিসাব।</string>
     <string name="section_prayer">নামাজের সময়</string>
     <string name="section_prayer_desc">আপনার জেলার নামাজের সময়, হিজরি তারিখ, সেহরি-ইফতার, রিমাইন্ডার আর সাইলেন্ট মোড।</string>
+    <string name="section_links">লিংক</string>
+    <string name="section_links_desc">কপি বা শেয়ার করা ভিডিও আর ওয়েবসাইট, শিরোনামসহ</string>
 </resources>

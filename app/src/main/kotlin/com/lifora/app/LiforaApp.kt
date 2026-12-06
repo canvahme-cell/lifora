@@ -294,6 +294,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpen = { section ->
                         when (section) {
                             Section.INBOX -> navController.navigateToInbox()
+                            Section.LINKS -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
                             Section.TRASH -> navController.navigateToTrash()
                             Section.SETTINGS -> navController.navigateToSettings()
                             Section.FINANCE -> navController.navigateTopLevel(TopLevelDestination.FINANCE)

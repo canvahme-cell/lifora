@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Sell
@@ -58,6 +59,7 @@ enum class Section(
     ASSISTANT("assistant", Icons.Outlined.AutoAwesome, R.string.section_assistant, R.string.section_assistant_desc, null, 0xFF6366F1, 0xFFEC4899),
     SECRETS("secrets", Icons.Outlined.Key, R.string.section_secrets, R.string.section_secrets_desc, null, 0xFF7C3AED, 0xFFEC4899),
     INBOX("inbox", Icons.Outlined.Inbox, R.string.section_inbox, R.string.section_inbox_desc, null, 0xFF818CF8, 0xFFC084FC),
+    LINKS("links", Icons.Outlined.Link, R.string.section_links, R.string.section_links_desc, null, 0xFFEF4444, 0xFF0EA5E9),
     TRASH("trash", Icons.Outlined.Delete, R.string.section_trash, R.string.section_trash_desc, null, 0xFF64748B, 0xFF94A3B8),
     SETTINGS("settings", Icons.Outlined.Settings, R.string.section_settings, R.string.section_settings_desc, null, 0xFF475569, 0xFF6366F1),
     ;

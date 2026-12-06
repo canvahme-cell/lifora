@@ -89,7 +89,7 @@ fun CaptureSheet(
                 .imePadding(),
         ) {
             androidx.compose.animation.AnimatedContent(
-                targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many,
+                targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many || phase is CapturePhase.LinkSaved,
                 transitionSpec = { (androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.96f)).togetherWith(androidx.compose.animation.fadeOut()) },
                 label = "capture",
             ) { done ->
@@ -121,6 +121,7 @@ fun CaptureSheet(
                         CompletionChips(text, categories, people, flow::setText)
                         val parts by flow.parts.collectAsStateWithLifecycle()
                         SplitHint(parts) { flow.saveParts(parts) }
+                        LinkHint(text)
                         LiveSuggestion(suggestion, categories)
                         Spacer(Modifier.size(6.dp))
                         val voice = com.lifora.core.ui.rememberVoiceInput { heard -> flow.setText(if (text.isBlank()) heard else "$text $heard") }
@@ -160,7 +161,7 @@ fun CaptureSheet(
                                 Spacer(Modifier.size(12.dp))
                             }
                             GradientButton(
-                                stringResource(R.string.capture_save),
+                                stringResource(if (com.lifora.core.model.records.LinkTools.onlyLink(text) != null) R.string.cap_save_link else R.string.capture_save),
                                 onClick = flow::save,
                                 enabled = text.isNotBlank() && phase == CapturePhase.Editing,
                             )

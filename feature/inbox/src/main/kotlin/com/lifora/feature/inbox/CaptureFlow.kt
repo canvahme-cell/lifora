@@ -94,6 +94,8 @@ sealed interface CapturePhase {
     data class Added(val kind: SmartKind) : CapturePhase
     /** Several messages pasted at once were saved as [added] items; [skipped] were already in Lifora. */
     data class Many(val added: Int, val skipped: Int) : CapturePhase
+    /** Just a link: kept in the Links section with its title (not the Inbox). */
+    data class LinkSaved(val title: String) : CapturePhase
 }
 
 /** One capture: live suggestion while typing, save to Inbox, or add it straight away. Used by every way in. */
@@ -104,6 +106,7 @@ class CaptureFlowViewModel @Inject constructor(
     private val smart: SmartInboxRepository,
     finance: FinanceRepository,
     records: com.lifora.core.data.records.RecordRepository,
+    private val links: com.lifora.core.ai.LinkRepository,
 ) : ViewModel() {
     val text = MutableStateFlow("")
     /** Projects, for "put it straight into a project". */
@@ -111,6 +114,7 @@ class CaptureFlowViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     /** The place the user picked in "Where to?" (null = Lifora's suggestion). */
     val chosen = MutableStateFlow<com.lifora.core.model.smart.Destination?>(null)
+    private val records2 = records
     val phase = MutableStateFlow<CapturePhase>(CapturePhase.Editing)
     val categories: StateFlow<Map<String, Category>> = finance.catalog.map { it.categoryById }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     val people: StateFlow<List<String>> = finance.catalog.map { c -> c.people.map { it.name }.filter { it.isNotBlank() } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -168,6 +172,12 @@ class CaptureFlowViewModel @Inject constructor(
         if (t.isEmpty() || phase.value != CapturePhase.Editing) return
         phase.value = CapturePhase.Saving
         viewModelScope.launch {
+            // Only a link (copied, shared or typed): it goes to Links with its title, not the Inbox.
+            com.lifora.core.model.records.LinkTools.onlyLink(t)?.let { (url, hint) ->
+                val id = links.save(url, hint)
+                phase.value = CapturePhase.LinkSaved(records2.get(id)?.title ?: url)
+                return@launch
+            }
             if (com.lifora.core.model.smart.Batch.split(t).size > 1 || com.lifora.core.model.smart.Batch.trxId(t) != null) {
                 val r = inbox.captureMany(t)
                 if (r.ids.size != 1 || r.skipped > 0) {
@@ -250,6 +260,18 @@ internal fun CompletionChips(text: String, categories: Map<String, Category>, pe
     }
 }
 
+/** "A link — it will be kept in Links with its title." */
+@Composable
+internal fun LinkHint(text: String) {
+    val link = remember(text) { com.lifora.core.model.records.LinkTools.onlyLink(text) }
+    androidx.compose.animation.AnimatedVisibility(link != null) {
+        Text(
+            stringResource(if (link?.first?.let { com.lifora.core.model.records.LinkTools.isVideo(it) } == true) R.string.cap_link_video_hint else R.string.cap_link_hint),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
 /** "This is 2 entries: … · Save separately" — for a sentence with several things in it. */
 @Composable
 internal fun SplitHint(parts: List<String>, onSplit: () -> Unit) {
@@ -322,6 +344,10 @@ internal fun CaptureResult(
         SuccessTick()
         when (phase) {
             is CapturePhase.Added -> Text(stringResource(R.string.inbox_saved_as, kindLabel(phase.kind)), style = MaterialTheme.typography.titleMedium)
+            is CapturePhase.LinkSaved -> {
+                Text(stringResource(R.string.cap_link_saved), style = MaterialTheme.typography.titleMedium)
+                Text(phase.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             is CapturePhase.Many -> {
                 Text(stringResource(R.string.cap_many_saved, phase.added), style = MaterialTheme.typography.titleMedium)
                 if (phase.skipped > 0) {
@@ -387,7 +413,7 @@ internal fun CaptureReview(
     val categories by vm.categories.collectAsStateWithLifecycle()
     var confirming by remember { mutableStateOf(false) }
     AnimatedContent(
-        targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many,
+        targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many || phase is CapturePhase.LinkSaved,
         transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.96f)).togetherWith(fadeOut()) },
         label = "review",
     ) { done ->
@@ -405,21 +431,23 @@ internal fun CaptureReview(
                 CompletionChips(text, categories, people, vm::setText)
                 val parts by vm.parts.collectAsStateWithLifecycle()
                 SplitHint(parts) { vm.saveParts(parts) }
+                LinkHint(text)
                 LiveSuggestion(suggestion, categories)
                 val projects by vm.projects.collectAsStateWithLifecycle()
                 val chosen by vm.chosen.collectAsStateWithLifecycle()
                 val place by vm.place.collectAsStateWithLifecycle()
-                if (canAddNow && text.isNotBlank()) PlaceChip(chosen ?: place, projects) { vm.chosen.value = it }
+                if (canAddNow && text.isNotBlank() && com.lifora.core.model.records.LinkTools.onlyLink(text) == null) PlaceChip(chosen ?: place, projects) { vm.chosen.value = it }
                 if (lockedHint) Text(stringResource(R.string.cap_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onOpenApp != null) com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.Inbox, stringResource(R.string.cap_open_app), onOpenApp)
                     Spacer(Modifier.weight(1f))
                     if (phase == CapturePhase.Saving) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    GlassButton(stringResource(R.string.cap_keep_inbox), { vm.save() })
+                    val isLink = remember(text) { com.lifora.core.model.records.LinkTools.onlyLink(text) != null }
+                    GlassButton(stringResource(if (isLink) R.string.cap_save_link else R.string.cap_keep_inbox), { vm.save() })
                     val s = suggestion
                     val target = vm.chosen.collectAsStateWithLifecycle().value ?: vm.place.collectAsStateWithLifecycle().value
                     val direct = target != null && target.type != com.lifora.core.model.smart.Destination.Type.KIND
-                    if (canAddNow && s != null && (direct || s.kind != SmartKind.TRANSFER) && target?.type != com.lifora.core.model.smart.Destination.Type.INBOX) {
+                    if (!isLink && canAddNow && s != null && (direct || s.kind != SmartKind.TRANSFER) && target?.type != com.lifora.core.model.smart.Destination.Type.INBOX) {
                         GradientButton(stringResource(R.string.cap_add_now), { confirming = true }, enabled = text.isNotBlank(), icon = Icons.Outlined.Check)
                     }
                     if (confirming && direct) {
