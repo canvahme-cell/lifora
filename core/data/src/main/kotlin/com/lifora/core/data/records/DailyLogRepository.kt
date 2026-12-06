@@ -47,6 +47,27 @@ class DailyLogRepository @Inject constructor(private val records: RecordReposito
         records.save(Record("", RecordKind.ACTIVITY, title = "💊 $medicine", startAt = at, tags = listOf(DailyLog.MEDICINE)))
     }
 
+    /**
+     * "Taken" from a reminder: the stock of that medicine goes down by the dose for [time]. Returns the medicine
+     * when it is now running low (three days or less), so the caller can warn and add it to the shopping list.
+     */
+    suspend fun useStock(recordId: String, name: String, time: String): com.lifora.core.model.records.Medicine? {
+        val r = records.get(recordId) ?: return null
+        val h = runCatching { r.typed<com.lifora.core.model.records.HealthData>() }.getOrNull() ?: return null
+        val m = h.medicines.firstOrNull { it.name == name } ?: return null
+        val stock = m.stock ?: return null
+        val left = (stock - com.lifora.core.model.records.MedStock.amountAt(m, time)).coerceAtLeast(0.0)
+        val nm = m.copy(stock = left)
+        records.save(r.withData(com.lifora.core.model.records.HealthData.serializer(), h.copy(medicines = h.medicines.map { if (it.name == name) nm else it })))
+        if (!com.lifora.core.model.records.MedStock.low(nm)) return null
+        // On the Price Book shopping list once.
+        val list = records.observeKind(RecordKind.SHOPPING).first()
+        if (list.none { it.title.equals(name, true) && runCatching { !it.typed<com.lifora.core.model.records.ShoppingData>().checked }.getOrDefault(true) }) {
+            records.save(Record("", RecordKind.SHOPPING, title = name).withData(com.lifora.core.model.records.ShoppingData.serializer(), com.lifora.core.model.records.ShoppingData()))
+        }
+        return nm
+    }
+
     suspend fun focused(minutes: Int, what: String, at: Long = System.currentTimeMillis()) {
         records.save(Record("", RecordKind.ACTIVITY, title = "🎯 $minutes min" + if (what.isBlank()) "" else " · $what", startAt = at, tags = listOf(DailyLog.FOCUS)))
     }

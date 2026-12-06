@@ -124,6 +124,17 @@ fun HealthEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hi
                         LiforaTextField(m.name, { upd(m.copy(name = it)) }, stringResource(R.string.health_med_name))
                         LiforaTextField(m.dose, { upd(m.copy(dose = it)) }, stringResource(R.string.health_med_strength))
                         DosePicker(m, rec.startAt) { upd(it) }
+                        // Stock at home: goes down with each "Taken"; a warning and a shopping-list item when 3 days are left.
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LiforaTextField(
+                                m.stock?.let { com.lifora.core.model.records.Dose.amount(it).replace("½", ".5") }.orEmpty(),
+                                { v -> upd(m.copy(stock = com.lifora.core.common.MoneyInput.sanitize(v, 1).toDoubleOrNull())) },
+                                stringResource(R.string.med_stock), Modifier.weight(1f),
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                                supporting = m.daysLeft()?.let { stringResource(R.string.med_stock_days, it) },
+                            )
+                            listOf(10, 30).forEach { n -> TextButton(onClick = { upd(m.copy(stock = (m.stock ?: 0.0) + n)) }) { Text("+$n") } }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.health_med_remind), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                             androidx.compose.material3.Switch(m.remind, { on ->

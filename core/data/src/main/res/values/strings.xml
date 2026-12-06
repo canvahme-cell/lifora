@@ -122,4 +122,6 @@
     <string name="night_water">💧 %1$d of %2$d glasses of water</string>
     <string name="night_tomorrow">📅 Tomorrow: %1$s</string>
     <string name="night_write">Tap to write a line about today.</string>
+    <string name="med_low_title">💊 %1$s is running low</string>
+    <string name="med_low_text">%1$s left, about %2$d days. Added to your shopping list.</string>
 </resources>

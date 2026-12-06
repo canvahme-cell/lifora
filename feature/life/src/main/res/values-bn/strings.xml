@@ -407,4 +407,7 @@
     <string name="dose_u_drop">ফোঁটা</string>
     <string name="dose_u_puff">পাফ</string>
     <string name="dose_u_injection">ইনজেকশন</string>
+    <string name="med_stock">ঘরে আছে (সংখ্যা)</string>
+    <string name="med_stock_days">প্রায় %1$d দিন চলবে</string>
+    <string name="med_stock_line">📦 আর %1$sটি · %2$s</string>
 </resources>

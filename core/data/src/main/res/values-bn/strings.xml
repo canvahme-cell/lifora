@@ -122,4 +122,6 @@
     <string name="night_water">💧 %2$d-এর মধ্যে %1$d গ্লাস পানি</string>
     <string name="night_tomorrow">📅 আগামীকাল: %1$s</string>
     <string name="night_write">চাপ দিয়ে আজকের দিন নিয়ে এক লাইন লিখুন।</string>
+    <string name="med_low_title">💊 %1$s ফুরিয়ে আসছে</string>
+    <string name="med_low_text">আর %1$sটি আছে, প্রায় %2$d দিন চলবে। বাজারের তালিকায় যোগ করা হয়েছে।</string>
 </resources>

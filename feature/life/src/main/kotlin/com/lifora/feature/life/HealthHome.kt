@@ -171,6 +171,13 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
                                         Text(listOf(m.dose, m.frequency, m.days, m.times.joinToString(", ").let { if (m.remind && it.isNotBlank()) "⏰ $it" else "" }).filter { it.isNotBlank() }.joinToString(" · "),
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(r.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        m.stock?.let { s ->
+                                            val low = com.lifora.core.model.records.MedStock.low(m)
+                                            Text(
+                                                stringResource(R.string.med_stock_line, com.lifora.core.model.records.Dose.amount(s), m.daysLeft()?.let { stringResource(R.string.med_stock_days, it) }.orEmpty()),
+                                                style = MaterialTheme.typography.labelMedium, color = if (low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
                                     }
                                     Text(stringResource(if (active) R.string.hh_active else R.string.hh_done), style = MaterialTheme.typography.labelMedium,
                                         color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

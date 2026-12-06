@@ -100,7 +100,28 @@ data class Medicine(
     val unit: String = "",
     /** "before" / "after" a meal, or "empty" stomach; "" = not said. */
     val meal: String = "",
-)
+    /** How many are left at home (tablets, ml…); null = not counted. Goes down with each "Taken". */
+    val stock: Double? = null,
+) {
+    /** Units taken in a day by the dose buttons. */
+    val perDay: Double get() = amounts.sum()
+
+    /** Whole days the stock lasts, or null when not counted / no daily dose. */
+    fun daysLeft(): Int? = stock?.let { s -> perDay.takeIf { it > 0 }?.let { (s / it).toInt() } }
+}
+
+/** Stock bookkeeping for "Taken". */
+object MedStock {
+    /** The amount for the reminder at [time] (the n-th time is the n-th time of day with a dose); 1 when unknown. */
+    fun amountAt(m: Medicine, time: String): Double {
+        val slots = m.amounts.filter { it > 0 }
+        val i = m.times.indexOf(time)
+        return if (i >= 0 && slots.size == m.times.size) slots[i] else slots.firstOrNull() ?: 1.0
+    }
+
+    /** True when it is time to buy more: three days or less left. */
+    fun low(m: Medicine): Boolean = m.daysLeft()?.let { it <= 3 } ?: (m.stock != null && m.stock <= 0.0)
+}
 
 /** The morning / noon / night dose buttons and what they mean for the reminder times. */
 object Dose {

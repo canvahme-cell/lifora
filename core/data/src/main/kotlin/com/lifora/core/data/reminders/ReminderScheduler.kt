@@ -552,7 +552,16 @@ class ReminderReceiver : BroadcastReceiver() {
                             "task", "call" -> parts.getOrNull(1)?.let { records.setTaskDone(it, true) }.also { refreshTodayWidget(context) }
                             "habit" -> parts.getOrNull(1)?.let { h -> if (!habits.isDone(h)) habits.toggle(h) }
                             // "med:<record>:<name>:<time>:<at>" and "prayer:<PRAYER>:<date>": kept in the daily log.
-                            "med" -> parts.getOrNull(2)?.let { log.took(it) }
+                            "med" -> parts.getOrNull(2)?.let { name ->
+                                log.took(name)
+                                log.useStock(parts.getOrNull(1).orEmpty(), name, parts.getOrNull(3).orEmpty() + ":" + parts.getOrNull(4).orEmpty())?.let { m ->
+                                    ReminderScheduler.showInfo(
+                                        context, com.lifora.core.data.notify.NotifyType.MEDICINE, ("low:" + m.name).hashCode(),
+                                        context.getString(R.string.med_low_title, m.name),
+                                        context.getString(R.string.med_low_text, com.lifora.core.model.records.Dose.amount(m.stock ?: 0.0), m.daysLeft() ?: 0),
+                                    )
+                                }
+                            }
                             "prayer", "jamaat" -> parts.getOrNull(1)?.let { log.prayed(it, title.ifBlank { "🕌 $it" }) }
                         }
                     }

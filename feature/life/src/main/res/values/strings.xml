@@ -407,4 +407,7 @@
     <string name="dose_u_drop">drop</string>
     <string name="dose_u_puff">puff</string>
     <string name="dose_u_injection">injection</string>
+    <string name="med_stock">At home (count)</string>
+    <string name="med_stock_days">lasts about %1$d days</string>
+    <string name="med_stock_line">📦 %1$s left · %2$s</string>
 </resources>
