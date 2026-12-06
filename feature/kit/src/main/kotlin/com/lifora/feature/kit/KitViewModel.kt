@@ -52,6 +52,14 @@ class KitViewModel @Inject constructor(
             .withData(TaskData.serializer(), TaskData(repeat = repeat, remindAtTime = true, alert = AlertStyle.ALARM)))
     }
 
+    /** A reminder task at an exact time (as an alarm); null when that time has passed. */
+    suspend fun reminderAt(title: String, at: java.time.LocalDateTime): String? {
+        val ms = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        if (ms <= System.currentTimeMillis()) return null
+        return records.save(Record("", RecordKind.TASK, title = title, dueAt = ms, status = TaskStatus.TODO.name)
+            .withData(TaskData.serializer(), TaskData(remindAtTime = true, alert = AlertStyle.ALARM)))
+    }
+
     /** Asks the vision AI what food is in the photo and roughly how many calories. Null when no AI is set up. */
     suspend fun foodFromPhoto(jpeg: ByteArray): FoodData? = runCatching {
         val system = """

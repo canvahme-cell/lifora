@@ -55,4 +55,22 @@ class KitTest {
     @Test fun foodParse() {
         assertEquals(listOf(FoodItem("ভাত (১ প্লেট)", 340), FoodItem("Dal", 150)), FoodData.parse("- ভাত (১ প্লেট) | 340 kcal\nDal | about 150\nnonsense"))
     }
+
+    @Test fun quran() {
+        val d = com.lifora.core.model.records.QuranData(page = 600).read(10, java.time.LocalDate.of(2026, 12, 7))
+        assertEquals(6, d.page)
+        assertEquals(1, d.khatams)
+        assertEquals(1, d.streak(java.time.LocalDate.of(2026, 12, 7)))
+        assertEquals(1, com.lifora.core.model.records.QuranData(page = 21).para)
+        assertEquals(2, com.lifora.core.model.records.QuranData(page = 22).para)
+    }
+
+    @Test fun meter() {
+        val day = 86_400_000L
+        val m = com.lifora.core.model.records.MeterData(readings = listOf(
+            com.lifora.core.model.records.MeterReading(0, 1000.0), com.lifora.core.model.records.MeterReading(10 * day, 1050.0),
+        ))
+        assertEquals(5.0, m.perDay()!!, 0.001)
+        assertEquals(50.0, m.monthly(java.time.ZoneOffset.UTC).first().second, 0.001)
+    }
 }
