@@ -29,6 +29,16 @@
 - **Translation**: receipts "Show in Bangla" and note translation on the phone; text from a photo (Bangla and
   handwriting through the photo AI).
 - **Web page for your computer**: a one-file snapshot of balances, dues and transactions with search.
+- **Quiet during jamaat**: alarms that fall from 5 minutes before a jamaat to 15 minutes after ring right after it.
+- **Prayer location from GPS**: a fresh fix with the area's name, kept up to date as you travel.
+- **Medicine**: dose buttons (morning / noon / night, ½ steps, form, before/after food, days); reminders say how much;
+  stock at home counts down on "Taken" and warns at 3 days, adding it to the shopping list.
+- **Balances explained**: "Where this balance comes from" on each account; loan rows marked 🤝 Dues; the month's
+  hidden loan moves shown on the Transactions tab.
+- **Tasks**: call reminder, priorities, focus and projects as named chips; Tasks also in More.
+- **Shop credit book**, **Quran & hadith tracker**, **doctor appointments**, **electricity meters** (several);
+  "shopping → one expense" reserved for later.
+- **Day summary before sleep**, **today on the lock screen**, and Drive backup that runs the same day new files arrive.
 
 ## Links fixes (version 0.15.1)
 
