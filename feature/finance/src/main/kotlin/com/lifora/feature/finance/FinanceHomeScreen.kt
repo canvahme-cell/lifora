@@ -57,6 +57,7 @@ interface FinanceActions {
     fun family() {}
     fun billCalendar() {}
     fun legacy() {}
+    fun importStatement() {}
     fun moneyTools() {}
     fun scanReceipt() {}
 }

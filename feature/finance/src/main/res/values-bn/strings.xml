@@ -486,4 +486,16 @@
     <string name="fam_shop_empty">তালিকা খালি।</string>
     <string name="fam_shop_by">যোগ করেছেন %1$s</string>
     <string name="fam_shop_hint">রিফ্রেশ করলে এই খাতার সবাই একই তালিকা দেখবেন; টিক আর জিনিসগুলো খরচের মতোই এনক্রিপ্টেড।</string>
+    <string name="si_title">ব্যাংক স্টেটমেন্ট ইমপোর্ট</string>
+    <string name="si_info">ব্যাংক, বিকাশ বা নগদ থেকে নামানো CSV বা PDF স্টেটমেন্ট বেছে নিন। Lifora ফোনেই সেটা পড়ে (PDF-এর পাতা ফোনের ভেতরের টেক্সট রিকগনিশনে পড়া হয়), প্রতিটা লাইনের তারিখ, বিবরণ আর টাকা বের করে, আর যেগুলো আগে থেকেই অ্যাকাউন্টে আছে (একই টাকা, এক দিনের মধ্যে) সেগুলো বাদ রাখে। তালিকা দেখে ইমপোর্ট করুন। ক্যাটাগরি পরে দেওয়া যাবে।</string>
+    <string name="si_account">কোন অ্যাকাউন্টে</string>
+    <string name="si_pick">স্টেটমেন্ট ফাইল বাছুন</string>
+    <string name="si_pick_sub">CSV, TSV বা PDF</string>
+    <string name="si_reading"> স্টেটমেন্ট পড়ছে…</string>
+    <string name="si_none">এই ফাইলে কোনো লেনদেন পাওয়া গেল না। PDF হলে পরিষ্কার টেক্সট PDF ভালো কাজ করে; CSV সবচেয়ে নির্ভরযোগ্য।</string>
+    <string name="si_done">%1$dটি লেনদেন ইমপোর্ট হলো।</string>
+    <string name="si_found">%1$dটি পাওয়া গেছে, %2$dটি আগেই আছে।</string>
+    <string name="si_pick_account">আগে অ্যাকাউন্ট বাছুন।</string>
+    <string name="si_dup">আগেই আছে</string>
+    <string name="si_import">%1$dটি ইমপোর্ট করুন</string>
 </resources>

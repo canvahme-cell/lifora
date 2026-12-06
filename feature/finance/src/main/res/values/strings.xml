@@ -486,4 +486,16 @@
     <string name="fam_shop_empty">The list is empty.</string>
     <string name="fam_shop_by">added by %1$s</string>
     <string name="fam_shop_hint">Everyone in this book sees the same list after refresh; ticks and items are encrypted like expenses.</string>
+    <string name="si_title">Import bank statement</string>
+    <string name="si_info">Pick the CSV or PDF statement your bank, bKash or Nagad lets you download. Lifora reads it on this phone (PDF pages are read with on-device text recognition), finds the date, details and amount of each line, and leaves out the ones already in the account (same amount within a day). Check the list, then import. Categories can be set later.</string>
+    <string name="si_account">Into which account</string>
+    <string name="si_pick">Choose a statement file</string>
+    <string name="si_pick_sub">CSV, TSV or PDF</string>
+    <string name="si_reading"> Reading the statement…</string>
+    <string name="si_none">No transactions were found in this file. For a PDF, a clear text PDF works best; a CSV export is most reliable.</string>
+    <string name="si_done">%1$d transactions imported.</string>
+    <string name="si_found">%1$d found, %2$d already in the app.</string>
+    <string name="si_pick_account">Choose the account first.</string>
+    <string name="si_dup">already in the app</string>
+    <string name="si_import">Import %1$d</string>
 </resources>
