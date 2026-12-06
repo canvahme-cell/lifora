@@ -154,4 +154,5 @@
     <string name="section_prayer_desc">Prayer times for your district, Hijri date, sehri and iftar, reminders and silent mode.</string>
     <string name="section_links">Links</string>
     <string name="section_links_desc">Videos and pages you copied or shared, with titles</string>
+    <string name="voice_speak">Speak (tap বাং/EN to change language)</string>
 </resources>

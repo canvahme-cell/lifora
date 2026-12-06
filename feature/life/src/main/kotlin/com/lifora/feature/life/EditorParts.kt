@@ -2,6 +2,7 @@ package com.lifora.feature.life
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -65,7 +66,10 @@ internal fun MarkdownEditor(body: String, onChange: (String) -> Unit, startInPre
     Column(Modifier.fillMaxWidth()) {
         SegmentedTabs(listOf(stringResource(R.string.note_write), stringResource(R.string.note_preview)), tab, { tab = it })
         if (tab == 0) {
-            MarkdownToolbar(tfv, { tfv = it; onChange(it.text) }, Modifier.padding(vertical = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MarkdownToolbar(tfv, { tfv = it; onChange(it.text) }, Modifier.weight(1f).padding(vertical = 8.dp))
+                com.lifora.core.ui.VoiceMic { heard -> onChange(if (body.isBlank()) heard else body.trimEnd() + " " + heard) }
+            }
             androidx.compose.material3.OutlinedTextField(
                 tfv,
                 { tfv = it; onChange(it.text) },
@@ -131,5 +135,6 @@ internal fun TitleField(value: String, onChange: (String) -> Unit, label: String
         textStyle = MaterialTheme.typography.titleLarge,
         isError = error,
         supporting = if (error) stringResource(R.string.life_err_title) else null,
+        trailing = { com.lifora.core.ui.VoiceMic { heard -> onChange(if (value.isBlank()) heard else "$value $heard") } },
     )
 }
