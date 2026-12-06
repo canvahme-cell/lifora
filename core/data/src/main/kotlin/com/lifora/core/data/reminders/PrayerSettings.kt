@@ -37,6 +37,15 @@ data class PrayerConfig(
     val beforeJamaat: String = "",
     /** Minutes before the jamaat for its reminder. */
     val jamaatBefore: Int = 10,
+    /** Other alarms that fall from 5 minutes before a jamaat to 15 after it ring after the prayer instead. */
+    val holdForJamaat: Boolean = true,
+    val holdBefore: Int = 5,
+    val holdAfter: Int = 15,
+    /** Follow the phone's location (GPS) instead of a chosen city. */
+    val autoLocation: Boolean = false,
+    /** When the location was last read, and how exact it was (metres). */
+    val locatedAt: Long = 0,
+    val accuracyM: Float = 0f,
 )
 
 /** Prayer settings (kept on the phone) and the times they give. */
@@ -62,6 +71,12 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
         atAzan = prefs.getString("at_azan", "").orEmpty(),
         beforeJamaat = prefs.getString("before_jamaat", "").orEmpty(),
         jamaatBefore = prefs.getInt("jamaat_before", 10),
+        holdForJamaat = prefs.getBoolean("hold_jamaat", true),
+        holdBefore = prefs.getInt("hold_before", 5),
+        holdAfter = prefs.getInt("hold_after", 15),
+        autoLocation = prefs.getBoolean("auto_loc", false),
+        locatedAt = prefs.getLong("located_at", 0),
+        accuracyM = prefs.getFloat("accuracy", 0f),
     )
 
     fun update(block: (PrayerConfig) -> PrayerConfig) {
@@ -72,11 +87,43 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
             .putStringSet("notify", c.notify.map { it.name }.toSet()).putString("mode", c.mode.name).putInt("minutes", c.modeMinutes)
             .putBoolean("enabled", c.enabled)
             .putString("at_start", c.atStart).putString("at_azan", c.atAzan).putString("before_jamaat", c.beforeJamaat).putInt("jamaat_before", c.jamaatBefore)
+            .putBoolean("auto_loc", c.autoLocation).putLong("located_at", c.locatedAt).putFloat("accuracy", c.accuracyM)
+            .putBoolean("hold_jamaat", c.holdForJamaat).putInt("hold_before", c.holdBefore).putInt("hold_after", c.holdAfter)
             .also { e -> c.azan.forEach { (p, v) -> e.putString("azan_${p.name}", v) }; c.jamaat.forEach { (p, v) -> e.putString("jamaat_${p.name}", v) } }
             .apply()
         _config.value = c
     }
 
+    /**
+     * With automatic location on: reads where the phone is (at most every [maxAgeMs], or when [force]) and moves the
+     * prayer place there. Returns true when the place changed (then reminders should be planned again).
+     */
+    suspend fun refreshLocation(force: Boolean = false, maxAgeMs: Long = 3 * 3_600_000L): Boolean {
+        val c = _config.value
+        if (!c.autoLocation && !force) return false
+        if (!force && System.currentTimeMillis() - c.locatedAt < maxAgeMs) return false
+        val fix = PrayerLocation.current(context) ?: return false
+        val moved = PrayerLocation.km(c.place, fix.place) > 0.5 || c.place.name != fix.place.name
+        update { it.copy(place = fix.place, autoLocation = true, locatedAt = System.currentTimeMillis(), accuracyM = fix.accuracyM) }
+        return moved
+    }
+
     fun times(date: LocalDate, c: PrayerConfig = _config.value, zone: ZoneId = ZoneId.systemDefault()): Map<Prayer, LocalDateTime> =
         PrayerTimes.forDay(date, c.place, zone, c.method, c.madhab)
+
+    /**
+     * When an alarm meant for [at] may ring: at once, or after the jamaat's quiet time if it falls inside one
+     * (yesterday to the day after, so windows around midnight count).
+     */
+    fun heldUntil(at: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+        val c = _config.value
+        if (!c.holdForJamaat) return at
+        val t = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()
+        val jamaats = (-1..1).flatMap { d ->
+            times(t.toLocalDate().plusDays(d.toLong()), c, zone).filterKeys { it != Prayer.SUNRISE }
+                .mapNotNull { (p, start) -> com.lifora.core.model.prayer.PrayerEvents.at(start, c.jamaat[p].orEmpty()) }
+        }
+        val held = com.lifora.core.model.prayer.PrayerEvents.heldUntil(t, com.lifora.core.model.prayer.PrayerEvents.quietWindows(jamaats, c.holdBefore, c.holdAfter))
+        return if (held == t) at else held.atZone(zone).toInstant().toEpochMilli()
+    }
 }

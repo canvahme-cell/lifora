@@ -56,4 +56,11 @@
     <string name="pr_minutes_after">+%1$s min</string>
     <string name="pr_slot_save">Save</string>
     <string name="pr_slot_none">None</string>
+    <string name="pr_hold_title">Quiet during jamaat</string>
+    <string name="pr_hold_desc">Alarms and reminders that fall from %1$s minutes before a jamaat to %2$s minutes after it ring right after instead. Prayer reminders themselves are not held.</string>
+    <string name="pr_hold_before">Start before jamaat</string>
+    <string name="pr_hold_after">Until after jamaat</string>
+    <string name="pr_loc_auto">From GPS at %1$s, within about %2$s m. Updates by itself when you move.</string>
+    <string name="pr_locating">Finding your location…</string>
+    <string name="pr_auto">Auto (GPS)</string>
 </resources>

@@ -111,6 +111,17 @@ class PrayerViewModel @Inject constructor(
         settings.update(block)
         viewModelScope.launch { runCatching { reminders.reschedule() } }
     }
+
+    /** "" idle, "…" reading GPS, "!" could not get a location. */
+    val locating = kotlinx.coroutines.flow.MutableStateFlow("")
+
+    /** Reads the location now (button) or when it is old (opening the screen). */
+    fun locate(force: Boolean) = viewModelScope.launch {
+        if (force) locating.value = "…"
+        val changed = runCatching { settings.refreshLocation(force) }.getOrDefault(false)
+        if (force) locating.value = if (settings.config.value.locatedAt > System.currentTimeMillis() - 60_000) "" else "!"
+        if (changed) runCatching { reminders.reschedule() }
+    }
     fun times(date: LocalDate) = settings.times(date)
 }
 
@@ -128,15 +139,6 @@ internal fun Prayer.label(): String = stringResource(
 
 private val HIJRI_MONTHS_EN = listOf("Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Ula", "Jumada al-Akhirah", "Rajab", "Shaban", "Ramadan", "Shawwal", "Dhul Qadah", "Dhul Hijjah")
 private val HIJRI_MONTHS_BN = listOf("মুহাররম", "সফর", "রবিউল আউয়াল", "রবিউস সানি", "জমাদিউল আউয়াল", "জমাদিউস সানি", "রজব", "শাবান", "রমজান", "শাওয়াল", "জিলকদ", "জিলহজ")
-
-@SuppressLint("MissingPermission")
-private fun lastLocation(context: Context): Place? {
-    val lm = context.getSystemService(LocationManager::class.java) ?: return null
-    val loc = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER, LocationManager.GPS_PROVIDER)
-        .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time } ?: return null
-    val nearest = PrayerTimes.CITIES.minBy { (it.lat - loc.latitude) * (it.lat - loc.latitude) + (it.lng - loc.longitude) * (it.lng - loc.longitude) }
-    return Place(nearest.name + " ✓", loc.latitude, loc.longitude)
-}
 
 @Composable
 fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel()) {
@@ -158,10 +160,12 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
     val (hd, hm, hy) = PrayerTimes.hijri(today, c.hijriOffset)
     val bangla = stringResource(R.string.pr_lang) == "bn"
     val hijri = "${f.number(hd.toLong())} ${(if (bangla) HIJRI_MONTHS_BN else HIJRI_MONTHS_EN)[hm - 1]} ${f.number(hy.toLong())}"
-    val locPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        val p = if (ok) lastLocation(context) else null
-        if (p != null) viewModel.update { it.copy(place = p) } else locError = true
+    val locating by viewModel.locating.collectAsStateWithLifecycle()
+    val locPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.any { it }) viewModel.locate(true) else locError = true
     }
+    // Automatic location: refreshed when the screen opens if it is a few hours old.
+    LaunchedEffect(Unit) { viewModel.locate(false) }
     val nm = context.getSystemService(NotificationManager::class.java)
     fun time(t: LocalDateTime) = f.pattern(t.atZone(zone).toInstant().toEpochMilli(), "h:mm a")
 
@@ -252,6 +256,22 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                 }
                 Text(stringResource(R.string.pr_rem_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            // Nothing else rings during the jamaat.
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("🤫 " + stringResource(R.string.pr_hold_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.pr_hold_desc, f.number(c.holdBefore.toLong()), f.number(c.holdAfter.toLong())), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(c.holdForJamaat, { on -> viewModel.update { it.copy(holdForJamaat = on) } })
+                }
+                if (c.holdForJamaat) {
+                    Text(stringResource(R.string.pr_hold_before), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+                    ChipSelector(listOf(0, 5, 10).map { ChipOption(it, stringResource(R.string.pr_minutes, f.number(it.toLong()))) }, c.holdBefore, { v -> viewModel.update { it.copy(holdBefore = v) } })
+                    Text(stringResource(R.string.pr_hold_after), style = MaterialTheme.typography.labelLarge)
+                    ChipSelector(listOf(10, 15, 20, 30).map { ChipOption(it, stringResource(R.string.pr_minutes, f.number(it.toLong()))) }, c.holdAfter, { v -> viewModel.update { it.copy(holdAfter = v) } })
+                }
+            }
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -261,13 +281,25 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                     Switch(c.enabled, { v -> viewModel.update { it.copy(enabled = v) } })
                 }
             }
-            PickerRow(stringResource(R.string.pr_location), c.place.name, Icons.Outlined.LocationOn, { pickCity = true })
-            TextButton(onClick = { locPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) {
-                Icon(Icons.Outlined.MyLocation, null)
-                Spacer(Modifier.padding(4.dp))
-                Text(stringResource(R.string.pr_use_location))
+            PickerRow(stringResource(R.string.pr_location), (if (c.autoLocation) "📍 " else "") + c.place.name, Icons.Outlined.LocationOn, { pickCity = true })
+            if (c.autoLocation && c.locatedAt > 0) Text(
+                stringResource(R.string.pr_loc_auto, f.dateTime(c.locatedAt), f.number(c.accuracyM.toLong())) + "  (" + "%.4f, %.4f".format(c.place.lat, c.place.lng) + ")",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = {
+                    locError = false
+                    locPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                }, enabled = locating != "…") {
+                    Icon(Icons.Outlined.MyLocation, null)
+                    Spacer(Modifier.padding(4.dp))
+                    Text(stringResource(if (locating == "…") R.string.pr_locating else R.string.pr_use_location))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(stringResource(R.string.pr_auto), style = MaterialTheme.typography.labelLarge)
+                Switch(c.autoLocation, { on -> if (on) locPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) else viewModel.update { it.copy(autoLocation = false) } })
             }
-            if (locError) Text(stringResource(R.string.pr_loc_error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (locError || locating == "!") Text(stringResource(R.string.pr_loc_error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             Text(stringResource(R.string.pr_method), style = MaterialTheme.typography.labelLarge)
             ChipSelector(
                 listOf(
@@ -317,7 +349,7 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
         PickerSheet(
             stringResource(R.string.pr_location),
             PrayerTimes.CITIES.map { PickItem(it.name, it.name) },
-            c.place.name, { name -> PrayerTimes.CITIES.firstOrNull { it.name == name }?.let { p -> viewModel.update { it.copy(place = p) } } }, { pickCity = false },
+            c.place.name, { name -> PrayerTimes.CITIES.firstOrNull { it.name == name }?.let { p -> viewModel.update { it.copy(place = p, autoLocation = false) } } }, { pickCity = false },
         )
     }
 }

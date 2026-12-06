@@ -100,6 +100,9 @@ class ReminderScheduler @Inject constructor(
                 if (!habits.isDone(hb.id, day)) out += Reminder("habit:${hb.id}:$day", at, "🔥 " + hb.title, context.getString(R.string.rem_habit))
             }
         }
+        // Nothing rings during a jamaat: alarms from 5 minutes before to 15 after it move to just after.
+        val held = out.map { r -> prayers.heldUntil(r.at, zone).let { h -> if (h == r.at) r else r.copy(at = h) } }
+        out.clear(); out += held
         out += prayerReminders(now, horizon, zone)
         // Kinds switched off in Settings → Notifications are not scheduled (phone-mode alarms are not notifications).
         val prefs = com.lifora.core.data.notify.NotificationCenter.prefs(context)
@@ -161,7 +164,13 @@ class ReminderScheduler @Inject constructor(
         return (0..2).map { today.plusDays(it.toLong()).atTime(t).atZone(zone).toInstant().toEpochMilli() }.filter { it in (now + 1)..horizon }
     }
 
-    suspend fun reschedule() = lock.withLock {
+    suspend fun reschedule() {
+        // Automatic prayer location: a fresh GPS reading every few hours, so times follow you when you travel.
+        runCatching { prayers.refreshLocation() }
+        reschedulePlan()
+    }
+
+    private suspend fun reschedulePlan() = lock.withLock {
         val am = context.getSystemService(AlarmManager::class.java) ?: return@withLock
         val old = prefs.getStringSet(KEYS, emptySet()).orEmpty()
         old.forEach { entry ->
@@ -442,6 +451,7 @@ class ReminderReceiver : BroadcastReceiver() {
     @Inject lateinit var records: RecordRepository
     @Inject lateinit var habits: HabitRepository
     @Inject lateinit var log: com.lifora.core.data.records.DailyLogRepository
+    @Inject lateinit var prayerSettings: PrayerSettings
 
     @Inject
     @ApplicationScope
@@ -461,6 +471,18 @@ class ReminderReceiver : BroadcastReceiver() {
         val text = intent.getStringExtra(ReminderScheduler.EXTRA_TEXT).orEmpty()
         val insisting = intent.getBooleanExtra(ReminderScheduler.EXTRA_INSIST, false)
         val alert = intent.getStringExtra(ReminderScheduler.EXTRA_ALERT).orEmpty()
+        val prayerKey = key.substringAfter("snooze:").let { k -> k.startsWith("prayer:") || k.startsWith("azan:") || k.startsWith("jamaat:") || k.startsWith("mode_") }
+        if ((intent.action == ReminderScheduler.ACTION || intent.action == ReminderScheduler.ACTION_NAG) && !prayerKey) {
+            val now = System.currentTimeMillis()
+            val until = prayerSettings.heldUntil(now)
+            if (until > now) {
+                // During the jamaat: the same alarm again right after it.
+                val am = context.getSystemService(android.app.AlarmManager::class.java)
+                val pi = PendingIntent.getBroadcast(context, (key + ":held").hashCode(), Intent(intent).setClass(context, ReminderReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                runCatching { am?.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, until, pi) }.onFailure { am?.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, until, pi) }
+                return
+            }
+        }
         if (intent.action == ReminderScheduler.ACTION) {
             ReminderScheduler.show(context, id, title, text, key, insisting = insisting, alert = alert)
             if (insisting) scheduler.startInsist(key, title, text, alert)

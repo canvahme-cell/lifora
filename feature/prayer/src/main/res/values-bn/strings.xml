@@ -56,4 +56,11 @@
     <string name="pr_minutes_after">+%1$s মিনিট</string>
     <string name="pr_slot_save">সংরক্ষণ</string>
     <string name="pr_slot_none">নেই</string>
+    <string name="pr_hold_title">জামাতের সময় নীরব</string>
+    <string name="pr_hold_desc">জামাতের %1$s মিনিট আগে থেকে %2$s মিনিট পর পর্যন্ত যত অ্যালার্ম বা রিমাইন্ডার পড়বে, সব জামাতের সময় পার হলে বাজবে। নামাজের নিজের রিমাইন্ডারগুলো আটকায় না।</string>
+    <string name="pr_hold_before">জামাতের কত আগে থেকে</string>
+    <string name="pr_hold_after">জামাতের কত পর পর্যন্ত</string>
+    <string name="pr_loc_auto">GPS থেকে %1$s-এ নেওয়া, প্রায় %2$s মিটারের মধ্যে। জায়গা বদলালে নিজে থেকে বদলাবে।</string>
+    <string name="pr_locating">আপনার অবস্থান খুঁজছে…</string>
+    <string name="pr_auto">অটো (GPS)</string>
 </resources>
