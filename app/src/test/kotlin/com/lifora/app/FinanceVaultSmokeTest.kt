@@ -140,7 +140,7 @@ class FinanceVaultSmokeTest {
         shot("fin_04_transactions")
 
         // Due: Rahim owes 5000, pays 2000.
-        click("Dues")
+        click("Loans & dues")
         wait("No dues yet")
         click("Add due")
         wait("New due")

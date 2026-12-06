@@ -1,5 +1,27 @@
 # Changelog
 
+## Ideas, insisting reminders, choose where it goes, timeline and family books (version 0.14.0)
+
+### Fixed
+- Loans: "আঃ হাকিম কে ১২০ টাকা ধার দিয়েছি" did not find the person (space before কে, titles like আঃ / মোঃ,
+  two-word names); the due editor now also creates a new person on save. Matching people tolerates spellings.
+- Ideas could not be opened, copied or edited; long ideas filled the list.
+
+### What was built
+- **Loans & dues**: clearer names (lent / borrowed) and a balance per person.
+- **Ideas**: two-line previews; a full view to select, copy, share, edit, move to a project, make a task or note;
+  photos, files and **finger drawings** (on any record).
+- **Important reminders**: tasks marked "Keep reminding" and medicines repeat every few minutes until Done / Taken or
+  a later time (5 / 10 / 20 / 30 min or any number); then "missed". A reminder card on the lock screen and, if allowed,
+  over other apps. Prayer times are not repeated.
+- **Where to?**: on every capture and Inbox item — Inbox, a kind, straight into a project (as idea, task or note), the
+  medicine list or the price book; Lifora learns the habit ("Idea → LifOra").
+- **Timeline** of any day with a month heatmap; **cash forecast** for 30 days; **goal pace**; **receipts** on
+  transactions with warranty reminders; **zakat year, sadaqah goal and Ramadan** countdown and reminders.
+- **Voice diary** (one sentence → several entries), **health trends** with a PDF for the doctor, **Today widget**
+  with spend-left-today and a ✓ for the next task, **month report card** as a picture.
+- **Family books**: shared expenses, end-to-end encrypted, joined by QR; balances and settle-up.
+
 ## Notifications, smarter Inbox and insights (version 0.13.0)
 
 ### Fixed (alarms and notifications audit)
