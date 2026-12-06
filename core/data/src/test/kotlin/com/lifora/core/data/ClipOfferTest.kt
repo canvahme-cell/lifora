@@ -23,4 +23,14 @@ class ClipOfferTest {
         assertFalse(ClipOffer.shouldOffer(now - 120_000, 0, leftAt = now - 60_000, now = now, isText = true, sensitive = false))
         assertFalse(ClipOffer.shouldOffer(now - 5_000, 0, now - 60_000, now, isText = false, sensitive = false))
     }
+
+    @Test
+    fun sheetFillsOnlyAFreshCopyOnce() {
+        assertTrue(ClipOffer.shouldFill(now - 60_000, lastUsed = 0, leftAt = now - 120_000, now = now, isText = true, sensitive = false))
+        // Older than five minutes.
+        assertFalse(ClipOffer.shouldFill(now - 6 * 60_000, 0, now - 7 * 60_000, now, isText = true, sensitive = false))
+        // Already used or offered.
+        assertFalse(ClipOffer.shouldFill(now - 60_000, lastUsed = now - 60_000, leftAt = 0, now = now, isText = true, sensitive = false))
+        assertFalse(ClipOffer.shouldFill(now - 60_000, 0, 0, now, isText = true, sensitive = true))
+    }
 }

@@ -30,11 +30,27 @@ class QuickCaptureActivity : ComponentActivity() {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var lock: AppLockManager
 
+    /** Text copied in another app a moment ago, put into an empty sheet (ক). */
+    private val pasted = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    private var openedEmpty = false
+    private var checkedClip = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android lets an app read the clipboard only while it has focus, so this waits for it.
+        if (hasFocus && openedEmpty && !checkedClip) {
+            checkedClip = true
+            pasted.value = com.lifora.core.data.capture.ClipOffer.recentForSheet(this)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         val initial = textFrom(intent)
+        openedEmpty = initial.isEmpty()
         setContent {
+            val clip by pasted.collectAsStateWithLifecycle()
             val s by settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val lockState by lock.state.collectAsStateWithLifecycle()
             val userSettings = s ?: return@setContent
@@ -47,6 +63,7 @@ class QuickCaptureActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalAppFormatter provides rememberAppFormatter(userSettings)) {
                     FloatingCapture(
                         initialText = initial,
+                        pastedText = clip,
                         // Filing straight into money or tasks needs the app unlocked; the Inbox does not.
                         canAddNow = lockState == LockState.UNLOCKED,
                         onOpenApp = {

@@ -29,4 +29,6 @@
     <string name="clip_money_add">Add</string>
     <string name="process_text_label">Lifora</string>
     <string name="tile_capture">Lifora capture</string>
+    <string name="share_shortcut_long">Lifora Inbox</string>
+    <string name="share_shortcut_short">Inbox</string>
 </resources>

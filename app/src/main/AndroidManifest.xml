@@ -34,6 +34,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- Floating capture over other apps: "Add to Lifora" after selecting text, Share text, the tile and the widget. -->

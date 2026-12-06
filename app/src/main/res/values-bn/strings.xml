@@ -29,4 +29,6 @@
     <string name="clip_money_add">যোগ করুন</string>
     <string name="process_text_label">Lifora</string>
     <string name="tile_capture">Lifora ক্যাপচার</string>
+    <string name="share_shortcut_long">Lifora ইনবক্স</string>
+    <string name="share_shortcut_short">ইনবক্স</string>
 </resources>

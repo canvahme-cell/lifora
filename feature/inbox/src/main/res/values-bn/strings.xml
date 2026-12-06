@@ -75,4 +75,6 @@
     <string name="cap_tile">Lifora ক্যাপচার</string>
     <string name="inbox_kind_lend">ধার দিলাম (পাওনা)</string>
     <string name="inbox_kind_borrow">ধার নিলাম (দেনা)</string>
+    <string name="cap_pasted_chip">কপি করা লেখা বসানো হয়েছে</string>
+    <string name="cap_pasted_remove">সরান</string>
 </resources>

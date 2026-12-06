@@ -74,6 +74,7 @@ class LiforaApplication : Application(), Configuration.Provider {
         appScope.launch { financeRepository.ensureSeeded() }
         // Files Inbox items matching the user's "add without asking" rules.
         smartInbox.start(appScope)
+        ShareShortcut.publish(this)
         // Decrypted copies opened earlier are removed; the search index is built on first run after updating.
         appScope.launch {
             runCatching { attachments.clearOpenCache() }

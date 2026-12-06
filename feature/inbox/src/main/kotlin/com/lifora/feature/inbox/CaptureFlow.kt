@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ContentPasteGo
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -353,9 +354,17 @@ fun CaptureReviewSheet(initialText: String, onDismiss: () -> Unit, onOpenInbox: 
  * Lifora does not open; after saving the user is back where they were.
  */
 @Composable
-fun FloatingCapture(initialText: String, canAddNow: Boolean, onOpenApp: () -> Unit, onDone: () -> Unit) {
+fun FloatingCapture(initialText: String, canAddNow: Boolean, onOpenApp: () -> Unit, onDone: () -> Unit, pastedText: String? = null) {
     val vm: CaptureFlowViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
     LaunchedEffect(Unit) { vm.start(initialText) }
+    // Copied text is put in only while the sheet is still empty; a chip says so and can take it out again.
+    var pastedShown by remember { mutableStateOf(false) }
+    LaunchedEffect(pastedText) {
+        if (!pastedText.isNullOrBlank() && vm.text.value.isEmpty()) {
+            vm.setText(pastedText)
+            pastedShown = true
+        }
+    }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     Box(
@@ -378,6 +387,16 @@ fun FloatingCapture(initialText: String, canAddNow: Boolean, onOpenApp: () -> Un
                     Text(stringResource(R.string.cap_floating_title), style = MaterialTheme.typography.titleLarge)
                 }
                 Spacer(Modifier.height(12.dp))
+                val current by vm.text.collectAsStateWithLifecycle()
+                if (pastedShown && current == pastedText) {
+                    androidx.compose.material3.AssistChip(
+                        onClick = { vm.setText(""); pastedShown = false },
+                        label = { Text(stringResource(R.string.cap_pasted_chip)) },
+                        leadingIcon = { Icon(Icons.Outlined.ContentPasteGo, null, Modifier.size(18.dp)) },
+                        trailingIcon = { Icon(Icons.Outlined.Close, stringResource(R.string.cap_pasted_remove), Modifier.size(18.dp)) },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 CaptureReview(vm, canAddNow = canAddNow, lockedHint = !canAddNow, onOpenApp = onOpenApp, onDone = onDone)
             }
         }

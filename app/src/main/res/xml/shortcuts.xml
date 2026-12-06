@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Puts "Lifora Inbox" in the top row of Android's share sheet (also when sharing from the copy preview). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="com.lifora.app.QuickCaptureActivity">
+        <data android:mimeType="text/plain" />
+        <category android:name="com.lifora.app.category.SHARE_CAPTURE" />
+    </share-target>
+</shortcuts>

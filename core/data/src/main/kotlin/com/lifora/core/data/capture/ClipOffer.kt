@@ -36,6 +36,29 @@ object ClipOffer {
         return ok
     }
 
+    /** Pure rule for the floating sheet's fill-in, unit tested: a fresh copy (5 min) from another app, used once. */
+    fun shouldFill(clipAt: Long, lastUsed: Long, leftAt: Long, now: Long, isText: Boolean, sensitive: Boolean): Boolean =
+        isText && !sensitive && clipAt > 0 && clipAt > lastUsed && clipAt >= leftAt - 2_000 && now - clipAt in 0..FILL_AGE_MS
+
+    /**
+     * The floating sheet was opened empty (tile, widget, launcher shortcut) while it has focus: text copied in another
+     * app in the last few minutes is put in for the user, who can remove it. Each copy is used once, and the in-app
+     * question is then not asked about it again. Call only when the window has focus (Android rule).
+     */
+    fun recentForSheet(c: Context): String? {
+        if (!isEnabled(c)) return null
+        val cm = c.getSystemService(ClipboardManager::class.java) ?: return null
+        val d = runCatching { cm.primaryClipDescription }.getOrNull() ?: return null
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val sensitive = Build.VERSION.SDK_INT >= 33 && d.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+        val used = maxOf(p.getLong("offered_at", 0), p.getLong("filled_at", 0))
+        if (!shouldFill(d.timestamp, used, p.getLong("left_at", 0), System.currentTimeMillis(), d.hasMimeType("text/*"), sensitive)) return null
+        p.edit().putLong("filled_at", d.timestamp).putLong("offered_at", d.timestamp).apply()
+        return read(c)
+    }
+
+    private const val FILL_AGE_MS = 5 * 60_000L
+
     /** Reads the copied text (Android may show "Lifora pasted from your clipboard": the user asked for it). */
     fun read(c: Context): String? = runCatching {
         val cm = c.getSystemService(ClipboardManager::class.java)

@@ -75,4 +75,6 @@
     <string name="cap_tile">Lifora capture</string>
     <string name="inbox_kind_lend">Lent (to collect)</string>
     <string name="inbox_kind_borrow">Borrowed (to pay)</string>
+    <string name="cap_pasted_chip">Copied text added</string>
+    <string name="cap_pasted_remove">Remove</string>
 </resources>
