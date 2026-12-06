@@ -45,4 +45,8 @@
     <string name="shared_link_open">Open</string>
     <string name="pop_call">Call now</string>
     <string name="pop_prayed">Prayed</string>
+    <string name="w_voice">🎤 Speak</string>
+    <string name="w_voice_name">Lifora voice</string>
+    <string name="w_voice_desc">Tap and speak: an expense, a task or a note is filed for you.</string>
+    <string name="w_voice_prompt">Say an expense, a task or a note</string>
 </resources>

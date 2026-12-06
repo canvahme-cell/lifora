@@ -62,6 +62,23 @@ class QuickAddWidget : AppWidgetProvider() {
     }
 }
 
+/** One big microphone: speak "চা ৫০ টাকা" or "কাল ১০টায় ডাক্তার" and Lifora files it. */
+class VoiceWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val views = RemoteViews(context.packageName, R.layout.widget_voice).apply {
+            setOnClickPendingIntent(
+                R.id.w_voice,
+                PendingIntent.getActivity(
+                    context, 32,
+                    Intent(context, com.lifora.app.QuickCaptureActivity::class.java).setAction(com.lifora.app.VOICE_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+        }
+        ids.forEach { manager.updateAppWidget(it, views) }
+    }
+}
+
 /** Today at a glance: date and Hijri date, money spent today, tasks due, the next prayer. */
 @AndroidEntryPoint
 class TodayWidget : AppWidgetProvider() {

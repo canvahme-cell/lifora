@@ -45,4 +45,8 @@
     <string name="shared_link_open">খুলুন</string>
     <string name="pop_call">এখনই কল করুন</string>
     <string name="pop_prayed">পড়েছি</string>
+    <string name="w_voice">🎤 বলুন</string>
+    <string name="w_voice_name">Lifora ভয়েস</string>
+    <string name="w_voice_desc">চাপ দিয়ে বলুন: খরচ, কাজ বা নোট নিজে থেকেই জায়গামতো যাবে।</string>
+    <string name="w_voice_prompt">খরচ, কাজ বা নোট বলুন</string>
 </resources>

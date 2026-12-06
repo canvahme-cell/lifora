@@ -21,6 +21,9 @@ import com.lifora.feature.inbox.FloatingCapture
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
+/** Opens the capture sheet listening (voice widget). */
+const val VOICE_ACTION = "com.lifora.app.VOICE"
+
 /**
  * The floating capture over other apps: text selection menu ("Add to Lifora"), Share, the Quick Settings tile and the
  * widget's note button. Lifora itself does not open; the user returns to where they were.
@@ -32,6 +35,12 @@ class QuickCaptureActivity : ComponentActivity() {
 
     /** Text copied in another app a moment ago, put into an empty sheet (ক). */
     private val pasted = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** What was heard when opened from the voice widget; the sheet starts again with it. */
+    private val heard = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    private val listen = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        val text = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (text.isNullOrBlank()) { if (openedEmpty) finish() } else heard.value = text
+    }
     private var openedEmpty = false
     private var checkedClip = false
 
@@ -49,8 +58,22 @@ class QuickCaptureActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         val initial = textFrom(intent)
         openedEmpty = initial.isEmpty()
+        if (intent?.action == VOICE_ACTION && savedInstanceState == null) {
+            // Voice widget: listen at once (Bangla or English, as chosen on the mic), then file what was said.
+            checkedClip = true
+            val tag = if (com.lifora.core.ui.VoiceLang.effective(this) == "bn") "bn-BD" else "en-US"
+            runCatching {
+                listen.launch(
+                    Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, tag)
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, getString(R.string.w_voice_prompt)),
+                )
+            }.onFailure { finish() }
+        }
         setContent {
             val clip by pasted.collectAsStateWithLifecycle()
+            val spoken by heard.collectAsStateWithLifecycle()
             val s by settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val lockState by lock.state.collectAsStateWithLifecycle()
             val userSettings = s ?: return@setContent
@@ -61,8 +84,8 @@ class QuickCaptureActivity : ComponentActivity() {
             }
             LiforaTheme(darkTheme = dark, dynamicColor = userSettings.dynamicColor, reduceMotion = userSettings.reduceMotion) {
                 CompositionLocalProvider(LocalAppFormatter provides rememberAppFormatter(userSettings)) {
-                    FloatingCapture(
-                        initialText = initial,
+                    androidx.compose.runtime.key(spoken) { FloatingCapture(
+                        initialText = spoken ?: initial,
                         pastedText = clip,
                         // Filing straight into money or tasks needs the app unlocked; the Inbox does not.
                         canAddNow = lockState == LockState.UNLOCKED,
@@ -81,7 +104,7 @@ class QuickCaptureActivity : ComponentActivity() {
                             )
                             finish()
                         },
-                    )
+                    ) }
                 }
             }
         }
