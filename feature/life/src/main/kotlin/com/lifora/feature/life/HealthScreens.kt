@@ -214,6 +214,18 @@ fun HealthEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hi
                 }
             }
             TextButton(onClick = { set(d.copy(tests = d.tests + LabTest(""))) }) { Text("+ " + stringResource(R.string.health_add_test)) }
+            // Vaccines: name, when given, next dose (Lifora reminds a week before).
+            SectionLabel(stringResource(R.string.health_vaccines))
+            d.vaccines.forEachIndexed { i, v ->
+                fun upd(x: com.lifora.core.model.records.Vaccine) = set(d.copy(vaccines = d.vaccines.mapIndexed { j, o -> if (j == i) x else o }))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LiforaTextField(v.name, { upd(v.copy(name = it)) }, stringResource(R.string.health_vaccine_name), Modifier.weight(1f))
+                    ActionIcon(Icons.Outlined.Close, stringResource(com.lifora.core.ui.R.string.action_remove), { set(d.copy(vaccines = d.vaccines.filterIndexed { j, _ -> j != i })) })
+                }
+                com.lifora.core.ui.DateRow(stringResource(R.string.health_vaccine_given), v.givenAt, { upd(v.copy(givenAt = it)) }, clearable = true)
+                com.lifora.core.ui.DateRow(stringResource(R.string.health_vaccine_next), v.nextDueAt, { upd(v.copy(nextDueAt = it)) }, clearable = true)
+            }
+            TextButton(onClick = { set(d.copy(vaccines = d.vaccines + com.lifora.core.model.records.Vaccine(""))) }) { Text("+ " + stringResource(R.string.health_add_vaccine)) }
             LiforaTextField(d.outcome, { set(d.copy(outcome = it)) }, stringResource(R.string.health_outcome), singleLine = false)
             SectionLabel(stringResource(R.string.life_notes))
             MarkdownEditor(rec.body, { v -> viewModel.update { it.copy(body = v) } })

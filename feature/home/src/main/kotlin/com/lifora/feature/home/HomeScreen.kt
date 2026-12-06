@@ -147,8 +147,15 @@ fun HomeScreen(
                     )
                 }
             }
-            itemsIndexed(state.cards, key = { _, c -> c.name }) { index, card ->
+            itemsIndexed(state.cards.filter { editing || it !in state.hidden }, key = { _, c -> c.name }) { index, card ->
                 Column(Modifier.animateItem().reveal(index + 1)) {
+                    if (editing) {
+                        // Arrange mode: each card can be hidden or shown again.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.home_show_card), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                            androidx.compose.material3.Switch(card !in state.hidden, { viewModel.toggleHidden(card) })
+                        }
+                    }
                     DashboardCardView(
                         card = card,
                         state = state,

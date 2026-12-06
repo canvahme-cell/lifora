@@ -345,4 +345,9 @@
     <string name="em_lock_hint">আনলক না করেই পড়া যাবে</string>
     <string name="em_saved">সেভ হয়েছে।</string>
     <string name="em_save">সেভ</string>
+    <string name="health_vaccines">টিকা</string>
+    <string name="health_vaccine_name">টিকার নাম</string>
+    <string name="health_vaccine_given">দেওয়া হয়েছে</string>
+    <string name="health_vaccine_next">পরের ডোজ</string>
+    <string name="health_add_vaccine">টিকা যোগ</string>
 </resources>

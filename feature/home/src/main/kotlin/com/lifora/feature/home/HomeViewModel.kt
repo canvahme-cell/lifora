@@ -31,6 +31,7 @@ import javax.inject.Inject
 
 data class HomeUiState(
     val cards: List<DashboardCard> = DashboardCard.entries,
+    val hidden: Set<DashboardCard> = emptySet(),
     val inboxCount: Int = 0,
     val recentInbox: List<InboxItem> = emptyList(),
     val catalog: FinanceCatalog = FinanceCatalog(),
@@ -89,6 +90,7 @@ class HomeViewModel @Inject constructor(
         fun base(t: Transaction) = cat.toBase(t.amountMinor, t.currency) ?: 0
         HomeUiState(
             cards = settings.dashboardOrder,
+            hidden = settings.hiddenCards,
             inboxCount = count,
             recentInbox = inbox,
             catalog = cat,
@@ -102,6 +104,11 @@ class HomeViewModel @Inject constructor(
             todayExpense = month.filter { it.type == TxnType.EXPENSE && it.occurredAt >= todayStart }.sumOf(::base),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    fun toggleHidden(card: DashboardCard) = viewModelScope.launch {
+        val h = state.value.hidden
+        settingsRepository.setHiddenCards(if (card in h) h - card else h + card)
+    }
 
     fun move(card: DashboardCard, delta: Int) {
         val order = state.value.cards.toMutableList()

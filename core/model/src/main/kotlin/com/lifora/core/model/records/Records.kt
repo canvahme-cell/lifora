@@ -110,7 +110,12 @@ data class HealthData(
     val tests: List<LabTest> = emptyList(),
     /** Body measurements over time (kept in one "Vitals" health record). */
     val vitals: List<Vital> = emptyList(),
+    /** Vaccines given, with the next dose (reminded a week before). */
+    val vaccines: List<Vaccine> = emptyList(),
 )
+
+@Serializable
+data class Vaccine(val name: String, val givenAt: Long? = null, val nextDueAt: Long? = null)
 
 /** One measurement: weight (kg), blood pressure ([value] / [value2] mmHg), blood sugar (mmol/L) or pulse (bpm). */
 @Serializable

@@ -26,6 +26,23 @@ data class LifeReport(
 }
 
 object LifeReports {
+    /** A whole year: the months added up ([month] in the result is January of [year]). */
+    fun year(
+        year: Int, records: List<Record>, txns: List<Transaction>, habitChecks: Map<String, Set<Long>>,
+        zone: ZoneId, toBase: (Transaction) -> Long, topOf: (String) -> String? = { it },
+    ): LifeReport {
+        val months = (1..12).map { build(YearMonth.of(year, it), records, txns, habitChecks, zone, toBase, topOf) }
+        val inYear = txns.filter { java.time.Instant.ofEpochMilli(it.occurredAt).atZone(zone).year == year && it.type == TxnType.EXPENSE && it.categoryId != null }
+        val top = inYear.groupBy { topOf(it.categoryId!!) ?: it.categoryId }.maxByOrNull { (_, l) -> l.sumOf(toBase) }?.key
+        val moods = months.mapNotNull { m -> m.avgMood?.let { it to m.journalDays } }
+        return LifeReport(
+            YearMonth.of(year, 1), months.sumOf { it.spent }, months.sumOf { it.earned }, top, months.sumOf { it.tasksDone }, months.sumOf { it.tasksOpen },
+            months.sumOf { it.habitDays }, months.sumOf { it.habitPossible }, months.sumOf { it.journalDays },
+            moods.takeIf { it.isNotEmpty() }?.let { l -> l.sumOf { it.first * it.second } / l.sumOf { it.second }.coerceAtLeast(1) },
+            months.sumOf { it.notes },
+        )
+    }
+
     /**
      * [toBase] converts a transaction to the base currency; [habitChecks] is habit id → done days (epoch days);
      * [topOf] maps a category to its top category.

@@ -29,6 +29,8 @@ data class UserSettings(
     val onboardingDone: Boolean = false,
     val reduceMotion: Boolean = false,
     val dashboardOrder: List<DashboardCard> = DashboardCard.entries,
+    /** Home cards the user chose to hide. */
+    val hiddenCards: Set<DashboardCard> = emptySet()
 )
 
 /** Reconciles a stored order with the cards that exist now (new cards are appended). */

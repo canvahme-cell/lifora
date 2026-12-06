@@ -95,4 +95,5 @@
     <string name="em_allergies">অ্যালার্জি: %1$s</string>
     <string name="em_conditions">রোগ: %1$s</string>
     <string name="em_medicines">ওষুধ: %1$s</string>
+    <string name="nt_vaccines_title">টিকার তারিখ কাছে (%1$dটি)</string>
 </resources>

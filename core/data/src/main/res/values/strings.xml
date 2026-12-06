@@ -95,4 +95,5 @@
     <string name="em_allergies">Allergies: %1$s</string>
     <string name="em_conditions">Conditions: %1$s</string>
     <string name="em_medicines">Medicines: %1$s</string>
+    <string name="nt_vaccines_title">Vaccine due soon (%1$d)</string>
 </resources>

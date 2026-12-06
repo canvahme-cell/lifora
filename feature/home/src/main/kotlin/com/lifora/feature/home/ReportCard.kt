@@ -73,12 +73,17 @@ class ReportCardViewModel @Inject constructor(
 ) : ViewModel() {
     private val zone = ZoneId.systemDefault()
     val month = MutableStateFlow(YearMonth.now().minusMonths(1))
+    /** Whole-year report instead of one month. */
+    val yearMode = MutableStateFlow(false)
     val catalog = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, com.lifora.core.data.finance.FinanceCatalog())
-    val report: StateFlow<LifeReport?> = month.flatMapLatest { m ->
-        val from = m.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        val to = m.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    val report: StateFlow<LifeReport?> = combine(month, yearMode) { m, y -> m to y }.flatMapLatest { (m, y) ->
+        val start = if (y) YearMonth.of(m.year, 1) else m
+        val end = if (y) YearMonth.of(m.year + 1, 1) else m.plusMonths(1)
+        val from = start.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val to = end.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
         combine(records.observeKinds(listOf(RecordKind.TASK, RecordKind.HABIT, RecordKind.JOURNAL, RecordKind.NOTE, RecordKind.IDEA)), txns.observeRange(from, to), habits.checks(), finance.catalog) { r, t, h, cat ->
-            LifeReports.build(m, r, t, h, zone, { cat.toBase(it.amountMinor, it.currency) ?: 0 }, { cat.topCategoryOf(it) })
+            val toBase: (com.lifora.core.model.finance.Transaction) -> Long = { cat.toBase(it.amountMinor, it.currency) ?: 0 }
+            if (y) LifeReports.year(m.year, r, t, h, zone, toBase) { cat.topCategoryOf(it) } else LifeReports.build(m, r, t, h, zone, toBase) { cat.topCategoryOf(it) }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
@@ -90,10 +95,11 @@ private val MOODS = listOf("😞", "🙁", "😐", "🙂", "😄")
 fun ReportCardScreen(onBack: () -> Unit, viewModel: ReportCardViewModel = hiltViewModel()) {
     val r by viewModel.report.collectAsStateWithLifecycle()
     val month by viewModel.month.collectAsStateWithLifecycle()
+    val yearMode by viewModel.yearMode.collectAsStateWithLifecycle()
     val cat by viewModel.catalog.collectAsStateWithLifecycle()
     val f = LocalAppFormatter.current
     val context = LocalContext.current
-    val title = f.pattern(month.atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), "MMMM yyyy")
+    val title = if (yearMode) f.number(month.year.toLong()) else f.pattern(month.atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), "MMMM yyyy")
     val rep = r
     val lines = if (rep == null) emptyList() else listOf(
         stringResource(R.string.rpt_spent) to f.money(rep.spent),
@@ -108,11 +114,15 @@ fun ReportCardScreen(onBack: () -> Unit, viewModel: ReportCardViewModel = hiltVi
     val heading = stringResource(R.string.rpt_heading, title)
     Column(Modifier.fillMaxSize()) {
         LiforaTopBar(stringResource(R.string.rpt_title), onBack = onBack, backDescription = stringResource(R.string.rpt_back), actions = {
-            ActionIcon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.rpt_prev), { viewModel.month.value = month.minusMonths(1) })
-            ActionIcon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.rpt_next), { viewModel.month.value = month.plusMonths(1) }, enabled = month < YearMonth.now())
+            ActionIcon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.rpt_prev), { viewModel.month.value = month.minusMonths(if (yearMode) 12 else 1) })
+            ActionIcon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.rpt_next), { viewModel.month.value = month.plusMonths(if (yearMode) 12 else 1) }, enabled = if (yearMode) month.year < YearMonth.now().year else month < YearMonth.now())
             ActionIcon(Icons.Outlined.Share, stringResource(R.string.rpt_share), { shareCard(context, heading, lines) }, enabled = lines.isNotEmpty())
         })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+                androidx.compose.material3.FilterChip(!yearMode, { viewModel.yearMode.value = false }, label = { Text(stringResource(R.string.rpt_month)) })
+                androidx.compose.material3.FilterChip(yearMode, { viewModel.yearMode.value = true }, label = { Text(stringResource(R.string.rpt_year)) })
+            }
             Column(
                 Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF6366F1), Color(0xFF06B6D4))), RoundedCornerShape(28.dp)).padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

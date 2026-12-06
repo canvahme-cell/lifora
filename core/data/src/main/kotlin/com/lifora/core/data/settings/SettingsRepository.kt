@@ -66,6 +66,10 @@ class SettingsRepository @Inject constructor(
     suspend fun setOnboardingDone(done: Boolean) {
         store.edit { it[ONBOARDING_DONE] = done }
     }
+    suspend fun setHiddenCards(hidden: Set<DashboardCard>) {
+        store.edit { it[DASHBOARD_HIDDEN] = hidden.joinToString(",") { c -> c.name } }
+    }
+
     suspend fun setDashboardOrder(order: List<DashboardCard>) {
         store.edit { it[DASHBOARD_ORDER] = order.joinToString(",") { c -> c.name } }
     }
@@ -89,6 +93,7 @@ class SettingsRepository @Inject constructor(
                 ?.mapNotNull { name -> DashboardCard.entries.firstOrNull { it.name == name } }
                 ?.let(::normalizeDashboardOrder)
                 ?: d.dashboardOrder,
+            hiddenCards = this[DASHBOARD_HIDDEN]?.split(',')?.mapNotNull { n -> DashboardCard.entries.firstOrNull { it.name == n } }?.toSet() ?: d.hiddenCards,
         )
     }
 
@@ -108,5 +113,6 @@ class SettingsRepository @Inject constructor(
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
         val DASHBOARD_ORDER = stringPreferencesKey("dashboard_order")
+        val DASHBOARD_HIDDEN = stringPreferencesKey("dashboard_hidden")
     }
 }

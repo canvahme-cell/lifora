@@ -114,6 +114,7 @@ private fun NavController.actions() = object : FinanceActions {
     override fun family() = navigate(FamilyBooksRoute)
     override fun billCalendar() = navigate(BillCalendarRoute)
     override fun legacy() = navigate(LegacyRoute)
+    override fun moneyTools() = navigate(MoneyToolsRoute)
     override fun scanReceipt() = navigate(ReceiptRoute())
 }
 
@@ -122,6 +123,7 @@ fun NavGraphBuilder.financeGraph(nav: NavController) {
     composable<CashflowRoute> { CashflowScreen(onBack = { nav.popBackStack() }) }
     composable<BillCalendarRoute> { BillCalendarScreen(onBack = { nav.popBackStack() }) }
     composable<LegacyRoute> { LegacyScreen(onBack = { nav.popBackStack() }) }
+    composable<MoneyToolsRoute> { MoneyToolsScreen(onBack = { nav.popBackStack() }) }
     composable<FamilyBooksRoute> { FamilyBooksScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(FamilyBookRoute(it)) }) }
     composable<FamilyBookRoute> { FamilyBookScreen(it.toRoute<FamilyBookRoute>().id, onBack = { nav.popBackStack() }) }
     composable<ReceiptsRoute> { ReceiptsScreen(onBack = { nav.popBackStack() }, onOpenTxn = { nav.navigate(TxnEditorRoute(id = it)) }) }

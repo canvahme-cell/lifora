@@ -66,6 +66,10 @@ interface RecordDao {
     @Query("SELECT * FROM record WHERE kind IN ('DOCUMENT', 'ASSET') AND due_at IS NOT NULL AND deleted_at IS NULL")
     suspend fun documentsWithExpiry(): List<RecordEntity>
 
+    /** Health records that list vaccines (checked for doses due soon). */
+    @Query("SELECT * FROM record WHERE kind = 'HEALTH' AND deleted_at IS NULL AND data LIKE '%vaccines%'")
+    suspend fun healthWithData(): List<RecordEntity>
+
     @Query("SELECT * FROM record WHERE kind = 'ASSET' AND deleted_at IS NULL")
     fun observeAssets(): kotlinx.coroutines.flow.Flow<List<RecordEntity>>
 

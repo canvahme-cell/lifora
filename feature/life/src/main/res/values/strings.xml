@@ -345,4 +345,9 @@
     <string name="em_lock_hint">Readable without unlocking</string>
     <string name="em_saved">Saved.</string>
     <string name="em_save">Save</string>
+    <string name="health_vaccines">Vaccines</string>
+    <string name="health_vaccine_name">Vaccine</string>
+    <string name="health_vaccine_given">Given on</string>
+    <string name="health_vaccine_next">Next dose</string>
+    <string name="health_add_vaccine">Add vaccine</string>
 </resources>

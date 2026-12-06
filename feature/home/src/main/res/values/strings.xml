@@ -72,4 +72,7 @@
     <string name="rpt_journal">Journal days</string>
     <string name="rpt_notes">Notes and ideas</string>
     <string name="rpt_open">Report card</string>
+    <string name="home_show_card">Show this card</string>
+    <string name="rpt_month">Month</string>
+    <string name="rpt_year">Year</string>
 </resources>

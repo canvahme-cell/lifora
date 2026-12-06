@@ -56,6 +56,7 @@ class DueReminderWorker @AssistedInject constructor(
         runCatching { notifyBillsAndBudgets(now, zone) }
         runCatching { notifyInsights() }
         runCatching { notifyZakatAndRamadan() }
+        runCatching { notifyVaccines(now) }
         if (open.isEmpty()) return Result.success()
         val people = finance.people.first().associateBy { it.id }
         val overdue = open.count { it.due.dueAt!! < now }
@@ -113,6 +114,23 @@ class DueReminderWorker @AssistedInject constructor(
             // Marked as sent only when it was really shown, so it comes again otherwise.
             if (shown) warn.forEach { planning.markBudgetAlerted(it, month) }
         }
+    }
+
+    /** Vaccine doses due within a week (for everyone with a health profile). */
+    private suspend fun notifyVaccines(now: Long) {
+        val due = recordDao.healthWithData().mapNotNull { e ->
+            runCatching { com.lifora.core.model.records.RecordJson.decodeFromString(com.lifora.core.model.records.HealthData.serializer(), e.data) }.getOrNull()
+                ?.vaccines?.filter { v -> v.name.isNotBlank() && v.nextDueAt != null && v.nextDueAt!! - now in -86_400_000L..7 * 86_400_000L }
+                ?.map { it.name + " · " + e.title }
+        }.flatten()
+        if (due.isEmpty()) return
+        val style = NotificationCompat.InboxStyle()
+        due.take(6).forEach { style.addLine("💉 $it") }
+        val t = com.lifora.core.data.notify.NotifyType.MEDICINE
+        com.lifora.core.data.notify.NotificationCenter.post(
+            context, t, NOTIFICATION_ID + 8,
+            com.lifora.core.data.notify.NotificationCenter.builder(context, t).setContentTitle(context.getString(R.string.nt_vaccines_title, due.size)).setStyle(style),
+        )
     }
 
     /** A week before the zakat year ends, and three days before Ramadan (each once a year). */

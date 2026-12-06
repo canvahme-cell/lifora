@@ -72,4 +72,7 @@
     <string name="rpt_journal">ডায়েরির দিন</string>
     <string name="rpt_notes">নোট আর আইডিয়া</string>
     <string name="rpt_open">রিপোর্ট কার্ড</string>
+    <string name="home_show_card">এই কার্ড দেখাও</string>
+    <string name="rpt_month">মাস</string>
+    <string name="rpt_year">বছর</string>
 </resources>
