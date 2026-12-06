@@ -27,16 +27,23 @@ import javax.inject.Singleton
 data class FamilyBook(val id: String, val name: String, val secret: String, val myName: String, val lastRev: Long = 0)
 
 @Serializable
-private data class EntryPlain(val paidBy: String, val amount: Long, val note: String, val at: Long, val among: List<String> = emptyList(), val shares: Map<String, Long> = emptyMap())
+private data class EntryPlain(
+    val paidBy: String, val amount: Long, val note: String, val at: Long, val among: List<String> = emptyList(), val shares: Map<String, Long> = emptyMap(),
+    /** "" = an expense; "shop" = a shopping-list item (note = the item, paidBy = who added it). */
+    val kind: String = "", val checked: Boolean = false,
+)
 
 @Serializable
-private data class CachedEntry(val id: String, val paidBy: String, val amount: Long, val note: String, val at: Long, val among: List<String>, val updatedAt: Long, val deleted: Boolean, val pending: Boolean = false, val shares: Map<String, Long> = emptyMap())
+private data class CachedEntry(val id: String, val paidBy: String, val amount: Long, val note: String, val at: Long, val among: List<String>, val updatedAt: Long, val deleted: Boolean, val pending: Boolean = false, val shares: Map<String, Long> = emptyMap(), val kind: String = "", val checked: Boolean = false)
 
 @Serializable
 private data class BookCache(val members: List<String> = emptyList(), val entries: List<CachedEntry> = emptyList())
 
 /** What a book screen shows: members, expenses, each member's balance and the payments that settle it. */
-data class BookState(val book: FamilyBook, val members: List<String>, val entries: List<SharedExpense>, val balances: Map<String, Long>, val transfers: List<Transfer>, val pending: Int)
+data class BookState(val book: FamilyBook, val members: List<String>, val entries: List<SharedExpense>, val balances: Map<String, Long>, val transfers: List<Transfer>, val pending: Int, val shopping: List<ShopItem> = emptyList())
+
+/** One thing on the book's shared shopping list. */
+data class ShopItem(val id: String, val name: String, val addedBy: String, val checked: Boolean, val at: Long)
 
 class FamilyException(val kind: Kind) : Exception(kind.name) {
     enum class Kind { SIGNED_OUT, BAD_INVITE, NOT_ALLOWED, NETWORK }
@@ -77,9 +84,11 @@ class FamilyRepository @Inject constructor(
         val b = _books.value.firstOrNull { it.id == bookId } ?: return
         val c = cache(bookId)
         val members = (c.members + b.myName).distinct()
-        val entries = c.entries.filter { !it.deleted }.sortedByDescending { it.at }.map { SharedExpense(it.id, it.paidBy, it.amount, it.note, it.at, it.among, shares = it.shares) }
+        val live = c.entries.filter { !it.deleted }
+        val entries = live.filter { it.kind != "shop" }.sortedByDescending { it.at }.map { SharedExpense(it.id, it.paidBy, it.amount, it.note, it.at, it.among, shares = it.shares) }
+        val shop = live.filter { it.kind == "shop" }.sortedWith(compareBy<CachedEntry> { it.checked }.thenByDescending { it.at }).map { ShopItem(it.id, it.note, it.paidBy, it.checked, it.at) }
         val bal = Settle.balances(members, entries)
-        states.getOrPut(bookId) { MutableStateFlow(null) }.value = BookState(b, members, entries, bal, Settle.transfers(bal), c.entries.count { it.pending })
+        states.getOrPut(bookId) { MutableStateFlow(null) }.value = BookState(b, members, entries, bal, Settle.transfers(bal), c.entries.count { it.pending }, shop)
     }
 
     /** Makes a new book; returns its invite (for the QR code). */
@@ -120,6 +129,21 @@ class FamilyRepository @Inject constructor(
 
     suspend fun delete(bookId: String, e: SharedExpense) = save(bookId, e.copy(deleted = true))
 
+    /** Adds, ticks or removes an item on the shared shopping list (encrypted like expenses). */
+    suspend fun saveShop(bookId: String, item: ShopItem, deleted: Boolean = false) {
+        lock.withLock {
+            val b = _books.value.firstOrNull { it.id == bookId } ?: return@withLock
+            val c = cache(bookId)
+            val ce = CachedEntry(
+                item.id.ifEmpty { UUID.randomUUID().toString() }, item.addedBy.ifEmpty { b.myName }, 0, item.name.trim().take(120), item.at, emptyList(),
+                System.currentTimeMillis(), deleted, pending = true, kind = "shop", checked = item.checked,
+            )
+            saveCache(bookId, c.copy(entries = c.entries.filter { it.id != ce.id } + ce))
+            publish(bookId)
+        }
+        runCatching { refresh(bookId) }
+    }
+
     /** Sends waiting changes, then fetches members and new entries. */
     suspend fun refresh(bookId: String): Unit = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -131,7 +155,7 @@ class FamilyRepository @Inject constructor(
                 sync.withSession { api, s ->
                     if (pending.isNotEmpty()) {
                         api.pushBookEntries(s, bookId, pending.map { p ->
-                            Triple(p.id, FamilyCrypto.seal(key, json.encodeToString(EntryPlain(p.paidBy, p.amount, p.note, p.at, p.among, p.shares))), p.updatedAt to p.deleted)
+                            Triple(p.id, FamilyCrypto.seal(key, json.encodeToString(EntryPlain(p.paidBy, p.amount, p.note, p.at, p.among, p.shares, p.kind, p.checked))), p.updatedAt to p.deleted)
                         })
                     }
                     val members = api.bookMembers(s, bookId).mapNotNull { (_, enc) -> FamilyCrypto.open(key, enc) }
@@ -148,7 +172,7 @@ class FamilyRepository @Inject constructor(
                 val p = runCatching { json.decodeFromString<EntryPlain>(plain) }.getOrNull() ?: return@forEach
                 val local = entries.firstOrNull { it.id == r.pk }
                 if (local == null || (!local.pending && r.updatedAt >= local.updatedAt)) {
-                    entries = entries.filter { it.id != r.pk } + CachedEntry(r.pk, p.paidBy, p.amount, p.note, p.at, p.among, r.updatedAt, r.deleted, shares = p.shares)
+                    entries = entries.filter { it.id != r.pk } + CachedEntry(r.pk, p.paidBy, p.amount, p.note, p.at, p.among, r.updatedAt, r.deleted, shares = p.shares, kind = p.kind, checked = p.checked)
                 }
             }
             c = BookCache(members.distinct(), entries)

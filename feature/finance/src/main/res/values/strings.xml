@@ -480,4 +480,10 @@
     <string name="due_item_remove">Remove item</string>
     <string name="due_item_add">+ Add item</string>
     <string name="due_items_total">Total: %1$s</string>
+    <string name="fam_tab_money">Expenses</string>
+    <string name="fam_tab_shop">Shopping list</string>
+    <string name="fam_shop_add">Add to the shared list</string>
+    <string name="fam_shop_empty">The list is empty.</string>
+    <string name="fam_shop_by">added by %1$s</string>
+    <string name="fam_shop_hint">Everyone in this book sees the same list after refresh; ticks and items are encrypted like expenses.</string>
 </resources>

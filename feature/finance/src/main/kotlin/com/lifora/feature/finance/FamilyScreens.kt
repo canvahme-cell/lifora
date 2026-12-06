@@ -181,6 +181,8 @@ fun FamilyBookScreen(id: String, onBack: () -> Unit, viewModel: FamilyViewModel 
     var showQr by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<SharedExpense?>(null) }
     var forgetting by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    var newItem by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(id) { runCatching { viewModel.repo.refresh(id) }.onFailure { error = it } }
     val s = state ?: return
     Column(Modifier.fillMaxSize()) {
@@ -192,6 +194,36 @@ fun FamilyBookScreen(id: String, onBack: () -> Unit, viewModel: FamilyViewModel 
             error?.let { e -> item { Text(errorText(e), color = MaterialTheme.colorScheme.error) } }
             if (s.pending > 0) item { Text(stringResource(R.string.fam_pending, s.pending), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
+                com.lifora.core.ui.SegmentedTabs(
+                    listOf(stringResource(R.string.fam_tab_money), stringResource(R.string.fam_tab_shop) + if (s.shopping.any { !it.checked }) " (" + f.number(s.shopping.count { !it.checked }.toLong()) + ")" else ""),
+                    tab, { tab = it },
+                )
+            }
+            if (tab == 1) {
+                item {
+                    com.lifora.core.ui.LiforaTextField(newItem, { newItem = it }, stringResource(R.string.fam_shop_add), trailing = {
+                        TextButton(enabled = newItem.isNotBlank(), onClick = {
+                            val n = newItem; newItem = ""
+                            scope.launch { viewModel.repo.saveShop(id, com.lifora.core.sync.family.ShopItem("", n, s.book.myName, false, System.currentTimeMillis())) }
+                        }) { Text("+") }
+                    })
+                }
+                if (s.shopping.isEmpty()) item { Text(stringResource(R.string.fam_shop_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(s.shopping, key = { "s" + it.id }) { it2 ->
+                    GlassCard(Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(it2.checked, { c -> scope.launch { viewModel.repo.saveShop(id, it2.copy(checked = c)) } })
+                            Column(Modifier.weight(1f)) {
+                                Text(it2.name, style = MaterialTheme.typography.bodyLarge, textDecoration = if (it2.checked) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
+                                Text(stringResource(R.string.fam_shop_by, it2.addedBy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            ActionIcon(Icons.Outlined.Delete, stringResource(R.string.fam_delete), { scope.launch { viewModel.repo.saveShop(id, it2, deleted = true) } })
+                        }
+                    }
+                }
+                item { Text(stringResource(R.string.fam_shop_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            if (tab == 0) item {
                 GlassCard(Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.fam_balances), style = MaterialTheme.typography.titleSmall)
                     s.balances.forEach { (m, v) ->
@@ -206,7 +238,7 @@ fun FamilyBookScreen(id: String, onBack: () -> Unit, viewModel: FamilyViewModel 
                     }
                 }
             }
-            items(s.entries, key = { it.id }) { e ->
+            if (tab == 0) items(s.entries, key = { it.id }) { e ->
                 GlassCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -220,7 +252,7 @@ fun FamilyBookScreen(id: String, onBack: () -> Unit, viewModel: FamilyViewModel 
             }
             item { TextButton(onClick = { forgetting = true }) { Text(stringResource(R.string.fam_forget), color = MaterialTheme.colorScheme.error) } }
         }
-        Box(Modifier.fillMaxWidth().padding(16.dp)) {
+        if (tab == 0) Box(Modifier.fillMaxWidth().padding(16.dp)) {
             GradientButton(stringResource(R.string.fam_add), { adding = true }, icon = Icons.Outlined.Add, modifier = Modifier.fillMaxWidth())
         }
     }

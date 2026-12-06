@@ -480,4 +480,10 @@
     <string name="due_item_remove">পণ্য বাদ দিন</string>
     <string name="due_item_add">+ পণ্য যোগ</string>
     <string name="due_items_total">মোট: %1$s</string>
+    <string name="fam_tab_money">খরচ</string>
+    <string name="fam_tab_shop">বাজারের তালিকা</string>
+    <string name="fam_shop_add">শেয়ার করা তালিকায় যোগ করুন</string>
+    <string name="fam_shop_empty">তালিকা খালি।</string>
+    <string name="fam_shop_by">যোগ করেছেন %1$s</string>
+    <string name="fam_shop_hint">রিফ্রেশ করলে এই খাতার সবাই একই তালিকা দেখবেন; টিক আর জিনিসগুলো খরচের মতোই এনক্রিপ্টেড।</string>
 </resources>
