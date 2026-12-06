@@ -506,4 +506,15 @@
     <string name="rc_translating">Translating…</string>
     <string name="rc_translate_fail">The Bangla language pack could not be downloaded. Connect to the internet once; after that it works offline.</string>
     <string name="fin_export_web">Web page for your computer (snapshot)</string>
+    <string name="fin_due_moves_month">Hidden this month: loans/paybacks out %1$s, in %2$s (already in your balances).</string>
+    <string name="fin_due_move_label">Dues</string>
+    <string name="fin_bal_where">Where this balance comes from</string>
+    <string name="fin_bal_opening">Opening balance</string>
+    <string name="fin_bal_income">Income</string>
+    <string name="fin_bal_expense">Expenses</string>
+    <string name="fin_bal_dues">Loans and paybacks (Dues)</string>
+    <string name="fin_bal_transfers">Moves between accounts</string>
+    <string name="fin_bal_adjust">Balance corrections</string>
+    <string name="fin_bal_now">Balance now</string>
+    <string name="fin_bal_hint">Every entry below, with the 🤝 Dues ones, shows the balance after it.</string>
 </resources>

@@ -506,4 +506,15 @@
     <string name="rc_translating">অনুবাদ হচ্ছে…</string>
     <string name="rc_translate_fail">বাংলা ভাষার প্যাক নামানো গেল না। একবার ইন্টারনেটে যুক্ত হোন; এরপর ইন্টারনেট ছাড়াই কাজ করবে।</string>
     <string name="fin_export_web">কম্পিউটারে দেখার ওয়েব পেজ (স্ন্যাপশট)</string>
+    <string name="fin_due_moves_month">এ মাসে লুকানো: ধার/ফেরত বাবদ গেছে %1$s, এসেছে %2$s (ব্যালেন্সে আগেই হিসাব করা)।</string>
+    <string name="fin_due_move_label">পাওনা-দেনা</string>
+    <string name="fin_bal_where">এই ব্যালেন্স কোথা থেকে এলো</string>
+    <string name="fin_bal_opening">শুরুর ব্যালেন্স</string>
+    <string name="fin_bal_income">আয়</string>
+    <string name="fin_bal_expense">খরচ</string>
+    <string name="fin_bal_dues">ধার ও ফেরত (পাওনা-দেনা)</string>
+    <string name="fin_bal_transfers">অ্যাকাউন্টের মধ্যে আনা-নেওয়া</string>
+    <string name="fin_bal_adjust">ব্যালেন্স ঠিক করা</string>
+    <string name="fin_bal_now">এখনকার ব্যালেন্স</string>
+    <string name="fin_bal_hint">নিচের প্রতিটা এন্ট্রি (🤝 পাওনা-দেনাসহ) তার পরের ব্যালেন্স দেখায়।</string>
 </resources>

@@ -207,6 +207,37 @@ fun AccountDetailScreen(
                 }
             }
             item {
+                // Where the balance comes from: opening + income − expenses ± dues ± transfers ± corrections.
+                var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                fun part(pred: (Transaction) -> Boolean) = txns.filter(pred).sumOf { FinanceMath.accountEffect(it, acc.id) }
+                val parts = listOf(
+                    R.string.fin_bal_opening to acc.openingBalanceMinor,
+                    R.string.fin_bal_income to part { it.type == TxnType.INCOME },
+                    R.string.fin_bal_expense to part { it.type == TxnType.EXPENSE },
+                    R.string.fin_bal_dues to part { it.type.isLedger },
+                    R.string.fin_bal_transfers to part { it.type.isTransfer },
+                    R.string.fin_bal_adjust to part { it.type == TxnType.ADJUST_IN || it.type == TxnType.ADJUST_OUT },
+                )
+                GlassCard(Modifier.fillMaxWidth(), onClick = { open = !open }) {
+                    Text((if (open) "▾ " else "▸ ") + stringResource(R.string.fin_bal_where), style = MaterialTheme.typography.titleSmall)
+                    if (open) {
+                        parts.filter { it.second != 0L || it.first == R.string.fin_bal_opening }.forEach { (label, v) ->
+                            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                                Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Text((if (v > 0 && label != R.string.fin_bal_opening) "+" else if (v < 0) "−" else "") + f.money(kotlin.math.abs(v), acc.currency),
+                                    color = if (label == R.string.fin_bal_opening) MaterialTheme.colorScheme.onSurface else if (v >= 0) ext.income else ext.expense,
+                                    style = MaterialTheme.typography.titleSmall)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                            Text(stringResource(R.string.fin_bal_now), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            Text(f.money(row.balanceMinor, acc.currency), style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(stringResource(R.string.fin_bal_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     item { ActionTile(Icons.Outlined.RemoveCircleOutline, stringResource(TxnType.EXPENSE.labelRes()), OutColors) { onNewTxn("EXPENSE", acc.id, bu) } }
                     item { ActionTile(Icons.Outlined.AddCircleOutline, stringResource(TxnType.INCOME.labelRes()), InColors) { onNewTxn("INCOME", acc.id, bu) } }

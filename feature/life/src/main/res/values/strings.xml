@@ -391,4 +391,20 @@
     <string name="tt_reading">Reading the photo…</string>
     <string name="tt_translate">Translate to Bangla (offline)</string>
     <string name="tt_translating">Translating…</string>
+    <string name="health_med_strength">Strength (e.g. 500 mg)</string>
+    <string name="dose_morning">Morning</string>
+    <string name="dose_noon">Noon</string>
+    <string name="dose_night">Night</string>
+    <string name="dose_before">before food</string>
+    <string name="dose_after">after food</string>
+    <string name="dose_empty">empty stomach</string>
+    <string name="dose_ongoing">Keeps going</string>
+    <string name="dose_days">%1$d days</string>
+    <string name="dose_u_tablet">tablet</string>
+    <string name="dose_u_capsule">capsule</string>
+    <string name="dose_u_spoon">spoon</string>
+    <string name="dose_u_ml">ml</string>
+    <string name="dose_u_drop">drop</string>
+    <string name="dose_u_puff">puff</string>
+    <string name="dose_u_injection">injection</string>
 </resources>

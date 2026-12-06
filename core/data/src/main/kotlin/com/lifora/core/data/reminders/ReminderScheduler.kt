@@ -77,10 +77,16 @@ class ReminderScheduler @Inject constructor(
         records.observeKind(RecordKind.HEALTH).first().forEach { h ->
             val data = runCatching { h.typed<HealthData>() }.getOrNull() ?: return@forEach
             data.medicines.filter { it.remind && it.name.isNotBlank() }.forEach { m ->
-                m.times.forEach { time ->
+                // With the dose buttons, the n-th time belongs to the n-th time of day that has a dose.
+                val slots = m.amounts.withIndex().filter { it.value > 0 }.map { it.value }
+                m.times.forEachIndexed { ti, time ->
+                    val howMuch = slots.getOrNull(ti)?.takeIf { m.times.size == slots.size }?.let { v ->
+                        com.lifora.core.model.records.Dose.amount(v) + (unitName(m.unit)?.let { " $it" } ?: "")
+                    }
+                    val meal = when (m.meal) { "before" -> context.getString(R.string.med_before); "after" -> context.getString(R.string.med_after); "empty" -> context.getString(R.string.med_empty); else -> null }
                     nextTimes(time, now, horizon, zone).forEach { at ->
                         if (at <= (m.until ?: Long.MAX_VALUE - 86_400_000L) + 86_400_000L) {
-                            out += Reminder("med:${h.id}:${m.name}:$time:$at", at, "💊 " + m.name, listOf(m.dose, h.title).filter { it.isNotBlank() }.joinToString(" · "), insist = m.insist, alert = m.alert?.name.orEmpty())
+                            out += Reminder("med:${h.id}:${m.name}:$time:$at", at, "💊 " + m.name + (howMuch?.let { " — $it" } ?: ""), listOfNotNull(meal, m.dose, h.title).filter { it.isNotBlank() }.joinToString(" · "), insist = m.insist, alert = m.alert?.name.orEmpty())
                         }
                     }
                 }
@@ -273,6 +279,17 @@ class ReminderScheduler @Inject constructor(
                 .putExtra(EXTRA_INSIST, r.insist).putExtra(EXTRA_ALERT, r.alert)
         }
         return PendingIntent.getBroadcast(context, code, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun unitName(u: String): String? = when (u) {
+        "tablet" -> context.getString(R.string.med_u_tablet)
+        "capsule" -> context.getString(R.string.med_u_capsule)
+        "spoon" -> context.getString(R.string.med_u_spoon)
+        "ml" -> "ml"
+        "drop" -> context.getString(R.string.med_u_drop)
+        "puff" -> context.getString(R.string.med_u_puff)
+        "injection" -> context.getString(R.string.med_u_injection)
+        else -> null
     }
 
     companion object {

@@ -103,4 +103,13 @@
     <string name="rem_azan">আযান: %1$s</string>
     <string name="rem_jamaat">%1$s জামাত %2$d মিনিট পরে</string>
     <string name="brief_week_review">চাপ দিয়ে সাপ্তাহিক রিভিউ করুন।</string>
+    <string name="med_before">খাবারের আগে</string>
+    <string name="med_after">খাবারের পরে</string>
+    <string name="med_empty">খালি পেটে</string>
+    <string name="med_u_tablet">ট্যাবলেট</string>
+    <string name="med_u_capsule">ক্যাপসুল</string>
+    <string name="med_u_spoon">চামচ</string>
+    <string name="med_u_drop">ফোঁটা</string>
+    <string name="med_u_puff">পাফ</string>
+    <string name="med_u_injection">ইনজেকশন</string>
 </resources>

@@ -391,4 +391,20 @@
     <string name="tt_reading">ছবি পড়ছে…</string>
     <string name="tt_translate">বাংলায় অনুবাদ (অফলাইন)</string>
     <string name="tt_translating">অনুবাদ হচ্ছে…</string>
+    <string name="health_med_strength">মাত্রা (যেমন ৫০০ মি.গ্রা.)</string>
+    <string name="dose_morning">সকাল</string>
+    <string name="dose_noon">দুপুর</string>
+    <string name="dose_night">রাত</string>
+    <string name="dose_before">খাবারের আগে</string>
+    <string name="dose_after">খাবারের পরে</string>
+    <string name="dose_empty">খালি পেটে</string>
+    <string name="dose_ongoing">চলবে</string>
+    <string name="dose_days">%1$d দিন</string>
+    <string name="dose_u_tablet">ট্যাবলেট</string>
+    <string name="dose_u_capsule">ক্যাপসুল</string>
+    <string name="dose_u_spoon">চামচ</string>
+    <string name="dose_u_ml">মি.লি.</string>
+    <string name="dose_u_drop">ফোঁটা</string>
+    <string name="dose_u_puff">পাফ</string>
+    <string name="dose_u_injection">ইনজেকশন</string>
 </resources>

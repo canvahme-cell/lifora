@@ -94,7 +94,46 @@ data class Medicine(
     val insist: Boolean = true,
     /** How it rings; null = the default for medicines. */
     val alert: AlertStyle? = null,
+    /** How much at each time of day: morning, noon, night (0 = not then), e.g. [1.0, 0.0, 0.5]. */
+    val amounts: List<Double> = emptyList(),
+    /** tablet, capsule, spoon, ml, drop, puff, injection… */
+    val unit: String = "",
+    /** "before" / "after" a meal, or "empty" stomach; "" = not said. */
+    val meal: String = "",
 )
+
+/** The morning / noon / night dose buttons and what they mean for the reminder times. */
+object Dose {
+    val SLOT_TIMES = listOf("08:00", "14:00", "21:00")
+    val STEPS = listOf(0.0, 0.5, 1.0, 1.5, 2.0, 3.0)
+
+    /** "1+0+½" as doctors write it. */
+    fun frequency(amounts: List<Double>): String = amounts.joinToString("+") { amount(it) }
+
+    fun amount(v: Double): String = when {
+        v == 0.0 -> "0"
+        v % 1.0 == 0.0 -> v.toLong().toString()
+        v % 1.0 == 0.5 -> (if (v >= 1) v.toLong().toString() else "") + "½"
+        else -> v.toString()
+    }
+
+    /** Reads "1+0+1", "১+০+১" or "1-0-½" back into amounts (3 slots); empty when it is not that form. */
+    fun parse(freq: String): List<Double> {
+        val bn = "০১২৩৪৫৬৭৮৯"
+        val t = freq.map { c -> bn.indexOf(c).takeIf { it >= 0 }?.let { '0' + it } ?: c }.joinToString("")
+        val parts = t.split('+', '-').map { it.trim() }
+        if (parts.size != 3) return emptyList()
+        return parts.map { p ->
+            val half = p.endsWith("½")
+            val whole = p.removeSuffix("½").ifEmpty { "0" }.toDoubleOrNull() ?: return emptyList()
+            whole + if (half) 0.5 else 0.0
+        }
+    }
+
+    /** Reminder times for the slots that have a dose (keeping times you set for them). */
+    fun times(amounts: List<Double>, current: List<String> = emptyList()): List<String> =
+        amounts.mapIndexedNotNull { i, v -> if (v > 0) current.getOrNull(i)?.takeIf { it.isNotBlank() } ?: SLOT_TIMES[i] else null }
+}
 
 /** A habit to keep: how many days a week, and an optional daily reminder time ("21:00"). */
 @Serializable

@@ -68,6 +68,9 @@ data class FinanceHomeState(
     val month: YearMonth = YearMonth.now(),
     val filter: TxnFilter = TxnFilter(),
     val monthTxns: List<Transaction> = emptyList(),
+    /** This month's loans and paybacks (base currency): money that went out of / came into accounts through Dues. */
+    val dueOutMonth: Long = 0,
+    val dueInMonth: Long = 0,
     val monthSummary: PeriodSummary = PeriodSummary(0, 0, 0, 0, 0),
     val dues: List<DueState> = emptyList(),
     val ledger: LedgerTotals = LedgerTotals(0, 0),
@@ -264,6 +267,8 @@ class FinanceHomeViewModel @Inject constructor(
             month = m,
             filter = f,
             monthTxns = filtered,
+            dueOutMonth = rows.filter { it.type.isDueMove && !it.type.isInflow }.sumOf { cat.base(it) },
+            dueInMonth = rows.filter { it.type.isDueMove && it.type.isInflow }.sumOf { cat.base(it) },
             monthSummary = Reports.summary(filtered.filter { f.businessId == null || it.businessUnitId == f.businessId }) { cat.base(it) },
             dues = dues,
             ledger = LedgerTotals(receivable, payable),

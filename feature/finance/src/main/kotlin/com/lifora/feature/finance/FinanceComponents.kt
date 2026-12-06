@@ -59,7 +59,9 @@ internal fun TxnRow(t: Transaction, cat: FinanceCatalog, onClick: () -> Unit, mo
         category != null -> FinanceIcons.of(category.icon) to FinanceIcons.gradient(category.color)
         else -> FinanceIcons.of(null) to FinanceIcons.gradient(if (t.type == TxnType.INCOME) 0xFF10B981 else 0xFF6366F1)
     }
+    val dueLabel = stringResource(R.string.fin_due_move_label)
     val subtitle = buildList {
+        if (t.type.isLedger) add("🤝 $dueLabel")
         if (!t.type.isTransfer || t.type == TxnType.BUSINESS_TRANSFER) cat.accountById[t.accountId]?.let { add(it.label()) }
         if (t.type != TxnType.BUSINESS_TRANSFER) t.businessUnitId?.let { cat.businessById[it] }?.let { add(it.label()) }
         if (!t.type.isLedger) t.personId?.let { cat.personById[it]?.name }?.let { add(it) }

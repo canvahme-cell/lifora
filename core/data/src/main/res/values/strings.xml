@@ -103,4 +103,13 @@
     <string name="rem_azan">Azan: %1$s</string>
     <string name="rem_jamaat">%1$s jamaat in %2$d min</string>
     <string name="brief_week_review">Tap to do your weekly review.</string>
+    <string name="med_before">before food</string>
+    <string name="med_after">after food</string>
+    <string name="med_empty">empty stomach</string>
+    <string name="med_u_tablet">tablet</string>
+    <string name="med_u_capsule">capsule</string>
+    <string name="med_u_spoon">spoon</string>
+    <string name="med_u_drop">drop</string>
+    <string name="med_u_puff">puff</string>
+    <string name="med_u_injection">injection</string>
 </resources>

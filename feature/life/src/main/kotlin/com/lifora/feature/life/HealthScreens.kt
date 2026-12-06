@@ -122,14 +122,14 @@ fun HealthEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hi
                     fun upd(x: Medicine) = set(d.copy(medicines = d.medicines.mapIndexed { j, o -> if (j == i) x else o }))
                     Column(Modifier.padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         LiforaTextField(m.name, { upd(m.copy(name = it)) }, stringResource(R.string.health_med_name))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            LiforaTextField(m.dose, { upd(m.copy(dose = it)) }, stringResource(R.string.health_med_dose), Modifier.weight(1f))
-                            LiforaTextField(m.frequency, { upd(m.copy(frequency = it)) }, stringResource(R.string.health_med_freq), Modifier.weight(1f))
-                        }
-                        LiforaTextField(m.days, { upd(m.copy(days = it)) }, stringResource(R.string.health_med_days))
+                        LiforaTextField(m.dose, { upd(m.copy(dose = it)) }, stringResource(R.string.health_med_strength))
+                        DosePicker(m, rec.startAt) { upd(it) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.health_med_remind), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            androidx.compose.material3.Switch(m.remind, { upd(m.copy(remind = it, times = if (it && m.times.isEmpty()) listOf("08:00", "20:00") else m.times)) })
+                            androidx.compose.material3.Switch(m.remind, { on ->
+                                val fromDose = com.lifora.core.model.records.Dose.times(m.amounts.ifEmpty { com.lifora.core.model.records.Dose.parse(m.frequency) })
+                                upd(m.copy(remind = on, times = if (on && m.times.isEmpty()) fromDose.ifEmpty { listOf("08:00", "20:00") } else m.times))
+                            })
                         }
                         if (m.remind) {
                             LiforaTextField(

@@ -3,6 +3,8 @@ package com.lifora.feature.life
 import com.lifora.core.designsystem.component.ActionIcon
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -101,11 +103,25 @@ fun TasksScreen(onOpenTask: (String) -> Unit, onNewTask: () -> Unit, onNewCall: 
     val c = LiforaThemeExtras.colors
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            LiforaTopBar(stringResource(R.string.tasks_title)) {
-                GlassIconButton(Icons.Outlined.Call, stringResource(R.string.call_new), onNewCall)
-                GlassIconButton(Icons.Outlined.GridView, stringResource(R.string.mx_title), onMatrix)
-                GlassIconButton(Icons.Outlined.Timer, stringResource(R.string.fc_title), onFocus)
-                GlassIconButton(Icons.Outlined.Folder, stringResource(R.string.projects_title), onProjects)
+            LiforaTopBar(stringResource(R.string.tasks_title))
+            // The task tools, named so they are easy to find.
+            androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 8.dp),
+            ) {
+                val tools = listOf(
+                    Triple(Icons.Outlined.Call, R.string.call_new, onNewCall),
+                    Triple(Icons.Outlined.GridView, R.string.mx_title, onMatrix),
+                    Triple(Icons.Outlined.Timer, R.string.fc_title, onFocus),
+                    Triple(Icons.Outlined.Folder, R.string.projects_title, onProjects),
+                )
+                items(tools.size) { i ->
+                    val (icon, label, go) = tools[i]
+                    androidx.compose.material3.AssistChip(
+                        onClick = go, label = { Text(stringResource(label)) },
+                        leadingIcon = { androidx.compose.material3.Icon(icon, null, Modifier.size(18.dp)) },
+                    )
+                }
             }
             SegmentedTabs(
                 listOf(R.string.tasks_today, R.string.tasks_upcoming, R.string.tasks_overdue, R.string.tasks_all, R.string.tasks_done).map { stringResource(it) },

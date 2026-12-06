@@ -110,6 +110,13 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
                 )
                 com.lifora.core.designsystem.component.InfoTip(stringResource(R.string.fin_show_dues), stringResource(R.string.fin_show_dues_info))
             }
+            if (!state.filter.showDues && (state.dueOutMonth > 0 || state.dueInMonth > 0)) {
+                Text(
+                    stringResource(R.string.fin_due_moves_month, f.money(state.dueOutMonth), f.money(state.dueInMonth)),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
         }
         if (state.monthTxns.isEmpty()) {
             item(key = "empty") {
