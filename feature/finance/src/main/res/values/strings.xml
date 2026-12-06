@@ -498,4 +498,8 @@
     <string name="si_pick_account">Choose the account first.</string>
     <string name="si_dup">already in the app</string>
     <string name="si_import">Import %1$d</string>
+    <string name="ord_paste">Paste an order (WhatsApp)</string>
+    <string name="ord_hint">Copy the customer’s message in WhatsApp or Messenger and paste it here. Items, quantities and prices are filled in; a saved item brings its price. Check before saving.</string>
+    <string name="ord_found">%1$d items found:</string>
+    <string name="ord_fill">Fill the sale</string>
 </resources>

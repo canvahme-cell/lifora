@@ -498,4 +498,8 @@
     <string name="si_pick_account">আগে অ্যাকাউন্ট বাছুন।</string>
     <string name="si_dup">আগেই আছে</string>
     <string name="si_import">%1$dটি ইমপোর্ট করুন</string>
+    <string name="ord_paste">অর্ডার পেস্ট করুন (হোয়াটসঅ্যাপ)</string>
+    <string name="ord_hint">হোয়াটসঅ্যাপ বা মেসেঞ্জারে কাস্টমারের মেসেজ কপি করে এখানে পেস্ট করুন। পণ্য, পরিমাণ আর দাম বসে যাবে; আগে রাখা পণ্যের দাম নিজে থেকে আসবে। সংরক্ষণের আগে দেখে নিন।</string>
+    <string name="ord_found">%1$dটি পণ্য পাওয়া গেছে:</string>
+    <string name="ord_fill">বিক্রিতে বসান</string>
 </resources>

@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -176,6 +177,39 @@ class DocEditorViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Fills the sale from an order message: each line becomes an item (a saved item of the same name brings its
+     * price), the customer is matched by phone or name, and the address goes into the note.
+     */
+    fun fromOrder(message: String) {
+        val o = com.lifora.core.model.finance.OrderText.parse(message)
+        val cat = catalog.value
+        val digits = currencyDigits()
+        val saved = items.value.filter { !it.archived }
+        update { f ->
+            val lines = o.lines.map { l ->
+                val match = saved.firstOrNull { it.name.equals(l.name, true) }
+                    ?: saved.firstOrNull { it.name.contains(l.name, true) || l.name.contains(it.name, true) }
+                val price = l.price.ifEmpty { match?.salePriceMinor?.takeIf { it > 0 }?.let { MoneyInput.fromMinor(it, digits) }.orEmpty() }
+                LineDraft(nextKey++, match?.id, match?.name ?: l.name, l.qty, l.unit.ifEmpty { match?.unit.orEmpty() }, price,
+                    match?.costPriceMinor?.takeIf { it > 0 }?.let { MoneyInput.fromMinor(it, digits) }.orEmpty())
+            }
+            val digitsOnly = { s: String -> s.filter(Char::isDigit).takeLast(10) }
+            val person = cat.people.firstOrNull { o.phone.isNotEmpty() && it.phone.isNotEmpty() && digitsOnly(it.phone) == digitsOnly(o.phone) }
+                ?: cat.people.firstOrNull { o.customer.isNotBlank() && it.name.equals(o.customer, true) }
+            val extra = listOfNotNull(
+                o.customer.takeIf { it.isNotBlank() && person == null },
+                o.phone.takeIf { it.isNotBlank() && person == null },
+                o.address.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+            f.copy(
+                lines = f.lines.filter { it.name.isNotBlank() } + lines,
+                personId = person?.id ?: f.personId,
+                note = listOf(f.note, extra).filter { it.isNotBlank() }.joinToString("\n"),
+            )
+        }
+    }
+
     internal fun currency(): String = _form.value.accountId?.let { catalog.value.accountById[it]?.currency } ?: catalog.value.baseCurrency
     private fun currencyDigits() = Currencies.byCode(currency()).minorDigits
 
@@ -238,7 +272,29 @@ fun DocEditorScreen(onBack: () -> Unit, viewModel: DocEditorViewModel = hiltView
     val ext = LiforaThemeExtras.colors
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     var addPerson by rememberSaveable { mutableStateOf(false) }
+    var pasting by rememberSaveable { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(form.savedId) { if (form.savedId != null) onBack() }
+    if (pasting) {
+        var text by androidx.compose.runtime.remember {
+            mutableStateOf(context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString().orEmpty())
+        }
+        val preview = com.lifora.core.model.finance.OrderText.parse(text)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pasting = false },
+            title = { Text(stringResource(R.string.ord_paste)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.ord_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 10)
+                    if (preview.lines.isNotEmpty()) Text(stringResource(R.string.ord_found, preview.lines.size) + "\n" + preview.lines.joinToString("\n") { "• ${it.name} × ${it.qty} ${it.unit}" + if (it.price.isNotEmpty()) " @ ${it.price}" else "" },
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(enabled = preview.lines.isNotEmpty(), onClick = { viewModel.fromOrder(text); pasting = false }) { Text(stringResource(R.string.ord_fill)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { pasting = false }) { Text(stringResource(UiR.string.action_cancel)) } },
+        )
+    }
     val sale = form.kind == DocKind.SALE
     val cur = viewModel.currency()
     val symbol = Currencies.byCode(cur).symbol
@@ -246,7 +302,9 @@ fun DocEditorScreen(onBack: () -> Unit, viewModel: DocEditorViewModel = hiltView
     val credit = (total - paid).coerceAtLeast(0)
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        LiforaTopBar(stringResource(if (sale) R.string.fin_new_sale else R.string.fin_new_purchase), onBack = onBack, backDescription = stringResource(UiR.string.action_back))
+        LiforaTopBar(stringResource(if (sale) R.string.fin_new_sale else R.string.fin_new_purchase), onBack = onBack, backDescription = stringResource(UiR.string.action_back)) {
+            if (sale) com.lifora.core.designsystem.component.GlassIconButton(Icons.Outlined.ContentPaste, stringResource(R.string.ord_paste), { pasting = true })
+        }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Label(stringResource(R.string.fin_business))
             ChipSelector(businessChips(cat, form.businessUnitId), form.businessUnitId, viewModel::setBusiness)
