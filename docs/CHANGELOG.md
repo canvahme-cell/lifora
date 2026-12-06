@@ -1,5 +1,38 @@
 # Changelog
 
+## Notifications, smarter Inbox and insights (version 0.13.0)
+
+### Fixed (alarms and notifications audit)
+- On Android 13+ the notification permission was only asked on the Dues screen, so reminders could be silently dropped:
+  it is now asked once after start, and Settings → Notifications shows it with an Allow button.
+- Reminders used inexact alarms that phones may delay: they now use exact alarms when allowed (prayer, medicine, tasks).
+- Android removes alarms when an app is updated: they are now planned again after an update and when the exact-alarm
+  permission changes.
+- Budget alerts were marked as sent even when they could not be shown: now only when really shown.
+- All notifications used one channel and a generic icon: each kind has its own channel and the Lifora leaf icon.
+- Loan words ("ধার দিলাম") were outvoted by older learning and filed as expenses.
+
+### What was built
+- **Settings → Notifications**: phone status (permission, exact alarms, battery, Do Not Disturb), one master switch,
+  quiet hours (prayer and medicine may still ring), a switch for each kind, briefing and evening-summary times, test.
+- **Reminder actions**: Done on tasks and habits, Snooze 10 minutes.
+- **Evening Inbox summary** with "Add the sure ones".
+- **Copied text**: opening the floating sheet empty puts in text copied in the last 5 minutes (with Remove);
+  **Lifora Inbox** appears in Android's share sheet, also from the copy preview.
+- **Loans in the Inbox**: "রহিমকে ৫০০০ টাকা ধার দিলাম" becomes a due with the person; without a name it opens the due
+  editor filled in.
+- **Commands and hints**: /খ, /আ, /কাজ, /নোট, /ধার …; while typing, hints for categories, people and commands.
+- **Rules**: Lifora suggests a rule after the same thing is filed the same way a few times; rules can add without asking,
+  with Undo in the Inbox; a Rules list to add, switch and delete.
+- **Batch import**: several pasted money messages become one item each; a message whose transaction ID is already in
+  Lifora is skipped; up to 10 photos at once.
+- **Insights on Home** (on the phone, no AI): bills paid every month (one tap to make a bill), unusual spending,
+  budget pace, last month's story; also an Insights notification.
+- **Assistant** can offer an entry as a card; it is saved only after you tap Add.
+- **Search by meaning**: ডাক্তার also finds hospital and ওষুধ; small spelling slips are forgiven.
+- **AI cost control**: suggested model order from the last 30 days, alerts at 80% and 100% of a monthly limit, and how
+  many Inbox items were sorted on the phone without AI.
+
 ## Capture everywhere (version 0.12.0)
 
 ### What was built

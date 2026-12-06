@@ -16,7 +16,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -93,9 +92,9 @@ internal fun InsightsCard(
                             else -> Unit
                         }
                     }
-                    IconButton(onClick = { onDismiss(i.key) }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Outlined.Close, stringResource(R.string.ins_hide), Modifier.size(16.dp))
-                    }
+                    com.lifora.core.designsystem.component.ActionIcon(
+                        Icons.Outlined.Close, stringResource(R.string.ins_hide), { onDismiss(i.key) }, Modifier.size(32.dp), iconModifier = Modifier.size(16.dp),
+                    )
                 }
             }
         }

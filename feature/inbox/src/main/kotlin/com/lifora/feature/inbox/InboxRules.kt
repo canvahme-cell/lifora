@@ -21,7 +21,6 @@ import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -128,7 +127,7 @@ internal fun RulesSheet(rules: List<SmartRule>, onDismiss: () -> Unit, onSave: (
                         Text(stringResource(if (r.autoAdd) R.string.rule_auto_on else R.string.rule_auto_off), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(r.autoAdd, { onSave(r.copy(autoAdd = it)) })
-                    IconButton(onClick = { deleting = r }) { Icon(Icons.Outlined.Delete, stringResource(R.string.rule_delete)) }
+                    com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.Delete, stringResource(R.string.rule_delete), { deleting = r })
                 }
             }
             TextButton(onClick = { adding = true }, modifier = Modifier.padding(vertical = 8.dp)) { Text(stringResource(R.string.rule_add)) }

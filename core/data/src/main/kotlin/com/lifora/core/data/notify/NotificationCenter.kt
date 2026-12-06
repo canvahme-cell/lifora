@@ -160,7 +160,18 @@ object NotificationCenter {
         ensureChannels(c)
         val quiet = p.inQuiet(LocalTime.now()) && !(t.bypassesQuiet && p.prayerMedicineInQuiet)
         if (quiet) n.setSilent(true)
-        return runCatching { NotificationManagerCompat.from(c).notify(id, n.build()); true }.getOrDefault(false)
+        return send(c, id, n)
+    }
+
+    /** The one place that posts; Android 13+ needs the permission checked right here. */
+    private fun send(c: Context, id: Int, n: NotificationCompat.Builder): Boolean {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+        return try {
+            NotificationManagerCompat.from(c).notify(id, n.build())
+            true
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     /** Settings → Notifications → "Send a test". */
@@ -168,6 +179,6 @@ object NotificationCenter {
         val b = builder(c, NotifyType.TASKS).setContentTitle(c.getString(R.string.nt_test_title)).setContentText(c.getString(R.string.nt_test_text))
         if (!canPost(c)) return false
         ensureChannels(c)
-        return runCatching { NotificationManagerCompat.from(c).notify(7999, b.build()); true }.getOrDefault(false)
+        return send(c, 7999, b)
     }
 }
