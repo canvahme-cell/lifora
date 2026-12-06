@@ -74,4 +74,7 @@
     <string name="in_pace">এভাবে চললে %1$s বাজেট মাসের %2$d তারিখের দিকে শেষ হবে</string>
     <string name="in_recurring">“%1$s” (%2$s) প্রতি মাসে দেন — বিল হিসেবে রাখবেন?</string>
     <string name="in_story">গত মাসে খরচ %1$s — Home-এ পুরো হিসাব দেখুন</string>
+    <string name="nt_ai_cap_title">AI খরচের সীমা</string>
+    <string name="nt_ai_cap_80">%1$s মাসিক $%3$s সীমার প্রায় $%2$s খরচ করেছে (৮০%%)।</string>
+    <string name="nt_ai_cap_full">%1$s মাসিক $%3$s সীমায় পৌঁছেছে ($%2$s)। পরের মাস পর্যন্ত Lifora আপনার পরের মডেল ব্যবহার করবে।</string>
 </resources>

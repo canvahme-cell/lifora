@@ -108,4 +108,22 @@
     <string name="ai_all">All</string>
     <string name="ai_errors">Errors</string>
     <string name="ai_history_local">This history stays on this phone; it is not synced. Costs are estimates at Claude prices.</string>
+    <string name="as_add_q">Add this?</string>
+    <string name="as_add">Add</string>
+    <string name="as_cancel">Cancel</string>
+    <string name="as_added">Added.</string>
+    <string name="as_kept_inbox">Kept in the Inbox: open it there to finish.</string>
+    <string name="as_offer">Add %1$s?</string>
+    <string name="as_k_task">task</string>
+    <string name="as_k_note">note</string>
+    <string name="as_k_idea">idea</string>
+    <string name="as_k_expense">expense</string>
+    <string name="as_k_income">income</string>
+    <string name="as_k_transfer">transfer</string>
+    <string name="as_k_lend">money lent</string>
+    <string name="as_k_borrow">money borrowed</string>
+    <string name="ai_advice_title">Suggested order</string>
+    <string name="ai_advice_why">Based on your last 30 days: the ones that answer reliably first, then the cheaper and faster.</string>
+    <string name="ai_advice_apply">Use this order</string>
+    <string name="ai_brain_report">This month %1$d Inbox items were filed; %2$d%% were sorted on the phone without AI.</string>
 </resources>

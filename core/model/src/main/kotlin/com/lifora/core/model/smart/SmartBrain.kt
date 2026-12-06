@@ -109,6 +109,8 @@ data class BrainState(
     /** phrase → "KIND|categoryId" → times accepted, to suggest rules. */
     val habits: Map<String, Map<String, Int>> = emptyMap(),
     val dismissed: Set<String> = emptySet(),
+    /** "yyyyMM|B" (sorted on the phone) / "yyyyMM|A" (by AI) → items filed, for the monthly AI report. */
+    val filed: Map<String, Int> = emptyMap(),
 )
 
 /** Rules first, then what this phone has learned; the two are blended by how much has been learned so far. */
@@ -187,6 +189,14 @@ class SmartBrain(var state: BrainState = BrainState()) {
         val kind = runCatching { SmartKind.valueOf(k.substringBefore('|')) }.getOrNull() ?: return@firstNotNullOfOrNull null
         RuleSuggestion(phrase, kind, k.substringAfter('|').ifEmpty { null })
     }
+
+    fun countFiled(month: String, ai: Boolean) {
+        val k = "$month|" + if (ai) "A" else "B"
+        state = state.copy(filed = (state.filed + (k to (state.filed[k] ?: 0) + 1)).entries.sortedBy { it.key }.takeLast(24).associate { it.toPair() })
+    }
+
+    /** Items filed in [month] (yyyyMM): on the phone, and with the AI's help. */
+    fun filedIn(month: String): Pair<Int, Int> = (state.filed["$month|B"] ?: 0) to (state.filed["$month|A"] ?: 0)
 
     fun dismiss(phrase: String) { state = state.copy(dismissed = state.dismissed + phrase) }
     fun saveRule(r: SmartRule) { state = state.copy(rules = state.rules.filter { it.id != r.id } + r) }

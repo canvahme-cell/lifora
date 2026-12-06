@@ -81,6 +81,12 @@ class RecordsTest {
         assertEquals(1, search.search("#পরিবার").size)
         assertEquals("Shop idea", search.search("online BEDSHEETS").single().title)
         assertTrue(search.search("nothing-like-this").isEmpty())
+        // By meaning: "ডাক্তার" finds a note that only says "hospital"; exact hits stay first.
+        records.save(Record("", RecordKind.NOTE, title = "City hospital visit"))
+        records.save(Record("", RecordKind.NOTE, title = "ডাক্তার দেখানো"))
+        val byMeaning = search.search("ডাক্তার")
+        assertEquals(2, byMeaning.size)
+        assertEquals("ডাক্তার দেখানো", byMeaning.first().title)
     }
 
     @Test

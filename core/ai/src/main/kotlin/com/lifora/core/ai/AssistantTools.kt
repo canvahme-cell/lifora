@@ -27,7 +27,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * What the assistant may look at. Every tool only reads; nothing is changed without the user.
+ * Something the assistant offers to add. Nothing is saved until the user taps Add on its card in the chat.
+ */
+data class WriteProposal(val id: String, val kind: com.lifora.core.model.smart.SmartKind, val text: String, val proposal: com.lifora.core.model.smart.SmartProposal)
+
+/**
+ * What the assistant may look at. Every tool only reads; "propose_entry" only offers a card the user confirms.
  * Results cite items as [[type:id]] so answers can link back to them. Secrets and document numbers are never shared.
  */
 @Singleton
@@ -37,7 +42,11 @@ class AssistantTools @Inject constructor(
     private val txns: TransactionRepository,
     private val ledger: LedgerRepository,
     private val records: RecordRepository,
+    private val smart: com.lifora.core.data.smart.SmartInboxRepository,
+    private val inbox: com.lifora.core.data.inbox.InboxRepository,
 ) : ToolExecutor {
+    /** Offers waiting for the user's Add / Cancel, newest last. */
+    val proposals = kotlinx.coroutines.flow.MutableStateFlow<List<WriteProposal>>(emptyList())
     private val zone: ZoneId = ZoneId.systemDefault()
 
     val specs: List<ToolSpec> = listOf(
@@ -53,6 +62,12 @@ class AssistantTools @Inject constructor(
         spec("list_dues", "Open dues: who owes the user (RECEIVABLE) and whom the user owes (PAYABLE), with reasons and due dates.", "direction" to "string?:RECEIVABLE|PAYABLE"),
         spec("list_tasks", "The user's open tasks. filter: today, overdue, upcoming or all.", "filter" to "string:today|overdue|upcoming|all"),
         spec("get_item", "Full details of one item found by another tool, by its type and id.", "type" to "string", "id" to "string"),
+        spec(
+            "propose_entry",
+            "Offer to add one entry for the user: it shows a card they confirm; nothing is saved by this call. text is a short " +
+                "line in the user's words with the amount, person and date, e.g. 'বাজার ৮৫০ টাকা' or 'রহিমকে ৫০০০ টাকা ধার দিলাম' or 'কাল ১০টায় ডাক্তার'.",
+            "kind" to "string:TASK|NOTE|IDEA|EXPENSE|INCOME|LEND|BORROW", "text" to "string",
+        ),
     )
 
     private fun spec(name: String, description: String, vararg params: Pair<String, String>): ToolSpec {
@@ -84,9 +99,30 @@ class AssistantTools @Inject constructor(
             "list_dues" -> dues(arg("direction"))
             "list_tasks" -> tasks(arg("filter") ?: "today")
             "get_item" -> item(arg("type").orEmpty(), arg("id").orEmpty())
+            "propose_entry" -> propose(arg("kind"), arg("text").orEmpty())
             else -> "Unknown tool $name"
         }
     }
+
+    private suspend fun propose(kind: String?, text: String): String {
+        val k = com.lifora.core.model.smart.SmartKind.entries.firstOrNull { it.name == kind } ?: return "Unknown kind"
+        if (text.isBlank()) return "Text is empty"
+        val p = smart.analyze(text.take(300)).copy(kind = k)
+        if (k.isMoney && p.amountMinor == null) return "No amount found in the text; ask the user for the amount."
+        proposals.value = (proposals.value + WriteProposal(java.util.UUID.randomUUID().toString(), k, text.take(300), p)).takeLast(5)
+        return "Shown to the user as a card to confirm. Not saved yet; do not say it was saved."
+    }
+
+    /** The user tapped Add: saved through the Inbox, exactly like a captured note. False when it needs the editor (kept in Inbox). */
+    suspend fun confirm(id: String): Boolean {
+        val w = proposals.value.firstOrNull { it.id == id } ?: return false
+        proposals.value = proposals.value.filter { it.id != id }
+        val itemId = inbox.capture(w.text) ?: return false
+        val item = inbox.items.first().firstOrNull { it.id == itemId } ?: return false
+        return smart.accept(item, w.proposal, corrected = true) == com.lifora.core.data.smart.AcceptResult.SAVED
+    }
+
+    fun cancel(id: String) { proposals.value = proposals.value.filter { it.id != id } }
 
     private fun money(minor: Long, currency: String = "BDT"): String =
         BigDecimal.valueOf(minor).movePointLeft(2).stripTrailingZeros().toPlainString() + " " + currency

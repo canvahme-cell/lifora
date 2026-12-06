@@ -108,4 +108,22 @@
     <string name="ai_all">সব</string>
     <string name="ai_errors">ত্রুটি</string>
     <string name="ai_history_local">এই ইতিহাস শুধু এই ফোনে থাকে, সিঙ্ক হয় না। খরচ Claude-এর দাম ধরে আনুমানিক।</string>
+    <string name="as_add_q">এটি যোগ করবেন?</string>
+    <string name="as_add">যোগ করুন</string>
+    <string name="as_cancel">বাতিল</string>
+    <string name="as_added">যোগ হয়েছে।</string>
+    <string name="as_kept_inbox">ইনবক্সে রাখা হলো: সেখান থেকে বাকিটা পূরণ করুন।</string>
+    <string name="as_offer">%1$s যোগ করবেন?</string>
+    <string name="as_k_task">কাজ</string>
+    <string name="as_k_note">নোট</string>
+    <string name="as_k_idea">আইডিয়া</string>
+    <string name="as_k_expense">খরচ</string>
+    <string name="as_k_income">আয়</string>
+    <string name="as_k_transfer">ট্রান্সফার</string>
+    <string name="as_k_lend">ধার দেওয়া</string>
+    <string name="as_k_borrow">ধার নেওয়া</string>
+    <string name="ai_advice_title">প্রস্তাবিত ক্রম</string>
+    <string name="ai_advice_why">গত ৩০ দিনের ব্যবহার দেখে: যেগুলো ঠিকমতো উত্তর দেয় আগে, তারপর কম খরচের ও দ্রুতগুলো।</string>
+    <string name="ai_advice_apply">এই ক্রম ব্যবহার করুন</string>
+    <string name="ai_brain_report">এ মাসে ইনবক্সের %1$dটি জিনিস রাখা হয়েছে; এর %2$d%% AI ছাড়াই ফোনেই সাজানো।</string>
 </resources>

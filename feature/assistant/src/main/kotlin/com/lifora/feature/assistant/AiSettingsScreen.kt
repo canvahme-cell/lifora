@@ -85,8 +85,24 @@ import javax.inject.Inject
 import com.lifora.core.ui.R as UiR
 
 @HiltViewModel
-class AiSettingsViewModel @Inject constructor(private val repo: AssistantRepository) : ViewModel() {
+class AiSettingsViewModel @Inject constructor(
+    private val repo: AssistantRepository,
+    private val smart: com.lifora.core.data.smart.SmartInboxRepository,
+) : ViewModel() {
     val settings: StateFlow<AiSettings> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AiSettings())
+
+    /** A better order per job, worked out from the last 30 days of use (only when it differs). */
+    val advice: StateFlow<Map<AiTask, List<RouteStep>>> = kotlinx.coroutines.flow.combine(
+        AiTask.entries.map { t -> repo.stepStats(t).map { t to it } },
+    ) { arr -> arr.toList() }.let { stats ->
+        kotlinx.coroutines.flow.combine(stats, repo.settings) { list, s ->
+            list.mapNotNull { (t, st) -> com.lifora.core.ai.AiAdvice.suggest(s.setup.route(t), st)?.let { t to it } }.toMap()
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** This month's Inbox items: sorted on the phone vs. with AI. */
+    val filed = MutableStateFlow(0 to 0)
+    init { viewModelScope.launch { filed.value = smart.filedReport() } }
     val busy = MutableStateFlow(false)
     /** A message code or "MODELS:n" / "TEST_OK". */
     val message = MutableStateFlow<String?>(null)
@@ -216,6 +232,8 @@ fun AiSettingsScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val tests by viewModel.tests.collectAsStateWithLifecycle()
     val totals by viewModel.totals.collectAsStateWithLifecycle()
+    val advice by viewModel.advice.collectAsStateWithLifecycle()
+    val filed by viewModel.filed.collectAsStateWithLifecycle()
     val f = LocalAppFormatter.current
     var editing by remember2<AiConnection?>(null)
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -304,6 +322,18 @@ fun AiSettingsScreen(
                         }
                         TestLine(tests[st.connectionId + "|" + st.model])
                     }
+                    advice[task]?.let { better ->
+                        Spacer(Modifier.height(6.dp))
+                        Text(stringResource(R.string.ai_advice_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            better.mapIndexed { i, st -> "${i + 1}. ${st.model}" }.joinToString("  "),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.ai_advice_why), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { viewModel.setRoute(task, better) }) { Text(stringResource(R.string.ai_advice_apply)) }
+                        }
+                    }
                 }
             }
 
@@ -311,6 +341,13 @@ fun AiSettingsScreen(
                 Text(stringResource(R.string.as_usage), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.as_usage_line, f.number(s.monthIn), f.number(s.monthOut)), style = MaterialTheme.typography.bodyMedium)
                 if (s.monthUsd > 0) Text(stringResource(R.string.as_usage_cost, String.format(java.util.Locale.US, "%.3f", s.monthUsd)), style = MaterialTheme.typography.bodyMedium)
+                val (onPhone, withAi) = filed
+                if (onPhone + withAi > 0) {
+                    val pct = onPhone * 100 / (onPhone + withAi)
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.ai_brain_report, onPhone + withAi, pct), style = MaterialTheme.typography.bodyMedium)
+                    androidx.compose.material3.LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                }
             }
             Text(stringResource(R.string.as_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(24.dp))

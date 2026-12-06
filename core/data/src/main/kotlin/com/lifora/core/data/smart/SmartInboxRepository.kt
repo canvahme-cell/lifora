@@ -143,6 +143,11 @@ class SmartInboxRepository @Inject constructor(
         }
     }
 
+    private fun month(d: LocalDate = LocalDate.now()) = "%04d%02d".format(d.year, d.monthValue)
+
+    /** This month's (or [d]'s month) Inbox items filed: sorted on the phone vs. with AI. */
+    suspend fun filedReport(d: LocalDate = LocalDate.now()): Pair<Int, Int> = brain().filedIn(month(d))
+
     suspend fun saveRule(r: com.lifora.core.model.smart.SmartRule) = change { it.saveRule(r) }
     suspend fun deleteRule(id: String) = change { it.deleteRule(id) }
     suspend fun dismissSuggestion(phrase: String) = change { it.dismiss(phrase) }
@@ -258,6 +263,8 @@ class SmartInboxRepository @Inject constructor(
             }
         }
         learn(item.text, p.kind, categoryId, corrected)
+        val ai = p.reasons.any { it.code == com.lifora.core.model.smart.ReasonCode.AI }
+        change { it.countFiled(month(), ai) }
         inbox.moveToTrash(item.id)
         return AcceptResult.SAVED
     }

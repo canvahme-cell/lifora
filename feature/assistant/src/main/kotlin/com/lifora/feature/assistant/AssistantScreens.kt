@@ -110,7 +110,15 @@ class AssistantViewModel @Inject constructor(
     private val repo: AssistantRepository,
     private val records: RecordRepository,
     private val search: SearchRepository,
+    private val tools: com.lifora.core.ai.AssistantTools,
 ) : ViewModel() {
+    /** Entries the assistant offers to add; each waits for Add or Cancel. */
+    val proposals: StateFlow<List<com.lifora.core.ai.WriteProposal>> = tools.proposals
+    /** After Add: true saved, false kept in the Inbox to finish there. */
+    val added = MutableStateFlow<Boolean?>(null)
+
+    fun confirm(id: String) = viewModelScope.launch { added.value = tools.confirm(id) }
+    fun cancel(id: String) = tools.cancel(id)
     private val thread = MutableStateFlow(savedState.get<String>("threadId")?.takeIf { it.isNotEmpty() })
     val threadId: StateFlow<String?> = thread.asStateFlow()
     val settings: StateFlow<AiSettings> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AiSettings())
@@ -157,6 +165,18 @@ fun AssistantScreen(onBack: () -> Unit, onSettings: () -> Unit, viewModel: Assis
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val proposals by viewModel.proposals.collectAsStateWithLifecycle()
+    val added by viewModel.added.collectAsStateWithLifecycle()
+    var confirming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.lifora.core.ai.WriteProposal?>(null) }
+    confirming?.let { w ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = { Text(stringResource(R.string.as_add_q)) },
+            text = { Text(w.text) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { viewModel.confirm(w.id); confirming = null }) { Text(stringResource(R.string.as_add)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.as_cancel)) } },
+        )
+    }
     val threads by viewModel.threads.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf("") }
@@ -197,6 +217,12 @@ fun AssistantScreen(onBack: () -> Unit, onSettings: () -> Unit, viewModel: Assis
                         Text(stringResource(R.string.as_thinking), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+            }
+            items(proposals, key = { "p" + it.id }) { w ->
+                ProposalCard(w, onAdd = { confirming = w }, onCancel = { viewModel.cancel(w.id) })
+            }
+            added?.let { ok ->
+                item { Text(stringResource(if (ok) R.string.as_added else R.string.as_kept_inbox), color = MaterialTheme.colorScheme.primary) }
             }
             if (saved) item { Text(stringResource(R.string.as_saved_note), color = MaterialTheme.colorScheme.primary) }
         }
@@ -303,3 +329,34 @@ internal fun errorText(code: String): String = when (code.removePrefix(Assistant
 }
 
 // Settings: see AiSettingsScreen.kt
+
+/** "Add expense · ৳850 · বাজার" with Add / Cancel: the assistant's offer, saved only after the user agrees. */
+@Composable
+private fun ProposalCard(w: com.lifora.core.ai.WriteProposal, onAdd: () -> Unit, onCancel: () -> Unit) {
+    val f = com.lifora.core.ui.LocalAppFormatter.current
+    com.lifora.core.designsystem.component.GlassCard(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.as_offer, stringResource(kindName(w.kind))), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Text(w.text, style = MaterialTheme.typography.bodyLarge)
+        val details = listOfNotNull(
+            w.proposal.amountMinor?.let { f.money(it) },
+            w.proposal.person,
+            w.proposal.date?.toString(),
+        )
+        if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            androidx.compose.material3.TextButton(onClick = onCancel) { Text(stringResource(R.string.as_cancel)) }
+            androidx.compose.material3.TextButton(onClick = onAdd) { Text(stringResource(R.string.as_add)) }
+        }
+    }
+}
+
+private fun kindName(k: com.lifora.core.model.smart.SmartKind): Int = when (k) {
+    com.lifora.core.model.smart.SmartKind.TASK -> R.string.as_k_task
+    com.lifora.core.model.smart.SmartKind.NOTE -> R.string.as_k_note
+    com.lifora.core.model.smart.SmartKind.IDEA -> R.string.as_k_idea
+    com.lifora.core.model.smart.SmartKind.EXPENSE -> R.string.as_k_expense
+    com.lifora.core.model.smart.SmartKind.INCOME -> R.string.as_k_income
+    com.lifora.core.model.smart.SmartKind.TRANSFER -> R.string.as_k_transfer
+    com.lifora.core.model.smart.SmartKind.LEND -> R.string.as_k_lend
+    com.lifora.core.model.smart.SmartKind.BORROW -> R.string.as_k_borrow
+}

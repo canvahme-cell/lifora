@@ -38,15 +38,32 @@ class SearchRepository @Inject constructor(
 ) {
     private val lock = Mutex()
 
-    /** Every word must appear somewhere (in any order). Deleted things are left out. */
+    /**
+     * Every word must appear somewhere (in any order). Deleted things are left out. Exact matches come first, then
+     * matches by meaning (same word in Bangla / English / Banglish, e.g. ডাক্তার → hospital, ওষুধ), then small
+     * spelling slips. All on the phone.
+     */
     suspend fun search(query: String, limit: Int = 200): List<SearchHit> {
         val words = indexer.normalize(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
-        val first = words.maxBy { it.length }
-        val rows = dao.search(first, limit * 2).filter { e -> words.all { e.text.contains(it) } }
+        val exact = find(words.map { listOf(it) }, limit)
+        if (exact.size >= limit) return exact
+        val related = find(words.map { com.lifora.core.model.records.Concepts.expand(it) }, limit)
+        var all = (exact + related).distinctBy { it.entityType to it.entityId }
+        if (all.isEmpty()) all = find(words.map { listOf(it) + com.lifora.core.model.records.Concepts.loose(it) }, limit)
+        return all.take(limit)
+    }
+
+    /** [options]: for each query word, the words that may stand for it. */
+    private suspend fun find(options: List<List<String>>, limit: Int): List<SearchHit> {
+        val anchor = options.maxBy { o -> o.first().length }
+        val rows = anchor.flatMap { dao.search(it, limit * 2) }.distinctBy { it.entityType to it.entityId }
+            .filter { e -> options.all { o -> o.any { e.text.contains(it) } } }
+        val first = anchor.first()
         // Text read from photos is stored as "ownerId#attachmentId": a hit opens the item the photo belongs to.
         return rows.filter { isActive(it.entityType, it.entityId.substringBefore('#')) }.map {
-            val idx = it.text.indexOf(first).coerceAtLeast(0)
+            val hit = anchor.firstOrNull { w -> it.text.contains(w) } ?: first
+            val idx = it.text.indexOf(hit).coerceAtLeast(0)
             val snippet = it.text.substring((idx - 30).coerceAtLeast(0), (idx + 70).coerceAtMost(it.text.length)).replace("\u0001", "·")
             SearchHit(it.entityType, it.entityId.substringBefore('#'), it.kind, it.title, snippet, it.updatedAt)
         }.distinctBy { it.entityType to it.entityId }.take(limit)

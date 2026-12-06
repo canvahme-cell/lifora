@@ -42,6 +42,13 @@ interface AiUsageDao {
     )
     fun observeTotal(since: Long): Flow<AiUsageTotals>
 
+    /** Per model, for one job since [since]: for "suggested order". */
+    @Query(
+        "SELECT connection_id AS connectionId, model, COUNT(*) AS requests, COALESCE(SUM(ok), 0) AS okCount, COALESCE(SUM(usd_micro), 0) AS usdMicro, " +
+            "COALESCE(SUM(duration_ms), 0) AS durationMs FROM ai_usage WHERE task = :task AND at >= :since GROUP BY connection_id, model",
+    )
+    fun observeSteps(task: String, since: Long): Flow<List<com.lifora.core.database.entity.AiStepTotals>>
+
     /** Keeps the newest [keep] rows. */
     @Query("DELETE FROM ai_usage WHERE id NOT IN (SELECT id FROM ai_usage ORDER BY at DESC LIMIT :keep)")
     suspend fun prune(keep: Int)

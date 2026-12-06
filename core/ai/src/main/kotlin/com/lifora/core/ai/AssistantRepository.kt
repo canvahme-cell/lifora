@@ -198,6 +198,12 @@ class AssistantRepository @Inject constructor(
     fun totalsByConnection(since: Long = 0): Flow<List<com.lifora.core.database.entity.AiUsageTotals>> = usage.observeByConnection(since)
     fun tasksFor(connectionId: String) = usage.observeTasksFor(connectionId)
     fun modelsFor(connectionId: String) = usage.observeModelsFor(connectionId)
+
+    /** Last 30 days per model for [task], for the suggested order. */
+    fun stepStats(task: AiTask): Flow<List<StepStats>> =
+        usage.observeSteps(task.name, System.currentTimeMillis() - 30L * 86_400_000).map { l ->
+            l.map { StepStats(it.connectionId, it.model, it.requests, it.okCount, it.usdMicro, it.durationMs) }
+        }
     fun total(since: Long = 0) = usage.observeTotal(since)
 
     private val claudeByBase = HashMap<String, ClaudeProvider>()
@@ -311,13 +317,40 @@ class AssistantRepository @Inject constructor(
     private suspend fun recordUsage(connectionId: String, model: String, input: Long, output: Long) {
         val m = monthKey()
         val usd = AiPrices.estimateUsd(model, input, output) ?: 0.0
+        var spent = 0L
         prefs.edit {
             val ck = longPreferencesKey("usd_micro_${connectionId}_$m")
             it[ck] = (it[ck] ?: 0) + (usd * 1_000_000).toLong()
+            spent = it[ck] ?: 0
             it[longPreferencesKey("in_$m")] = (it[longPreferencesKey("in_$m")] ?: 0) + input
             it[longPreferencesKey("out_$m")] = (it[longPreferencesKey("out_$m")] ?: 0) + output
             it[longPreferencesKey("usd_micro_$m")] = (it[longPreferencesKey("usd_micro_$m")] ?: 0) + (usd * 1_000_000).toLong()
         }
+        budgetAlert(connectionId, spent / 1_000_000.0, m)
+    }
+
+    /** Tells the user once a month when a connection reaches 80% of its monthly limit, and again at 100%. */
+    private suspend fun budgetAlert(connectionId: String, spentUsd: Double, month: String) {
+        val c = setup().connection(connectionId) ?: return
+        if (c.monthlyCapUsd <= 0) return
+        val level = when {
+            spentUsd >= c.monthlyCapUsd -> 100
+            spentUsd >= c.monthlyCapUsd * 0.8 -> 80
+            else -> return
+        }
+        val key = longPreferencesKey("cap_alert_${connectionId}_$month")
+        if ((prefs.data.first()[key] ?: 0) >= level) return
+        val text = context.getString(
+            if (level == 100) com.lifora.core.data.R.string.nt_ai_cap_full else com.lifora.core.data.R.string.nt_ai_cap_80,
+            c.name, String.format(java.util.Locale.US, "%.2f", spentUsd), String.format(java.util.Locale.US, "%.2f", c.monthlyCapUsd),
+        )
+        val t = com.lifora.core.data.notify.NotifyType.AI_BUDGET
+        val shown = com.lifora.core.data.notify.NotificationCenter.post(
+            context, t, 4300 + (connectionId.hashCode() and 0xff),
+            com.lifora.core.data.notify.NotificationCenter.builder(context, t).setContentTitle(context.getString(com.lifora.core.data.R.string.nt_ai_cap_title)).setContentText(text)
+                .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text)),
+        )
+        if (shown) prefs.edit { it[key] = level.toLong() }
     }
 
     private fun systemPrompt(): String {
@@ -327,7 +360,8 @@ class AssistantRepository @Inject constructor(
             Answer in the language the user writes in (Bangla or English). Money is in BDT (৳) unless stated.
             Use the tools to look at the user's own data before answering questions about it; never guess numbers.
             When an answer uses an item from a tool result, cite it right after the fact with its marker exactly as given, for example [[txn:0193…]].
-            Keep answers short and practical. You can only read data: if the user asks you to add or change something, tell them which screen to use.
+            Keep answers short and practical. To add something (an expense, income, task, note, idea, money lent or borrowed) call propose_entry once per entry:
+            the user confirms each card, so say "tap Add to save", never that it is saved. You cannot change or delete existing items: tell them which screen to use.
             Do not give medical, legal or investment advice beyond general information; suggest a professional when it matters.
         """.trimIndent()
     }

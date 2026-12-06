@@ -170,6 +170,9 @@ data class AiUsageEntity(
     val attempt: Int = 1,
 )
 
+/** Totals for one model in one job. */
+data class AiStepTotals(val connectionId: String, val model: String, val requests: Int, val okCount: Int, val usdMicro: Long, val durationMs: Long)
+
 /** Totals for one connection (or one model / task within it). */
 data class AiUsageTotals(
     val key: String,

@@ -74,4 +74,7 @@
     <string name="in_pace">At this pace, the %1$s budget runs out around day %2$d</string>
     <string name="in_recurring">You pay “%1$s” (%2$s) every month — make it a bill?</string>
     <string name="in_story">Last month you spent %1$s — see the story on Home</string>
+    <string name="nt_ai_cap_title">AI spending limit</string>
+    <string name="nt_ai_cap_80">%1$s has used about $%2$s of its $%3$s monthly limit (80%%).</string>
+    <string name="nt_ai_cap_full">%1$s reached its $%3$s monthly limit ($%2$s). Lifora now uses your next model until next month.</string>
 </resources>
