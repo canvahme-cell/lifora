@@ -89,6 +89,13 @@ class FinanceVaultSmokeTest {
         compose.onAllNodes(matcher).onFirst().performTextInput(text)
     }
 
+    /** Scrolls whichever list holds [text] until it is on screen. */
+    private fun reveal(text: String) {
+        compose.waitUntilAtLeastOneExists(hasText(text), 45_000)
+        val lists = compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())
+        for (i in 0 until lists.fetchSemanticsNodes().size) runCatching { lists[i].performScrollToNode(hasText(text)) }
+    }
+
     private fun scrollTo(text: String) {
         compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(text, substring = true))
     }
@@ -99,6 +106,7 @@ class FinanceVaultSmokeTest {
         wait("Total cash")
         click("Finance")
         click("Accounts")
+        reveal("Business units")
         click("Business units")
         click("New business")
         type("Name", "Fish business")
