@@ -155,4 +155,6 @@
     <string name="section_links">Links</string>
     <string name="section_links_desc">Videos and pages you copied or shared, with titles</string>
     <string name="voice_speak">Speak (tap বাং/EN to change language)</string>
+    <string name="section_tools">Tools</string>
+    <string name="section_tools_desc">Festival budget, tenants, bike/car, study, sleep &amp; water, lent items, food</string>
 </resources>

@@ -93,6 +93,7 @@ dependencies {
     implementation(projects.core.sync)
     implementation(projects.core.ai)
     implementation(projects.feature.prayer)
+    implementation(projects.feature.kit)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

@@ -126,6 +126,7 @@ import com.lifora.feature.lock.pinSetupScreen
 import com.lifora.feature.more.comingSoonScreen
 import com.lifora.feature.more.moreScreen
 import com.lifora.feature.more.navigateToComingSoon
+import com.lifora.feature.kit.kitGraph
 import com.lifora.feature.more.navigateToTrash
 import com.lifora.feature.more.trashScreen
 import com.lifora.feature.settings.WelcomeScreen
@@ -193,6 +194,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     }
                     RecordKind.PLACE.name, RecordKind.SHOPPING.name -> navController.navigate(PriceBookRoute)
                     RecordKind.LINK.name -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
+                    RecordKind.KIT.name -> navController.navigate(com.lifora.feature.kit.ToolsRoute)
                     else -> navController.openRecord(ref.id, ref.kind)
                 }
             }
@@ -300,11 +302,13 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 searchScreen(onBack = navController::popBackStack)
                 assistantGraph(navController)
                 prayerScreen(onBack = { navController.popBackStack() })
+                kitGraph(navController)
                 moreScreen(
                     onOpen = { section ->
                         when (section) {
                             Section.INBOX -> navController.navigateToInbox()
                             Section.LINKS -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
+                            Section.TOOLS -> navController.navigate(com.lifora.feature.kit.ToolsRoute)
                             Section.TRASH -> navController.navigateToTrash()
                             Section.SETTINGS -> navController.navigateToSettings()
                             Section.FINANCE -> navController.navigateTopLevel(TopLevelDestination.FINANCE)

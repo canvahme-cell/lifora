@@ -155,4 +155,6 @@
     <string name="section_links">লিংক</string>
     <string name="section_links_desc">কপি বা শেয়ার করা ভিডিও আর ওয়েবসাইট, শিরোনামসহ</string>
     <string name="voice_speak">বলে লিখুন (ভাষা বদলাতে বাং/EN চাপুন)</string>
+    <string name="section_tools">টুলস</string>
+    <string name="section_tools_desc">উৎসবের বাজেট, ভাড়াটিয়া, গাড়ি/বাইক, পড়াশোনা, ঘুম ও পানি, ধার দেওয়া জিনিস, খাবার</string>
 </resources>

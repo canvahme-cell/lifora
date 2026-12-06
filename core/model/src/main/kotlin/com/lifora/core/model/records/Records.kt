@@ -17,6 +17,8 @@ enum class RecordKind {
     ASSET,
     /** A saved web or video link (Links section). */
     LINK,
+    /** One of the everyday tools (festival budget, tenants, vehicle, study, sleep & water, lent items, food). */
+    KIT,
 }
 
 enum class TaskStatus { TODO, DOING, DONE }
