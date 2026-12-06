@@ -129,7 +129,7 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
         HealthScreen(back, onOpen = { nav.openRecord(it, RecordKind.HEALTH.name) }, onNew = { nav.newRecord(RecordKind.HEALTH, personId = it) }, onTrends = { nav.navigate(HealthTrendsRoute) }, onEmergency = { nav.navigate(EmergencyRoute) })
     }
     composable<DocsRoute> {
-        DocsScreen(back, onOpen = { nav.openRecord(it, RecordKind.DOCUMENT.name) }, onNew = { nav.newRecord(RecordKind.DOCUMENT) })
+        DocsScreen(back, onOpen = { nav.openRecord(it, RecordKind.DOCUMENT.name) }, onNew = { nav.newRecord(RecordKind.DOCUMENT) }, onOpenAsset = { nav.openRecord(it, RecordKind.ASSET.name) })
     }
     composable<AssetsRoute> {
         AssetsScreen(back, onOpen = { nav.openRecord(it, RecordKind.ASSET.name) }, onNew = { nav.newRecord(RecordKind.ASSET) })

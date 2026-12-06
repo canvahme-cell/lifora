@@ -378,4 +378,9 @@
     <string name="hh_no_vaccines_msg">Add vaccines inside a record; Lifora reminds a week before the next dose.</string>
     <string name="hh_given">Given %1$s</string>
     <string name="hh_next">Next %1$s</string>
+    <string name="docs_tab_all">All</string>
+    <string name="docs_tab_calendar">Expiry calendar</string>
+    <string name="docs_cal_empty">Nothing expires</string>
+    <string name="docs_cal_empty_msg">Give documents an expiry date (passport, licence, trade licence) and warranties an end date; they appear here month by month.</string>
+    <string name="docs_warranty">warranty</string>
 </resources>

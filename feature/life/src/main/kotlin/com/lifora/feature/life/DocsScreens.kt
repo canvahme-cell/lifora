@@ -93,14 +93,18 @@ internal fun docTypeLabel(t: String) = when (t) {
 @HiltViewModel
 class DocsViewModel @Inject constructor(records: RecordRepository) : ViewModel() {
     val docs: StateFlow<List<Record>> = records.observeKind(RecordKind.DOCUMENT).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** Things with a warranty end date, shown on the expiry calendar too. */
+    val assets: StateFlow<List<Record>> = records.observeKind(RecordKind.ASSET).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     var unlocked = false
 }
 
 @Composable
-fun DocsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: () -> Unit, viewModel: DocsViewModel = hiltViewModel()) {
+fun DocsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: () -> Unit, onOpenAsset: (String) -> Unit = onOpen, viewModel: DocsViewModel = hiltViewModel()) {
     val docs by viewModel.docs.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var unlocked by rememberSaveable { mutableStateOf(viewModel.unlocked) }
+    val assets by viewModel.assets.collectAsStateWithLifecycle()
+    var view by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     val title = stringResource(R.string.docs_title)
     val sub = stringResource(R.string.docs_unlock_sub)
     val authenticators = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
@@ -134,10 +138,15 @@ fun DocsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: () -> Unit, 
                 }
                 return@Column
             }
+            com.lifora.core.ui.SegmentedTabs(listOf(stringResource(R.string.docs_tab_all), stringResource(R.string.docs_tab_calendar)), view, { view = it }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { Text(stringResource(R.string.docs_encrypted), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                if (docs.isEmpty()) item { EmptyState(Icons.Outlined.Description, stringResource(R.string.docs_empty_title), stringResource(R.string.docs_empty_msg)) }
-                itemsIndexed(docs.sortedBy { it.dueAt ?: Long.MAX_VALUE }, key = { _, d -> d.id }) { i, d -> DocRow(d, Modifier.reveal(i)) { onOpen(d.id) } }
+                if (view == 0) {
+                    item { Text(stringResource(R.string.docs_encrypted), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (docs.isEmpty()) item { EmptyState(Icons.Outlined.Description, stringResource(R.string.docs_empty_title), stringResource(R.string.docs_empty_msg)) }
+                    itemsIndexed(docs.sortedBy { it.dueAt ?: Long.MAX_VALUE }, key = { _, d -> d.id }) { i, d -> DocRow(d, Modifier.reveal(i)) { onOpen(d.id) } }
+                } else {
+                    expiryCalendar(docs + assets.filter { it.dueAt != null }) { id -> if (assets.any { it.id == id }) onOpenAsset(id) else onOpen(id) }
+                }
             }
         }
         if (unlocked) GradientButton(stringResource(R.string.docs_new), onNew, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
@@ -208,6 +217,49 @@ fun DocEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hiltV
         }
         Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
             GradientButton(stringResource(R.string.life_save), onClick = { if (doc.title.isBlank()) err = true else viewModel.save() }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** Month by month: what expires or needs renewing (documents, warranties), expired first. */
+private fun androidx.compose.foundation.lazy.LazyListScope.expiryCalendar(items: List<Record>, onOpen: (String) -> Unit) {
+    val zone = java.time.ZoneId.systemDefault()
+    val dated = items.filter { it.dueAt != null }.sortedBy { it.dueAt }
+    val now = System.currentTimeMillis()
+    val expired = dated.filter { it.dueAt!! < now }
+    val coming = dated.filter { it.dueAt!! >= now }.groupBy { java.time.YearMonth.from(java.time.Instant.ofEpochMilli(it.dueAt!!).atZone(zone)) }
+    if (dated.isEmpty()) item { EmptyState(Icons.Outlined.Description, stringResource(R.string.docs_cal_empty), stringResource(R.string.docs_cal_empty_msg)) }
+    if (expired.isNotEmpty()) {
+        item { Text("⚠️ " + stringResource(R.string.doc_expired), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error) }
+        items(expired.size) { i -> ExpiryRow(expired[i], onOpen) }
+    }
+    coming.forEach { (ym, list) ->
+        item(key = "m$ym") {
+            val f = LocalAppFormatter.current
+            Text(f.pattern(ym.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli(), "MMMM yyyy"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
+        }
+        items(list.size, key = { list[it].id }) { i -> ExpiryRow(list[i], onOpen) }
+    }
+}
+
+@Composable
+private fun ExpiryRow(r: Record, onOpen: (String) -> Unit) {
+    val f = LocalAppFormatter.current
+    val ext = LiforaThemeExtras.colors
+    val days = ((r.dueAt!! - System.currentTimeMillis()) / 86_400_000L)
+    GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(r.id) }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (r.kind == RecordKind.ASSET) "🧾" else "📄", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text(f.date(r.dueAt!!) + if (r.kind == RecordKind.ASSET) " · " + stringResource(R.string.docs_warranty) else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            when {
+                days < 0 -> Pill(stringResource(R.string.doc_expired), container = ext.expenseContainer, content = ext.expense)
+                days <= 30 -> Pill(stringResource(R.string.doc_expires_in, f.number(days)), container = ext.expenseContainer, content = ext.expense)
+                else -> Pill(stringResource(R.string.doc_expires_in, f.number(days)), container = ext.incomeContainer, content = ext.income)
+            }
         }
     }
 }

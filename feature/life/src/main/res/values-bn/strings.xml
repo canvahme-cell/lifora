@@ -378,4 +378,9 @@
     <string name="hh_no_vaccines_msg">রেকর্ডের ভেতরে টিকা যোগ করুন; পরের ডোজের এক সপ্তাহ আগে মনে করিয়ে দেবে।</string>
     <string name="hh_given">দেওয়া %1$s</string>
     <string name="hh_next">পরের ডোজ %1$s</string>
+    <string name="docs_tab_all">সব</string>
+    <string name="docs_tab_calendar">মেয়াদের ক্যালেন্ডার</string>
+    <string name="docs_cal_empty">কিছুর মেয়াদ শেষ হচ্ছে না</string>
+    <string name="docs_cal_empty_msg">ডকুমেন্টে (পাসপোর্ট, লাইসেন্স, ট্রেড লাইসেন্স) মেয়াদ শেষের তারিখ আর ওয়ারেন্টির শেষ তারিখ দিন; এখানে মাস ধরে দেখাবে।</string>
+    <string name="docs_warranty">ওয়ারেন্টি</string>
 </resources>
