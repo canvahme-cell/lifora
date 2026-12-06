@@ -8,6 +8,7 @@ android {
 
 dependencies {
     implementation(projects.core.recordui)
+    implementation(projects.core.scan)
     implementation(projects.feature.lock)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)

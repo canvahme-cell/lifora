@@ -110,7 +110,21 @@ class ReceiptViewModel @Inject constructor(
     private val txns: TransactionRepository,
     private val attachments: AttachmentRepository,
     private val priceBook: PriceBookRepository,
+    private val translator: com.lifora.core.scan.OfflineTranslator,
 ) : ViewModel() {
+    /** "" idle, "…" translating, "!" the Bangla pack could not be downloaded. */
+    val translating = MutableStateFlow("")
+
+    /** English item names and shop → Bangla, on the phone (the pack downloads once). */
+    fun toBangla() = viewModelScope.launch {
+        translating.value = "…"
+        val f = _form.value
+        val joined = (listOf(f.shop) + f.lines.map { it.name }).joinToString("\n")
+        val out = translator.toBangla(joined)?.lines()
+        if (out == null || out.size != f.lines.size + 1) { translating.value = "!"; return@launch }
+        _form.update { it.copy(shop = out[0], lines = it.lines.mapIndexed { i, l -> l.copy(name = out[i + 1]) }) }
+        translating.value = ""
+    }
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
     private val _form = MutableStateFlow(ReceiptForm())
     val form: StateFlow<ReceiptForm> = _form.asStateFlow()
@@ -252,7 +266,15 @@ fun ReceiptScreen(onBack: () -> Unit, onSaved: (String) -> Unit, viewModel: Rece
                     val c = form.categoryId?.let { cat.categoryById[it] }
                     PickerRow(stringResource(R.string.fin_category), c?.label() ?: stringResource(R.string.fin_choose_category), c?.let { FinanceIcons.of(it.icon) } ?: Icons.Outlined.Category, { pickCategory = true })
                     if (form.lines.isNotEmpty()) {
-                        Label(stringResource(R.string.rc_items))
+                        val tr by viewModel.translating.collectAsStateWithLifecycle()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Label(stringResource(R.string.rc_items))
+                            Spacer(Modifier.weight(1f))
+                            if (form.lines.any { l -> l.name.none { it in '\u0980'..'\u09FF' } && l.name.any { it.isLetter() } }) {
+                                androidx.compose.material3.TextButton(onClick = viewModel::toBangla, enabled = tr != "…") { Text(stringResource(if (tr == "…") R.string.rc_translating else R.string.rc_to_bangla)) }
+                            }
+                        }
+                        if (tr == "!") Text(stringResource(R.string.rc_translate_fail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         form.lines.forEach { l ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(l.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

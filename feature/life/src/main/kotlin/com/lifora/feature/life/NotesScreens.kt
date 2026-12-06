@@ -275,6 +275,7 @@ fun NoteEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hilt
                     { viewModel.update { it.withLock(!it.locked) } },
                 )
             }
+            if (n.kind == RecordKind.NOTE || n.kind == RecordKind.IDEA) NoteTextTools(n.body, { v -> viewModel.update { it.copy(body = v) } })
             if (n.kind == RecordKind.NOTE) {
                 GlassIconButton(if (n.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, stringResource(R.string.note_pin), { viewModel.update { it.copy(pinned = !it.pinned) } })
             }

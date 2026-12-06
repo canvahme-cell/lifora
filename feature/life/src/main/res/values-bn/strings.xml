@@ -387,4 +387,8 @@
     <string name="note_unlock">লক তুলে দিন</string>
     <string name="note_lock_title">গোপন নোট</string>
     <string name="note_locked_hidden">লক করা নোট — ফিঙ্গারপ্রিন্ট বা স্ক্রিন লক দিয়ে খুলবে</string>
+    <string name="tt_photo_text">ছবি থেকে লেখা (বাংলা ও হাতের লেখা AI দিয়ে)</string>
+    <string name="tt_reading">ছবি পড়ছে…</string>
+    <string name="tt_translate">বাংলায় অনুবাদ (অফলাইন)</string>
+    <string name="tt_translating">অনুবাদ হচ্ছে…</string>
 </resources>

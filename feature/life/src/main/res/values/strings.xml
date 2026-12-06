@@ -387,4 +387,8 @@
     <string name="note_unlock">Remove the lock</string>
     <string name="note_lock_title">Secret note</string>
     <string name="note_locked_hidden">Locked note — opens with fingerprint or screen lock</string>
+    <string name="tt_photo_text">Text from a photo (Bangla and handwriting with AI)</string>
+    <string name="tt_reading">Reading the photo…</string>
+    <string name="tt_translate">Translate to Bangla (offline)</string>
+    <string name="tt_translating">Translating…</string>
 </resources>

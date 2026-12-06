@@ -502,4 +502,7 @@
     <string name="ord_hint">হোয়াটসঅ্যাপ বা মেসেঞ্জারে কাস্টমারের মেসেজ কপি করে এখানে পেস্ট করুন। পণ্য, পরিমাণ আর দাম বসে যাবে; আগে রাখা পণ্যের দাম নিজে থেকে আসবে। সংরক্ষণের আগে দেখে নিন।</string>
     <string name="ord_found">%1$dটি পণ্য পাওয়া গেছে:</string>
     <string name="ord_fill">বিক্রিতে বসান</string>
+    <string name="rc_to_bangla">বাংলায় দেখান</string>
+    <string name="rc_translating">অনুবাদ হচ্ছে…</string>
+    <string name="rc_translate_fail">বাংলা ভাষার প্যাক নামানো গেল না। একবার ইন্টারনেটে যুক্ত হোন; এরপর ইন্টারনেট ছাড়াই কাজ করবে।</string>
 </resources>

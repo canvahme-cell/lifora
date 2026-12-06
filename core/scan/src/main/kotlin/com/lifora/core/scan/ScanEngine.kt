@@ -67,6 +67,24 @@ class ScanEngine @Inject constructor(private val ai: AssistantRepository) {
     )
 
     /** Reads a receipt: AI first when available (Bangla too), else on-phone text + rules. */
+    /**
+     * Text from a photo. The phone's own reader handles printed English; for Bangla and handwriting (which it cannot
+     * read) the photo AI is used when set up. Returns the text and whether the AI read it.
+     */
+    suspend fun readAnyText(photo: ByteArray): Pair<String, Boolean> {
+        val jpeg = withContext(Dispatchers.Default) { shrink(photo) }
+        if (runCatching { ai.ready() }.getOrDefault(false)) {
+            runCatching {
+                val t = ai.vision(
+                    "You copy the text in a photo exactly, including Bangla and handwriting. Reply with the text only, keeping line breaks. No comments.",
+                    "Copy all the text in this photo.", jpeg,
+                ).trim()
+                if (t.isNotBlank()) return t to true
+            }
+        }
+        return readText(jpeg) to false
+    }
+
     suspend fun readReceipt(photo: ByteArray): Receipt {
         val jpeg = withContext(Dispatchers.Default) { shrink(photo) }
         if (runCatching { ai.ready() }.getOrDefault(false)) {

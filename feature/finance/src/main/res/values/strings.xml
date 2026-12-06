@@ -502,4 +502,7 @@
     <string name="ord_hint">Copy the customer’s message in WhatsApp or Messenger and paste it here. Items, quantities and prices are filled in; a saved item brings its price. Check before saving.</string>
     <string name="ord_found">%1$d items found:</string>
     <string name="ord_fill">Fill the sale</string>
+    <string name="rc_to_bangla">Show in Bangla</string>
+    <string name="rc_translating">Translating…</string>
+    <string name="rc_translate_fail">The Bangla language pack could not be downloaded. Connect to the internet once; after that it works offline.</string>
 </resources>
