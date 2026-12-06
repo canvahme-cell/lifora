@@ -14,10 +14,17 @@ data class LinkData(
     val opened: Boolean = false,
     /** You changed the title or description by hand: reading the page again leaves them alone. */
     val edited: Boolean = false,
+    /** On the watch-later list; [watched] once seen. */
+    val later: Boolean = false,
+    val watched: Boolean = false,
+    /** Length of the video in seconds (0 = unknown). */
+    val seconds: Long = 0,
+    /** The "watch tonight" reminder task, if set. */
+    val taskId: String = "",
 )
 
 /** What a page says about itself. */
-data class LinkMeta(val title: String = "", val description: String = "", val site: String = "", val image: String = "")
+data class LinkMeta(val title: String = "", val description: String = "", val site: String = "", val image: String = "", val seconds: Long = 0)
 
 object LinkTools {
     private val URL = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
@@ -74,6 +81,20 @@ object LinkTools {
     fun meaningless(title: String): Boolean = title.isBlank() || title.lowercase().let { t ->
         t == "facebook" || t == "instagram" || t.startsWith("log in") || t.contains("log into facebook") || t == "youtube" || t == "tiktok - make your day"
     }
+
+    /** A video's length from its page: YouTube's lengthSeconds, or the og:video:duration / itemprop duration tags. */
+    fun durationSeconds(html: String): Long {
+        Regex(""""lengthSeconds"\s*:\s*"(\d+)"""").find(html)?.let { return it.groupValues[1].toLong() }
+        Regex("""<meta[^>]+(?:property|name)\s*=\s*["'](?:og:video:duration|video:duration)["'][^>]*content\s*=\s*["'](\d+)["']""", RegexOption.IGNORE_CASE).find(html)?.let { return it.groupValues[1].toLong() }
+        Regex("""itemprop\s*=\s*["']duration["'][^>]*content\s*=\s*["']PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?["']""", RegexOption.IGNORE_CASE).find(html)?.let { m ->
+            val (h, mi, s) = m.destructured
+            return (h.toLongOrNull() ?: 0) * 3600 + (mi.toLongOrNull() ?: 0) * 60 + (s.toLongOrNull() ?: 0)
+        }
+        return 0
+    }
+
+    /** "1:05:09" or "12:30". */
+    fun clock(seconds: Long): String = if (seconds >= 3600) "%d:%02d:%02d".format(seconds / 3600, seconds % 3600 / 60, seconds % 60) else "%d:%02d".format(seconds / 60, seconds % 60)
 
     /** A player address that can be shown inside the app (YouTube, Facebook and Vimeo videos), or null. */
     fun embedUrl(url: String): String? {

@@ -41,4 +41,13 @@ class LinkToolsTest {
         assertEquals(null, LinkTools.embedUrl("https://example.com/page"))
         assertEquals("Hi there & you", LinkTools.pageText("<head><title>x</title></head><body><script>var a=1</script><p>Hi  there</p> &amp; you</body>"))
     }
+
+    @Test
+    fun duration() {
+        assertEquals(754L, LinkTools.durationSeconds("""..."lengthSeconds":"754",..."""))
+        assertEquals(3725L, LinkTools.durationSeconds("""<meta itemprop="duration" content="PT1H2M5S">"""))
+        assertEquals(0L, LinkTools.durationSeconds("<html></html>"))
+        assertEquals("12:34", LinkTools.clock(754))
+        assertEquals("1:02:05", LinkTools.clock(3725))
+    }
 }

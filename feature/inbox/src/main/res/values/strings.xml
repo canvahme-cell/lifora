@@ -152,4 +152,11 @@
     <string name="ln_ai_none">The page has no readable text about it (often true for Facebook and short videos). Write it yourself.</string>
     <string name="ln_ai_fail">Could not summarize: check the internet and that an AI is set up in Settings.</string>
     <string name="ln_ai_btn">Summarize</string>
+    <string name="ln_later">Watch later</string>
+    <string name="ln_later_on">Watch later</string>
+    <string name="ln_later_off">Remove from watch later</string>
+    <string name="ln_watched">Watched</string>
+    <string name="ln_tonight">Remind tonight 9 PM</string>
+    <string name="ln_watch_task">🎬 Watch: %1$s</string>
+    <string name="ln_reminder_set">Reminder set for %1$s</string>
 </resources>

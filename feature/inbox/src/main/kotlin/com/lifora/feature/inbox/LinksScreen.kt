@@ -25,6 +25,8 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -83,6 +85,7 @@ class LinksViewModel @Inject constructor(val repo: LinkRepository) : ViewModel()
     fun add(text: String) = viewModelScope.launch { LinkTools.onlyLink(text)?.let { (u, h) -> repo.save(u, h) } }
     fun opened(r: Record) = viewModelScope.launch { repo.markOpened(r) }
     fun delete(id: String) = viewModelScope.launch { repo.delete(id) }
+    fun later(id: String, on: Boolean) = viewModelScope.launch { repo.setLater(id, on) }
 }
 
 /**
@@ -96,11 +99,11 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
     val context = LocalContext.current
     val f = LocalAppFormatter.current
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(0) } // 0 all, 1 videos, 2 web
+    var filter by rememberSaveable { mutableStateOf(0) } // 0 all, 1 videos, 2 web, 3 watch later
     var adding by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Record?>(null) }
     val rows = all.map { it to (runCatching { it.typed<LinkData>() }.getOrNull() ?: LinkData("")) }
-        .filter { (_, d) -> filter == 0 || (filter == 1) == d.video }
+        .filter { (_, d) -> when (filter) { 0 -> true; 1 -> d.video; 2 -> !d.video; else -> d.later && !d.watched } }
         .filter { (r, d) -> query.isBlank() || listOf(r.title, r.body, d.url, d.site).any { it.contains(query, ignoreCase = true) } }
         .sortedByDescending { it.first.createdAt }
     Column(Modifier.fillMaxSize()) {
@@ -110,7 +113,7 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.ln_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(R.string.ln_all, R.string.ln_videos, R.string.ln_sites).forEachIndexed { i, l -> FilterChip(filter == i, { filter = i }, label = { Text(stringResource(l)) }) }
+                listOf(R.string.ln_all, R.string.ln_videos, R.string.ln_sites, R.string.ln_later).forEachIndexed { i, l -> FilterChip(filter == i, { filter = i }, label = { Text(stringResource(l)) }) }
             }
         }
         Box(Modifier.weight(1f)) {
@@ -131,12 +134,18 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
                                     Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (r.body.isNotBlank()) Text(r.body, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        listOfNotNull(d.site.ifBlank { null }, f.date(r.createdAt), if (d.source == "ai") stringResource(R.string.ln_by_ai) else null, if (d.video && LinkTools.embedUrl(d.url) != null) "▶" else null, if (!d.opened) stringResource(R.string.ln_new) else null).joinToString(" · "),
+                                        listOfNotNull(d.site.ifBlank { null }, f.date(r.createdAt), if (d.source == "ai") stringResource(R.string.ln_by_ai) else null, if (d.seconds > 0) "⏱ " + LinkTools.clock(d.seconds) else null, if (d.watched) "✓ " + stringResource(R.string.ln_watched) else null, if (!d.opened) stringResource(R.string.ln_new) else null).joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                ActionIcon(
+                                    if (d.later && !d.watched) Icons.Outlined.WatchLater else Icons.Outlined.Schedule,
+                                    stringResource(if (d.later) R.string.ln_later_off else R.string.ln_later_on),
+                                    { viewModel.later(r.id, !d.later) },
+                                    tint = if (d.later && !d.watched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                                 ActionIcon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.ln_open_app), {
                                     viewModel.opened(r)
                                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

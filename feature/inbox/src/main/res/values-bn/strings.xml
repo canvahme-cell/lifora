@@ -152,4 +152,11 @@
     <string name="ln_ai_none">পেজে পড়ার মতো লেখা নেই (ফেসবুক আর ছোট ভিডিওতে প্রায়ই এমন হয়)। নিজে লিখে দিন।</string>
     <string name="ln_ai_fail">সারাংশ হলো না: ইন্টারনেট আর সেটিংসে AI সেট করা আছে কিনা দেখুন।</string>
     <string name="ln_ai_btn">সারাংশ</string>
+    <string name="ln_later">পরে দেখব</string>
+    <string name="ln_later_on">পরে দেখব</string>
+    <string name="ln_later_off">পরে দেখার তালিকা থেকে সরান</string>
+    <string name="ln_watched">দেখা হয়েছে</string>
+    <string name="ln_tonight">আজ রাত ৯টায় মনে করান</string>
+    <string name="ln_watch_task">🎬 দেখুন: %1$s</string>
+    <string name="ln_reminder_set">%1$s-এ রিমাইন্ডার দেওয়া হলো</string>
 </resources>

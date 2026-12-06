@@ -96,6 +96,10 @@ class LinkDetailViewModel @Inject constructor(savedState: SavedStateHandle, priv
     fun reread() = viewModelScope.launch { state.value = "read"; runCatching { repo.fill(id) }; record.value = repo.link(id); state.value = "" }
 
     fun delete() = viewModelScope.launch { repo.delete(id); closed.value = true }
+    fun later(on: Boolean) = viewModelScope.launch { repo.setLater(id, on); record.value = repo.link(id) }
+    fun watched(on: Boolean) = viewModelScope.launch { repo.setWatched(id, on); record.value = repo.link(id) }
+    val reminded = MutableStateFlow<Long?>(null)
+    fun tonight(title: String) = viewModelScope.launch { reminded.value = repo.remindTonight(id, title); record.value = repo.link(id) }
 }
 
 /**
@@ -135,6 +139,19 @@ fun LinkDetailScreen(onBack: () -> Unit, viewModel: LinkDetailViewModel = hiltVi
                     runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, rec.title + "\n" + d.url), null)) }
                 })
                 ActionIcon(Icons.Outlined.Refresh, stringResource(R.string.ln_refresh), viewModel::reread, enabled = state.isEmpty())
+            }
+            if (d.video) {
+                val rem by viewModel.reminded.collectAsStateWithLifecycle()
+                val fmt = com.lifora.core.ui.LocalAppFormatter.current
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text("🎬 " + stringResource(R.string.ln_later) + if (d.seconds > 0) " · ⏱ " + LinkTools.clock(d.seconds) else "", style = MaterialTheme.typography.titleSmall)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.FilterChip(d.later, { viewModel.later(!d.later) }, label = { Text(stringResource(R.string.ln_later_on)) })
+                        androidx.compose.material3.FilterChip(d.taskId.isNotEmpty(), { viewModel.tonight(context.getString(R.string.ln_watch_task, rec.title.take(60))) }, label = { Text(stringResource(R.string.ln_tonight)) })
+                        androidx.compose.material3.FilterChip(d.watched, { viewModel.watched(!d.watched) }, label = { Text(stringResource(R.string.ln_watched)) })
+                    }
+                    rem?.let { Text(stringResource(R.string.ln_reminder_set, fmt.dateTime(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                }
             }
             LiforaTextField(title, { title = it }, stringResource(R.string.ln_f_title), singleLine = false)
             LiforaTextField(desc, { desc = it }, stringResource(R.string.ln_f_desc), singleLine = false, minLines = 3,

@@ -60,7 +60,7 @@ class LinkRepository @Inject constructor(
             meta.title.isNotBlank() || meta.description.isNotBlank() -> "page"
             else -> ""
         }
-        records.save(r.copy(title = title.take(200), body = desc.take(600)).withData(LinkData.serializer(), d.copy(site = meta.site.ifBlank { d.site }, image = meta.image, source = source)))
+        records.save(r.copy(title = title.take(200), body = desc.take(600)).withData(LinkData.serializer(), d.copy(site = meta.site.ifBlank { d.site }, image = meta.image, source = source, seconds = meta.seconds.takeIf { it > 0 } ?: d.seconds)))
     }
 
     /** Your own title and description; reading the page again will not change them. */
@@ -114,11 +114,47 @@ class LinkRepository @Inject constructor(
                 val o = json.parseToJsonElement(text).jsonObject
                 val title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty()
                 val author = o["author_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                val page = runCatching { get(url)?.let { LinkTools.parse(it) } }.getOrNull()
-                return LinkMeta(title, page?.description?.takeIf { it.isNotBlank() } ?: author.let { if (it.isBlank()) "" else "YouTube · $it" }, "YouTube", o["thumbnail_url"]?.jsonPrimitive?.contentOrNull.orEmpty())
+                val html = runCatching { get(url) }.getOrNull().orEmpty()
+                val page = LinkTools.parse(html)
+                return LinkMeta(title, page.description.takeIf { it.isNotBlank() } ?: author.let { if (it.isBlank()) "" else "YouTube · $it" }, "YouTube", o["thumbnail_url"]?.jsonPrimitive?.contentOrNull.orEmpty(), LinkTools.durationSeconds(html))
             }
         }
-        return get(url)?.let { LinkTools.parse(it) } ?: LinkMeta()
+        return get(url)?.let { html -> LinkTools.parse(html).copy(seconds = LinkTools.durationSeconds(html)) } ?: LinkMeta()
+    }
+
+    /** Puts a link on (or off) the watch-later list. */
+    suspend fun setLater(id: String, on: Boolean) = update(id) { it.copy(later = on, watched = if (on) false else it.watched) }
+
+    /** Marks it watched; its "tonight" reminder goes away. */
+    suspend fun setWatched(id: String, on: Boolean) {
+        val r = records.get(id) ?: return
+        val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return
+        if (on && d.taskId.isNotEmpty()) records.moveToTrash(d.taskId)
+        records.save(r.withData(LinkData.serializer(), d.copy(watched = on, opened = true, taskId = if (on) "" else d.taskId)))
+    }
+
+    /** A reminder at [hour]:00 today (or tomorrow when that has passed) to watch it. Returns the time. */
+    suspend fun remindTonight(id: String, title: String, hour: Int = 21): Long? {
+        val r = records.get(id) ?: return null
+        val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return null
+        val zone = java.time.ZoneId.systemDefault()
+        var at = java.time.LocalDate.now().atTime(hour, 0)
+        if (at.isBefore(java.time.LocalDateTime.now())) at = at.plusDays(1)
+        val millis = at.atZone(zone).toInstant().toEpochMilli()
+        val base = d.taskId.takeIf { it.isNotEmpty() }?.let { records.get(it) }
+            ?: Record("", RecordKind.TASK, status = com.lifora.core.model.records.TaskStatus.TODO.name)
+        val taskId = records.save(
+            base.copy(title = title, body = d.url, dueAt = millis, status = com.lifora.core.model.records.TaskStatus.TODO.name, doneAt = null)
+                .withData(com.lifora.core.model.records.TaskData.serializer(), com.lifora.core.model.records.TaskData(remindAtTime = true, alert = com.lifora.core.model.records.AlertStyle.SOUND)),
+        )
+        records.save(r.withData(LinkData.serializer(), d.copy(later = true, taskId = taskId)))
+        return millis
+    }
+
+    private suspend fun update(id: String, block: (LinkData) -> LinkData) {
+        val r = records.get(id) ?: return
+        val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return
+        records.save(r.withData(LinkData.serializer(), block(d)))
     }
 
     suspend fun markOpened(r: Record) {
