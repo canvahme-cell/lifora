@@ -416,6 +416,55 @@ object MedGuide {
             "Low mood for over two weeks, changes in sleep or appetite, loss of interest—talk to someone close and get help; there is no shame in it."),
     )
 
+    /** Two kinds of medicine taken by the same person that need care together. */
+    data class Interaction(val a: Set<String>, val b: Set<String>, val bn: String, val en: String)
+
+    private val NSAID = setOf("ibuprofen", "diclofenac")
+    private val ANTIPLATELET = setOf("aspirin", "clopidogrel")
+    private val MINERALS = setOf("calcium_d", "iron_folic", "antacid")
+    private val PPI = setOf("omeprazole", "esomeprazole", "pantoprazole")
+
+    val interactions: List<Interaction> = listOf(
+        Interaction(setOf("ciprofloxacin"), MINERALS,
+            "সিপ্রোফ্লক্সাসিন খাওয়ার ২ ঘণ্টা আগে বা ৬ ঘণ্টা পরে ক্যালসিয়াম, আয়রন বা অ্যান্টাসিড খান—একসাথে খেলে অ্যান্টিবায়োটিক কাজ করে না।",
+            "Take calcium, iron or antacids 2 hours before or 6 hours after ciprofloxacin—together the antibiotic doesn't work."),
+        Interaction(setOf("levothyroxine"), MINERALS,
+            "থাইরয়েডের ঔষধ আর ক্যালসিয়াম/আয়রন/অ্যান্টাসিডের মাঝে অন্তত ৪ ঘণ্টা ব্যবধান রাখুন।",
+            "Keep at least 4 hours between the thyroid tablet and calcium, iron or antacids."),
+        Interaction(setOf("iron_folic"), setOf("calcium_d"),
+            "আয়রন আর ক্যালসিয়াম একসাথে খেলে আয়রন কম শোষণ হয়—দিনের আলাদা সময়ে খান।",
+            "Calcium lowers iron absorption—take them at different times of day."),
+        Interaction(NSAID, ANTIPLATELET,
+            "ব্যথার ঔষধ (আইবুপ্রোফেন/ডাইক্লোফেনাক) আর রক্ত পাতলা করার ঔষধ একসাথে হলে পেটে রক্তক্ষরণের ঝুঁকি বাড়ে—ডাক্তারকে জিজ্ঞেস করুন; প্যারাসিটামল নিরাপদ বিকল্প।",
+            "Painkillers like ibuprofen or diclofenac with blood thinners raise the risk of stomach bleeding—ask your doctor; paracetamol is safer."),
+        Interaction(NSAID, setOf("losartan"),
+            "আইবুপ্রোফেন/ডাইক্লোফেনাক লোসার্টানের প্রেশার কমানোর কাজ কমিয়ে দেয় এবং কিডনির ক্ষতি করতে পারে—বেশি দিন একসাথে নয়।",
+            "Ibuprofen or diclofenac weaken losartan and can harm the kidneys—not together for long."),
+        Interaction(setOf("ibuprofen"), setOf("diclofenac"),
+            "দুটিই একই ধরনের (NSAID) ব্যথার ঔষধ—একসাথে খাবেন না।", "Both are NSAID painkillers—never take them together."),
+        Interaction(setOf("paracetamol"), setOf("paracetamol_caffeine"),
+            "দুটিতেই প্যারাসিটামল আছে—একসাথে খেলে মাত্রা বেশি হয়ে লিভারের ক্ষতি হতে পারে।", "Both contain paracetamol—together the dose can harm the liver."),
+        Interaction(setOf("omeprazole"), setOf("esomeprazole", "pantoprazole"),
+            "একই ধরনের দুটি গ্যাস্ট্রিকের ঔষধ চলছে—সাধারণত একটিই যথেষ্ট, ডাক্তারকে জিজ্ঞেস করুন।", "Two acid medicines of the same kind—one is usually enough; ask your doctor."),
+        Interaction(setOf("esomeprazole"), setOf("pantoprazole"),
+            "একই ধরনের দুটি গ্যাস্ট্রিকের ঔষধ চলছে—সাধারণত একটিই যথেষ্ট।", "Two acid medicines of the same kind—one is usually enough."),
+        Interaction(setOf("cetirizine", "fexofenadine"), setOf("pheniramine"),
+            "দুটি অ্যালার্জির ঔষধ একসাথে—ঘুম ভাব বাড়ে; সাধারণত একটিই যথেষ্ট।", "Two antihistamines together—more drowsiness; one is usually enough."),
+        Interaction(setOf("gliclazide"), setOf("insulin"),
+            "গ্লিক্লাজাইড আর ইনসুলিন একসাথে হলে সুগার হঠাৎ কমে যাওয়ার (হাইপো) ঝুঁকি বেশি—নিয়মিত সুগার মাপুন, খাবার বাদ দেবেন না।",
+            "Gliclazide with insulin raises the risk of low sugar—check sugar often and never skip meals."),
+        Interaction(setOf("fluconazole"), setOf("atorvastatin", "gliclazide"),
+            "ফ্লুকোনাজল এই ঔষধের মাত্রা রক্তে বাড়িয়ে দেয় (পেশি ব্যথা বা সুগার কমে যাওয়া)—ডাক্তারকে জানান।",
+            "Fluconazole raises the level of this medicine (muscle pain or low sugar)—tell your doctor."),
+        Interaction(setOf("aspirin"), setOf("clopidogrel"),
+            "দুটি রক্ত পাতলা করার ঔষধ একসাথে (স্টেন্টের পর প্রায়ই ডাক্তার দেন)—রক্তপাত, কালো পায়খানা হলে দ্রুত ডাক্তার।",
+            "Two blood thinners together (often prescribed after a stent)—see a doctor quickly for bleeding or black stools."),
+    )
+
+    /** Warnings for one person's medicines (guide ids), each pair once. */
+    fun interactionsFor(ids: Set<String>): List<Interaction> =
+        interactions.filter { i -> ids.any { it in i.a } && ids.any { it in i.b } }
+
     /** Guide entries that match the medicines the family takes (by generic or brand name). */
     fun forNames(names: Collection<String>): List<GuideMed> = medicines.filter { m -> names.any { m.matches(it) } }
 }

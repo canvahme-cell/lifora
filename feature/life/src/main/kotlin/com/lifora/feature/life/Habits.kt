@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -266,6 +267,11 @@ fun HabitsScreen(onBack: () -> Unit, viewModel: HabitsViewModel = hiltViewModel(
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 LiforaTopBar(stringResource(R.string.habits_title), onBack = onBack, backDescription = stringResource(UiR.string.action_back)) {
+                    val reportCtx = LocalContext.current
+                    val reportTitle = stringResource(R.string.hb_report_title)
+                    if (rows.isNotEmpty()) ActionIcon(Icons.Outlined.Share, stringResource(R.string.hb_report), {
+                        runCatching { reportCtx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, monthReport(rows, today, reportTitle, f)), null)) }
+                    })
                     ActionIcon(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.hb_library), { library = true })
                 }
             }
@@ -705,7 +711,11 @@ private fun DuaBody(d: Dua, bn: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         d.steps.forEach { s ->
             Text(s.arabic, fontSize = 22.sp, lineHeight = 38.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End, style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Rtl))
-            Text(s.say + if (s.count > 1) "  ×" + s.count else "", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(s.say + if (s.count > 1) "  ×" + s.count else "", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                val ctx = LocalContext.current
+                TextButton(onClick = { ArabicVoice.speak(ctx, s.arabic) }) { Text("🔊") }
+            }
         }
         Text(if (bn) d.meaningBn else d.meaningEn, style = MaterialTheme.typography.bodyMedium)
         val virtue = if (bn) d.virtueBn else d.virtueEn
@@ -721,12 +731,17 @@ private fun DuaLibraryDialog(onMake: (Dua, Boolean) -> Unit, onDismiss: () -> Un
     var group by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var made by remember { mutableStateOf(setOf<String>()) }
+    var session by remember { mutableStateOf<List<Dua>?>(null) }
+    session?.let { list -> AdhkarSession(list, bn) { session = null } }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 ActionIcon(Icons.Outlined.Close, stringResource(UiR.string.action_back), onDismiss)
                 Text("📿 " + stringResource(R.string.hb_library), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             }
+            // Say the morning / evening adhkar one after another, with a counter for each.
+            GradientButton("🌅 " + stringResource(R.string.hb_adhkar_start), { session = DuaLibrary.all.filter { it.group == DuaGroups.MORNING_EVENING } },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(group.isEmpty(), { group = "" }, label = { Text(stringResource(R.string.hb_all)) })
                 DuaGroups.all.forEach { g -> FilterChip(group == g, { group = g }, label = { Text(groupName(g, bn)) }) }
@@ -751,6 +766,115 @@ private fun DuaLibraryDialog(onMake: (Dua, Boolean) -> Unit, onDismiss: () -> Un
                                 Text(if (d.id in made) "✓ " + stringResource(R.string.hb_made) else "📿 " + stringResource(R.string.hb_make_habit))
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** This month so far, one line per habit: days done of days planned, streak. */
+internal fun monthReport(rows: List<HabitRow>, today: Long, title: String, f: com.lifora.core.ui.AppFormatter): String {
+    val d = LocalDate.ofEpochDay(today)
+    val first = d.withDayOfMonth(1).toEpochDay()
+    val lines = rows.map { r ->
+        val planned = (first..today).count { r.data.dueOn(it) && it !in r.data.skipped() }
+        val done = r.days.count { it in first..today }
+        val pct = if (planned > 0) done * 100 / planned else 0
+        "${r.data.icon.ifBlank { "•" }} ${r.habit.title}: ${f.number(done.toLong())}/${f.number(planned.toLong())} (${f.number(pct.toLong())}%) · 🔥 ${f.number(r.streak.toLong())}"
+    }
+    return "📊 $title — ${d.month.getDisplayName(TextStyle.FULL, java.util.Locale.getDefault())} ${d.year}\n\n" + lines.joinToString("\n")
+}
+
+/** Speaks Arabic with the phone's text-to-speech (an Arabic voice must be installed; Google's is free). */
+internal object ArabicVoice {
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private var ready = false
+
+    fun speak(context: Context, text: String) {
+        val t = tts
+        if (t != null && ready) { say(context, t, text); return }
+        tts = android.speech.tts.TextToSpeech(context.applicationContext) { status ->
+            ready = status == android.speech.tts.TextToSpeech.SUCCESS
+            tts?.let { if (ready) say(context, it, text) }
+        }
+    }
+
+    private fun say(context: Context, t: android.speech.tts.TextToSpeech, text: String) {
+        val r = t.setLanguage(java.util.Locale("ar"))
+        if (r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
+            Feedback.show(FeedbackKind.WARNING, R.string.hb_no_arabic_voice, actionRes = R.string.hb_voice_settings, action = {
+                runCatching { context.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            })
+            return
+        }
+        t.setSpeechRate(0.85f)
+        t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "dua")
+    }
+}
+
+/**
+ * The morning or evening adhkar, one after another: the Arabic, how to say it and the meaning of the part being said,
+ * tap anywhere to count; at the end of each dua it moves on by itself. Shows how far along the whole set is.
+ */
+@Composable
+private fun AdhkarSession(list: List<Dua>, bn: Boolean, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val f = LocalAppFormatter.current
+    var index by remember { mutableIntStateOf(0) }
+    var count by remember { mutableIntStateOf(0) }
+    val done = index >= list.size
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0F766E), Color(0xFF0F172A))))
+                .clickable(remember { MutableInteractionSource() }, null, enabled = !done) {
+                    val d = list[index]
+                    count++
+                    val stepEnd = run { var acc = 0; d.steps.any { s -> acc += s.count; acc == count } }
+                    if (count >= d.total) {
+                        vibrate(context, 400)
+                        index++; count = 0
+                    } else vibrate(context, if (stepEnd) 200 else 20)
+                },
+        ) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🌅 " + stringResource(R.string.hb_adhkar) + "  " + f.number(minOf(index + 1, list.size).toLong()) + "/" + f.number(list.size.toLong()),
+                        color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    ActionIcon(Icons.Outlined.Close, stringResource(UiR.string.action_back), onDismiss, tint = Color.White)
+                }
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { (index.toFloat() / list.size).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    color = Color.White, trackColor = Color.White.copy(alpha = 0.2f),
+                )
+                if (done) {
+                    Spacer(Modifier.weight(1f))
+                    Text("✅", fontSize = 64.sp)
+                    Text(stringResource(R.string.hb_adhkar_done), color = Color.White, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                    Spacer(Modifier.weight(1f))
+                    GradientButton(stringResource(R.string.hb_done_close), onDismiss, modifier = Modifier.fillMaxWidth())
+                } else {
+                    val d = list[index]
+                    val (step, inStep) = d.stepAt(count)
+                    Text(if (bn) d.titleBn else d.titleEn, color = Color.White, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                    Text(f.number(count.toLong()) + " / " + f.number(d.total.toLong()), color = Color(0xFFFDE68A), fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.12f)).padding(14.dp).verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (d.steps.size > 1) Text(f.number(inStep.toLong()) + "/" + f.number(step.count.toLong()), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
+                        Text(step.arabic, color = Color.White, fontSize = 24.sp, lineHeight = 42.sp, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall.copy(textDirection = TextDirection.Rtl))
+                        Spacer(Modifier.height(8.dp))
+                        Text(step.say, color = Color.White, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(6.dp))
+                        Text(if (bn) d.meaningBn else d.meaningEn, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        Text("📚 " + d.source, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text(stringResource(R.string.hb_tap_anywhere), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TextButton(onClick = { ArabicVoice.speak(context, step.arabic) }) { Text("🔊", color = Color.White) }
+                        TextButton(onClick = { if (count > 0) count-- }) { Text("−1", color = Color.White) }
+                        TextButton(onClick = { index++; count = 0 }) { Text(stringResource(R.string.hb_next) + " ⏭", color = Color.White) }
                     }
                 }
             }

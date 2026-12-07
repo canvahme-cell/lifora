@@ -54,4 +54,5 @@
     <string name="sk_edit">স্কেচ এডিট করুন</string>
     <string name="sk_button_hint">আঁকুন, প্ল্যান বা মাইন্ড-ম্যাপ: আকার, তীর, লেখা ও স্টিকার; পরে আবার এডিট করা যায়।</string>
     <string name="sk_new">নতুন স্কেচ</string>
+    <string name="sk_on_photo">এই ছবিতে আঁকুন</string>
 </resources>

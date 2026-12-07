@@ -61,6 +61,8 @@ class AssistantTools @Inject constructor(
         ),
         spec("list_dues", "Open dues: who owes the user (RECEIVABLE) and whom the user owes (PAYABLE), with reasons and due dates.", "direction" to "string?:RECEIVABLE|PAYABLE"),
         spec("list_tasks", "The user's open tasks. filter: today, overdue, upcoming or all.", "filter" to "string:today|overdue|upcoming|all"),
+        spec("list_medicines", "The family's medicines now being taken: who takes each, dose and times, stock left and the day it runs out.", "person" to "string?"),
+        spec("list_bazar", "What is on the bazar (shopping) list now, with quantities and rough prices, and the shopping trips under way.", "scope" to "string?:list|trips"),
         spec("get_item", "Full details of one item found by another tool, by its type and id.", "type" to "string", "id" to "string"),
         spec(
             "propose_entry",
@@ -98,6 +100,8 @@ class AssistantTools @Inject constructor(
             "list_transactions" -> transactions(arg("from"), arg("to"), arg("type"))
             "list_dues" -> dues(arg("direction"))
             "list_tasks" -> tasks(arg("filter") ?: "today")
+            "list_medicines" -> medicines(arg("person"))
+            "list_bazar" -> bazar()
             "get_item" -> item(arg("type").orEmpty(), arg("id").orEmpty())
             "propose_entry" -> propose(arg("kind"), arg("text").orEmpty())
             else -> "Unknown tool $name"
@@ -216,6 +220,31 @@ class AssistantTools @Inject constructor(
         return list.take(50).joinToString("\n") { t ->
             "[[${EntityTypes.RECORD}:${t.id}]] ${t.title}" + (t.dueAt?.let { " · due ${day(it)}" } ?: "") + (if (t.priority > 0) " · priority ${t.priority}" else "")
         }
+    }
+
+    private suspend fun medicines(person: String?): String {
+        val today = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        val people = finance.catalog.first().personById
+        val rows = records.observeKind(RecordKind.HEALTH).first().flatMap { r ->
+            val who = r.personId?.let { people[it]?.name } ?: "me"
+            if (person != null && !who.contains(person, ignoreCase = true)) return@flatMap emptyList()
+            val d = runCatching { r.typed<com.lifora.core.model.records.HealthData>() }.getOrNull() ?: return@flatMap emptyList()
+            d.medicines.filter { it.name.isNotBlank() && (it.until == null || it.until!! >= today) }.map { m ->
+                "[[${EntityTypes.RECORD}:${r.id}]] $who · ${m.name}" + listOf(m.dose, m.frequency, m.times.joinToString(", ")).filter { it.isNotBlank() }.joinToString(" · ", " · ") +
+                    (m.stock?.let { " · stock ${com.lifora.core.model.records.Dose.amount(it)}" } ?: "") + (m.daysLeft()?.let { " · runs out in $it days" } ?: "") +
+                    (m.until?.let { " · until ${day(it)}" } ?: "")
+            }
+        }
+        return rows.take(60).joinToString("\n").ifEmpty { "No medicines being taken." }
+    }
+
+    private suspend fun bazar(): String {
+        val list = records.observeKind(RecordKind.SHOPPING).first().mapNotNull { r ->
+            val d = runCatching { r.typed<com.lifora.core.model.records.ShoppingData>() }.getOrNull() ?: return@mapNotNull null
+            if (d.checked) null else "• ${r.title} ${d.quantity} ${d.unit}".trim() + (if (d.expectedMinor > 0) " · ~" + money(d.expectedMinor) else "") + (if (d.urgent) " · urgent" else "")
+        }
+        val trips = records.observeKind(RecordKind.KIT).first().filter { it.status == "SHOP_SPEND" && it.doneAt == null }.map { "Trip: ${it.title}" }
+        return (listOf("Bazar list (${list.size}):") + list.take(80) + trips).joinToString("\n")
     }
 
     private suspend fun item(type: String, id: String): String {

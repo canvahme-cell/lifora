@@ -203,6 +203,13 @@ class BazarViewModel @Inject constructor(
         if (bazar.finishTrip(tripId, returnRest)) Feedback.show(FeedbackKind.DONE, R.string.bz_fb_finished, r?.title.orEmpty())
     }
 
+    fun repeat(r: Record, title: String, then: (String) -> Unit) = viewModelScope.launch {
+        bazar.repeatTrip(r.id, title)?.let { id ->
+            Feedback.show(FeedbackKind.CREATED, R.string.bz_fb_trip, title)
+            then(id)
+        }
+    }
+
     fun delete(r: Record) = viewModelScope.launch {
         bazar.deleteTrip(r.id)
         Feedback.show(FeedbackKind.DELETED, com.lifora.core.ui.R.string.fb_trashed, r.title, actionRes = com.lifora.core.ui.R.string.fb_undo, action = Feedback.later { records.restore(r.id) })
@@ -378,6 +385,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.tripsList(trips: List
                         color = if (d.stage == Bazar.DONE) LiforaThemeExtras.colors.expense else MaterialTheme.colorScheme.primary)
                 }
                 if (d.stage != Bazar.DONE && d.items.isNotEmpty()) LinearProgressIndicator(progress = { bought.toFloat() / d.items.size }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                if (d.stage == Bazar.DONE && d.items.isNotEmpty()) {
+                    val again = stringResource(R.string.bz_default_title, f.date(System.currentTimeMillis()))
+                    TextButton(onClick = { vm.repeat(r, again, onOpen) }, contentPadding = PaddingValues(0.dp)) { Text("🔁 " + stringResource(R.string.bz_repeat)) }
+                }
             }
         }
     }
@@ -614,6 +625,17 @@ fun BazarTripScreen(id: String, onBack: () -> Unit, viewModel: BazarViewModel = 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             LiforaTopBar(r.title.ifBlank { stringResource(R.string.bz_untitled) }, onBack = onBack, backDescription = stringResource(R.string.kt_back)) {
+                // Send what is still to buy (by shelf) to whoever goes to the shop.
+                val toBuy = d.items.filter { !it.bought && it.checkoutId == null }
+                if (!done && toBuy.isNotEmpty()) {
+                    val shareCtx = LocalContext.current
+                    val groups = BazarList.byShelf(toBuy) { BazarList.Shelf.entries.firstOrNull { s -> s.key == it.shelf } ?: BazarList.Shelf.OTHER }
+                    val labels = groups.map { (s, _) -> s to shelfLabel(s) }.toMap()
+                    GlassIconButton(Icons.Outlined.Share, stringResource(R.string.bz_share), {
+                        val text = "🛒 " + r.title + "\n\n" + groups.joinToString("\n\n") { (s, l) -> s.emoji + " " + labels[s] + "\n" + l.joinToString("\n") { "• " + Bazar.label(it) } }
+                        runCatching { shareCtx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)) }
+                    })
+                }
                 if (!done) GlassIconButton(Icons.Outlined.Delete, stringResource(R.string.kt_delete), { deleting = true })
             }
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 150.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -880,9 +902,24 @@ private fun CartRow(i: BazarItem, price: String, onClick: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("✓ " + Bazar.label(i), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            PriceChange(i)
             Text(price, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }
     }
+}
+
+/** "▲ 20%" (dearer than last time) or "▼ 10%"; nothing for small changes. */
+@Composable
+private fun PriceChange(i: BazarItem) {
+    val pct = Bazar.priceChangePct(i) ?: return
+    if (kotlin.math.abs(pct) < 5) return
+    val f = LocalAppFormatter.current
+    val up = pct > 0
+    Text(
+        (if (up) "▲ " else "▼ ") + f.number(kotlin.math.abs(pct).toLong()) + "%  ",
+        style = MaterialTheme.typography.labelMedium,
+        color = if (up) LiforaThemeExtras.colors.expense else LiforaThemeExtras.colors.income,
+    )
 }
 
 @Composable
@@ -1107,6 +1144,13 @@ private fun PriceSheet(i: BazarItem, d: BazarData, onSave: (Long, String, Set<St
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AmountField(price, { price = it }, "৳", label = stringResource(if (together.isEmpty()) R.string.bz_real_price else R.string.bz_group_price))
                 LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.bz_real_qty), keyboardType = KeyboardType.Decimal, supporting = i.unit.ifBlank { null })
+                // Compared with what it cost last time (same quantity).
+                val typed = MoneyInput.toMinor(price)
+                if (typed != null && typed > 0 && i.expectedMinor > 0 && together.isEmpty() && qty == i.quantity) {
+                    val pct = Math.round((typed - i.expectedMinor) * 100.0 / i.expectedMinor).toInt()
+                    if (pct >= 5) Text("▲ " + stringResource(R.string.bz_dearer, LocalAppFormatter.current.number(pct.toLong()), MoneyInput.fromMinor(i.expectedMinor)), color = LiforaThemeExtras.colors.expense, style = MaterialTheme.typography.bodySmall)
+                    else if (pct <= -5) Text("▼ " + stringResource(R.string.bz_cheaper, LocalAppFormatter.current.number((-pct).toLong()), MoneyInput.fromMinor(i.expectedMinor)), color = LiforaThemeExtras.colors.income, style = MaterialTheme.typography.bodySmall)
+                }
                 if (others.isNotEmpty()) {
                     Text(stringResource(R.string.bz_together_q), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

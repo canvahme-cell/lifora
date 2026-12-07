@@ -21,6 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -137,4 +139,32 @@ private fun TipCard(t: HealthTip) {
             }
         }
     }
+}
+
+/** Interaction warnings for one person's medicines (names as written), or nothing. */
+@Composable
+internal fun InteractionCard(names: List<String>, who: String? = null) {
+    val ids = MedGuide.forNames(names).map { it.id }.toSet()
+    val found = MedGuide.interactionsFor(ids)
+    if (found.isEmpty()) return
+    val b = bn()
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+        Text("⚠️ " + stringResource(R.string.mg_together) + (who?.let { " · $it" } ?: ""), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+        found.forEach { i -> Text("• " + (if (b) i.bn else i.en), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+        Text(stringResource(R.string.mg_together_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** On a medicine's page: what the guide says about it (if it knows it), and warnings with the person's other medicines. */
+@Composable
+internal fun GuideForMedicine(name: String, others: List<String>) {
+    val m = MedGuide.medicines.firstOrNull { it.matches(name) }
+    if (m != null) {
+        var open by androidx.compose.runtime.saveable.rememberSaveable(name) { androidx.compose.runtime.mutableStateOf(false) }
+        Column {
+            Text("📘 " + stringResource(R.string.hh_tab_guide).removePrefix("📘 ") + " · " + m.generic, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
+            GuideCard(m, mine = false, open = open) { open = !open }
+        }
+    }
+    InteractionCard((others + name).distinct())
 }

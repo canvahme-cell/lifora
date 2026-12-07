@@ -591,4 +591,8 @@
     <string name="fin_bazar">Bazar</string>
     <string name="fin_bazar_n">%1$s expenses</string>
     <string name="fin_bazar_open">Open the bazar</string>
+    <string name="due_nudge">Send a polite reminder</string>
+    <string name="due_nudge_msg">Assalamu alaikum %1$s, hope you are well. A gentle reminder about %2$s (%3$s). Please let me know when it suits you. Thank you.</string>
+    <string name="due_nudge_msg_date">Assalamu alaikum %1$s, hope you are well. A gentle reminder about %2$s (%3$s), which was due on %4$s. Please let me know when it suits you. Thank you.</string>
+    <string name="due_nudge_share">Other app</string>
 </resources>

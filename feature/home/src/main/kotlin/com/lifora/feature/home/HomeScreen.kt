@@ -259,6 +259,10 @@ private fun DashboardCardView(
             BazarHomeCard(editing, actions.openBazar)
             if (editing) ArrangeArrows(canMoveUp, canMoveDown, onMove)
         }
+        DashboardCard.BRIEF -> Column {
+            BriefHomeCard(editing, actions.openAgenda)
+            if (editing) ArrangeArrows(canMoveUp, canMoveDown, onMove)
+        }
         DashboardCard.AGENDA -> Column {
             AgendaHomeCard(editing, actions.openAgenda, actions.openAgendaItem)
             if (editing) ArrangeArrows(canMoveUp, canMoveDown, onMove)

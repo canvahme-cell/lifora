@@ -198,17 +198,42 @@ object SmartRules {
             if (m.groupValues[2] == "am" && h == 12) h = 0
             if (h in 0..23) return LocalTime.of(h, 0)
         }
-        Regex("""(সকাল|দুপুর|বিকাল|বিকেল|সন্ধ্যা|রাত)?\s*(\d{1,2})\s*টা(?:য়|য়)?""").find(t)?.let { m ->
-            var h = m.groupValues[2].toInt()
+        Regex("""(সকাল|দুপুর|বিকাল|বিকেল|সন্ধ্যা|রাত)?\s*(সাড়ে|সাড়ে)?\s*(\d{1,2})\s*টা(?:য়|য়)?""").find(t)?.let { m ->
+            var h = m.groupValues[3].toInt()
+            val half = m.groupValues[2].isNotEmpty()
             when (m.groupValues[1]) {
                 "দুপুর" -> if (h < 12) h += 12
                 "বিকাল", "বিকেল", "সন্ধ্যা" -> if (h < 12) h += 12
                 "রাত" -> if (h in 6..11) h += 12
                 "" -> if (h in 1..6) h += 12 // "৫টায়" usually means 5 pm
             }
-            if (h in 0..23) return LocalTime.of(h, 0)
+            if (h in 0..23) return LocalTime.of(h, if (half) 30 else 0)
         }
         return null
+    }
+
+    /** "প্রতিদিন" / "every day" → DAILY, "প্রতি শুক্রবার" / "weekly" → WEEKLY, "প্রতি মাসে" → MONTHLY, "প্রতি বছর" → YEARLY. */
+    fun repeat(text: String): com.lifora.core.model.records.Repeat? {
+        val t = text.lowercase()
+        return when {
+            "প্রতিদিন" in t || "রোজ" in t || "every day" in t || "daily" in t -> com.lifora.core.model.records.Repeat.DAILY
+            "প্রতি বছর" in t || "প্রতিবছর" in t || "every year" in t || "yearly" in t -> com.lifora.core.model.records.Repeat.YEARLY
+            "প্রতি মাস" in t || "প্রতিমাস" in t || "মাসে মাসে" in t || "every month" in t || "monthly" in t -> com.lifora.core.model.records.Repeat.MONTHLY
+            "প্রতি সপ্তাহ" in t || "সপ্তাহে সপ্তাহে" in t || "weekly" in t || "every week" in t ||
+                (("প্রতি " in t || "every " in t) && WEEKDAYS.keys.any { it in t }) -> com.lifora.core.model.records.Repeat.WEEKLY
+            else -> null
+        }
+    }
+
+    /** A task typed or spoken in everyday words: its due day and time (null when not said) and repeat. */
+    data class TaskDraft(val date: LocalDate?, val time: java.time.LocalTime?, val repeat: com.lifora.core.model.records.Repeat?)
+
+    fun task(text: String, today: LocalDate, now: java.time.LocalTime = java.time.LocalTime.now()): TaskDraft {
+        val tm = time(text)
+        var d = date(text, today, past = false)
+        // A time alone means today, or tomorrow when it has already passed.
+        if (d == null && tm != null) d = if (tm.isAfter(now)) today else today.plusDays(1)
+        return TaskDraft(d, tm, repeat(text))
     }
 
     fun extract(text: String, today: LocalDate): Extracted {

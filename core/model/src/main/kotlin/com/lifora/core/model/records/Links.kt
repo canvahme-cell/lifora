@@ -21,6 +21,9 @@ data class LinkData(
     val seconds: Long = 0,
     /** The "watch tonight" reminder task, if set. */
     val taskId: String = "",
+    /** A course or series: how many parts it has and how many are watched (0 = not a series). */
+    val parts: Int = 0,
+    val partsDone: Int = 0,
 )
 
 /** What a page says about itself. */

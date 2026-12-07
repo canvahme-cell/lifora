@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -239,6 +240,25 @@ fun DueDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Due
                                 Text("${stringResource(R.string.fin_principal)}: ${f.money(d.principalMinor, d.currency)}", color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                 Text("${stringResource(R.string.fin_paid)}: ${f.money(paid, d.currency)}", color = Color.White, style = MaterialTheme.typography.bodyMedium)
                             }
+                        }
+                    }
+                }
+                if (receivable && remaining > 0) item(key = "nudge") {
+                    // A polite reminder, ready to send: WhatsApp when the person has a phone, else any app.
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val person = cat.personById[d.personId]
+                    val msg = if (d.dueAt != null) stringResource(R.string.due_nudge_msg_date, person?.name.orEmpty(), f.money(remaining, d.currency), d.reason.ifBlank { "-" }, f.date(d.dueAt!!))
+                        else stringResource(R.string.due_nudge_msg, person?.name.orEmpty(), f.money(remaining, d.currency), d.reason.ifBlank { "-" })
+                    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
+                        Text("🤝 " + stringResource(R.string.due_nudge), style = MaterialTheme.typography.titleSmall)
+                        Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val phone = person?.phone.orEmpty()
+                            if (phone.isNotBlank()) {
+                                TextButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/" + waNumber(phone) + "?text=" + android.net.Uri.encode(msg)))) } }) { Text("WhatsApp") }
+                                TextButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + phone)).putExtra("sms_body", msg)) } }) { Text("SMS") }
+                            }
+                            TextButton(onClick = { runCatching { context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, msg), null)) } }) { Text(stringResource(R.string.due_nudge_share)) }
                         }
                     }
                 }

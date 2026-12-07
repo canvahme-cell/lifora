@@ -593,7 +593,7 @@
     <string name="fc_block">Apps to block</string>
     <string name="fc_block_n">%1$s apps chosen</string>
     <string name="fc_choose">Choose</string>
-    <string name="fc_block_soon">Blocking these apps needs Lifora\'s accessibility service, coming in a later update. Your list is kept. Until then, use \"Lock screen to Lifora\".</string>
+    <string name="fc_block_soon">While focusing, these apps are covered by the focus screen as soon as they open. Turn on the switch and allow the two Android settings once.</string>
     <string name="fc_summary">Session finished</string>
     <string name="fc_summary_text">You focused for %1$s minutes (%2$s rounds).</string>
     <string name="fc_task_done">Mark task done</string>
@@ -636,4 +636,24 @@
     <string name="mg_g_heart">Heart &amp; BP</string>
     <string name="mg_g_vitamin">Vitamins</string>
     <string name="mg_g_other">Other</string>
+    <string name="mg_together">Take care: medicines together</string>
+    <string name="mg_together_hint">From Lifora\'s guide for common medicines; your doctor may have planned this—ask before changing anything.</string>
+    <string name="tasks_speak">Say the task</string>
+    <string name="tasks_quick_example">e.g. tomorrow 10am bank · every Friday bazar</string>
+    <string name="fc_perm_usage">Usage access (see which app is open)</string>
+    <string name="fc_perm_overlay">Display over other apps</string>
+    <string name="fc_allow">Allow</string>
+    <string name="fc_block_ready">Ready: chosen apps stay closed while you focus.</string>
+    <string name="fc_block_need">Allow both settings above, then come back.</string>
+    <string name="dr_title">Renewal checklist</string>
+    <string name="dr_note">Usual requirements; rules and fees change — the official site has the final word.</string>
+    <string name="tt_templates">Checklist templates</string>
+    <string name="hb_report">Share this month\'s report</string>
+    <string name="hb_report_title">My habits</string>
+    <string name="hb_no_arabic_voice">No Arabic voice on this phone: add one in text-to-speech settings</string>
+    <string name="hb_voice_settings">Settings</string>
+    <string name="hb_adhkar_start">Start morning &amp; evening adhkar</string>
+    <string name="hb_adhkar">Adhkar</string>
+    <string name="hb_adhkar_done">All done — may Allah accept it</string>
+    <string name="hb_next">Next</string>
 </resources>

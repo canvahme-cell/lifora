@@ -346,4 +346,7 @@
     <string name="bz_common">প্রতিদিনের জিনিস — চাপলেই যোগ</string>
     <string name="bz_more_common">আরও…</string>
     <string name="bz_less">কম দেখান</string>
+    <string name="bz_repeat">আবার এই বাজার</string>
+    <string name="bz_dearer">আগেরবারের (%2$s) চেয়ে %1$s%% বেশি</string>
+    <string name="bz_cheaper">আগেরবারের (%2$s) চেয়ে %1$s%% কম</string>
 </resources>

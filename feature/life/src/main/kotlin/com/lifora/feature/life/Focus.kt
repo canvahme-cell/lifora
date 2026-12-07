@@ -141,6 +141,27 @@ class FocusViewModel @Inject constructor(
     val blocked = MutableStateFlow(prefs.getStringSet("blocked", null) ?: DISTRACTING.take(10).map { it.first }.toSet())
     val pin = MutableStateFlow(prefs.getBoolean("pin", false))
     val dnd = MutableStateFlow(prefs.getBoolean("dnd", false))
+    val blockOn = MutableStateFlow(prefs.getBoolean("block_on", false))
+    fun setBlockOn(on: Boolean) { blockOn.value = on; prefs.edit().putBoolean("block_on", on).apply() }
+
+    /** Usage access: lets Lifora see which app is in front (only while focusing). */
+    fun usageOk(): Boolean = runCatching {
+        val ops = context.getSystemService(android.app.AppOpsManager::class.java)
+        val mode = if (android.os.Build.VERSION.SDK_INT >= 29) ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), context.packageName)
+        else @Suppress("DEPRECATION") ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), context.packageName)
+        mode == android.app.AppOpsManager.MODE_ALLOWED
+    }.getOrDefault(false)
+
+    /** Display over other apps: lets the focus screen cover a blocked app. */
+    fun overlayOk(): Boolean = android.provider.Settings.canDrawOverlays(context)
+
+    /** Starts the guard that keeps blocked apps closed (it stops by itself when the session ends). */
+    private fun guard() {
+        if (!blockOn.value || blocked.value.isEmpty() || !usageOk() || !overlayOk()) return
+        runCatching {
+            androidx.core.content.ContextCompat.startForegroundService(context, android.content.Intent().setClassName(context.packageName, "com.lifora.app.focus.FocusGuardService"))
+        }
+    }
 
     private fun load() = FocusState(
         prefs.getLong("until", NotificationCenter.focusUntil(context)), prefs.getLong("paused", 0), prefs.getLong("total", 0),
@@ -167,6 +188,7 @@ class FocusViewModel @Inject constructor(
         put(FocusState(end, 0, total, "FOCUS", 1, rounds, workMin, breakMin, what, taskId))
         reminders.notifyAt("focus:end", doneTitle, what, end)
         if (dnd.value) quiet(true)
+        guard()
     }
 
     fun pause() {
@@ -182,6 +204,7 @@ class FocusViewModel @Inject constructor(
         val end = System.currentTimeMillis() + s.pausedLeft
         put(s.copy(until = end, pausedLeft = 0))
         reminders.notifyAt("focus:end", doneTitle, s.what, end)
+        guard()
     }
 
     /** The current phase ran out: keep the focus time, then a break or the next round, or the end (returns true). */
@@ -347,12 +370,34 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
                             if (on && !viewModel.dndAllowed()) runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         })
                     }
+                    val blockOn by viewModel.blockOn.collectAsStateWithLifecycle()
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("🚫 " + stringResource(R.string.fc_block), style = MaterialTheme.typography.bodyLarge)
                             Text(stringResource(R.string.fc_block_n, f.number(blocked.size.toLong())), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         TextButton(onClick = { showBlock = true }) { Text(stringResource(R.string.fc_choose)) }
+                        Switch(blockOn, { viewModel.setBlockOn(it) })
+                    }
+                    if (blockOn) {
+                        // Two switches in Android settings, once: without them nothing can be blocked.
+                        var tick by remember { mutableIntStateOf(0) }
+                        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                        androidx.compose.runtime.DisposableEffect(lifecycle) {
+                            val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tick++ }
+                            lifecycle.lifecycle.addObserver(o)
+                            onDispose { lifecycle.lifecycle.removeObserver(o) }
+                        }
+                        val usage = remember(tick) { viewModel.usageOk() }
+                        val overlay = remember(tick) { viewModel.overlayOk() }
+                        PermissionRow(stringResource(R.string.fc_perm_usage), usage) {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }
+                        PermissionRow(stringResource(R.string.fc_perm_overlay), overlay) {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }
+                        Text(stringResource(if (usage && overlay) R.string.fc_block_ready else R.string.fc_block_need), style = MaterialTheme.typography.bodySmall,
+                            color = if (usage && overlay) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -500,7 +545,16 @@ private fun FocusHistory(sessions: List<FocusSession>) {
     }
 }
 
-/** Which apps to keep closed while focusing. Blocking them needs Lifora's accessibility service, which comes in a later update. */
+/** A setting Android must allow once, with a button to its page. */
+@Composable
+private fun PermissionRow(label: String, ok: Boolean, onOpen: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
+        Text((if (ok) "✅ " else "⚪ ") + label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        if (!ok) TextButton(onClick = onOpen) { Text(stringResource(R.string.fc_allow)) }
+    }
+}
+
+/** Which apps to keep closed while focusing (they are covered by the focus screen until it ends). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BlockListDialog(blocked: Set<String>, onToggle: (String) -> Unit, onDismiss: () -> Unit) {

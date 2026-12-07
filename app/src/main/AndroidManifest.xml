@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Focus: which app is in front while a focus session runs (granted by the user in Settings → Usage access). -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
         android:name=".LiforaApplication"
@@ -61,6 +64,23 @@
             </intent-filter>
         </activity>
 
+        <!-- Focus: keeps blocked apps closed during a focus session. -->
+        <service
+            android:name=".focus.FocusGuardService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps apps the user chose closed during a focus timer the user started." />
+        </service>
+        <activity
+            android:name=".focus.FocusBlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.lifora.app.focus"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Lifora" />
+
         <!-- The reminder card over the screen and the lock screen. -->
         <activity
             android:name=".ReminderPopupActivity"
@@ -104,6 +124,17 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_quick_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.PrayerWidget"
+            android:exported="false"
+            android:label="@string/w_pr_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_prayer_info" />
         </receiver>
         <receiver
             android:name=".widget.BazarWidget"

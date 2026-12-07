@@ -188,4 +188,25 @@
     <string name="bzc_continue">Continue</string>
     <string name="bzc_added">%1$s added to the bazar list</string>
     <string name="bzc_more">%1$s was already on the list: +1</string>
+    <string name="br_ahead">Today at a glance</string>
+    <string name="br_review">How today went</string>
+    <string name="br_next_prayer">Next prayer: %1$s at %2$s</string>
+    <string name="br_doses">%1$s doses left today</string>
+    <string name="br_missed">%1$s missed</string>
+    <string name="br_tasks">%1$s tasks today</string>
+    <string name="br_money">%1$s to pay or receive</string>
+    <string name="br_bazar">%1$s things on the bazar list</string>
+    <string name="br_tasks_done">Tasks done: %1$s of %2$s</string>
+    <string name="br_doses_done">Doses taken: %1$s of %2$s</string>
+    <string name="br_prayers_done">Prayers: %1$s of %2$s</string>
+    <string name="br_habits_done">Habits: %1$s of %2$s</string>
+    <string name="br_tomorrow">Tomorrow first: %1$s</string>
+    <string name="br_spent">Spent today %1$s</string>
+    <string name="br_left_today">%1$s more fits today</string>
+    <string name="br_over_today">%1$s over today\'s share</string>
+    <string name="br_dua">Dua of the day</string>
+    <string name="br_read">Read</string>
+    <string name="br_hide">Hide</string>
+    <string name="br_count">%1$s things still to do today</string>
+    <string name="br_free">Nothing else planned for today</string>
 </resources>

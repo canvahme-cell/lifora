@@ -276,6 +276,10 @@ fun RecordExtras(
             viewModel.import(Uri.fromFile(file), encrypt)
             viewModel.deleteFile(a.id)
             viewing = null
+        }, onNew = { png ->
+            val file = java.io.File(context.cacheDir, "sketch-${System.currentTimeMillis()}.png").apply { writeBytes(png) }
+            viewModel.import(Uri.fromFile(file), encrypt)
+            viewing = null
         }) { viewing = null }
     }
     deleting?.let { a ->
@@ -365,7 +369,7 @@ private fun FileTile(a: Attachment, vm: RecordExtrasViewModel, onOpen: () -> Uni
 }
 
 @Composable
-private fun ImageViewer(a: Attachment, vm: RecordExtrasViewModel, onEdit: (ByteArray) -> Unit, onDismiss: () -> Unit) {
+private fun ImageViewer(a: Attachment, vm: RecordExtrasViewModel, onEdit: (ByteArray) -> Unit, onNew: (ByteArray) -> Unit, onDismiss: () -> Unit) {
     val img = rememberThumb(a, vm, max = 1400)
     // A sketch made here keeps its drawing inside the picture, so it can be opened on the board again.
     val doc by produceState<SketchDoc?>(null, a.id) {
@@ -373,15 +377,23 @@ private fun ImageViewer(a: Attachment, vm: RecordExtrasViewModel, onEdit: (ByteA
         value = withContext(Dispatchers.IO) { vm.bytes(a.id)?.let { SketchCodec.extract(it) }?.let { SketchCodec.fromJson(it) } }
     }
     var editing by remember { mutableStateOf(false) }
+    var onPhoto by remember { mutableStateOf<SketchDoc?>(null) }
+    val scope = rememberCoroutineScope()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
             if (img != null) Image(img, a.name, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
             if (doc != null) {
                 GlassButton(stringResource(R.string.sk_edit), { editing = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp))
+            } else if (img != null) {
+                // Mark up a photo (a map, a room, a receipt): the drawing is saved as a new sketch, the photo stays.
+                GlassButton(stringResource(R.string.sk_on_photo), {
+                    scope.launch { onPhoto = withContext(Dispatchers.Default) { vm.bytes(a.id)?.let { SketchCodec.onPhoto(it) } } }
+                }, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp))
             }
         }
     }
     if (editing) doc?.let { d -> SketchBoard(d, onDismiss = { editing = false }, onSave = { png -> editing = false; onEdit(png) }) }
+    onPhoto?.let { d -> SketchBoard(d, onDismiss = { onPhoto = null }, onSave = { png -> onPhoto = null; onNew(png) }) }
 }
 
 /** Search everything and link the picked item. */

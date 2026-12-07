@@ -234,6 +234,11 @@ fun HealthScreen(
                         // Today's doses for the whole family, and medicines running out this week.
                         item(key = "today") { TodayDosesCard(all, doseLogs, cat) { r, m, slot, skip, at -> viewModel.dose(r.id, m, slot, skip, at) } }
                         item(key = "refill") { RefillCard(all) { viewModel.refillAll(it) } }
+                        // Medicines of this member that need care together.
+                        item(key = "together") {
+                            val names = data.flatMap { (_, d, _) -> d.medicines.filter { it.name.isNotBlank() && (it.until == null || it.until!! >= today) }.map { it.name } }
+                            InteractionCard(names)
+                        }
                         // Own medicine records open their page; older records list theirs by name.
                         val meds = data.filter { it.third != com.lifora.core.model.records.HealthType.VITALS }.flatMap { (r, d, t) ->
                             d.medicines.filter { it.name.isNotBlank() }.map { m -> MedRow(r, m, t == com.lifora.core.model.records.HealthType.MEDICINE && d.medicines.size == 1, m.until == null || m.until!! >= today) }

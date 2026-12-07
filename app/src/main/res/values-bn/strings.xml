@@ -63,4 +63,14 @@
     <string name="w_bazar_sub">%1$sটি কিনতে হবে</string>
     <string name="w_bazar_trip">বাজার: %1$s</string>
     <string name="w_bazar_empty">লিস্ট খালি</string>
+    <string name="w_pr_name">নামাজের সময়</string>
+    <string name="w_pr_desc">পরের নামাজ, কতক্ষণ বাকি ও আজকের সময়সূচি</string>
+    <string name="w_pr_ramadan">সেহরি শেষ %1$s · ইফতার %2$s</string>
+    <string name="fg_channel">ফোকাস</string>
+    <string name="fg_running">ফোকাস চলছে</string>
+    <string name="fg_running_text">শেষ না হওয়া পর্যন্ত %1$dটি অ্যাপ বন্ধ থাকবে</string>
+    <string name="fg_title">এখন মনোযোগের সময়</string>
+    <string name="fg_blocked">ফোকাস শেষ না হওয়া পর্যন্ত %1$s বন্ধ থাকবে।</string>
+    <string name="fg_back">Lifora-তে ফিরুন</string>
+    <string name="fg_home">হোম স্ক্রিন</string>
 </resources>

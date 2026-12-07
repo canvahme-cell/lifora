@@ -161,4 +161,10 @@
     <string name="ln_reminder_set">Reminder set for %1$s</string>
     <string name="ln_player_hint">Tap ⛶ in the player for full screen. If a video won\'t play here (private or age-restricted), use Open in app above.</string>
     <string name="ln_player_failed">The player couldn\'t load (no internet?). Use Open in app above.</string>
+    <string name="ln_course">Course or series</string>
+    <string name="ln_parts">%1$s of %2$s parts watched</string>
+    <string name="ln_part_watched">watched</string>
+    <string name="ln_add_part">part</string>
+    <string name="ln_tags">Folders / tags</string>
+    <string name="ln_tags_hint">Separate with commas, e.g. cooking, islamic, course</string>
 </resources>

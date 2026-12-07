@@ -346,4 +346,7 @@
     <string name="bz_common">Everyday things — tap to add</string>
     <string name="bz_more_common">More…</string>
     <string name="bz_less">Less</string>
+    <string name="bz_repeat">Repeat this bazar</string>
+    <string name="bz_dearer">%1$s%% dearer than last time (%2$s)</string>
+    <string name="bz_cheaper">%1$s%% cheaper than last time (%2$s)</string>
 </resources>

@@ -591,4 +591,8 @@
     <string name="fin_bazar">বাজার</string>
     <string name="fin_bazar_n">%1$sটি খরচ</string>
     <string name="fin_bazar_open">বাজার খুলুন</string>
+    <string name="due_nudge">ভদ্রভাবে মনে করিয়ে দিন</string>
+    <string name="due_nudge_msg">আসসালামু আলাইকুম %1$s, আশা করি ভালো আছেন। %3$s বাবদ %2$s এর কথা একটু মনে করিয়ে দিচ্ছি। আপনার সুবিধামতো কবে দিতে পারবেন জানালে খুশি হব। ধন্যবাদ।</string>
+    <string name="due_nudge_msg_date">আসসালামু আলাইকুম %1$s, আশা করি ভালো আছেন। %3$s বাবদ %2$s, যা %4$s তারিখে দেওয়ার কথা ছিল, একটু মনে করিয়ে দিচ্ছি। আপনার সুবিধামতো কবে দিতে পারবেন জানালে খুশি হব। ধন্যবাদ।</string>
+    <string name="due_nudge_share">অন্য অ্যাপ</string>
 </resources>

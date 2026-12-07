@@ -248,6 +248,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     "review" -> navController.navigate(com.lifora.feature.home.WeeklyReviewRoute)
                     "agenda" -> navController.navigate(com.lifora.feature.home.AgendaRoute)
                     "bazar" -> navController.navigate(com.lifora.feature.kit.BazarRoute())
+                    "prayer" -> navController.navigate(com.lifora.feature.prayer.PrayerRoute)
                     "journal" -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.JOURNAL.name))
                     else -> showCapture = true
                 }

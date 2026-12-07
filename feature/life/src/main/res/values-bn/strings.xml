@@ -593,7 +593,7 @@
     <string name="fc_block">যেসব অ্যাপ বন্ধ থাকবে</string>
     <string name="fc_block_n">%1$sটি অ্যাপ বাছাই করা</string>
     <string name="fc_choose">বাছাই</string>
-    <string name="fc_block_soon">এই অ্যাপগুলো বন্ধ রাখতে Lifora-র অ্যাক্সেসিবিলিটি সার্ভিস লাগবে, যা পরের আপডেটে আসছে। আপনার তালিকা রাখা থাকল। ততদিন \"স্ক্রিন Lifora-তে আটকে রাখুন\" ব্যবহার করুন।</string>
+    <string name="fc_block_soon">ফোকাস চলার সময় এই অ্যাপগুলো খুললেই ফোকাস স্ক্রিন ঢেকে দেবে। পাশের সুইচ চালু করুন এবং Android-এর দুটি সেটিং একবার অনুমতি দিন।</string>
     <string name="fc_summary">সেশন শেষ</string>
     <string name="fc_summary_text">আপনি %1$s মিনিট মনোযোগ দিয়েছেন (%2$s রাউন্ড)।</string>
     <string name="fc_task_done">কাজটি শেষ চিহ্ন দিন</string>
@@ -636,4 +636,24 @@
     <string name="mg_g_heart">হার্ট ও প্রেশার</string>
     <string name="mg_g_vitamin">ভিটামিন</string>
     <string name="mg_g_other">অন্যান্য</string>
+    <string name="mg_together">সতর্কতা: একসাথে চলা ঔষধ</string>
+    <string name="mg_together_hint">Lifora-র সাধারণ ঔষধ গাইড থেকে; ডাক্তার হয়তো জেনেই দিয়েছেন—কিছু বদলানোর আগে জিজ্ঞেস করুন।</string>
+    <string name="tasks_speak">বলে কাজ যোগ করুন</string>
+    <string name="tasks_quick_example">যেমন: কাল সকাল ১০টায় ব্যাংক · প্রতি শুক্রবার বাজার</string>
+    <string name="fc_perm_usage">ইউসেজ অ্যাক্সেস (কোন অ্যাপ খোলা তা দেখা)</string>
+    <string name="fc_perm_overlay">অন্য অ্যাপের উপরে দেখানো</string>
+    <string name="fc_allow">অনুমতি দিন</string>
+    <string name="fc_block_ready">প্রস্তুত: ফোকাসের সময় বাছাই করা অ্যাপ বন্ধ থাকবে।</string>
+    <string name="fc_block_need">উপরের দুটি সেটিং অনুমতি দিয়ে ফিরে আসুন।</string>
+    <string name="dr_title">নবায়নের চেকলিস্ট</string>
+    <string name="dr_note">সাধারণত যা লাগে; নিয়ম ও ফি বদলায় — সরকারি সাইটের তথ্যই চূড়ান্ত।</string>
+    <string name="tt_templates">চেকলিস্ট টেমপ্লেট</string>
+    <string name="hb_report">এই মাসের রিপোর্ট শেয়ার</string>
+    <string name="hb_report_title">আমার হ্যাবিট</string>
+    <string name="hb_no_arabic_voice">এই ফোনে আরবি ভয়েস নেই: টেক্সট-টু-স্পিচ সেটিংসে যোগ করুন</string>
+    <string name="hb_voice_settings">সেটিংস</string>
+    <string name="hb_adhkar_start">সকাল-সন্ধ্যার আযকার শুরু করুন</string>
+    <string name="hb_adhkar">আযকার</string>
+    <string name="hb_adhkar_done">সব শেষ — আল্লাহ কবুল করুন</string>
+    <string name="hb_next">পরেরটি</string>
 </resources>

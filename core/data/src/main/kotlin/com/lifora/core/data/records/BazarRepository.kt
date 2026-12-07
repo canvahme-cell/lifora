@@ -324,6 +324,21 @@ class BazarRepository @Inject constructor(
         return true
     }
 
+    /** A new trip with the same things as an earlier one (last prices as the guess), for the usual weekly bazar. */
+    suspend fun repeatTrip(fromId: String, title: String): String? {
+        val r = records.get(fromId) ?: return null
+        val d = data(r)
+        val now = clock.millis()
+        val items = d.items.filter { it.groupId == null || it.actualMinor != 0L }.mapIndexed { k, i ->
+            BazarItem(
+                id = Ids.newId(now + k), name = i.name, quantity = i.quantity, unit = i.unit,
+                expectedMinor = i.actualMinor?.takeIf { it > 0 } ?: i.expectedMinor, categoryId = i.categoryId, productId = i.productId, shelf = i.shelf,
+            )
+        }.distinctBy { it.name.lowercase() }
+        val nr = Record("", RecordKind.KIT, status = KitTool.SHOP_SPEND.name, title = title.trim(), currency = r.currency ?: finance.catalog.first().baseCurrency)
+        return save(nr, BazarData(kind = d.kind, shop = d.shop, budgetMinor = d.budgetMinor, businessUnitId = d.businessUnitId, items = items))
+    }
+
     /** Deletes a trip; its things from the list go back to the list (receipts already recorded stay in Finance). */
     suspend fun deleteTrip(tripId: String) {
         val r = records.get(tripId) ?: return

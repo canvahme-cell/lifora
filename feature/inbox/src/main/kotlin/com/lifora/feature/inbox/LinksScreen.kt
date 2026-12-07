@@ -1,5 +1,6 @@
 package com.lifora.feature.inbox
 
+import androidx.compose.foundation.horizontalScroll
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -102,7 +103,9 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
     var filter by rememberSaveable { mutableStateOf(0) } // 0 all, 1 videos, 2 web, 3 watch later
     var adding by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Record?>(null) }
-    val rows = all.map { it to (runCatching { it.typed<LinkData>() }.getOrNull() ?: LinkData("")) }
+    var tag by rememberSaveable { mutableStateOf("") }
+    val tags = all.flatMap { it.tags }.distinct().sorted()
+    val rows = all.filter { tag.isEmpty() || tag in it.tags }.map { it to (runCatching { it.typed<LinkData>() }.getOrNull() ?: LinkData("")) }
         .filter { (_, d) -> when (filter) { 0 -> true; 1 -> d.video; 2 -> !d.video; else -> d.later && !d.watched } }
         .filter { (r, d) -> query.isBlank() || listOf(r.title, r.body, d.url, d.site).any { it.contains(query, ignoreCase = true) } }
         .sortedByDescending { it.first.createdAt }
@@ -114,6 +117,10 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
             OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.ln_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(R.string.ln_all, R.string.ln_videos, R.string.ln_sites, R.string.ln_later).forEachIndexed { i, l -> FilterChip(filter == i, { filter = i }, label = { Text(stringResource(l)) }) }
+            }
+            // Folders: the tags given to links.
+            if (tags.isNotEmpty()) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                tags.forEach { t -> FilterChip(tag == t, { tag = if (tag == t) "" else t }, label = { Text("📁 $t") }) }
             }
         }
         Box(Modifier.weight(1f)) {
@@ -134,7 +141,7 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
                                     Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (r.body.isNotBlank()) Text(r.body, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        listOfNotNull(d.site.ifBlank { null }, f.date(r.createdAt), if (d.source == "ai") stringResource(R.string.ln_by_ai) else null, if (d.seconds > 0) "⏱ " + LinkTools.clock(d.seconds) else null, if (d.watched) "✓ " + stringResource(R.string.ln_watched) else null, if (!d.opened) stringResource(R.string.ln_new) else null).joinToString(" · "),
+                                        listOfNotNull(d.site.ifBlank { null }, f.date(r.createdAt), if (d.parts > 0) "📚 " + f.number(d.partsDone.toLong()) + "/" + f.number(d.parts.toLong()) else null, if (d.source == "ai") stringResource(R.string.ln_by_ai) else null, if (d.seconds > 0) "⏱ " + LinkTools.clock(d.seconds) else null, if (d.watched) "✓ " + stringResource(R.string.ln_watched) else null, if (!d.opened) stringResource(R.string.ln_new) else null).joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }

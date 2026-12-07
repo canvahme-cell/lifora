@@ -607,7 +607,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
 /** Asks the home-screen Today widget (in the app module) to redraw, e.g. after a task was ticked. */
 internal fun refreshTodayWidget(context: Context) {
-    listOf("com.lifora.app.widget.TodayWidget", "com.lifora.app.widget.AgendaWidget", "com.lifora.app.widget.BazarWidget").forEach { name ->
+    listOf("com.lifora.app.widget.TodayWidget", "com.lifora.app.widget.AgendaWidget", "com.lifora.app.widget.BazarWidget", "com.lifora.app.widget.PrayerWidget").forEach { name ->
         runCatching {
             val component = android.content.ComponentName(context.packageName, name)
             val ids = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetIds(component)

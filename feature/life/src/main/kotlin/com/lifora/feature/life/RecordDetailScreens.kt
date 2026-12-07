@@ -508,6 +508,11 @@ private fun MedicineContent(rec: Record, name: String, onBack: () -> Unit, onEdi
                     TextButton(onClick = { buying = true }) { Text("🛒 " + stringResource(R.string.md_add_shopping)) }
                 }
             }
+            // What the medicine guide says, and care with this person's other medicines.
+            val othersOfPerson = health.filter { (it.personId ?: "") == (rec.personId ?: "") }.flatMap { o ->
+                runCatching { o.typed<HealthData>() }.getOrNull()?.medicines.orEmpty().filter { x -> x.name != m.name && (x.until == null || x.until!! >= now) }.map { it.name }
+            }
+            GuideForMedicine(m.name, othersOfPerson)
             // Where it came from.
             if (prescription != null || m.prescriptionId != null) {
                 DetailSection(stringResource(R.string.md_prescribed)) {
@@ -787,6 +792,7 @@ fun RecordDetailScreen(onBack: () -> Unit, onEdit: (String, String) -> Unit, vie
                                 color = if (days < d.remindDays) ext.expense else MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
                         }
                     }
+                    RenewalChecklist(rec.id, d.docType)
                 }
                 RecordKind.ASSET -> {
                     val d = runCatching { rec.typed<AssetData>() }.getOrDefault(AssetData())

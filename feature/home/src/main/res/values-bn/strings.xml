@@ -188,4 +188,25 @@
     <string name="bzc_continue">চালিয়ে যান</string>
     <string name="bzc_added">%1$s বাজার লিস্টে যোগ হলো</string>
     <string name="bzc_more">%1$s আগেই লিস্টে ছিল: +১</string>
+    <string name="br_ahead">আজ এক নজরে</string>
+    <string name="br_review">আজকের হিসাব</string>
+    <string name="br_next_prayer">পরের নামাজ: %1$s, %2$s</string>
+    <string name="br_doses">আজ আরও %1$sটি ডোজ</string>
+    <string name="br_missed">%1$sটি বাদ গেছে</string>
+    <string name="br_tasks">আজ %1$sটি কাজ</string>
+    <string name="br_money">%1$sটি দেনা-পাওনা</string>
+    <string name="br_bazar">বাজার লিস্টে %1$sটি জিনিস</string>
+    <string name="br_tasks_done">কাজ শেষ: %2$sটির মধ্যে %1$sটি</string>
+    <string name="br_doses_done">ডোজ নেওয়া: %2$sটির মধ্যে %1$sটি</string>
+    <string name="br_prayers_done">নামাজ: %2$s ওয়াক্তের মধ্যে %1$s</string>
+    <string name="br_habits_done">হ্যাবিট: %2$sটির মধ্যে %1$sটি</string>
+    <string name="br_tomorrow">কাল প্রথমে: %1$s</string>
+    <string name="br_spent">আজ খরচ %1$s</string>
+    <string name="br_left_today">আজ আরও %1$s খরচ করা যায়</string>
+    <string name="br_over_today">আজকের ভাগের চেয়ে %1$s বেশি</string>
+    <string name="br_dua">আজকের দোয়া</string>
+    <string name="br_read">পড়ুন</string>
+    <string name="br_hide">লুকান</string>
+    <string name="br_count">আজ আরও %1$sটি কাজ বাকি</string>
+    <string name="br_free">আজ আর কিছু পরিকল্পনায় নেই</string>
 </resources>

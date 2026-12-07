@@ -125,4 +125,9 @@
     <string name="pr_tasbih_tap">Tap anywhere to count</string>
     <string name="pr_tasbih_reset">Reset</string>
     <string name="pr_tasbih_done">Done</string>
+    <string name="pr_to_iftar">Iftar in %1$s h %2$s min</string>
+    <string name="pr_to_sehri">Sehri ends in %1$s h %2$s min</string>
+    <string name="pr_tarawih">Tarawih</string>
+    <string name="pr_tarawih_count">%1$s of %2$s nights so far</string>
+    <string name="pr_tarawih_tonight">Prayed tonight</string>
 </resources>

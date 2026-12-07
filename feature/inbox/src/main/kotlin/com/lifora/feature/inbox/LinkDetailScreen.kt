@@ -113,6 +113,8 @@ class LinkDetailViewModel @Inject constructor(savedState: SavedStateHandle, priv
 
     fun delete() = viewModelScope.launch { repo.delete(id); closed.value = true }
     fun later(on: Boolean) = viewModelScope.launch { repo.setLater(id, on); record.value = repo.link(id) }
+    fun parts(total: Int, done: Int) = viewModelScope.launch { repo.setParts(id, total, done); record.value = repo.link(id) }
+    fun tags(text: String) = viewModelScope.launch { repo.setTags(id, text.split(',', ' ')); record.value = repo.link(id) }
     fun watched(on: Boolean) = viewModelScope.launch { repo.setWatched(id, on); record.value = repo.link(id) }
     val reminded = MutableStateFlow<Long?>(null)
     fun tonight(title: String) = viewModelScope.launch { reminded.value = repo.remindTonight(id, title); record.value = repo.link(id) }
@@ -175,6 +177,24 @@ fun LinkDetailScreen(onBack: () -> Unit, viewModel: LinkDetailViewModel = hiltVi
                     rem?.let { Text(stringResource(R.string.ln_reminder_set, fmt.dateTime(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                 }
             }
+            // A course or series (e.g. a YouTube playlist): parts watched of all.
+            GlassCard(Modifier.fillMaxWidth()) {
+                val fmt = com.lifora.core.ui.LocalAppFormatter.current
+                Text("📚 " + stringResource(R.string.ln_course), style = MaterialTheme.typography.titleSmall)
+                if (d.parts > 0) {
+                    androidx.compose.material3.LinearProgressIndicator(progress = { d.partsDone.toFloat() / d.parts }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                    Text(stringResource(R.string.ln_parts, fmt.number(d.partsDone.toLong()), fmt.number(d.parts.toLong())), style = MaterialTheme.typography.bodyMedium)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.TextButton(onClick = { viewModel.parts(d.parts, d.partsDone - 1) }, enabled = d.partsDone > 0) { Text("−1") }
+                    androidx.compose.material3.TextButton(onClick = { viewModel.parts(d.parts, d.partsDone + 1) }, enabled = d.partsDone < d.parts) { Text("+1 " + stringResource(R.string.ln_part_watched)) }
+                    Spacer(Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = { viewModel.parts(d.parts + 1, d.partsDone) }) { Text("+ " + stringResource(R.string.ln_add_part)) }
+                }
+            }
+            var tagText by rememberSaveable(rec.updatedAt) { mutableStateOf(rec.tags.joinToString(", ")) }
+            LiforaTextField(tagText, { tagText = it }, stringResource(R.string.ln_tags), supporting = stringResource(R.string.ln_tags_hint),
+                trailing = { if (tagText != rec.tags.joinToString(", ")) androidx.compose.material3.TextButton(onClick = { viewModel.tags(tagText) }) { Text(stringResource(R.string.ln_save)) } })
             LiforaTextField(title, { title = it }, stringResource(R.string.ln_f_title), singleLine = false)
             LiforaTextField(desc, { desc = it }, stringResource(R.string.ln_f_desc), singleLine = false, minLines = 3,
                 supporting = when (d.source) {

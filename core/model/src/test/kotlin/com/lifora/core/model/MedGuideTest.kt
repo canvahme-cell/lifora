@@ -18,4 +18,12 @@ class MedGuideTest {
         assertEquals(MedGuide.medicines.size, MedGuide.medicines.map { it.id }.toSet().size)
         assertTrue(MedGuide.medicines.all { it.group in MedGuide.groups && it.useBn.isNotBlank() && it.cautionEn.isNotBlank() })
     }
+
+    @Test
+    fun interactionsNeedBothSides() {
+        val ids = MedGuide.forNames(listOf("Ciprocin 500", "Calbo-D")).map { it.id }.toSet()
+        assertEquals(1, MedGuide.interactionsFor(ids).size)
+        assertTrue(MedGuide.interactionsFor(setOf("ciprofloxacin")).isEmpty())
+        assertTrue(MedGuide.interactions.all { (it.a + it.b).all { id -> MedGuide.medicines.any { m -> m.id == id } } })
+    }
 }

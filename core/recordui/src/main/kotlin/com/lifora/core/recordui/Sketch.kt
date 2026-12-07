@@ -121,11 +121,11 @@ data class SketchItem(
 }
 
 /** The whole sketch: its size, the paper and what is on it. Stored as JSON inside the PNG so it can be edited again. */
-data class SketchDoc(val w: Float, val h: Float, val paper: String = "PLAIN", val items: List<SketchItem> = emptyList())
+data class SketchDoc(val w: Float, val h: Float, val paper: String = "PLAIN", val items: List<SketchItem> = emptyList(), val bg: String = "")
 
 object SketchCodec {
     fun toJson(d: SketchDoc): String = JSONObject().apply {
-        put("v", 1); put("w", d.w.toDouble()); put("h", d.h.toDouble()); put("paper", d.paper)
+        put("v", 1); put("w", d.w.toDouble()); put("h", d.h.toDouble()); put("paper", d.paper); if (d.bg.isNotEmpty()) put("bg", d.bg)
         put("items", JSONArray().apply {
             d.items.forEach { i ->
                 put(JSONObject().apply {
@@ -152,8 +152,23 @@ object SketchCodec {
                     j.optDouble("dx").toFloat(), j.optDouble("dy").toFloat(), j.optDouble("sc", 1.0).toFloat(), j.optDouble("r").toFloat(),
                 )
             },
+            o.optString("bg", ""),
         )
     }.getOrNull()
+
+    /** The photo a sketch is drawn on, if any. */
+    fun background(d: SketchDoc): Bitmap? = d.bg.takeIf { it.isNotEmpty() }?.let { b ->
+        runCatching { android.util.Base64.decode(b, android.util.Base64.NO_WRAP).let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) } }.getOrNull()
+    }
+
+    /** A new sketch on a photo: the photo is shrunk to [width] px wide and kept inside the sketch as its background. */
+    fun onPhoto(photo: ByteArray, width: Int = 1080): SketchDoc? {
+        val src = android.graphics.BitmapFactory.decodeByteArray(photo, 0, photo.size) ?: return null
+        val h = (src.height * width.toFloat() / src.width).toInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(src, width, h, true)
+        val jpg = ByteArrayOutputStream().use { out -> scaled.compress(Bitmap.CompressFormat.JPEG, 82, out); out.toByteArray() }
+        return SketchDoc(width.toFloat(), h.toFloat(), "PLAIN", emptyList(), android.util.Base64.encodeToString(jpg, android.util.Base64.NO_WRAP))
+    }
 
     private const val KEY = "lifora-sketch"
 
@@ -196,6 +211,7 @@ object SketchCodec {
         val bmp = Bitmap.createBitmap(d.w.toInt().coerceAtLeast(1), d.h.toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)
         c.drawColor(android.graphics.Color.WHITE)
+        background(d)?.let { c.drawBitmap(it, null, RectF(0f, 0f, d.w, d.h), null) }
         drawPaper(c, d.paper, d.w, d.h)
         d.items.forEach { drawItem(c, it) }
         val png = ByteArrayOutputStream().use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out); out.toByteArray() }
@@ -338,6 +354,12 @@ fun SketchBoard(initial: SketchDoc? = null, onDismiss: () -> Unit, onSave: (Byte
     var askSticker by remember { mutableStateOf<Offset?>(null) }
     var panel by remember { mutableStateOf("") }
     var nextId by remember { mutableStateOf(System.currentTimeMillis()) }
+    val bgBitmap = remember(initial) { initial?.let { SketchCodec.background(it) } }
+    var fitted by remember { mutableStateOf(false) }
+    // A sketch on a photo starts zoomed so the whole photo fits the board.
+    androidx.compose.runtime.LaunchedEffect(size) {
+        if (!fitted && bgBitmap != null && size.width > 0 && initial != null) { zoom = (size.width / initial.w).coerceIn(0.2f, 4f); fitted = true }
+    }
     fun commit(change: () -> Unit) {
         undo += items.toList(); if (undo.size > 60) undo.removeAt(0); redo.clear(); change()
     }
@@ -355,7 +377,7 @@ fun SketchBoard(initial: SketchDoc? = null, onDismiss: () -> Unit, onSave: (Byte
                 TextButton(onClick = {
                     val w = size.width.toFloat().coerceAtLeast(10f)
                     val h = size.height.toFloat().coerceAtLeast(10f)
-                    onSave(SketchCodec.render(SketchDoc(initial?.w ?: w, initial?.h ?: h, paper, items.toList())))
+                    onSave(SketchCodec.render(SketchDoc(initial?.w ?: w, initial?.h ?: h, paper, items.toList(), initial?.bg.orEmpty())))
                 }, enabled = items.isNotEmpty()) { Text(stringResource(R.string.doodle_save)) }
             }
             // The board.
@@ -405,6 +427,7 @@ fun SketchBoard(initial: SketchDoc? = null, onDismiss: () -> Unit, onSave: (Byte
                 Canvas(Modifier.fillMaxSize()) {
                     withTransform({ translate(pan.x, pan.y); scale(zoom, zoom, Offset.Zero) }) {
                         val nc = drawContext.canvas.nativeCanvas
+                        bgBitmap?.let { nc.drawBitmap(it, null, RectF(0f, 0f, initial!!.w, initial.h), null) }
                         SketchCodec.drawPaper(nc, paper, size.width / zoom + 2000f, size.height / zoom + 2000f)
                         (items + listOfNotNull(current)).forEach { SketchCodec.drawItem(nc, it) }
                         selected?.let { id -> items.firstOrNull { it.id == id } }?.let { selectionBox(it) }

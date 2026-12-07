@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -130,6 +131,8 @@ class PrayerViewModel @Inject constructor(
 
     /** Prayers ticked per day and make-up prayers logged: for the qaza count and the month's figures. */
     val ticks = log.prayerTicks.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
+    val tarawih = log.tarawih.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
+    fun toggleTarawih(day: LocalDate, title: String) = viewModelScope.launch { log.toggleTarawih(day, title) }
     val qazaDone = log.qazaDone.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
     fun madeUp(p: Prayer, title: String) = viewModelScope.launch {
         log.qaza(p.name, "🕌 $title")
@@ -232,6 +235,15 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                             stringResource(R.string.pr_sehri_iftar, time(tomorrow.getValue(Prayer.FAJR)), time(times.getValue(Prayer.MAGHRIB))),
                             color = Color.White, style = MaterialTheme.typography.bodyMedium,
                         )
+                        // Ramadan: how long to Iftar (in the day) or to the end of Sehri (at night).
+                        val iftar = times.getValue(Prayer.MAGHRIB)
+                        val sehriEnd = if (nowDt.isBefore(times.getValue(Prayer.FAJR))) times.getValue(Prayer.FAJR) else tomorrow.getValue(Prayer.FAJR)
+                        val toIftar = nowDt.isAfter(times.getValue(Prayer.FAJR)) && nowDt.isBefore(iftar)
+                        val mins = Duration.between(nowDt, if (toIftar) iftar else sehriEnd).toMinutes().coerceAtLeast(0)
+                        Text(
+                            "🌙 " + stringResource(if (toIftar) R.string.pr_to_iftar else R.string.pr_to_sehri, f.number(mins / 60), f.number(mins % 60)),
+                            color = Color(0xFFFDE68A), style = MaterialTheme.typography.titleMedium,
+                        )
                     }
                 }
             }
@@ -263,6 +275,7 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                 }
                 Text(stringResource(R.string.pr_sehri_line, time(times.getValue(Prayer.FAJR)), time(times.getValue(Prayer.MAGHRIB))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (hm == 9) RamadanCard(viewModel, today, hd)
             // Which way to face.
             QiblaCard(c.place.lat, c.place.lng, c.place.name)
             TasbihCard()
@@ -439,4 +452,35 @@ private fun PrayerSlotDialog(title: String, current: String, startAt: java.time.
         },
         dismissButton = { TextButton(onClick = { onPick("") }) { Text(stringResource(R.string.pr_slot_none)) } },
     )
+}
+
+/** Ramadan: tick tarawih each night; the month so far as dots (one per day of Ramadan up to today). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun RamadanCard(vm: PrayerViewModel, today: LocalDate, ramadanDay: Int) {
+    val f = LocalAppFormatter.current
+    val nights by vm.tarawih.collectAsStateWithLifecycle()
+    val first = today.minusDays((ramadanDay - 1).toLong())
+    val days = (0 until ramadanDay).map { first.plusDays(it.toLong()) }
+    val done = days.count { it in nights }
+    val title = stringResource(R.string.pr_tarawih)
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("🌙 " + title, style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.pr_tarawih_count, f.number(done.toLong()), f.number(days.size.toLong())), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.FilterChip(today in nights, { vm.toggleTarawih(today, "🌙 $title") }, label = { Text(stringResource(R.string.pr_tarawih_tonight)) })
+        }
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
+            days.forEachIndexed { i, d ->
+                Box(
+                    Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
+                        .background(if (d in nights) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                        .clickable { vm.toggleTarawih(d, "🌙 $title") },
+                    contentAlignment = Alignment.Center,
+                ) { Text(f.number((i + 1).toLong()), style = MaterialTheme.typography.labelSmall, color = if (d in nights) Color.White else MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
 }

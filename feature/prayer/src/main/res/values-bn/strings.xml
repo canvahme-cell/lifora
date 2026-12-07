@@ -125,4 +125,9 @@
     <string name="pr_tasbih_tap">গুনতে যেকোনো জায়গায় চাপুন</string>
     <string name="pr_tasbih_reset">শূন্য করুন</string>
     <string name="pr_tasbih_done">শেষ</string>
+    <string name="pr_to_iftar">ইফতার আর %1$s ঘণ্টা %2$s মিনিট</string>
+    <string name="pr_to_sehri">সেহরি শেষ হতে %1$s ঘণ্টা %2$s মিনিট</string>
+    <string name="pr_tarawih">তারাবিহ</string>
+    <string name="pr_tarawih_count">এ পর্যন্ত %2$s রাতের মধ্যে %1$s রাত</string>
+    <string name="pr_tarawih_tonight">আজ পড়েছি</string>
 </resources>

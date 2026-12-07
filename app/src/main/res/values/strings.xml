@@ -63,4 +63,14 @@
     <string name="w_bazar_sub">%1$s to buy</string>
     <string name="w_bazar_trip">trip: %1$s</string>
     <string name="w_bazar_empty">The list is empty</string>
+    <string name="w_pr_name">Prayer times</string>
+    <string name="w_pr_desc">Next prayer with a countdown and today\'s times</string>
+    <string name="w_pr_ramadan">Sehri ends %1$s · Iftar %2$s</string>
+    <string name="fg_channel">Focus</string>
+    <string name="fg_running">Focus is on</string>
+    <string name="fg_running_text">%1$d apps stay closed until it ends</string>
+    <string name="fg_title">Focus time</string>
+    <string name="fg_blocked">%1$s stays closed until your focus ends.</string>
+    <string name="fg_back">Back to Lifora</string>
+    <string name="fg_home">Home screen</string>
 </resources>

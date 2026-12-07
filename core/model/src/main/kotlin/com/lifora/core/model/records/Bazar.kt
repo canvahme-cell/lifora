@@ -88,6 +88,13 @@ data class BazarPayment(val accountId: String, val amountMinor: Long)
 data class BazarSpend(val accountId: String?, val categoryId: String?, val amountMinor: Long, val credit: Boolean = false)
 
 object Bazar {
+    /** How much dearer (+) or cheaper (−) a bought thing was than last time, in %, when both are known (same quantity). */
+    fun priceChangePct(i: BazarItem): Int? {
+        val now = i.actualMinor ?: return null
+        if (now <= 0 || i.expectedMinor <= 0 || i.groupId != null) return null
+        return (((now - i.expectedMinor) * 100.0) / i.expectedMinor).let { Math.round(it).toInt() }
+    }
+
     const val PLAN = "PLAN"
     const val SHOP = "SHOP"
     const val DONE = "DONE"

@@ -14,7 +14,7 @@ enum class AutoLockTimeout(val millis: Long) {
 }
 
 /** Cards on the Home dashboard. Order is user-defined. */
-enum class DashboardCard { CASH, AGENDA, BAZAR, INBOX, TODAY, DUES, NET_WORTH, RECENT }
+enum class DashboardCard { BRIEF, CASH, AGENDA, BAZAR, INBOX, TODAY, DUES, NET_WORTH, RECENT }
 
 data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -36,6 +36,8 @@ data class UserSettings(
 /** Reconciles a stored order with the cards that exist now (new cards are appended). */
 fun normalizeDashboardOrder(stored: List<DashboardCard>): List<DashboardCard> {
     val distinct = stored.distinct().toMutableList()
+    // The day's brief joins an arranged home screen at the top, above the cash card.
+    if (DashboardCard.BRIEF !in distinct && DashboardCard.CASH in distinct) distinct.add(distinct.indexOf(DashboardCard.CASH), DashboardCard.BRIEF)
     // "What's coming" joins an arranged home screen right under the cash card.
     if (DashboardCard.AGENDA !in distinct && DashboardCard.CASH in distinct) distinct.add(distinct.indexOf(DashboardCard.CASH) + 1, DashboardCard.AGENDA)
     // The bazar card joins right after "What's coming".

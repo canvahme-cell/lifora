@@ -17,6 +17,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class DailyLogRepository @Inject constructor(private val records: RecordRepository) {
+    companion object { const val TARAWIH = "tarawih" }
     private val zone = ZoneId.systemDefault()
 
     val entries: Flow<List<Record>> = records.observeKind(RecordKind.ACTIVITY).map { l ->
@@ -151,6 +152,18 @@ class DailyLogRepository @Inject constructor(private val records: RecordReposito
         addToShopping(name, com.lifora.core.model.records.Dose.amount(nm.perDay.takeIf { it > 0 }?.let { it * 7 } ?: 10.0).replace("½", ".5"),
             com.lifora.core.model.records.ShoppingSource.MEDICINE, recordId, name)
         return nm
+    }
+
+    /** Nights tarawih was prayed (kept as activity records tagged "tarawih"). */
+    val tarawih: Flow<Map<LocalDate, String>> = records.observeKind(RecordKind.ACTIVITY).map { l ->
+        l.filter { TARAWIH in it.tags }.associate { DailyLog.day(it.startAt ?: it.createdAt, zone) to it.id }
+    }
+
+    /** Ticks or unticks tarawih for [day]. */
+    suspend fun toggleTarawih(day: LocalDate, title: String) {
+        val had = tarawih.first()[day]
+        if (had != null) records.moveToTrash(had)
+        else records.save(Record("", RecordKind.ACTIVITY, title = title, startAt = day.atTime(21, 0).atZone(zone).toInstant().toEpochMilli(), tags = listOf(TARAWIH)))
     }
 
     /** Focus sessions kept so far (newest first). */

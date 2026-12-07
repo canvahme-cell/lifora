@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -69,10 +71,27 @@ class TasksViewModel @Inject constructor(private val records: RecordRepository) 
     val tasks: StateFlow<List<Record>> = records.observeKind(RecordKind.TASK).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val projects: StateFlow<List<Record>> = records.observeKind(RecordKind.PROJECT).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /**
+     * Adds a task from everyday words: "কাল সকাল ১০টায় ব্যাংকে যেতে হবে" is due tomorrow at 10 with a reminder,
+     * "প্রতি শুক্রবার বাজার" repeats weekly. Without a day or time it is due today.
+     */
     fun quickAdd(title: String) = viewModelScope.launch {
         if (title.isBlank()) return@launch
-        val endOfDay = LocalDate.now().atTime(23, 59).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        records.save(Record("", RecordKind.TASK, title = title.trim(), status = TaskStatus.TODO.name, dueAt = endOfDay))
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val draft = com.lifora.core.model.smart.SmartRules.task(title, today)
+        val day = draft.date ?: today
+        val due = (draft.time?.let { day.atTime(it) } ?: day.atTime(23, 59)).atZone(zone).toInstant().toEpochMilli()
+        val data = com.lifora.core.model.records.TaskData(repeat = draft.repeat ?: com.lifora.core.model.records.Repeat.NONE, remindAtTime = draft.time != null)
+        records.save(
+            Record("", RecordKind.TASK, title = title.trim(), status = TaskStatus.TODO.name, dueAt = due)
+                .withData(com.lifora.core.model.records.TaskData.serializer(), data),
+        )
+        val f = java.time.format.DateTimeFormatter.ofPattern("d MMM" + if (draft.time != null) ", h:mm a" else "")
+        com.lifora.core.common.Feedback.show(
+            com.lifora.core.common.FeedbackKind.CREATED, com.lifora.core.ui.R.string.fb_created, title.trim(),
+            detail = if (draft.date != null || draft.time != null || draft.repeat != null) "📅 " + java.time.Instant.ofEpochMilli(due).atZone(zone).format(f) + (draft.repeat?.let { " · 🔁" } ?: "") else "",
+        )
     }
 
     fun toggle(t: Record) = viewModelScope.launch {
@@ -141,7 +160,23 @@ fun TasksScreen(onOpenTask: (String) -> Unit, onNewTask: () -> Unit, onNewCall: 
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { viewModel.quickAdd(quick); quick = "" }),
-                trailingIcon = { ActionIcon(Icons.Filled.Add, stringResource(R.string.life_add), { viewModel.quickAdd(quick); quick = "" }) },
+                trailingIcon = {
+                    Row {
+                        // Say it instead of typing (Bangla or English); the words become the task.
+                        val speak = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { res ->
+                            res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { quick = it }
+                        }
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        ActionIcon(Icons.Outlined.Mic, stringResource(R.string.tasks_speak), {
+                            val i = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, if (ctx.resources.configuration.locales[0].language == "bn") "bn-BD" else "en-US")
+                            runCatching { speak.launch(i) }
+                        })
+                        ActionIcon(Icons.Filled.Add, stringResource(R.string.life_add), { viewModel.quickAdd(quick); quick = "" })
+                    }
+                },
+                supportingText = { Text(stringResource(R.string.tasks_quick_example), style = MaterialTheme.typography.labelSmall) },
                 shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = c.glassFillStrong, unfocusedContainerColor = c.glassFill, unfocusedBorderColor = c.glassBorder),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidthCompat(),

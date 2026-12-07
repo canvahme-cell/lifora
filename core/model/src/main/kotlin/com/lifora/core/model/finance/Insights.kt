@@ -135,3 +135,15 @@ object Insights {
         return Insight.MonthStory("story:$last", last, inLast.sumOf { it.amountMinor }, prev, top?.key, top?.value ?: 0)
     }
 }
+
+/**
+ * How much can still be spent today to stay inside the month's overall budget: what is left of the budget before
+ * today, shared over the days left (today included), minus what was already spent today. Negative = over.
+ */
+object DailyAllowance {
+    fun today(budgetMinor: Long, spentBeforeTodayMinor: Long, spentTodayMinor: Long, daysLeftInclToday: Int): Long {
+        val days = daysLeftInclToday.coerceAtLeast(1)
+        val perDay = (budgetMinor - spentBeforeTodayMinor) / days
+        return perDay - spentTodayMinor
+    }
+}

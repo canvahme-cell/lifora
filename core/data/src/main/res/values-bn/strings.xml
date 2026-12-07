@@ -129,4 +129,6 @@
     <string name="rem_leave_text">জামাত %1$s · হেঁটে %2$d মিনিট</string>
     <string name="rem_sehri">সেহরির সময় শেষ হতে %1$d মিনিট বাকি</string>
     <string name="rem_iftar">ইফতারের সময়</string>
+    <string name="md_missed_title">আজ %1$dটি ডোজের উত্তর দেওয়া হয়নি</string>
+    <string name="ln_weekly_title">দেখার জন্য %1$dটি ভিডিও অপেক্ষায়</string>
 </resources>

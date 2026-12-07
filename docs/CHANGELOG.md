@@ -1,5 +1,37 @@
 # Changelog
 
+## Day brief, smarter tasks, real focus blocking, Ramadan extras and more (version 0.21.0)
+
+### What was built
+- **Home → day at a glance** (new top card): by day — next prayer, doses left or missed, tasks, money to pay or
+  receive, the bazar list, today's spending and **how much more fits today** to stay inside the month's overall
+  budget; from the evening — tasks, doses, prayers and habits done, and tomorrow's first thing. With a **dua of the
+  day** that fits the time (adhkar in the morning and evening, before sleep at night).
+- **Tasks in everyday words**: the quick box understands "কাল সকাল ১০টায় ব্যাংকে যেতে হবে" (tomorrow 10:00 with a
+  reminder), "বিকেল সাড়ে ৪টায়", "প্রতি শুক্রবার বাজার" (repeats weekly), "প্রতি মাসের ১ তারিখ ভাড়া"; a
+  **mic button** to say the task in Bangla or English.
+- **Focus: apps are really blocked.** Turn on blocking, allow Usage access and Display over other apps once; while
+  focusing, the chosen apps (Facebook, YouTube, TikTok…) are covered by a "focus time" screen with the time left
+  and your task, until the session ends. No accessibility service is used.
+- **Prayer**: a **home-screen widget** with the next prayer and a live countdown, today's five times and, in
+  Ramadan, Sehri and Iftar; on the Prayer page in Ramadan a countdown to Iftar / end of Sehri and a **tarawih**
+  tracker for the month.
+- **Health**: the medicine page shows what the **guide** says about that medicine; **warnings when medicines
+  taken together need care** (e.g. ciprofloxacin with calcium or iron, painkillers with blood thinners, two
+  medicines of the same kind); an evening summary at about 9:30 pm of doses not answered today.
+- **Bazar**: share what is still to buy on a trip; **repeat a finished bazar** as a new trip with last prices;
+  bought things show **▲/▼ % against last time**, and the price box warns when something is dearer.
+- **Dues**: a **polite reminder** ready to send by WhatsApp, SMS or any app on a due someone owes you.
+- **Habits**: 🔊 hear the Arabic of any dua (phone's Arabic voice), a **guided morning/evening adhkar** session
+  that counts and moves on by itself, and a **monthly habit report** to share.
+- **Notes**: checklist templates (travel, Eid, monthly bills, weekly bazar, meeting, before the doctor);
+  **draw on a photo** (the photo stays, the marked-up copy is saved as an editable sketch).
+- **Links**: folders (tags) as filter chips, **course / series progress** (parts watched), and a Friday-evening
+  reminder of videos waiting to be watched.
+- **Documents**: a **renewal checklist** for passport, driving licence, NID, birth registration, land tax,
+  insurance and warranty, with the official website.
+- **Assistant**: can now answer about the family's medicines (stock, when they run out) and the bazar list.
+
 ## Medicine guide, quieter doctor report, everyday bazar picks (version 0.20.0)
 
 ### What was built

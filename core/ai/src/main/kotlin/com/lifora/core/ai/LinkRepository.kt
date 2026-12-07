@@ -157,6 +157,19 @@ class LinkRepository @Inject constructor(
         records.save(r.withData(LinkData.serializer(), block(d)))
     }
 
+    /** A course or series: total parts and parts watched (the link counts as watched when all are done). */
+    suspend fun setParts(id: String, parts: Int, done: Int) = update(id) {
+        val p = parts.coerceIn(0, 999)
+        val d = done.coerceIn(0, p)
+        it.copy(parts = p, partsDone = d, watched = p > 0 && d == p || (p == 0 && it.watched))
+    }
+
+    /** Folders: the link's tags (shown as chips to filter the list). */
+    suspend fun setTags(id: String, tags: List<String>) {
+        val r = records.get(id) ?: return
+        records.save(r.copy(tags = tags.map { it.trim().removePrefix("#") }.filter { it.isNotBlank() }.distinct()))
+    }
+
     suspend fun markOpened(r: Record) {
         val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return
         if (!d.opened) records.save(r.withData(LinkData.serializer(), d.copy(opened = true)))
