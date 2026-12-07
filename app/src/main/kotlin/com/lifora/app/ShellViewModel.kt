@@ -21,4 +21,7 @@ class ShellViewModel @Inject constructor(
 
     /** A price entry opens its product's page. */
     suspend fun parentOf(id: String): String? = records.get(id)?.parentId?.takeIf { it.isNotEmpty() }
+
+    /** Which Tools tool a KIT record belongs to (a bazar trip is SHOP_SPEND). */
+    suspend fun kitTool(id: String): String? = records.get(id)?.status
 }

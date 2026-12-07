@@ -159,7 +159,8 @@ class HabitsViewModel @Inject constructor(private val records: RecordRepository,
             habits.toggle(id, day)
             records.onTimedChange?.invoke()
             Feedback.show(FeedbackKind.DONE, UiR.string.fb_done, r.title)
-        } else if (count < goal && done) {
+        } else if (count < goal && done && d.dayLog(day).count >= goal) {
+            // Counted back below the target (a day ticked by hand stays ticked).
             habits.toggle(id, day)
         }
     }
@@ -181,6 +182,14 @@ class HabitsViewModel @Inject constructor(private val records: RecordRepository,
         Feedback.show(if (existing == null) FeedbackKind.CREATED else FeedbackKind.SAVED, if (existing == null) UiR.string.fb_created else UiR.string.fb_saved, title)
     }
 
+    /** Adds a ready-made habit (water, walking, Quran…). */
+    fun fromTemplate(t: HabitTemplate, bn: Boolean) = viewModelScope.launch {
+        val title = if (bn) t.bn else t.en
+        val g = if (bn) t.groupBn else t.groupEn
+        records.save(Record(id = "", kind = RecordKind.HABIT, title = title, data = RecordJson.encodeToString(HabitData.serializer(), t.data.copy(icon = t.icon, group = g, remindTime = t.data.reminders.firstOrNull().orEmpty(), unit = if (bn) t.data.unit else mapOf("গ্লাস" to "glasses", "পৃষ্ঠা" to "pages")[t.data.unit] ?: t.data.unit))))
+        Feedback.show(FeedbackKind.CREATED, UiR.string.fb_created, title)
+    }
+
     /** Makes a counting habit from a dua or zikr in the library. */
     fun fromDua(d: Dua, bn: Boolean) = viewModelScope.launch {
         val data = HabitData(
@@ -198,6 +207,22 @@ class HabitsViewModel @Inject constructor(private val records: RecordRepository,
         Feedback.show(FeedbackKind.DELETED, UiR.string.fb_trashed, title, actionRes = UiR.string.fb_undo, action = Feedback.later { records.restore(id) })
     }
 }
+
+/** A ready-made habit with sensible settings; one tap adds it. */
+data class HabitTemplate(val icon: String, val bn: String, val en: String, val groupBn: String, val groupEn: String, val data: HabitData)
+
+internal val HABIT_TEMPLATES = listOf(
+    HabitTemplate("💧", "পানি পান (৮ গ্লাস)", "Drink water (8 glasses)", "স্বাস্থ্য", "Health", HabitData(type = HabitType.COUNT, target = 8, unit = "গ্লাস", reminders = listOf("10:00", "14:00", "18:00"), color = 0xFF0EA5E9)),
+    HabitTemplate("🚶", "হাঁটা ৩০ মিনিট", "Walk 30 minutes", "স্বাস্থ্য", "Health", HabitData(type = HabitType.TIMER, target = 30, reminders = listOf("17:30"), color = 0xFF10B981)),
+    HabitTemplate("📖", "কুরআন তিলাওয়াত ১০ মিনিট", "Read Quran 10 minutes", "ইবাদত", "Worship", HabitData(type = HabitType.TIMER, target = 10, reminders = listOf("06:00"), color = 0xFF0F766E)),
+    HabitTemplate("🌙", "রাত ১১টার আগে ঘুম", "Sleep before 11 pm", "স্বাস্থ্য", "Health", HabitData(reminders = listOf("22:30"), color = 0xFF6366F1)),
+    HabitTemplate("🏋️", "ব্যায়াম (সপ্তাহে ৩ দিন)", "Exercise (3 days a week)", "স্বাস্থ্য", "Health", HabitData(schedule = HabitSchedule.WEEKLY, perWeek = 3, reminders = listOf("07:00"), color = 0xFFF59E0B)),
+    HabitTemplate("📚", "বই পড়া (১০ পৃষ্ঠা)", "Read 10 pages", "শেখা", "Learning", HabitData(type = HabitType.COUNT, target = 10, unit = "পৃষ্ঠা", reminders = listOf("21:00"), color = 0xFF8B5CF6)),
+    HabitTemplate("💰", "আজ কিছু টাকা জমানো", "Save some money today", "টাকা", "Money", HabitData(reminders = listOf("20:00"), color = 0xFF16A34A)),
+    HabitTemplate("🤲", "৩টি ভালো জিনিসের জন্য শুকরিয়া", "Gratitude: 3 good things", "মন", "Mind", HabitData(reminders = listOf("21:30"), color = 0xFFEC4899)),
+    HabitTemplate("📵", "ঘুম থেকে উঠে ১ ঘণ্টা ফোন নয়", "No phone for the first hour", "মন", "Mind", HabitData(color = 0xFF64748B)),
+    HabitTemplate("🚭", "ধূমপান নয়", "No smoking", "স্বাস্থ্য", "Health", HabitData(color = 0xFFEF4444)),
+)
 
 internal fun groupName(g: String, bn: Boolean): String = when (g) {
     DuaGroups.MORNING_EVENING -> if (bn) "সকাল-সন্ধ্যার জিকির" else "Morning & evening"
@@ -270,6 +295,20 @@ fun HabitsScreen(onBack: () -> Unit, viewModel: HabitsViewModel = hiltViewModel(
             if (rows.isEmpty()) item {
                 EmptyState(Icons.Outlined.LocalFireDepartment, stringResource(R.string.habits_title), stringResource(R.string.habits_empty))
                 TextButton(onClick = { library = true }, modifier = Modifier.fillMaxWidth()) { Text("📿 " + stringResource(R.string.hb_library)) }
+            }
+            // Ready-made habits not added yet: one tap each.
+            val have = rows.map { it.habit.title }.toSet()
+            item(key = "templates") {
+                val bn = isBangla()
+                val left = HABIT_TEMPLATES.filter { (if (bn) it.bn else it.en) !in have }
+                if (left.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("✨ " + stringResource(R.string.hb_templates), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            left.forEach { t -> FilterChip(false, { viewModel.fromTemplate(t, bn) }, label = { Text(t.icon + " " + (if (bn) t.bn else t.en)) }) }
+                        }
+                    }
+                }
             }
             var lastGroup: String? = null
             shown.forEach { r ->
@@ -584,11 +623,12 @@ private fun HabitCounter(r: HabitRow, today: Long, vm: HabitsViewModel, onDismis
     val color = Color(r.data.color)
     val timer = r.data.type == HabitType.TIMER
     val goal = (if (timer) r.data.target * 60 else r.data.target).coerceAtLeast(1)
-    var count by remember(r.habit.id) { mutableIntStateOf(r.data.dayLog(today).count) }
+    val start = remember(r.habit.id) { r.data.dayLog(today).count }
+    var count by remember(r.habit.id) { mutableIntStateOf(start) }
     var running by remember { mutableStateOf(false) }
     val dua = r.data.duaId.takeIf { it.isNotBlank() }?.let { DuaLibrary.byId(it) }
     val bn = isBangla()
-    fun close() { vm.setCount(r.habit.id, today, count); onDismiss() }
+    fun close() { if (count != start) vm.setCount(r.habit.id, today, count); onDismiss() }
     LaunchedEffect(running) {
         while (running) {
             delay(1000)

@@ -159,4 +159,6 @@
     <string name="ln_tonight">আজ রাত ৯টায় মনে করান</string>
     <string name="ln_watch_task">🎬 দেখুন: %1$s</string>
     <string name="ln_reminder_set">%1$s-এ রিমাইন্ডার দেওয়া হলো</string>
+    <string name="ln_player_hint">ফুল স্ক্রিনের জন্য প্লেয়ারের ⛶ চাপুন। কোনো ভিডিও এখানে না চললে (প্রাইভেট বা বয়স-সীমিত) উপরের \"নিজের অ্যাপে খুলুন\" ব্যবহার করুন।</string>
+    <string name="ln_player_failed">প্লেয়ার লোড হয়নি (ইন্টারনেট নেই?)। উপরের \"নিজের অ্যাপে খুলুন\" ব্যবহার করুন।</string>
 </resources>

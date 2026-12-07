@@ -58,11 +58,11 @@ class FloatingCaptureTest {
             compose.waitUntilAtLeastOneExists(hasText("Lunch 250 tk", substring = true), 10_000)
             compose.waitUntilAtLeastOneExists(hasText("Suggestion", substring = true), 10_000)
             compose.waitForIdle()
-            compose.onRoot().captureRoboImage("build/screens/fc_01_floating.png")
+            compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/screens/fc_01_floating.png")
             compose.onNode(hasText("Save to Inbox").and(androidx.compose.ui.test.hasClickAction())).performClick()
             compose.waitUntilAtLeastOneExists(hasText("Saved to Inbox"), 10_000)
             compose.waitForIdle()
-            compose.onRoot().captureRoboImage("build/screens/fc_02_saved.png")
+            compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/screens/fc_02_saved.png")
         }
     }
 }

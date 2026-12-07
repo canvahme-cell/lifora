@@ -7,6 +7,22 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import androidx.compose.foundation.background
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -129,7 +145,13 @@ fun LinkDetailScreen(onBack: () -> Unit, viewModel: LinkDetailViewModel = hiltVi
         })
         if (rec == null || d == null) return@Column
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            LinkTools.embedUrl(d.url)?.let { embed -> VideoPlayer(embed) }
+            var failed by rememberSaveable(d.url) { mutableStateOf(false) }
+            if (LinkTools.embedUrl(d.url) != null && !failed) {
+                VideoPlayer(d.url) { failed = true }
+                Text(stringResource(R.string.ln_player_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (failed) {
+                Text(stringResource(R.string.ln_player_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
             Text(d.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.ln_copy), {
@@ -188,26 +210,93 @@ fun LinkDetailScreen(onBack: () -> Unit, viewModel: LinkDetailViewModel = hiltVi
     if (deleting) ConfirmDialog(stringResource(R.string.ln_delete_q), rec?.title.orEmpty(), stringResource(R.string.ln_delete), viewModel::delete, { deleting = false })
 }
 
-/** The site's own embedded player in a small web view (needs the internet; nothing is downloaded). */
+/**
+ * The site's own player in a web view (needs the internet; nothing is downloaded). YouTube only plays embeds that say
+ * which app they are in, so the page is loaded with the app as its referrer and origin. The player's full-screen
+ * button opens the video full screen (turned sideways); playback pauses when the app goes to the background.
+ */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun VideoPlayer(embed: String) {
-    AndroidView(
-        factory = { ctx ->
-            WebView(ctx).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = true
-                webChromeClient = WebChromeClient()
-                loadDataWithBaseURL(
-                    "https://lifora.app/",
-                    """<html><body style="margin:0;background:#000"><iframe src="$embed" style="border:0;width:100%;height:100%;position:absolute;inset:0"
-                       allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>""",
-                    "text/html", "utf-8", null,
-                )
+private fun VideoPlayer(url: String, onFail: () -> Unit) {
+    val context = LocalContext.current
+    val origin = "https://" + context.packageName
+    val player = remember(url) { LinkTools.playerUrl(url, origin) } ?: return
+    var full by remember { mutableStateOf<Pair<View, WebChromeClient.CustomViewCallback>?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var web by remember { mutableStateOf<WebView?>(null) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner, web) {
+        val obs = LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_PAUSE -> web?.onPause()
+                Lifecycle.Event.ON_RESUME -> web?.onResume()
+                else -> Unit
             }
-        },
-        onRelease = { it.destroy() },
-        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)),
-    )
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+        AndroidView(
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.loadWithOverviewMode = true
+                    settings.useWideViewPort = true
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onShowCustomView(view: View, callback: CustomViewCallback) { full = view to callback }
+                        override fun onHideCustomView() { full = null }
+                        // No grey play-button poster before the video starts.
+                        override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+                        override fun onProgressChanged(view: WebView, p: Int) { if (p >= 80) loading = false }
+                    }
+                    webViewClient = object : WebViewClient() {
+                        // Taps on the site's logo or "Watch on …" leave the player: open those in the site's app.
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                            if (!request.isForMainFrame) return false
+                            val to = request.url.toString()
+                            if (to.startsWith(player.substringBefore('?')) || to.contains("/embed") || to.contains("/plugins/") || to.contains("/preview")) return false
+                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            return true
+                        }
+                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                            if (request.isForMainFrame) { loading = false; onFail() }
+                        }
+                    }
+                    loadUrl(player, mapOf("Referer" to "$origin/"))
+                    web = this
+                }
+            },
+            onRelease = { it.stopLoading(); it.destroy(); web = null },
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (loading) CircularProgressIndicator(color = Color.White)
+    }
+    full?.let { (view, callback) ->
+        val activity = context.findActivity()
+        DisposableEffect(view) {
+            val before = activity?.requestedOrientation
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            onDispose { activity?.requestedOrientation = before ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        }
+        Dialog(
+            onDismissRequest = { callback.onCustomViewHidden(); full = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            AndroidView(
+                factory = { (view.parent as? ViewGroup)?.removeView(view); FrameLayout(it).apply { setBackgroundColor(android.graphics.Color.BLACK); addView(view, FrameLayout.LayoutParams(-1, -1)) } },
+                modifier = Modifier.fillMaxSize().background(Color.Black),
+            )
+        }
+    }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

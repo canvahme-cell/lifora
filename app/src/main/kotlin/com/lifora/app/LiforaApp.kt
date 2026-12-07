@@ -192,9 +192,14 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     RecordKind.PRICE.name -> scope.launch {
                         shell.parentOf(ref.id)?.let { navController.navigate(ProductRoute(it)) }
                     }
-                    RecordKind.PLACE.name, RecordKind.SHOPPING.name -> navController.navigate(PriceBookRoute)
+                    RecordKind.PLACE.name -> navController.navigate(PriceBookRoute)
+                    RecordKind.SHOPPING.name -> navController.navigate(com.lifora.feature.kit.BazarRoute())
                     RecordKind.LINK.name -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
-                    RecordKind.KIT.name -> navController.navigate(com.lifora.feature.kit.ToolsRoute)
+                    // A bazar trip opens in Bazar; other tools in Tools.
+                    RecordKind.KIT.name -> scope.launch {
+                        if (shell.kitTool(ref.id) == com.lifora.core.model.records.KitTool.SHOP_SPEND.name) navController.navigate(com.lifora.feature.kit.BazarRoute(tripId = ref.id))
+                        else navController.navigate(com.lifora.feature.kit.ToolsRoute)
+                    }
                     else -> navController.openRecord(ref.id, ref.kind)
                 }
             }
@@ -418,7 +423,18 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
         if (!locked) com.lifora.core.ui.FeedbackHost(Modifier.align(Alignment.TopCenter))
 
         if (locked) {
-            LockScreen()
+            // The lock is its own full-screen window, so it also covers any sheet, picture or dialog left open
+            // (those are windows of their own and would otherwise stay on top of it).
+            val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = {},
+                properties = androidx.compose.ui.window.DialogProperties(
+                    dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+                ),
+            ) {
+                androidx.activity.compose.BackHandler { activity?.moveTaskToBack(true) }
+                com.lifora.core.designsystem.component.LiforaBackground(Modifier.fillMaxSize()) { LockScreen() }
+            }
         }
     }
     }

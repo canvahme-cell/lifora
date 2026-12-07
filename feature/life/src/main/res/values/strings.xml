@@ -612,4 +612,6 @@
     <string name="fc_today">Today</string>
     <string name="fc_week">Last 7 days</string>
     <string name="fc_none">No focus sessions yet.</string>
+    <string name="sketch_note_title">✏️ Sketch · %1$s</string>
+    <string name="hb_templates">Ready-made habits — tap to add</string>
 </resources>

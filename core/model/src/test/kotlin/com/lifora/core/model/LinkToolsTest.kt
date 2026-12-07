@@ -39,6 +39,14 @@ class LinkToolsTest {
         assertEquals("https://player.vimeo.com/video/42", LinkTools.embedUrl("https://vimeo.com/42"))
         assertTrue(LinkTools.embedUrl("https://www.facebook.com/user/videos/123")!!.startsWith("https://www.facebook.com/plugins/video.php"))
         assertEquals(null, LinkTools.embedUrl("https://example.com/page"))
+        assertEquals("https://www.tiktok.com/embed/v2/7312345", LinkTools.embedUrl("https://www.tiktok.com/@me/video/7312345?lang=en"))
+        assertEquals("https://www.instagram.com/reel/AbC_1/embed", LinkTools.embedUrl("https://www.instagram.com/reels/AbC_1/"))
+        assertEquals("https://drive.google.com/file/d/F1x/preview", LinkTools.embedUrl("https://drive.google.com/file/d/F1x/view?usp=sharing"))
+        assertEquals("https://www.youtube.com/embed/videoseries?list=PL1", LinkTools.embedUrl("https://www.youtube.com/playlist?list=PL1"))
+        val p = LinkTools.playerUrl("https://m.youtube.com/watch?v=abc123&t=1m30s", "https://com.lifora.app")!!
+        assertTrue(p.startsWith("https://www.youtube.com/embed/abc123?playsinline=1"))
+        assertTrue(p.contains("origin=https%3A%2F%2Fcom.lifora.app") && p.endsWith("&start=90"))
+        assertEquals(3723L, LinkTools.startSeconds("1h2m3s"))
         assertEquals("Hi there & you", LinkTools.pageText("<head><title>x</title></head><body><script>var a=1</script><p>Hi  there</p> &amp; you</body>"))
     }
 

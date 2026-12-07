@@ -14,7 +14,7 @@
     <string name="extras_delete_file">এই ফাইল মুছবেন?</string>
     <string name="extras_delete">মুছুন</string>
     <string name="extras_save_first">আগে সেভ করুন</string>
-    <string name="extras_draw">আঁকুন</string>
+    <string name="extras_draw">স্কেচ বোর্ড</string>
     <string name="doodle_title">হাতে আঁকা</string>
     <string name="doodle_close">বন্ধ</string>
     <string name="doodle_undo">ফিরিয়ে নিন</string>
@@ -39,9 +39,9 @@
     <string name="sk_diamond">রম্বস</string>
     <string name="sk_text">লেখা</string>
     <string name="sk_sticker">স্টিকার</string>
-    <string name="sk_hand">সরাও / জুম</string>
-    <string name="sk_redo">আবার করো</string>
-    <string name="sk_delete">মুছে ফেলো</string>
+    <string name="sk_hand">সরান / জুম</string>
+    <string name="sk_redo">আবার করুন</string>
+    <string name="sk_delete">মুছে ফেলুন</string>
     <string name="sk_shapes">আকার</string>
     <string name="sk_paper">কাগজ</string>
     <string name="sk_fill">ভরাট</string>
@@ -49,7 +49,9 @@
     <string name="sk_grid">গ্রিড</string>
     <string name="sk_dots">ডট</string>
     <string name="sk_lines">লাইন</string>
-    <string name="sk_text_hint">এখানে লেখো</string>
-    <string name="sk_place">বসাও</string>
-    <string name="sk_edit">স্কেচ এডিট করো</string>
+    <string name="sk_text_hint">এখানে লিখুন</string>
+    <string name="sk_place">বসান</string>
+    <string name="sk_edit">স্কেচ এডিট করুন</string>
+    <string name="sk_button_hint">আঁকুন, প্ল্যান বা মাইন্ড-ম্যাপ: আকার, তীর, লেখা ও স্টিকার; পরে আবার এডিট করা যায়।</string>
+    <string name="sk_new">নতুন স্কেচ</string>
 </resources>

@@ -283,7 +283,12 @@ class BazarRepository @Inject constructor(
             }
         }
         items.filter { it.medRecordId != null && it.medName != null }.forEach { i -> runCatching { log.refill(i.medRecordId!!, i.medName!!, Bazar.quantityOf(i.quantity)) } }
-        items.mapNotNull { it.shoppingId }.forEach { sid -> runCatching { records.moveToTrash(sid) } }
+        // Bought: ticked off the list (kept, not sent to the Trash).
+        items.mapNotNull { it.shoppingId }.forEach { sid ->
+            runCatching {
+                records.get(sid)?.let { e -> records.save(e.copy(doneAt = now).withData(ShoppingData.serializer(), runCatching { e.typed<ShoppingData>() }.getOrDefault(ShoppingData()).copy(checked = true, tripId = null)), keepVersion = false) }
+            }
+        }
         val co = BazarCheckout(
             id = Ids.newId(now), number = number, shop = shop.trim(), at = now, itemIds = items.map { it.id }, payments = payments,
             creditPersonId = creditPersonId.takeIf { credit > 0 }, creditMinor = credit, creditDueAt = creditDueAt, totalMinor = total,

@@ -263,6 +263,9 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                 }
                 Text(stringResource(R.string.pr_sehri_line, time(times.getValue(Prayer.FAJR)), time(times.getValue(Prayer.MAGHRIB))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            // Which way to face.
+            QiblaCard(c.place.lat, c.place.lng, c.place.name)
+            TasbihCard()
             // Which mosque's times are used, Friday, leaving on time, Ramadan, makruh times and qaza.
             PrayerExtras(c, viewModel, times, tomorrow, today, ::time)
             // Three moments, each with its own way to ring.

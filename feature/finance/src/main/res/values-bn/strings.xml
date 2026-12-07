@@ -254,7 +254,7 @@
     <string name="fin_remind_days">কতদিন আগে মনে করাবে</string>
     <string name="fin_next_due">পরের তারিখ</string>
     <string name="fin_end_date">শেষ হবে (ঐচ্ছিক)</string>
-    <string name="fin_auto_post">নিজে থেকে লিখে দাও</string>
+    <string name="fin_auto_post">নিজে থেকে লিখে দিন</string>
     <string name="fin_auto_post_desc">তারিখ এলে জিজ্ঞাসা না করেই লেনদেন যোগ হবে (নির্দিষ্ট বেতন বা ভাড়ার জন্য ভালো)।</string>
     <string name="fin_budgets">বাজেট</string>
     <string name="fin_budgets_empty">কোনো খাত (খাবার, যাতায়াত…) বা ব্যবসার জন্য মাসিক সীমা দিন। কাছাকাছি গেলে সতর্ক করবে।</string>

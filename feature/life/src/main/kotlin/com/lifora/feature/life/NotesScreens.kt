@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -97,6 +98,9 @@ class NotesViewModel @Inject constructor(private val records: RecordRepository) 
     val journal: StateFlow<List<Record>> = records.observeKind(RecordKind.JOURNAL).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val activity: StateFlow<List<Record>> = records.observeKind(RecordKind.ACTIVITY).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** A new note to draw in; [then] gets its id (the note's page opens with the board). */
+    fun newSketch(title: String, then: (String) -> Unit) = viewModelScope.launch { then(records.save(Record("", RecordKind.NOTE, title = title))) }
+
     fun logActivity(text: String) = viewModelScope.launch {
         if (text.isNotBlank()) records.save(Record("", RecordKind.ACTIVITY, title = text.trim(), startAt = System.currentTimeMillis()))
     }
@@ -110,8 +114,10 @@ fun NotesScreen(
     onOpen: (String) -> Unit,
     onNewNote: () -> Unit,
     onNewJournal: () -> Unit,
+    onOpenSketch: (String) -> Unit = {},
     viewModel: NotesViewModel = hiltViewModel(),
 ) {
+    val sketchTitle = stringResource(R.string.sketch_note_title, LocalAppFormatter.current.date(System.currentTimeMillis()))
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val journal by viewModel.journal.collectAsStateWithLifecycle()
     val activity by viewModel.activity.collectAsStateWithLifecycle()
@@ -207,7 +213,10 @@ fun NotesScreen(
                 }
             }
         }
-        if (tab == 0) GradientButton(stringResource(R.string.notes_new), onNewNote, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
+        if (tab == 0) Row(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GradientButton("✏️ " + stringResource(com.lifora.core.recordui.R.string.sk_new), { viewModel.newSketch(sketchTitle, onOpenSketch) })
+            GradientButton(stringResource(R.string.notes_new), onNewNote, icon = Icons.Filled.Add)
+        }
     }
 }
 
@@ -266,6 +275,7 @@ fun NoteEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hilt
         RecordKind.ACTIVITY -> stringResource(R.string.notes_tab_activity)
         else -> stringResource(R.string.note_edit)
     }
+    var sketching by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().imePadding()) {
         EditorTopBar(title, onBack, savedId.isNotEmpty(), viewModel::delete) {
             if (n.kind == RecordKind.NOTE || n.kind == RecordKind.JOURNAL) {
@@ -279,7 +289,15 @@ fun NoteEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hilt
             if (n.kind == RecordKind.NOTE) {
                 GlassIconButton(if (n.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, stringResource(R.string.note_pin), { viewModel.update { it.copy(pinned = !it.pinned) } })
             }
+            if (n.kind != RecordKind.ACTIVITY) {
+                // The sketch board, even before the first save (the note is saved first, then the board opens).
+                GlassIconButton(Icons.Outlined.Draw, stringResource(com.lifora.core.recordui.R.string.extras_draw), {
+                    if (savedId.isEmpty()) viewModel.save(close = false)
+                    sketching = true
+                })
+            }
         }
+        com.lifora.core.recordui.SketchLauncher(EntityTypes.RECORD, savedId, sketching, onClose = { sketching = false })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (journal || n.kind == RecordKind.ACTIVITY) {
                 DateRow(stringResource(R.string.life_date), n.startAt, { v -> v?.let { m -> viewModel.update { it.copy(startAt = m) } } })

@@ -159,4 +159,6 @@
     <string name="ln_tonight">Remind tonight 9 PM</string>
     <string name="ln_watch_task">🎬 Watch: %1$s</string>
     <string name="ln_reminder_set">Reminder set for %1$s</string>
+    <string name="ln_player_hint">Tap ⛶ in the player for full screen. If a video won\'t play here (private or age-restricted), use Open in app above.</string>
+    <string name="ln_player_failed">The player couldn\'t load (no internet?). Use Open in app above.</string>
 </resources>

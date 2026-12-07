@@ -28,7 +28,7 @@ data class LinkMeta(val title: String = "", val description: String = "", val si
 
 object LinkTools {
     private val URL = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
-    private val VIDEO_HOSTS = listOf("youtube.com", "youtu.be", "m.youtube.com", "fb.watch", "vimeo.com", "tiktok.com", "dailymotion.com")
+    private val VIDEO_HOSTS = listOf("youtube.com", "youtu.be", "m.youtube.com", "fb.watch", "vimeo.com", "tiktok.com", "dailymotion.com", "dai.ly")
 
     /**
      * The link when the copied / shared text is just a link (perhaps with a short title, as apps add when sharing).
@@ -47,7 +47,7 @@ object LinkTools {
     fun isVideo(url: String): Boolean {
         val h = host(url)
         return VIDEO_HOSTS.any { h == it || h.endsWith(".$it") } ||
-            (h.endsWith("facebook.com") && (url.contains("/videos/") || url.contains("/watch") || url.contains("/reel"))) ||
+            (h.endsWith("facebook.com") && (url.contains("/videos/") || url.contains("/watch") || url.contains("/reel") || url.contains("/share/v/") || url.contains("/share/r/"))) ||
             (h.endsWith("instagram.com") && url.contains("/reel"))
     }
 
@@ -96,24 +96,66 @@ object LinkTools {
     /** "1:05:09" or "12:30". */
     fun clock(seconds: Long): String = if (seconds >= 3600) "%d:%02d:%02d".format(seconds / 3600, seconds % 3600 / 60, seconds % 60) else "%d:%02d".format(seconds / 60, seconds % 60)
 
-    /** A player address that can be shown inside the app (YouTube, Facebook and Vimeo videos), or null. */
+    /** A player address that can be shown inside the app (YouTube, Facebook, Vimeo, TikTok, Instagram, Dailymotion, Google Drive), or null. */
     fun embedUrl(url: String): String? {
         val h = host(url)
-        val u = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+        val u = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return null
+        val path = u.path.orEmpty()
+        val q = query(u)
         return when {
-            h == "youtu.be" -> u.path.trim('/').substringBefore('/').takeIf { it.isNotBlank() }?.let { "https://www.youtube.com/embed/$it" }
-            h.endsWith("youtube.com") -> {
-                val q = u.rawQuery.orEmpty().split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
+            h == "youtu.be" -> path.trim('/').substringBefore('/').takeIf { it.isNotBlank() }?.let { "https://www.youtube.com/embed/$it" }
+            h.endsWith("youtube.com") || h.endsWith("youtube-nocookie.com") -> {
                 val id = q["v"]?.takeIf { it.isNotBlank() }
-                    ?: Regex("""/(?:shorts|embed|live)/([A-Za-z0-9_-]+)""").find(u.path.orEmpty())?.groupValues?.get(1)
-                id?.let { "https://www.youtube.com/embed/$it" }
+                    ?: Regex("""/(?:shorts|embed|live|v)/([A-Za-z0-9_-]+)""").find(path)?.groupValues?.get(1)
+                when {
+                    id != null -> "https://www.youtube.com/embed/$id"
+                    q["list"] != null -> "https://www.youtube.com/embed/videoseries?list=" + q["list"]
+                    else -> null
+                }
             }
-            h == "fb.watch" || (h.endsWith("facebook.com") && (u.path.orEmpty().contains("/videos/") || u.path.orEmpty().startsWith("/watch") || u.path.orEmpty().startsWith("/reel"))) ->
-                "https://www.facebook.com/plugins/video.php?show_text=false&href=" + java.net.URLEncoder.encode(url, "UTF-8")
-            h.endsWith("vimeo.com") -> Regex("""/(\d+)""").find(u.path.orEmpty())?.groupValues?.get(1)?.let { "https://player.vimeo.com/video/$it" }
+            h == "fb.watch" || (h.endsWith("facebook.com") && (path.contains("/videos/") || path.startsWith("/watch") || path.startsWith("/reel") || path.startsWith("/share/v/") || path.startsWith("/share/r/"))) ->
+                "https://www.facebook.com/plugins/video.php?show_text=false&href=" + java.net.URLEncoder.encode(url.trim(), "UTF-8")
+            h.endsWith("vimeo.com") -> Regex("""/(\d+)""").find(path)?.groupValues?.get(1)?.let { "https://player.vimeo.com/video/$it" }
+            h.endsWith("tiktok.com") -> Regex("""/video/(\d+)""").find(path)?.groupValues?.get(1)?.let { "https://www.tiktok.com/embed/v2/$it" }
+            h.endsWith("instagram.com") -> Regex("""/(p|reel|reels|tv)/([A-Za-z0-9_-]+)""").find(path)?.groupValues?.let { "https://www.instagram.com/" + (if (it[1] == "reels") "reel" else it[1]) + "/" + it[2] + "/embed" }
+            h.endsWith("dailymotion.com") -> Regex("""/video/([A-Za-z0-9]+)""").find(path)?.groupValues?.get(1)?.let { "https://www.dailymotion.com/embed/video/$it" }
+            h == "dai.ly" -> path.trim('/').takeIf { it.isNotBlank() }?.let { "https://www.dailymotion.com/embed/video/$it" }
+            h == "drive.google.com" -> Regex("""/file/d/([A-Za-z0-9_-]+)""").find(path)?.groupValues?.get(1)?.let { "https://drive.google.com/file/d/$it/preview" }
             else -> null
         }
     }
+
+    /**
+     * The address the in-app player loads: [embedUrl] with the start time from the link (t=90, t=1m30s) and, for
+     * YouTube, inline play and the app's origin (YouTube refuses embeds that don't say which app they are in).
+     */
+    fun playerUrl(url: String, origin: String): String? {
+        val e = embedUrl(url) ?: return null
+        val u = runCatching { java.net.URI(url.trim()) }.getOrNull()
+        val start = u?.let { startSeconds(query(it)["t"] ?: query(it)["start"] ?: u.rawFragment?.removePrefix("t=")) } ?: 0
+        val sep = if ('?' in e) "&" else "?"
+        return when {
+            e.startsWith("https://www.youtube.com/embed/") ->
+                e + sep + "playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=" + java.net.URLEncoder.encode(origin, "UTF-8") + if (start > 0) "&start=$start" else ""
+            e.startsWith("https://player.vimeo.com/") && start > 0 -> "$e#t=${start}s"
+            e.startsWith("https://www.dailymotion.com/embed/") && start > 0 -> "$e?start=$start"
+            else -> e
+        }
+    }
+
+    /** "90", "90s", "1m30s", "1h2m3s" → seconds. */
+    fun startSeconds(t: String?): Long {
+        if (t.isNullOrBlank()) return 0
+        t.toLongOrNull()?.let { return it }
+        val m = Regex("""(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?""").matchEntire(t) ?: return 0
+        val (hh, mm, ss) = m.destructured
+        return (hh.toLongOrNull() ?: 0) * 3600 + (mm.toLongOrNull() ?: 0) * 60 + (ss.toLongOrNull() ?: 0)
+    }
+
+    private fun query(u: java.net.URI): Map<String, String> =
+        u.rawQuery.orEmpty().split('&').filter { it.isNotBlank() }.associate { p ->
+            p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('=', ""), "UTF-8") }.getOrDefault(p.substringAfter('=', ""))
+        }
 
     /** The readable words of a page (no scripts, styles or tags), for a short summary. */
     fun pageText(html: String, max: Int = 6000): String {

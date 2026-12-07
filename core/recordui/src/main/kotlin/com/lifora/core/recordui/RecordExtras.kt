@@ -93,6 +93,7 @@ import kotlinx.coroutines.withContext
  * Files, links and history for one item, shown at the bottom of every detail screen.
  * [encrypt] keeps files encrypted on disk (used by the Vault).
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun RecordExtras(
     type: String,
@@ -126,6 +127,7 @@ fun RecordExtras(
     var viewing by remember { mutableStateOf<Attachment?>(null) }
     var deleting by remember { mutableStateOf<Attachment?>(null) }
     var drawing by rememberSaveable { mutableStateOf(false) }
+    var sketching by remember { mutableStateOf<Attachment?>(null) }
     val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
         com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.fromActivityResultIntent(res.data)?.let { r ->
             r.pdf?.uri?.let { pdf -> viewModel.importScan(pdf, r.pages?.firstOrNull()?.imageUri, encrypt) }
@@ -142,9 +144,15 @@ fun RecordExtras(
 
     Column(modifier.fillMaxWidth()) {
         SectionHeader(stringResource(R.string.extras_files))
-        if (files.isNotEmpty()) {
+        // Sketches show large, ready to open on the board again; other files as tiles.
+        val sketches = files.filter { it.isSketch() }
+        sketches.forEach { a ->
+            SketchPreview(a, viewModel, onEdit = { sketching = a }, onDelete = { deleting = a })
+        }
+        val others = files.filterNot { it.isSketch() }
+        if (others.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
-                items(files, key = { it.id }) { a ->
+                items(others, key = { it.id }) { a ->
                     FileTile(a, viewModel, onOpen = {
                         if (a.mime.startsWith("image/")) {
                             viewing = a
@@ -164,7 +172,9 @@ fun RecordExtras(
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Wraps onto a second line on narrow phones so every action stays visible.
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SmallAction(Icons.Outlined.Draw, stringResource(R.string.extras_draw)) { drawing = true }
             SmallAction(Icons.Outlined.PhotoCamera, stringResource(R.string.extras_camera)) {
                 viewModel.beforeExternalApp()
                 val uri = viewModel.cameraUri()
@@ -179,7 +189,6 @@ fun RecordExtras(
                 viewModel.beforeExternalApp()
                 runCatching { document.launch(arrayOf("*/*")) }
             }
-            SmallAction(Icons.Outlined.Draw, stringResource(R.string.extras_draw)) { drawing = true }
             SmallAction(Icons.Outlined.DocumentScanner, stringResource(R.string.extras_scan)) {
                 // Google's document scanner: finds the page edges, straightens it, makes a PDF. Runs on the phone.
                 val activity = context as? android.app.Activity ?: return@SmallAction
@@ -252,6 +261,14 @@ fun RecordExtras(
         }
     }
 
+    sketching?.let { a ->
+        SketchEditor(a, viewModel, onSave = { png ->
+            val file = java.io.File(context.cacheDir, "sketch-${System.currentTimeMillis()}.png").apply { writeBytes(png) }
+            viewModel.import(Uri.fromFile(file), encrypt)
+            viewModel.deleteFile(a.id)
+            sketching = null
+        }, onDismiss = { sketching = null })
+    }
     if (picking) LinkPicker(viewModel, exclude = id, onDismiss = { picking = false })
     viewing?.let { a ->
         ImageViewer(a, viewModel, onEdit = { png ->
@@ -264,6 +281,36 @@ fun RecordExtras(
     deleting?.let { a ->
         ConfirmDialog(stringResource(R.string.extras_delete_file), a.name, stringResource(R.string.extras_delete), { viewModel.deleteFile(a.id) }, { deleting = null })
     }
+}
+
+internal fun Attachment.isSketch(): Boolean = mime.startsWith("image/") && (name.startsWith("sketch-") || name.startsWith("doodle-"))
+
+/** A sketch shown full width; tap to open it on the board. */
+@Composable
+private fun SketchPreview(a: Attachment, vm: RecordExtrasViewModel, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val img = rememberThumb(a, vm, max = 900)
+    GlassCard(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = onEdit, contentPadding = PaddingValues(8.dp)) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.White)) {
+            if (img != null) Image(img, a.name, Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
+            else Box(Modifier.fillMaxWidth().height(160.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Draw, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.sk_edit), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            ActionIcon(Icons.Outlined.Close, stringResource(R.string.extras_delete), onDelete)
+        }
+    }
+}
+
+/** Opens a saved sketch on the board (a plain picture opens as the background of a new sketch). */
+@Composable
+private fun SketchEditor(a: Attachment, vm: RecordExtrasViewModel, onSave: (ByteArray) -> Unit, onDismiss: () -> Unit) {
+    val doc by produceState<SketchDoc?>(null, a.id) {
+        value = withContext(Dispatchers.IO) { vm.bytes(a.id)?.let { SketchCodec.extract(it) }?.let { SketchCodec.fromJson(it) } } ?: SketchDoc(0f, 0f)
+    }
+    val d = doc ?: return
+    SketchBoard(d.takeIf { it.w > 0f }, onDismiss = onDismiss, onSave = onSave)
 }
 
 @Composable

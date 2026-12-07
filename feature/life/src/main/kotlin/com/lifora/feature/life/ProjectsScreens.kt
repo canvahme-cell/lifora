@@ -195,6 +195,7 @@ class ProjectDetailViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     fun setStatus(s: String) = viewModelScope.launch { project.value?.let { records.save(it.copy(status = s)) } }
+    fun newSketch(title: String, then: (String) -> Unit) = viewModelScope.launch { then(records.save(Record("", RecordKind.NOTE, title = title, projectId = id))) }
     fun toggle(t: Record) = viewModelScope.launch { records.setTaskDone(t.id, !t.isDone()) }
     fun move(t: Record, to: TaskStatus) = viewModelScope.launch { records.setTaskStatus(t.id, to) }
     fun addTask(title: String) = viewModelScope.launch {
@@ -218,8 +219,10 @@ fun ProjectDetailScreen(
     onNewNote: (projectId: String) -> Unit,
     onOpenIdea: (String) -> Unit = {},
     onNewIdea: (projectId: String?) -> Unit = {},
+    onOpenSketch: (String) -> Unit = {},
     viewModel: ProjectDetailViewModel = hiltViewModel(),
 ) {
+    val sketchTitle = stringResource(R.string.sketch_note_title, LocalAppFormatter.current.date(System.currentTimeMillis()))
     val p by viewModel.project.collectAsStateWithLifecycle()
     val items by viewModel.items.collectAsStateWithLifecycle()
     val spent by viewModel.spentMinor.collectAsStateWithLifecycle()
@@ -282,7 +285,12 @@ fun ProjectDetailScreen(
                     items(ideas, key = { it.id }) { i -> IdeaRow(i, { viewModel.ideaToTask(i) }, { onOpenIdea(i.id) }) }
                 }
                 3 -> {
-                    item { GradientButton(stringResource(R.string.project_add_note), { onNewNote(project.id) }, icon = Icons.Filled.Add, modifier = Modifier.fillMaxWidth()) }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GradientButton(stringResource(R.string.project_add_note), { onNewNote(project.id) }, icon = Icons.Filled.Add, modifier = Modifier.weight(1f))
+                            GradientButton("✏️ " + stringResource(com.lifora.core.recordui.R.string.sk_new), { viewModel.newSketch(sketchTitle, onOpenSketch) }, modifier = Modifier.weight(1f))
+                        }
+                    }
                     items(notes, key = { it.id }) { n ->
                         GlassCard(Modifier.fillMaxWidth(), onClick = { onOpenNote(n.id) }) {
                             Text(n.title.ifBlank { n.body.take(40) }, style = MaterialTheme.typography.titleMedium)

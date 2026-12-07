@@ -510,21 +510,54 @@ private fun DrawScope.selectionBox(i: SketchItem) {
 @Suppress("unused")
 private fun keep() = abs(hypot(1f, 1f))
 
-/** A button that opens the sketch board and saves the sketch as a file of this item (it stays editable). */
+/**
+ * A large "Sketch board" button that opens the board and saves the sketch as a file of this item (it stays editable).
+ * With [autoOpen] the board opens at once (used right after "New sketch").
+ */
 @Composable
 fun SketchButton(
     type: String,
     id: String,
     encrypt: Boolean = false,
+    autoOpen: Boolean = false,
     viewModel: RecordExtrasViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(key = "extras-$type-$id"),
 ) {
     if (id.isEmpty()) return
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(type, id) { viewModel.bind(type, id) }
-    var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text("✏️ " + stringResource(R.string.sk_title)) }
+    var open by androidx.compose.runtime.saveable.rememberSaveable(id) { mutableStateOf(autoOpen) }
+    com.lifora.core.designsystem.component.GlassCard(Modifier.fillMaxWidth(), onClick = { open = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("✏️", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.extras_draw), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.sk_button_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
     if (open) SketchBoard(onDismiss = { open = false }, onSave = { png ->
         open = false
+        val file = java.io.File(context.cacheDir, "sketch-${System.currentTimeMillis()}.png").apply { writeBytes(png) }
+        viewModel.import(android.net.Uri.fromFile(file), encrypt)
+    })
+}
+
+/** Opens the board for an item when [open] is true (an editor's top-bar button); the sketch is saved as its file. */
+@Composable
+fun SketchLauncher(
+    type: String,
+    id: String,
+    open: Boolean,
+    onClose: () -> Unit,
+    encrypt: Boolean = false,
+) {
+    if (id.isEmpty() || !open) return
+    val viewModel: RecordExtrasViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(key = "extras-$type-$id")
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(type, id) { viewModel.bind(type, id) }
+    SketchBoard(onDismiss = onClose, onSave = { png ->
+        onClose()
         val file = java.io.File(context.cacheDir, "sketch-${System.currentTimeMillis()}.png").apply { writeBytes(png) }
         viewModel.import(android.net.Uri.fromFile(file), encrypt)
     })

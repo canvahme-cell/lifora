@@ -1,5 +1,35 @@
 # Changelog
 
+## Videos that play, sketch board everywhere, Qibla and tasbih, fixes (version 0.19.0)
+
+### What was built
+- **Links: videos play in the app.** YouTube now refused embeds that don't say which app they are in (error 152/153);
+  the player now identifies Lifora, plays inline, keeps the start time from the link (t=1m30s), and its full-screen
+  button works (turns sideways). It pauses when you leave the app; links clicked inside open in the site's app.
+  Also plays Facebook (incl. share links), Vimeo, TikTok, Instagram reels, Dailymotion, Google Drive videos and
+  YouTube playlists. A note says what to do when a video is private or age-restricted.
+- **Sketch board you can find**: "New sketch" next to "New note" (and in a project's Notes tab) opens the board
+  straight away; a pencil in the note editor's top bar (works before the first save); a large "Sketch board"
+  button on note, journal and idea pages. Saved sketches show full width and open on the board with one tap.
+- **Qibla compass** on the Prayer page: the direction in degrees for your prayer place, a live compass (true north)
+  that buzzes when you face the Qibla, and a calibration hint.
+- **Tasbih counter** on the Prayer page: tap anywhere, rounds of 33 / 99 / 100 or free, buzz at each round,
+  count and total kept.
+- **Ready-made habits**: water (8 glasses), walk 30 min, Quran 10 min, sleep before 11, exercise 3 days a week,
+  read 10 pages, save money, gratitude, no phone first hour, no smoking — one tap each, with sensible reminders.
+
+### Fixed
+- The lock screen is now its own top window: a picture, sheet or dialog left open no longer stays visible on top
+  of it when Lifora locks.
+- Files: the Camera / Gallery / File / Sketch / Scan buttons wrap to a second line instead of running off the screen
+  (Sketch and Scan were hidden on most phones).
+- Habits: opening and closing a count habit's counter no longer un-ticks a day you ticked by hand.
+- Health: today's doses match each answer to its own time slot (answering a later dose first no longer shows
+  the wrong one as taken).
+- Bazar: bought things are ticked off the list instead of going to the Trash; search results for a bazar trip or
+  a list item open Bazar (not Tools / Price Book).
+- Bangla texts added recently now use the same polite form (আপনি / করুন) as the rest of the app.
+
 ## Popups that say what happened, smart bazar, sketch board, habits with duas, focus mode (version 0.18.0)
 
 ### What was built

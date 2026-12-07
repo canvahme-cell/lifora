@@ -186,6 +186,7 @@ fun IdeaScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: IdeaView
                 TextButton(onClick = viewModel::toNote) { Text(stringResource(R.string.idea_to_note)) }
                 TextButton(onClick = { moving = true }) { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.idea_move)) }
             }
+            com.lifora.core.recordui.SketchButton(EntityTypes.RECORD, i.id)
             // Photos, drawings, files and links.
             RecordExtras(EntityTypes.RECORD, i.id)
             TextButton(onClick = { deleting = true }) {

@@ -14,7 +14,7 @@
     <string name="extras_delete_file">Delete this file?</string>
     <string name="extras_delete">Delete</string>
     <string name="extras_save_first">Save first</string>
-    <string name="extras_draw">Draw</string>
+    <string name="extras_draw">Sketch board</string>
     <string name="doodle_title">Drawing</string>
     <string name="doodle_close">Close</string>
     <string name="doodle_undo">Undo</string>
@@ -52,4 +52,6 @@
     <string name="sk_text_hint">Write here</string>
     <string name="sk_place">Place</string>
     <string name="sk_edit">Edit sketch</string>
+    <string name="sk_button_hint">Draw, plan or mind-map: shapes, arrows, text and stickers; stays editable.</string>
+    <string name="sk_new">New sketch</string>
 </resources>

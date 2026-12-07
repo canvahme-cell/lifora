@@ -107,4 +107,22 @@
     <string name="px_osm_info">ফোন শুধু জেলার নাম জানলে Lifora রাস্তা আর এলাকার নাম OpenStreetMap থেকে নেয়। শুধু অবস্থানের সংখ্যা (লোকেশন) নিরাপদ (HTTPS) সংযোগে পাঠানো হয়; নাম, অ্যাকাউন্ট বা আর কিছু না। বন্ধ করলে শুধু ফোনের নিজস্ব তথ্য ব্যবহার হবে।</string>
     <string name="fb_prayed">আদায় হলো: %1$s। আল্লাহ কবুল করুন।</string>
     <string name="fb_qaza">কাযা আদায় হলো: %1$s</string>
+    <string name="pr_qibla">কিবলা</string>
+    <string name="pr_qibla_from">%2$s থেকে প্রকৃত উত্তর থেকে %1$s° · কাবা %3$s কিমি দূরে</string>
+    <string name="pr_qibla_show">কম্পাস</string>
+    <string name="pr_qibla_hide">লুকান</string>
+    <string name="pr_qibla_no_sensor">এই ফোনে কম্পাস সেন্সর নেই। উপরের ডিগ্রি দিয়ে যেকোনো কম্পাস ব্যবহার করুন।</string>
+    <string name="pr_qibla_wait">ফোনটি সমান করে ধরুন…</string>
+    <string name="pr_qibla_facing">কিবলামুখী</string>
+    <string name="pr_qibla_right">ডানে %1$s° ঘুরুন</string>
+    <string name="pr_qibla_left">বামে %1$s° ঘুরুন</string>
+    <string name="pr_qibla_tip">ফোনটি সমান করে ধরুন, লোহা ও চুম্বক থেকে দূরে। সবুজ তীর কাবার দিকে।</string>
+    <string name="pr_qibla_calibrate">কম্পাস ঠিক করতে ফোনটি কয়েকবার ৮-এর মতো করে ঘোরান।</string>
+    <string name="pr_tasbih">তাসবীহ</string>
+    <string name="pr_tasbih_sub">এখন %1$s · মোট %2$s</string>
+    <string name="pr_tasbih_open">গুনুন</string>
+    <string name="pr_tasbih_rounds">%1$s রাউন্ড</string>
+    <string name="pr_tasbih_tap">গুনতে যেকোনো জায়গায় চাপুন</string>
+    <string name="pr_tasbih_reset">শূন্য করুন</string>
+    <string name="pr_tasbih_done">শেষ</string>
 </resources>

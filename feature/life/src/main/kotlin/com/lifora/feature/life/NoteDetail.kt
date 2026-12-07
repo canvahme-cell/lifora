@@ -46,10 +46,10 @@ import com.lifora.core.ui.MarkdownText
 import kotlinx.serialization.Serializable
 
 /** Read-only page of a note, journal entry or logged activity; the pencil opens the editor. */
-@Serializable data class NoteDetailRoute(val id: String)
+@Serializable data class NoteDetailRoute(val id: String, val sketch: Boolean = false)
 
 @Composable
-fun NoteDetailScreen(onBack: () -> Unit, onEdit: (String, String) -> Unit, viewModel: RecordDetailViewModel = hiltViewModel()) {
+fun NoteDetailScreen(onBack: () -> Unit, onEdit: (String, String) -> Unit, startSketch: Boolean = false, viewModel: RecordDetailViewModel = hiltViewModel()) {
     val r by viewModel.record.collectAsStateWithLifecycle()
     val closed by viewModel.closed.collectAsStateWithLifecycle()
     val f = LocalAppFormatter.current
@@ -114,7 +114,7 @@ fun NoteDetailScreen(onBack: () -> Unit, onEdit: (String, String) -> Unit, viewM
             val tags = n.tags.filter { it != LOCK_TAG }
             if (tags.isNotEmpty()) Text(tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             if (n.kind != RecordKind.ACTIVITY) {
-                com.lifora.core.recordui.SketchButton(EntityTypes.RECORD, n.id)
+                com.lifora.core.recordui.SketchButton(EntityTypes.RECORD, n.id, autoOpen = startSketch)
             }
             RecordExtras(EntityTypes.RECORD, n.id)
             Spacer(Modifier.height(24.dp))

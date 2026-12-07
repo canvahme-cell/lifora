@@ -48,7 +48,10 @@ internal fun TodayDosesCard(all: List<Record>, logs: List<Pair<Long, DoseLogData
         val d = runCatching { r.typed<HealthData>() }.getOrNull() ?: return@flatMap emptyList()
         d.medicines.filter { it.name.isNotBlank() && (it.remind || it.amounts.any { a -> a > 0 }) }.flatMap { m ->
             val mine = MedCourse.logsFor(logs, r.id, m.name).filter { (at, l) -> Instant.ofEpochMilli(l.scheduledAt ?: at).atZone(zone).toLocalDate() == today }
-            MedCourse.planned(m, r.startAt, today, today, zone).sortedBy { it.slot }.mapIndexed { i, pd -> Triple(r to m, pd, mine.getOrNull(i)?.second) }
+            MedCourse.planned(m, r.startAt, today, today, zone).sortedBy { it.slot }.map { pd ->
+                // The answer for this dose's own time slot (doses can be answered in any order).
+                Triple(r to m, pd, mine.firstOrNull { (_, l) -> l.slot == pd.slot }?.second)
+            }
         }
     }.sortedBy { it.second.slot }
     if (doses.isEmpty()) return
