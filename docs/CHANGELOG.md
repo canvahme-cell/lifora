@@ -1,5 +1,19 @@
 # Changelog
 
+## Voice input that listens in Bangla until you stop (version 0.22.0)
+
+### What was built
+- **Lifora's own voice sheet** on the phone's free Google speech recognizer, used by every mic (tasks, capture /
+  voice widget, assistant, bazar list and trips): **Bangla by default** whatever the app's language, a
+  **বাংলা ⇄ English switch inside the sheet**, the words appear while you speak and can be corrected before use.
+- **Keeps listening through pauses until you tap Stop.** Google ends a sentence at every short silence; the sheet
+  starts again at once and adds the new words after the earlier ones. It stops by itself after a minute with nothing
+  said. "Say more" resumes; switching language restarts in the new one.
+- When the phone can't listen inside apps (or doesn't know the language), a button opens Google's own voice window
+  instead, in the chosen language.
+- **Bazar by voice:** "আলু দুই কেজি" or "১ ডজন ডিম" fills the name, quantity and unit.
+- The microphone permission is asked the first time the mic is used.
+
 ## Day brief, smarter tasks, real focus blocking, Ramadan extras and more (version 0.21.0)
 
 ### What was built

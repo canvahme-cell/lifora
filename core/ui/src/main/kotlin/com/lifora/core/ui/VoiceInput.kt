@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -123,8 +124,9 @@ fun VoiceMic(onText: (String) -> Unit) {
 }
 
 /**
- * The voice sheet: listens at once in the chosen language, shows the words as they come, and lets you switch
- * বাংলা ⇄ English (listening starts again), say it again, edit the text, then use it.
+ * The voice sheet: listens at once in the chosen language and keeps listening through pauses until Stop is tapped
+ * (or a minute passes with nothing said), showing the words as they come. বাংলা ⇄ English switches the language
+ * (listening starts again); the text can be corrected before it is used.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -136,8 +138,14 @@ fun VoiceSheet(onText: (String) -> Unit, onFallback: () -> Unit, onDismiss: () -
     var listening by remember { mutableStateOf(false) }
     var level by remember { mutableFloatStateOf(0f) }
     var error by remember { mutableStateOf<Int?>(null) }
-    // Each new value starts a fresh listening round (language switch, "say again").
+    // Each new value starts a fresh listening round (language switch, "say again", or after a pause).
     var round by remember { mutableIntStateOf(0) }
+    // Keeps listening through pauses until Stop is tapped (Google ends a round at every short silence; a new one
+    // starts at once and the words are added after the earlier ones).
+    var keepOn by remember { mutableStateOf(true) }
+    var lastHeard by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var restarts by remember { mutableIntStateOf(0) }
+    fun next() { if (keepOn) { restarts++; round++ } }
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         allowed = ok
@@ -157,6 +165,14 @@ fun VoiceSheet(onText: (String) -> Unit, onFallback: () -> Unit, onDismiss: () -
             override fun onError(code: Int) {
                 listening = false
                 level = 0f
+                // A pause with nothing said, or the recognizer still busy / closing the last round: listen again.
+                val quiet = code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                val transient = code == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || code == SpeechRecognizer.ERROR_CLIENT
+                if (keepOn && (quiet || transient)) {
+                    if (System.currentTimeMillis() - lastHeard > IDLE_LIMIT_MS) { keepOn = false; error = R.string.voice_idle_stop } else next()
+                    return
+                }
+                keepOn = false
                 error = when (code) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.voice_err_nothing
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> R.string.voice_err_network
@@ -169,19 +185,26 @@ fun VoiceSheet(onText: (String) -> Unit, onFallback: () -> Unit, onDismiss: () -
                 listening = false
                 level = 0f
                 val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                if (heard.isNotBlank()) text = (text + " " + heard).trim()
+                if (heard.isNotBlank()) { text = (text + " " + heard).trim(); lastHeard = System.currentTimeMillis() }
                 partial = ""
+                // The sentence ended at a pause: carry on listening until Stop.
+                if (keepOn) {
+                    if (System.currentTimeMillis() - lastHeard > IDLE_LIMIT_MS) { keepOn = false; error = R.string.voice_idle_stop } else next()
+                }
             }
             override fun onPartialResults(partialResults: Bundle?) {
                 partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                if (partial.isNotBlank()) lastHeard = System.currentTimeMillis()
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         onDispose { runCatching { recognizer?.destroy() } }
     }
     LaunchedEffect(round, lang, allowed) {
-        if (!allowed || recognizer == null) return@LaunchedEffect
+        if (!allowed || recognizer == null || !keepOn) return@LaunchedEffect
         runCatching { recognizer.cancel() }
+        // Some phones need a moment between the end of one round and the next.
+        if (restarts > 0) kotlinx.coroutines.delay(150)
         partial = ""
         error = null
         val tag = VoiceLang.tag(lang)
@@ -200,7 +223,7 @@ fun VoiceSheet(onText: (String) -> Unit, onFallback: () -> Unit, onDismiss: () -
     LaunchedEffect(recognizer) { if (recognizer == null) error = R.string.voice_err_other }
 
     ModalBottomSheet(
-        onDismissRequest = { runCatching { recognizer?.cancel() }; onDismiss() },
+        onDismissRequest = { keepOn = false; runCatching { recognizer?.cancel() }; onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = LiforaThemeExtras.colors.glassFillStrong,
     ) {
@@ -210,6 +233,10 @@ fun VoiceSheet(onText: (String) -> Unit, onFallback: () -> Unit, onDismiss: () -
                 listOf("bn" to "বাংলা", "en" to "English").forEach { (code, label) ->
                     FilterChip(lang == code, {
                         if (lang != code) {
+                            // A new language starts listening again (also after Stop).
+                            keepOn = true
+                            error = null
+                            lastHeard = System.currentTimeMillis()
                             lang = code
                             VoiceLang.set(context, code)
                         }
@@ -217,17 +244,18 @@ fun VoiceSheet(onText: (String) -> Unit, onFallback: () -> Unit, onDismiss: () -
                 }
             }
             Spacer(Modifier.height(16.dp))
-            val pulse by animateFloatAsState(if (listening) 1f + level * 0.35f else 1f, label = "mic")
+            val active = keepOn && allowed && error == null
+            val pulse by animateFloatAsState(if (active) 1f + level * 0.35f else 1f, label = "mic")
             Box(
                 Modifier.size(88.dp).scale(pulse).clip(CircleShape)
-                    .background(if (listening) Brush.linearGradient(listOf(Color(0xFFEC4899), Color(0xFF8B5CF6))) else Brush.linearGradient(listOf(Color(0xFF94A3B8), Color(0xFF64748B)))),
+                    .background(if (active) Brush.linearGradient(listOf(Color(0xFFEC4899), Color(0xFF8B5CF6))) else Brush.linearGradient(listOf(Color(0xFF94A3B8), Color(0xFF64748B)))),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Outlined.Mic, null, tint = Color.White, modifier = Modifier.size(40.dp)) }
             Spacer(Modifier.height(10.dp))
             Text(
                 when {
                     error != null -> stringResource(error!!)
-                    listening -> stringResource(if (lang == "en") R.string.voice_listening_en else R.string.voice_listening_bn)
+                    active -> stringResource(if (lang == "en") R.string.voice_listening_en else R.string.voice_listening_bn)
                     text.isNotBlank() -> stringResource(R.string.voice_check)
                     else -> stringResource(R.string.voice_starting)
                 },
@@ -244,8 +272,20 @@ fun VoiceSheet(onText: (String) -> Unit, onFallback: () -> Unit, onDismiss: () -
             )
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { if (allowed) round++ else ask.launch(Manifest.permission.RECORD_AUDIO) }, enabled = !listening) {
-                    Text("🎤 " + stringResource(if (text.isBlank()) R.string.voice_again else R.string.voice_more))
+                if (active) {
+                    // Listening goes on through pauses until this is tapped.
+                    TextButton(onClick = {
+                        keepOn = false
+                        runCatching { recognizer?.stopListening() }
+                    }) { Text("⏹ " + stringResource(R.string.voice_stop), color = MaterialTheme.colorScheme.error) }
+                } else {
+                    TextButton(onClick = {
+                        if (!allowed) { ask.launch(Manifest.permission.RECORD_AUDIO); return@TextButton }
+                        keepOn = true
+                        error = null
+                        lastHeard = System.currentTimeMillis()
+                        round++
+                    }) { Text("🎤 " + stringResource(if (text.isBlank()) R.string.voice_again else R.string.voice_more)) }
                 }
                 if (text.isNotBlank()) TextButton(onClick = { text = "" }) { Text(stringResource(R.string.voice_clear)) }
                 Spacer(Modifier.weight(1f))
@@ -255,6 +295,7 @@ fun VoiceSheet(onText: (String) -> Unit, onFallback: () -> Unit, onDismiss: () -
             }
             GradientButton(
                 stringResource(R.string.voice_use), {
+                    keepOn = false
                     runCatching { recognizer?.cancel() }
                     onText((text + " " + partial).trim())
                 },
@@ -263,3 +304,6 @@ fun VoiceSheet(onText: (String) -> Unit, onFallback: () -> Unit, onDismiss: () -
         }
     }
 }
+
+/** Continuous listening stops by itself after this long with nothing said (so the mic is never left on by mistake). */
+private const val IDLE_LIMIT_MS = 60_000L
