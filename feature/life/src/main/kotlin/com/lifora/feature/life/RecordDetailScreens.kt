@@ -370,7 +370,7 @@ private fun MedicineContent(rec: Record, name: String, onBack: () -> Unit, onEdi
     val prescription = (m.prescriptionId ?: if (!ownRecord) rec.id else null)?.let { id -> health.firstOrNull { it.id == id } }
 
     Column(Modifier.fillMaxSize()) {
-        DetailTopBar(m.name, personName(rec, cat), onBack, { onEdit(rec.id) }, if (ownRecord) vm::delete else null)
+        DetailTopBar(m.name, personName(rec, cat), onBack, { onEdit(rec.id) }, if (ownRecord) ({ vm.delete(); Unit }) else null)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             message?.let { msg ->
                 GlassCard(Modifier.fillMaxWidth(), onClick = vm::clearMessage, contentPadding = PaddingValues(12.dp)) {
