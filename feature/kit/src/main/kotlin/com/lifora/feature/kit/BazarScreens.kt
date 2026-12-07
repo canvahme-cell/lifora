@@ -214,7 +214,7 @@ internal fun BazarTripScreen(id: String, onBack: () -> Unit, viewModel: BazarVie
     val credit = Bazar.credit(d)
     val base = cat.baseCurrency
     fun money(v: Long) = f.money(v, base)
-    fun catName(id: String?): String = id?.let { cat.categoryById[it]?.label() } ?: cat.categoryById["cat_groceries"]?.label().orEmpty()
+    @Composable fun catName(id: String?): String = id?.let { cat.categoryById[it]?.label() } ?: cat.categoryById["cat_groceries"]?.label().orEmpty()
 
     ToolScaffold(r.title.ifBlank { stringResource(R.string.bz_untitled) }, onBack, actions = {
         if (d.stage != Bazar.DONE) GlassIconButton(Icons.Outlined.Delete, stringResource(R.string.kt_delete), { deleting = true })
