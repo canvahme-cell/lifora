@@ -614,4 +614,26 @@
     <string name="fc_none">No focus sessions yet.</string>
     <string name="sketch_note_title">✏️ Sketch · %1$s</string>
     <string name="hb_templates">Ready-made habits — tap to add</string>
+    <string name="hh_tab_guide">📘 Medicine guide</string>
+    <string name="hx_report_hint">Medicines with how regularly taken, tests, visits and vaccines — as a PDF to share.</string>
+    <string name="mg_medicines">Medicines</string>
+    <string name="mg_tips">Health tips</string>
+    <string name="mg_search">Search: name, brand or use (e.g. Napa, gastric)</string>
+    <string name="mg_all">All</string>
+    <string name="mg_none">Nothing found. Try the generic or brand name.</string>
+    <string name="mg_disclaimer">General information for adults, not a prescription. Doses differ for children, in pregnancy and with other illnesses — follow your doctor and the package leaflet. Brand names are only well-known examples.</string>
+    <string name="mg_brands">Known as: %1$s</string>
+    <string name="mg_yours">Taken in family</string>
+    <string name="mg_rx">Prescription</string>
+    <string name="mg_how">How it works</string>
+    <string name="mg_caution">Be careful</string>
+    <string name="mg_more">How it works · cautions</string>
+    <string name="mg_g_pain">Pain &amp; fever</string>
+    <string name="mg_g_stomach">Stomach</string>
+    <string name="mg_g_allergy">Allergy &amp; breathing</string>
+    <string name="mg_g_antibiotic">Antibiotics</string>
+    <string name="mg_g_diabetes">Diabetes</string>
+    <string name="mg_g_heart">Heart &amp; BP</string>
+    <string name="mg_g_vitamin">Vitamins</string>
+    <string name="mg_g_other">Other</string>
 </resources>

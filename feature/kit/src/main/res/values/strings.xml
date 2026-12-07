@@ -343,4 +343,7 @@
     <string name="sh_medicine">Medicine</string>
     <string name="sh_fuel">Gas, fuel, power</string>
     <string name="sh_other">Other</string>
+    <string name="bz_common">Everyday things — tap to add</string>
+    <string name="bz_more_common">More…</string>
+    <string name="bz_less">Less</string>
 </resources>

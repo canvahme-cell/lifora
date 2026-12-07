@@ -86,6 +86,7 @@ import com.lifora.core.model.records.BazarCheckout
 import com.lifora.core.model.records.BazarData
 import com.lifora.core.model.records.BazarItem
 import com.lifora.core.model.records.BazarList
+import com.lifora.core.model.records.ProductCatalog
 import com.lifora.core.model.records.BazarPayment
 import com.lifora.core.model.records.ProductData
 import com.lifora.core.model.records.Record
@@ -412,6 +413,40 @@ private fun ListRow(e: ListEntry, base: String, onClick: () -> Unit) {
     }
 }
 
+
+/** A name to suggest: from the Price Book's products or the built-in list of everyday things. */
+private data class Sug(val name: String, val unit: String, val productId: String?)
+
+/** Matches what is typed (Bangla, English or Banglish) against products first, then the everyday list. */
+private fun suggest(products: List<Record>, typed: String, max: Int): List<Sug> {
+    fun alias(r: Record) = runCatching { r.typed<ProductData>().alias }.getOrDefault("")
+    fun unitOf(r: Record) = runCatching { r.typed<ProductData>().countUnit }.getOrDefault("")
+    val own = BazarList.match(products, typed, { it.title }, ::alias, max).map { Sug(it.title, unitOf(it), it.id) }
+    val have = own.map { it.name.lowercase() }.toSet()
+    val byTitle = products.associateBy { it.title.lowercase() }
+    val builtIn = BazarList.match(ProductCatalog.all.filter { it.bn.lowercase() !in have }, typed, { it.bn }, { it.en }, max)
+        .map { e -> Sug(e.bn, e.unit, byTitle[e.bn.lowercase()]?.id) }
+    return (own + builtIn).distinctBy { it.name.lowercase() }.take(max)
+}
+
+/** Everyday things as one-tap chips (before anything is typed), leaving out what is already there. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CommonPicks(exclude: Set<String>, products: List<Record>, onPick: (Sug) -> Unit) {
+    var more by rememberSaveable { mutableStateOf(false) }
+    val byTitle = remember(products) { products.associateBy { it.title.lowercase() } }
+    val names = ProductCatalog.popular.filter { it.lowercase() !in exclude }
+    if (names.isEmpty()) return
+    Text("⚡ " + stringResource(R.string.bz_common), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        names.take(if (more) names.size else 14).forEach { n ->
+            val e = ProductCatalog.find(n)
+            FilterChip(false, { onPick(Sug(n, e?.unit.orEmpty(), byTitle[n.lowercase()]?.id)) }, label = { Text((e?.shelf?.emoji?.plus(" ") ?: "") + n) })
+        }
+        if (names.size > 14) TextButton(onClick = { more = !more }) { Text(stringResource(if (more) R.string.bz_less else R.string.bz_more_common)) }
+    }
+}
+
 /** Typing a name suggests products (Bangla or English) with their usual unit; pick one or add the typed name. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -421,8 +456,8 @@ private fun QuickAdd(vm: BazarViewModel, onAdd: (String, String, String, String?
     var qty by rememberSaveable { mutableStateOf("1") }
     var unit by rememberSaveable { mutableStateOf("") }
     var productId by rememberSaveable { mutableStateOf<String?>(null) }
-    fun alias(r: Record) = runCatching { r.typed<ProductData>().alias }.getOrDefault("")
-    val sug = remember(name, products) { if (productId != null) emptyList() else BazarList.match(products, name, { it.title }, ::alias, 6) }
+    val listNames by remember(vm) { vm.list }.collectAsStateWithLifecycle()
+    val sug = remember(name, products) { if (productId != null) emptyList() else suggest(products, name, 8) }
     GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LiforaTextField(name, { name = it; productId = null }, stringResource(R.string.bz_add_hint), Modifier.weight(1f))
@@ -430,16 +465,19 @@ private fun QuickAdd(vm: BazarViewModel, onAdd: (String, String, String, String?
         }
         if (sug.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
             sug.forEach { p ->
-                val pd = runCatching { p.typed<ProductData>() }.getOrDefault(ProductData())
-                FilterChip(false, { name = p.title; productId = p.id; unit = pd.countUnit }, label = { Text(p.title + (pd.countUnit.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")) })
+                FilterChip(false, { name = p.name; productId = p.productId ?: ""; unit = p.unit }, label = { Text(p.name + (p.unit.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")) })
             }
+        }
+        if (name.isBlank()) Column(Modifier.padding(top = 6.dp)) {
+            // One tap puts an everyday thing straight on the list.
+            CommonPicks(listNames.map { it.name.lowercase() }.toSet(), products) { p -> onAdd(p.name, "1", p.unit, p.productId) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
             UNITS.forEach { u -> FilterChip(unit == u, { unit = if (unit == u) "" else u }, label = { Text(u) }) }
         }
         GradientButton(stringResource(R.string.bz_add_to_list), {
             if (name.isNotBlank()) {
-                onAdd(name, qty, unit, productId)
+                onAdd(name, qty, unit, productId?.ifEmpty { null })
                 name = ""; qty = "1"; unit = ""; productId = null
             }
         }, icon = Icons.AutoMirrored.Outlined.PlaylistAdd, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), enabled = name.isNotBlank())
@@ -716,7 +754,7 @@ fun BazarTripScreen(id: String, onBack: () -> Unit, viewModel: BazarViewModel = 
         }
     }
 
-    if (adding) AddItemSheet(viewModel, onAdd = { name, qty, unit, price, pid -> viewModel.addToTrip(r.id, name, qty, unit, price, pid) }, onDismiss = { adding = false })
+    if (adding) AddItemSheet(viewModel, onAdd = { name, qty, unit, price, pid -> viewModel.addToTrip(r.id, name, qty, unit, price, pid) }, onDismiss = { adding = false }, exclude = d.items.map { it.name.lowercase() }.toSet())
 
     if (taking) {
         var chosen by rememberSaveable { mutableStateOf(setOf<String>()) }
@@ -1010,15 +1048,15 @@ private fun Total(label: String, value: String, modifier: Modifier, color: andro
 /** Name (suggested from products as you type), how much, roughly for how much. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddItemSheet(vm: BazarViewModel, onAdd: (String, String, String, Long?, String?) -> Unit, onDismiss: () -> Unit) {
+private fun AddItemSheet(vm: BazarViewModel, onAdd: (String, String, String, Long?, String?) -> Unit, onDismiss: () -> Unit, exclude: Set<String> = emptySet()) {
     val products by vm.products.collectAsStateWithLifecycle()
     var name by rememberSaveable { mutableStateOf("") }
     var qty by rememberSaveable { mutableStateOf("1") }
     var unit by rememberSaveable { mutableStateOf("") }
     var price by rememberSaveable { mutableStateOf("") }
     var productId by rememberSaveable { mutableStateOf<String?>(null) }
-    fun alias(r: Record) = runCatching { r.typed<ProductData>().alias }.getOrDefault("")
-    val sug = remember(name, products) { if (productId != null) emptyList() else BazarList.match(products, name, { it.title }, ::alias, 8) }
+    val sug = remember(name, products) { if (productId != null) emptyList() else suggest(products, name, 10) }
+    var added by remember { mutableStateOf(setOf<String>()) }
     FormSheet(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.bz_add_item)) },
@@ -1027,9 +1065,12 @@ private fun AddItemSheet(vm: BazarViewModel, onAdd: (String, String, String, Lon
                 LiforaTextField(name, { name = it; productId = null }, stringResource(R.string.bz_item_name), supporting = stringResource(R.string.bz_item_hint))
                 if (sug.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     sug.forEach { p ->
-                        val pd = runCatching { p.typed<ProductData>() }.getOrDefault(ProductData())
-                        FilterChip(false, { name = p.title; productId = p.id; unit = pd.countUnit }, label = { Text(p.title + (pd.countUnit.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")) })
+                        FilterChip(false, { name = p.name; productId = p.productId ?: ""; unit = p.unit }, label = { Text(p.name + (p.unit.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")) })
                     }
+                }
+                if (name.isBlank()) CommonPicks(exclude + added, products) { p ->
+                    onAdd(p.name, "1", p.unit, null, p.productId)
+                    added = added + p.name.lowercase()
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.bz_qty), Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
@@ -1041,7 +1082,8 @@ private fun AddItemSheet(vm: BazarViewModel, onAdd: (String, String, String, Lon
         confirmButton = {
             TextButton(onClick = {
                 if (name.isNotBlank()) {
-                    onAdd(name, qty, unit, MoneyInput.toMinor(price), productId)
+                    onAdd(name, qty, unit, MoneyInput.toMinor(price), productId?.ifEmpty { null })
+                    added = added + name.trim().lowercase()
                     name = ""; qty = "1"; unit = ""; price = ""; productId = null
                 }
             }) { Text(stringResource(R.string.bz_add)) }

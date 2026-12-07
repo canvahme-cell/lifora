@@ -614,4 +614,26 @@
     <string name="fc_none">এখনো কোনো ফোকাস সেশন নেই।</string>
     <string name="sketch_note_title">✏️ স্কেচ · %1$s</string>
     <string name="hb_templates">তৈরি হ্যাবিট — যোগ করতে চাপুন</string>
+    <string name="hh_tab_guide">📘 মেডিসিন গাইড</string>
+    <string name="hx_report_hint">কোন ঔষধ কত নিয়মিত খাওয়া হয়েছে, টেস্ট, ভিজিট ও টিকা — PDF হিসেবে শেয়ার করুন।</string>
+    <string name="mg_medicines">ঔষধ</string>
+    <string name="mg_tips">স্বাস্থ্য টিপস</string>
+    <string name="mg_search">খুঁজুন: নাম, ব্র্যান্ড বা কাজ (যেমন Napa, গ্যাস্ট্রিক)</string>
+    <string name="mg_all">সব</string>
+    <string name="mg_none">কিছু পাওয়া যায়নি। জেনেরিক বা ব্র্যান্ডের নাম দিয়ে খুঁজুন।</string>
+    <string name="mg_disclaimer">প্রাপ্তবয়স্কদের জন্য সাধারণ তথ্য, প্রেসক্রিপশন নয়। শিশু, গর্ভাবস্থা ও অন্য রোগে মাত্রা আলাদা — ডাক্তার ও প্যাকেটের নির্দেশনা মেনে চলুন। ব্র্যান্ডের নাম শুধু পরিচিত উদাহরণ।</string>
+    <string name="mg_brands">পরিচিত নাম: %1$s</string>
+    <string name="mg_yours">পরিবারে চলছে</string>
+    <string name="mg_rx">প্রেসক্রিপশনে</string>
+    <string name="mg_how">কীভাবে কাজ করে</string>
+    <string name="mg_caution">সতর্কতা</string>
+    <string name="mg_more">কীভাবে কাজ করে · সতর্কতা</string>
+    <string name="mg_g_pain">ব্যথা ও জ্বর</string>
+    <string name="mg_g_stomach">পেট ও হজম</string>
+    <string name="mg_g_allergy">অ্যালার্জি ও শ্বাস</string>
+    <string name="mg_g_antibiotic">অ্যান্টিবায়োটিক</string>
+    <string name="mg_g_diabetes">ডায়াবেটিস</string>
+    <string name="mg_g_heart">হার্ট ও প্রেশার</string>
+    <string name="mg_g_vitamin">ভিটামিন</string>
+    <string name="mg_g_other">অন্যান্য</string>
 </resources>

@@ -133,6 +133,7 @@ private enum class HealthTab(val label: Int, val type: com.lifora.core.model.rec
     VISITS(R.string.hh_tab_visits, com.lifora.core.model.records.HealthType.VISIT, R.string.he_new_visit),
     TESTS(R.string.hh_tab_tests, com.lifora.core.model.records.HealthType.TEST, R.string.he_new_test),
     VACCINES(R.string.hh_tab_vaccines, com.lifora.core.model.records.HealthType.VACCINE, R.string.he_new_vaccine),
+    GUIDE(R.string.hh_tab_guide, com.lifora.core.model.records.HealthType.MEDICINE, R.string.he_new_medicine),
 }
 
 private val MemberColors = listOf(
@@ -214,14 +215,16 @@ fun HealthScreen(
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                // A PDF for the doctor: medicines with how regularly they were taken, tests, visits, vaccines, vitals.
-                val memberName = if (profile.isEmpty()) stringResource(R.string.health_me) else name(profile)
-                val context = androidx.compose.ui.platform.LocalContext.current
-                val res = context.resources
-                TextButton(onClick = { shareDoctorReport(context, memberName, mine, doseLogs, { f.date(it) }, { id -> res.getString(id) }) }) {
-                    Text("📄 " + stringResource(R.string.hx_report))
-                }
             }
+            // A PDF for the doctor (shown at the end of the Medicines and Prescriptions tabs, not up here).
+            val memberName = if (profile.isEmpty()) stringResource(R.string.health_me) else name(profile)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val res = context.resources
+            val report = { shareDoctorReport(context, memberName, mine, doseLogs, { f.date(it) }, { id -> res.getString(id) }) }
+            val guide = GuideState(
+                rememberSaveable { mutableStateOf(false) }, rememberSaveable { mutableStateOf("") },
+                rememberSaveable { mutableStateOf("") }, rememberSaveable { mutableStateOf("") },
+            )
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HealthTab.entries.forEach { t -> FilterChip(tab == t, { tab = t }, label = { Text(stringResource(t.label)) }) }
             }
@@ -261,6 +264,11 @@ fun HealthScreen(
                                 }
                             }
                         }
+                        if (meds.isNotEmpty()) item(key = "report-m") { DoctorReportCard(report) }
+                    }
+                    HealthTab.GUIDE -> {
+                        val names = all.flatMap { r -> runCatching { r.typed<HealthData>() }.getOrNull()?.medicines?.filter { it.until == null || it.until!! >= today }?.map { it.name }.orEmpty() }
+                        medicineGuide(guide, names)
                     }
                     HealthTab.VISITS -> {
                         val visits = data.filter { it.third == com.lifora.core.model.records.HealthType.VISIT }
@@ -282,6 +290,7 @@ fun HealthScreen(
                                 if (pics.isNotEmpty()) Thumbs(pics, viewModel)
                             }
                         }
+                        if (mine.isNotEmpty()) item(key = "report-v") { DoctorReportCard(report) }
                     }
                     HealthTab.TESTS -> {
                         val tests = data.filter { it.third != com.lifora.core.model.records.HealthType.VITALS }.flatMap { (r, d, _) -> d.tests.map { r to it } }
@@ -321,7 +330,7 @@ fun HealthScreen(
                 item { Disclaimer() }
             }
         }
-        GradientButton(stringResource(tab.newLabel), { onNew(profile, tab.type) }, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
+        if (tab != HealthTab.GUIDE) GradientButton(stringResource(tab.newLabel), { onNew(profile, tab.type) }, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
     }
     if (pick) {
         PickerSheet(stringResource(R.string.health_add_member), cat.people.filter { it.id !in members }.map { PickItem(it.id, it.name, it.relationship.ifBlank { null }) }, null, { id ->

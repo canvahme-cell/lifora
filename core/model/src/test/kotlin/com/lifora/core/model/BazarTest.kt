@@ -4,6 +4,9 @@ import com.lifora.core.model.records.Bazar
 import com.lifora.core.model.records.BazarData
 import com.lifora.core.model.records.BazarItem
 import com.lifora.core.model.records.BazarPayment
+import com.lifora.core.model.records.BazarList
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -51,5 +54,18 @@ class BazarTest {
         assertEquals(true, com.lifora.core.model.records.ProductCatalog.all.size > 200)
         val hits = com.lifora.core.model.records.BazarList.match(com.lifora.core.model.records.ProductCatalog.all, "pot", { it.bn }, { it.en })
         assertEquals("আলু", hits.first().bn)
+    }
+
+    @Test
+    fun banglishTypingFindsBanglaNames() {
+        assertTrue(BazarList.banglishFits("আলু", "alu"))
+        assertTrue(BazarList.banglishFits("পেঁয়াজ", "piyaj"))
+        assertTrue(BazarList.banglishFits("পেঁয়াজ", "peyaz"))
+        assertTrue(BazarList.banglishFits("মুরগির ডিম", "dim"))
+        assertTrue(BazarList.banglishFits("সয়াবিন তেল", "soybean"))
+        assertFalse(BazarList.banglishFits("আলু", "dim"))
+        val names = com.lifora.core.model.records.ProductCatalog.all
+        assertEquals("আলু", BazarList.match(names, "alu", { it.bn }, { it.en }, 3).first().bn)
+        assertTrue(com.lifora.core.model.records.ProductCatalog.popular.all { com.lifora.core.model.records.ProductCatalog.find(it) != null })
     }
 }

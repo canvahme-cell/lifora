@@ -343,4 +343,7 @@
     <string name="sh_medicine">ঔষধ</string>
     <string name="sh_fuel">গ্যাস-জ্বালানি</string>
     <string name="sh_other">অন্যান্য</string>
+    <string name="bz_common">প্রতিদিনের জিনিস — চাপলেই যোগ</string>
+    <string name="bz_more_common">আরও…</string>
+    <string name="bz_less">কম দেখান</string>
 </resources>

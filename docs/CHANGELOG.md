@@ -1,5 +1,21 @@
 # Changelog
 
+## Medicine guide, quieter doctor report, everyday bazar picks (version 0.20.0)
+
+### What was built
+- **Health → 📘 Medicine guide** (new tab): 43 medicines common in Bangladesh (pain and fever, stomach,
+  allergy and breathing, antibiotics, diabetes, heart and BP, vitamins, others) with well-known brand names, what
+  each is for, how it works and what to be careful about; prescription-only ones are marked, and medicines your
+  family takes show first. Search by generic or brand name or by use (e.g. "Napa", "gastric"). A **Health tips**
+  part: medicine safety, dengue, fever, ORS at home, acidity, blood pressure, stroke and heart-attack signs, snake
+  bite, burns, diabetes foot care and low sugar, danger signs in children, vaccines, heat, hand washing, sleep and
+  mental health. Clearly marked as general information, not a prescription.
+- **Doctor report** moved off the top of Health: a quiet card at the end of the Medicines and Prescriptions tabs.
+- **Bazar suggestions**: everyday things (rice, atta, dal, oil, onion, eggs, fish, soap…) as one-tap chips before
+  you type, in the list and in a trip (already-added things left out). Typing matches the Price Book and a built-in
+  list of about 330 things, in Bangla, English or Banglish ("alu", "piyaj", "dim", "soybean"). About 90 more
+  everyday things added (vegetables, fruits, fish, cleaning, stationery, bills).
+
 ## Videos that play, sketch board everywhere, Qibla and tasbih, fixes (version 0.19.0)
 
 ### What was built

@@ -68,13 +68,51 @@ object BazarList {
         }.sortedByDescending { it.second }.map { it.first }.take(max)
     }
 
+    private val CONS = mapOf(
+        'ক' to "k", 'খ' to "kh", 'গ' to "g", 'ঘ' to "gh", 'ঙ' to "ng", 'চ' to "ch", 'ছ' to "chh", 'জ' to "j", 'ঝ' to "jh", 'ঞ' to "n",
+        'ট' to "t", 'ঠ' to "th", 'ড' to "d", 'ঢ' to "dh", 'ণ' to "n", 'ত' to "t", 'থ' to "th", 'দ' to "d", 'ধ' to "dh", 'ন' to "n",
+        'প' to "p", 'ফ' to "f", 'ব' to "b", 'ভ' to "bh", 'ম' to "m", 'য' to "j", 'র' to "r", 'ল' to "l", 'শ' to "sh", 'ষ' to "sh",
+        'স' to "s", 'হ' to "h", '\u09DC' to "r", '\u09DD' to "r", '\u09DF' to "y", 'ৎ' to "t", 'ং' to "ng", 'ঃ' to "h", 'ঁ' to "",
+        'অ' to "o", 'আ' to "a", 'ই' to "i", 'ঈ' to "i", 'উ' to "u", 'ঊ' to "u", 'ঋ' to "ri", 'এ' to "e", 'ঐ' to "oi", 'ও' to "o", 'ঔ' to "ou",
+        'া' to "a", 'ি' to "i", 'ী' to "i", 'ু' to "u", 'ূ' to "u", 'ৃ' to "ri", 'ে' to "e", 'ৈ' to "oi", 'ো' to "o", 'ৌ' to "ou", '্' to "",
+    )
+
+    /** Bangla written in English letters, roughly ("পেঁয়াজ" → "peyaj"), for matching what people type in Banglish. */
+    fun translit(bn: String): String = buildString {
+        // The same letter can be one code point or a letter + nukta; fold to one.
+        bn.replace("\u09A1\u09BC", "\u09DC").replace("\u09A2\u09BC", "\u09DD").replace("\u09AF\u09BC", "\u09DF")
+            .forEach { c -> append(CONS[c] ?: c.lowercaseChar().toString()) }
+    }
+
+    /** The consonants of a Latin word, with common spelling variants folded together ("piyaz", "peyaj" → "pj"). */
+    fun skeleton(latin: String): String {
+        var t = latin.lowercase()
+        listOf("ph" to "f", "sh" to "s", "chh" to "c", "ch" to "c", "kh" to "k", "gh" to "g", "th" to "t", "dh" to "d", "bh" to "b", "jh" to "j", "ng" to "n",
+            "z" to "j", "q" to "k", "x" to "ks", "v" to "b", "w" to "").forEach { (a, b) -> t = t.replace(a, b) }
+        return t.filter { it in 'a'..'z' && it !in "aeiouyh" }
+    }
+
+    /** True when Banglish [typed] (English letters) fits the Bangla [name]: by spelling or by its consonants. */
+    fun banglishFits(name: String, typed: String): Boolean {
+        val t = typed.trim().lowercase()
+        if (t.isEmpty() || t.none { it in 'a'..'z' }) return false
+        val words = translit(name).split(' ', '(', ')', '-').filter { it.isNotBlank() }
+        if (words.any { it.startsWith(t) }) return true
+        val ts = skeleton(t)
+        if (ts.length < 2) return false
+        return words.any { skeleton(it).startsWith(ts) }
+    }
+
     /** Products whose name matches what is typed (starts-with first, then contains; Bangla or English). */
     fun <T> match(all: List<T>, typed: String, name: (T) -> String, alt: (T) -> String = { "" }, max: Int = 8): List<T> {
         val t = typed.trim().lowercase()
         if (t.isEmpty()) return emptyList()
-        val starts = all.filter { name(it).lowercase().startsWith(t) || alt(it).lowercase().startsWith(t) }
+        // A Banglish word typed in full ("alu", "dim") comes first, then names that start with it, then the rest.
+        val exact = if (t.any { it in 'a'..'z' }) all.filter { x -> translit(name(x)).split(' ', '(', ')', '-').any { it == t } } else emptyList()
+        val starts = exact + all.filter { it !in exact && (name(it).lowercase().startsWith(t) || alt(it).lowercase().startsWith(t)) }
         val has = all.filter { it !in starts && (name(it).lowercase().contains(t) || alt(it).lowercase().contains(t)) }
-        return (starts + has).take(max)
+        val banglish = if (starts.size + has.size >= max) emptyList() else all.filter { it !in starts && it !in has && banglishFits(name(it), t) }
+        return (starts + has + banglish).take(max)
     }
 }
 
@@ -84,6 +122,17 @@ object BazarList {
  */
 object ProductCatalog {
     data class Entry(val bn: String, val en: String, val shelf: BazarList.Shelf, val unit: String)
+
+    /** What most homes buy every week or two: shown as one-tap chips before anything is typed. */
+    val popular: List<String> = listOf(
+        "মিনিকেট চাল", "আটা", "মসুর ডাল", "সয়াবিন তেল", "লবণ", "চিনি", "আলু", "পেঁয়াজ", "রসুন", "আদা", "কাঁচা মরিচ", "টমেটো",
+        "মুরগির ডিম", "মুরগি (ব্রয়লার)", "রুই মাছ", "তরল দুধ", "পাউরুটি", "চা পাতা", "বিস্কুট", "কলা", "লেবু", "বেগুন",
+        "শসা", "গাজর", "লালশাক", "হলুদ গুঁড়া", "মরিচ গুঁড়া", "ধনিয়া গুঁড়া", "গায়ের সাবান", "কাপড় কাচার পাউডার",
+        "থালা-বাসন ধোয়ার লিকুইড", "টুথপেস্ট", "শ্যাম্পু", "টিস্যু", "মশার কয়েল", "নুডলস", "মুড়ি", "চিড়া", "দই", "মিনারেল ওয়াটার",
+    )
+
+    /** The catalogue entry for a name (Bangla or English), if any. */
+    fun find(name: String): Entry? = all.firstOrNull { it.bn.equals(name.trim(), true) || it.en.equals(name.trim(), true) }
 
     private fun s(shelf: BazarList.Shelf, unit: String, vararg pairs: Pair<String, String>) = pairs.map { Entry(it.first, it.second, shelf, unit) }
 
@@ -154,7 +203,37 @@ object ProductCatalog {
             "অ্যান্টাসিড" to "antacid", "হিস্টাসিন" to "histacin antihistamine", "ওরস্যালাইন" to "orsaline", "ব্যান্ডেজ" to "bandage",
             "তুলা" to "cotton", "ডেটল" to "dettol", "ভিটামিন সি" to "vitamin c", "ক্যালসিয়াম ট্যাবলেট" to "calcium tablet", "গ্যাস্ট্রিকের ঔষধ" to "gastric medicine",
             "কাশির সিরাপ" to "cough syrup", "থার্মোমিটার" to "thermometer"))
+        addAll(s(BazarList.Shelf.VEGETABLES, "কেজি",
+            "ধুন্দল" to "dhundol sponge gourd", "কাঁকরোল" to "kakrol spiny gourd", "সজনে ডাটা" to "drumstick sojne", "লাউশাক" to "gourd leaves",
+            "কুমড়া শাক" to "pumpkin leaves", "মুলাশাক" to "radish leaves", "কচুর লতি" to "kochur loti", "ওলকপি" to "kohlrabi", "শালগম" to "turnip",
+            "বিট" to "beetroot", "মাশরুম" to "mushroom", "কাঁচা হলুদ" to "raw turmeric", "লেটুস" to "lettuce", "ধনেপাতা (আঁটি)" to "coriander bunch"))
+        addAll(s(BazarList.Shelf.FRUITS, "কেজি",
+            "আমড়া" to "amra hog plum", "জাম" to "jam black plum", "বরই" to "boroi jujube", "সফেদা" to "sofeda sapodilla", "নাশপাতি" to "pear",
+            "কিউই" to "kiwi", "স্ট্রবেরি" to "strawberry", "জলপাই" to "olive jolpai", "কামরাঙা" to "star fruit", "আতা" to "custard apple"))
+        addAll(s(BazarList.Shelf.FISH, "কেজি",
+            "বাইলা মাছ" to "baila fish", "চাপিলা মাছ" to "chapila fish", "কোরাল মাছ" to "coral sea bass", "মৃগেল মাছ" to "mrigal fish",
+            "কার্প মাছ" to "carp fish", "বাটা মাছ" to "bata fish", "আইড় মাছ" to "air fish", "চিতল মাছ" to "chitol fish", "কাঁকড়া" to "crab"))
+        addAll(s(BazarList.Shelf.MEAT, "কেজি",
+            "গরুর কলিজা" to "beef liver", "মুরগির গিলা-কলিজা" to "chicken giblets", "গরুর হাড় (নলি)" to "beef bone", "মুরগির পা" to "chicken feet", "সসেজ" to "sausage"))
+        addAll(s(BazarList.Shelf.DAIRY, "লিটার",
+            "মাঠা / ঘোল" to "matha buttermilk", "লাবাং" to "labang", "চকলেট মিল্ক" to "chocolate milk", "চিজ স্লাইস" to "cheese slice"))
+        addAll(s(BazarList.Shelf.BAKERY, "প্যাকেট",
+            "নিমকি" to "nimki", "পাপড়" to "papad", "ড্রাই কেক" to "dry cake", "বাকরখানি" to "bakarkhani", "পরোটা (ফ্রোজেন)" to "frozen paratha",
+            "সিঙ্গারা (ফ্রোজেন)" to "frozen singara", "চিকেন নাগেটস" to "chicken nuggets", "মেয়োনিজ" to "mayonnaise"))
+        addAll(s(BazarList.Shelf.CLEANING, "পিস",
+            "লাইজল" to "lysol floor cleaner", "হারপিক" to "harpic", "নেপথলিন" to "naphthalene balls", "মশারি" to "mosquito net", "ইঁদুরের ওষুধ" to "rat poison",
+            "তেলাপোকার ওষুধ" to "cockroach killer", "এয়ার ফ্রেশনার" to "air freshener", "কাপড়ের ক্লিপ" to "cloth clips"))
+        addAll(s(BazarList.Shelf.CARE, "পিস",
+            "নেইল কাটার" to "nail cutter", "কটন বাড" to "cotton buds", "চিরুনি" to "comb", "হেয়ার জেল" to "hair gel", "লিপজেল" to "lip gel",
+            "মেহেদি" to "mehedi henna", "আফটার শেভ" to "after shave", "মাউথওয়াশ" to "mouthwash"))
+        addAll(s(BazarList.Shelf.BABY, "প্যাকেট",
+            "ফিডার" to "feeding bottle", "বেবি পাউডার" to "baby powder", "বেবি শ্যাম্পু" to "baby shampoo", "নিপল" to "nipple teat"))
+        addAll(s(BazarList.Shelf.OTHER, "পিস",
+            "খাতা" to "khata notebook", "কলম" to "pen kolom", "পেন্সিল" to "pencil", "এ৪ কাগজ" to "a4 paper", "স্কচটেপ" to "tape",
+            "সুই-সুতা" to "needle thread", "তালা" to "lock", "ছাতা" to "umbrella", "বালতি" to "bucket", "মগ" to "mug", "প্লাস্টিকের বক্স" to "plastic box",
+            "অ্যালুমিনিয়াম ফয়েল" to "aluminium foil", "ক্লিং ফিল্ম" to "cling film", "জিপার ব্যাগ" to "zipper bag", "এক্সটেনশন কর্ড" to "extension cord"))
         addAll(s(BazarList.Shelf.FUEL, "পিস",
-            "এলপি গ্যাস সিলিন্ডার" to "lpg gas cylinder", "কেরোসিন" to "kerosene", "বিদ্যুৎ রিচার্জ" to "electricity recharge", "ব্যাটারি" to "battery", "লাইট বাল্ব" to "light bulb"))
+            "এলপি গ্যাস সিলিন্ডার" to "lpg gas cylinder", "কেরোসিন" to "kerosene", "বিদ্যুৎ রিচার্জ" to "electricity recharge", "ব্যাটারি" to "battery", "লাইট বাল্ব" to "light bulb",
+            "মোবাইল রিচার্জ" to "mobile recharge", "গ্যাস বিল" to "gas bill", "পানির জার (২০ লিটার)" to "water jar"))
     }
 }

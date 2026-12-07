@@ -179,5 +179,16 @@ internal fun shareDoctorReport(context: Context, person: String, records: List<R
     }
 }
 
-@Suppress("unused")
-private val keepArrangement = Arrangement.Top
+/** "Report for the doctor": a quiet card at the end of a list, not at the top of the page. */
+@Composable
+internal fun DoctorReportCard(onShare: () -> Unit) {
+    GlassCard(Modifier.fillMaxWidth(), onClick = onShare, contentPadding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("📄", style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.hx_report), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.hx_report_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
