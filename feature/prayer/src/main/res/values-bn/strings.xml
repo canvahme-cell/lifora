@@ -105,4 +105,6 @@
     <string name="px_spot_name">নাম</string>
     <string name="px_osm">সঠিক নাম</string>
     <string name="px_osm_info">ফোন শুধু জেলার নাম জানলে Lifora রাস্তা আর এলাকার নাম OpenStreetMap থেকে নেয়। শুধু অবস্থানের সংখ্যা (লোকেশন) নিরাপদ (HTTPS) সংযোগে পাঠানো হয়; নাম, অ্যাকাউন্ট বা আর কিছু না। বন্ধ করলে শুধু ফোনের নিজস্ব তথ্য ব্যবহার হবে।</string>
+    <string name="fb_prayed">আদায় হলো: %1$s। আল্লাহ কবুল করুন।</string>
+    <string name="fb_qaza">কাযা আদায় হলো: %1$s</string>
 </resources>

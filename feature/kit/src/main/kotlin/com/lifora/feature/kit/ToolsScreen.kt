@@ -47,9 +47,17 @@ import kotlinx.serialization.Serializable
 @Serializable data object ToolsRoute
 @Serializable data class ToolRoute(val tool: String, val id: String = "")
 
+/** The bazar (its own section): the list, or one trip when [tripId] is set; [tab] 1 opens the trips. */
+@Serializable data class BazarRoute(val tripId: String = "", val tab: Int = 0)
+
 fun NavGraphBuilder.kitGraph(nav: NavController, onShopCredit: () -> Unit = {}) {
     val back: () -> Unit = { nav.popBackStack() }
     composable<ToolsRoute> { ToolsScreen(back, onOpen = { nav.navigate(ToolRoute(it.name)) }, onShopCredit = onShopCredit) }
+    composable<BazarRoute> { entry ->
+        val r = entry.toRoute<BazarRoute>()
+        if (r.tripId.isEmpty()) BazarHomeScreen(back, onOpenTrip = { nav.navigate(BazarRoute(tripId = it)) }, startTab = r.tab)
+        else BazarTripScreen(r.tripId, back)
+    }
     composable<ToolRoute> { entry ->
         val r = entry.toRoute<ToolRoute>()
         val open: (String) -> Unit = { id -> nav.navigate(ToolRoute(r.tool, id)) }
@@ -64,7 +72,7 @@ fun NavGraphBuilder.kitGraph(nav: NavController, onShopCredit: () -> Unit = {}) 
             KitTool.QURAN -> QuranScreen(back)
             KitTool.DOCTOR -> DoctorScreen(back)
             KitTool.METER -> if (r.id.isEmpty()) MeterListScreen(back, open) else MeterScreen(r.id, back)
-            KitTool.SHOP_SPEND -> if (r.id.isEmpty()) BazarListScreen(back, open) else BazarTripScreen(r.id, back)
+            KitTool.SHOP_SPEND -> if (r.id.isEmpty()) BazarHomeScreen(back, onOpenTrip = { nav.navigate(BazarRoute(tripId = it)) }) else BazarTripScreen(r.id, back)
         }
     }
 }

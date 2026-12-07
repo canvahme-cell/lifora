@@ -104,7 +104,11 @@ class PrayerViewModel @Inject constructor(
     val today = log.prayersOn(LocalDate.now()).stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
     val streak = log.prayerStreak.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, 0)
     fun toggle(p: Prayer, title: String) = viewModelScope.launch {
-        today.value[p.name]?.let { log.unlog(it.id) } ?: log.prayed(p.name, "🕌 $title")
+        val had = today.value[p.name]
+        if (had != null) log.unlog(had.id) else {
+            log.prayed(p.name, "🕌 $title")
+            com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DONE, R.string.fb_prayed, title)
+        }
     }
     val config = settings.config
     fun update(block: (PrayerConfig) -> PrayerConfig) {
@@ -127,7 +131,10 @@ class PrayerViewModel @Inject constructor(
     /** Prayers ticked per day and make-up prayers logged: for the qaza count and the month's figures. */
     val ticks = log.prayerTicks.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
     val qazaDone = log.qazaDone.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
-    fun madeUp(p: Prayer, title: String) = viewModelScope.launch { log.qaza(p.name, "🕌 $title") }
+    fun madeUp(p: Prayer, title: String) = viewModelScope.launch {
+        log.qaza(p.name, "🕌 $title")
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DONE, R.string.fb_qaza, title)
+    }
 
     /** Adds the place the phone is at now as a mosque (its times start as the main table's). */
     fun addMosqueHere(name: String, walk: Int) {
@@ -402,7 +409,8 @@ private fun PrayerSlotDialog(title: String, current: String, startAt: java.time.
     // "+30" means 30 minutes after the start, not 30 o'clock: only a real "13:30" is read as a time.
     val clock = com.lifora.core.model.prayer.PrayerEvents.clock(current)
     val initial = clock ?: startAt
-    val state = androidx.compose.material3.rememberTimePickerState(initial.hour.coerceIn(0, 23), initial.minute.coerceIn(0, 59), false)
+    // Our own hour / minute boxes: clearing the minutes keeps the cursor there (the platform input jumped to the hour).
+    var picked by remember { mutableStateOf(java.time.LocalTime.of(initial.hour.coerceIn(0, 23), initial.minute.coerceIn(0, 59))) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -410,7 +418,7 @@ private fun PrayerSlotDialog(title: String, current: String, startAt: java.time.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChipSelector(listOf(ChipOption(false, stringResource(R.string.pr_slot_after)), ChipOption(true, stringResource(R.string.pr_slot_fixed))), fixed, { fixed = it })
                 if (fixed) {
-                    androidx.compose.material3.TimeInput(state)
+                    com.lifora.core.ui.ClockField(picked, { picked = it })
                 } else {
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0, 5, 10, 15, 20, 30, 45, 60).forEach { m ->
@@ -424,7 +432,7 @@ private fun PrayerSlotDialog(title: String, current: String, startAt: java.time.
             }
         },
         confirmButton = {
-            if (fixed) TextButton(onClick = { onPick("%02d:%02d".format(state.hour, state.minute)) }) { Text(stringResource(R.string.pr_slot_save)) }
+            if (fixed) TextButton(onClick = { onPick("%02d:%02d".format(picked.hour, picked.minute)) }) { Text(stringResource(R.string.pr_slot_save)) }
         },
         dismissButton = { TextButton(onClick = { onPick("") }) { Text(stringResource(R.string.pr_slot_none)) } },
     )

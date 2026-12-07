@@ -582,4 +582,13 @@
     <string name="fin_bill_paid">%1$s দেওয়া হয়েছে (%2$s-এর)</string>
     <string name="fin_bill_postponed">পেছানো: %1$s → %2$s</string>
     <string name="fin_bill_skipped">বাদ (%1$s)</string>
+    <string name="fb_txn_added">%1$s লেখা হলো</string>
+    <string name="fb_txn_saved">সেভ হলো: %1$s</string>
+    <string name="fb_due_in">%1$s আপনাকে %2$s দেবে</string>
+    <string name="fb_due_out">%1$s-কে %2$s দেবেন</string>
+    <string name="fb_bill_skipped">এবার বাদ: %1$s</string>
+    <string name="fb_bill_postponed">পেছানো হলো: %1$s</string>
+    <string name="fin_bazar">বাজার</string>
+    <string name="fin_bazar_n">%1$sটি খরচ</string>
+    <string name="fin_bazar_open">বাজার খুলুন</string>
 </resources>

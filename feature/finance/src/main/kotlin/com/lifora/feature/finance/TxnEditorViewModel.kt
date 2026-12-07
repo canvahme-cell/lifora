@@ -244,6 +244,12 @@ class TxnEditorViewModel @Inject constructor(
                 }
                 runCatching { smart.filed(id, kind, if (f.type.affectsProfit) f.categoryId else null) }
             }
+            com.lifora.core.common.Feedback.show(
+                when { f.id.isNotEmpty() -> com.lifora.core.common.FeedbackKind.SAVED; type == TxnType.INCOME -> com.lifora.core.common.FeedbackKind.ADDED; else -> com.lifora.core.common.FeedbackKind.PAID },
+                if (f.id.isNotEmpty()) R.string.fb_txn_saved else R.string.fb_txn_added,
+                com.lifora.core.model.Currencies.byCode(currency).symbol + " " + MoneyInput.fromMinor(amount, com.lifora.core.model.Currencies.byCode(currency).minorDigits),
+                detail = listOfNotNull(f.categoryId?.let { cat.categoryById[it]?.name ?: cat.categoryById[it]?.systemKey }, account.name ?: account.systemKey, f.description.ifBlank { null }).joinToString(" · "),
+            )
             _form.update { it.copy(saved = true) }
         }
     }
@@ -252,6 +258,7 @@ class TxnEditorViewModel @Inject constructor(
         val id = _form.value.id.ifEmpty { return }
         viewModelScope.launch {
             txns.moveToTrash(id)
+            com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DELETED, com.lifora.core.ui.R.string.fb_trashed, _form.value.description.ifBlank { _form.value.amount }, actionRes = com.lifora.core.ui.R.string.fb_undo, action = com.lifora.core.common.Feedback.later { txns.restore(id) })
             _form.update { it.copy(deleted = true) }
         }
     }

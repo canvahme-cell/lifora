@@ -163,9 +163,70 @@ object Dose {
         amounts.mapIndexedNotNull { i, v -> if (v > 0) current.getOrNull(i)?.takeIf { it.isNotBlank() } ?: SLOT_TIMES[i] else null }
 }
 
-/** A habit to keep: how many days a week, and an optional daily reminder time ("21:00"). */
+/**
+ * A habit to keep. [type] is CHECK (done / not done), COUNT (tap a counter up to [target], e.g. 33 tasbih) or TIMER
+ * ([target] minutes). [schedule] is DAILY, DAYS (only on [days], 1 = Monday … 7 = Sunday) or WEEKLY ([perWeek] any days).
+ * [reminders] are times of day ("21:00"); [remindTime] is kept as the first one for older copies. [log] keeps each day's
+ * count, note and skip by epoch day. [duaId] links a dua / zikr from the library, shown while counting.
+ */
 @Serializable
-data class HabitData(val perWeek: Int = 7, val remindTime: String = "", val color: Long = 0xFF10B981)
+data class HabitData(
+    val perWeek: Int = 7,
+    val remindTime: String = "",
+    val color: Long = 0xFF10B981,
+    val type: String = HabitType.CHECK,
+    val target: Int = 1,
+    val unit: String = "",
+    val schedule: String = HabitSchedule.DAILY,
+    val days: List<Int> = emptyList(),
+    val reminders: List<String> = emptyList(),
+    val group: String = "",
+    val icon: String = "",
+    val vibrate: Boolean = true,
+    val duaId: String = "",
+    val log: Map<String, HabitDay> = emptyMap(),
+) {
+    /** Every reminder time (old single time included), without repeats. */
+    fun times(): List<String> = (reminders + remindTime).map { it.trim() }.filter { it.isNotBlank() }.distinct()
+
+    /** Whether the habit is planned on this day (epoch day). */
+    fun dueOn(day: Long): Boolean = when (schedule) {
+        HabitSchedule.DAYS -> days.isEmpty() || java.time.LocalDate.ofEpochDay(day).dayOfWeek.value in days
+        else -> true
+    }
+
+    fun dayLog(day: Long): HabitDay = log[day.toString()] ?: HabitDay()
+
+    fun withDay(day: Long, d: HabitDay, keepDays: Int = 400): HabitData =
+        copy(log = (log + (day.toString() to d)).filter { (k, v) -> (k.toLongOrNull() ?: 0) > day - keepDays && !v.isEmpty() })
+
+    /** How many times a week it is meant to be done. */
+    fun weekTarget(): Int = when (schedule) {
+        HabitSchedule.DAYS -> days.size.takeIf { it > 0 } ?: 7
+        HabitSchedule.WEEKLY -> perWeek.coerceIn(1, 7)
+        else -> 7
+    }
+
+    fun skipped(): Set<Long> = log.filterValues { it.skipped }.keys.mapNotNull { it.toLongOrNull() }.toSet()
+}
+
+/** What happened on one day: how far the counter / timer got, a note, or a day skipped on purpose (keeps the streak). */
+@Serializable
+data class HabitDay(val count: Int = 0, val note: String = "", val skipped: Boolean = false) {
+    fun isEmpty() = count == 0 && note.isBlank() && !skipped
+}
+
+object HabitType {
+    const val CHECK = "CHECK"
+    const val COUNT = "COUNT"
+    const val TIMER = "TIMER"
+}
+
+object HabitSchedule {
+    const val DAILY = "DAILY"
+    const val DAYS = "DAYS"
+    const val WEEKLY = "WEEKLY"
+}
 
 /**
  * A goal. The target is the record's amountMinor (money, in minor units) or a plain number when [money] is false.
@@ -275,6 +336,10 @@ data class ProductData(
     val size: String = "",
     val unit: String = "PIECE",
     val barcode: String = "",
+    /** The bazar shelf ([BazarList.Shelf] key) it is shown under, its usual counting unit ("কেজি") and an English name for search. */
+    val shelf: String = "",
+    val countUnit: String = "",
+    val alias: String = "",
 )
 
 @Serializable
@@ -290,8 +355,34 @@ data class PriceData(
     val txnId: String? = null,
 )
 
+/**
+ * One thing on the bazar list ("what we need"). [quantity] + [unit] say how much; [categoryId] is the finance category
+ * it will be spent under; [source] says why it is on the list ([ShoppingSource]); [tripId] is set while a shopping
+ * trip has taken it (so it does not show for another trip).
+ */
 @Serializable
-data class ShoppingData(val productId: String? = null, val quantity: String = "1", val checked: Boolean = false)
+data class ShoppingData(
+    val productId: String? = null,
+    val quantity: String = "1",
+    val checked: Boolean = false,
+    val unit: String = "",
+    val categoryId: String? = null,
+    val source: String = "",
+    val urgent: Boolean = false,
+    val note: String = "",
+    val medRecordId: String? = null,
+    val medName: String? = null,
+    val tripId: String? = null,
+    val expectedMinor: Long = 0,
+)
+
+/** Why a thing is on the bazar list. */
+object ShoppingSource {
+    const val MANUAL = ""
+    const val MEDICINE = "medicine"
+    const val STAPLE = "staple"
+    const val FAMILY = "family"
+}
 
 /** Field types a user can add to a custom collection. */
 enum class FieldKind { TEXT, LONG_TEXT, NUMBER, MONEY, DATE, SELECT, MULTI_SELECT, CHECKBOX, PERSON, BUSINESS, RATING, LINK }
@@ -372,6 +463,79 @@ object HabitMath {
             prev = d
         }
         return best
+    }
+
+    /**
+     * Streak that understands the plan: days the habit isn't due and days skipped on purpose don't break it (and don't
+     * count). Today not done yet doesn't break it either.
+     */
+    fun streak(days: Set<Long>, today: Long, data: HabitData): Int {
+        if (data.schedule == HabitSchedule.WEEKLY && data.perWeek < 7) return weekStreak(days, today, data.perWeek)
+        val skip = data.skipped()
+        var d = today
+        var n = 0
+        var guard = 0
+        while (guard++ < 800) {
+            when {
+                d in days -> n++
+                d == today || d in skip || !data.dueOn(d) -> Unit
+                else -> return n
+            }
+            d--
+        }
+        return n
+    }
+
+    /** Best run, by the same rules as [streak]. */
+    fun best(days: Set<Long>, data: HabitData): Int {
+        if (days.isEmpty()) return 0
+        if (data.schedule == HabitSchedule.WEEKLY && data.perWeek < 7) return bestStreak(days)
+        val skip = data.skipped()
+        var best = 0
+        var run = 0
+        var d = days.min()
+        val end = days.max()
+        while (d <= end) {
+            when {
+                d in days -> { run++; best = maxOf(best, run) }
+                d in skip || !data.dueOn(d) -> Unit
+                else -> run = 0
+            }
+            d++
+        }
+        return best
+    }
+
+    /** Weeks in a row (this week counted once its target is met) that reached [perWeek] days. Weeks start on Saturday. */
+    fun weekStreak(days: Set<Long>, today: Long, perWeek: Int): Int {
+        val offset = (java.time.LocalDate.ofEpochDay(today).dayOfWeek.value + 1) % 7
+        var start = today - offset
+        var n = 0
+        val thisWeek = days.count { it in start..today }
+        if (thisWeek >= perWeek) n++
+        start -= 7
+        while (n < 200) {
+            if (days.count { it in start..start + 6 } >= perWeek) n++ else break
+            start -= 7
+        }
+        return n
+    }
+
+    /** Share of the plan met over the last [weeks] weeks (0..1), skipped days taken off the plan. */
+    fun score(days: Set<Long>, today: Long, data: HabitData, weeks: Int = 4, since: Long? = null): Float {
+        val from = maxOf(today - weeks * 7 + 1, minOf(since ?: Long.MIN_VALUE, days.minOrNull() ?: Long.MAX_VALUE))
+        val done = days.count { it in from..today }
+        val skip = data.skipped().count { it in from..today }
+        val planned = if (data.schedule == HabitSchedule.WEEKLY) data.weekTarget() * weeks else (from..today).count { data.dueOn(it) }
+        val target = (planned - skip).coerceAtLeast(1)
+        return (done.toFloat() / target).coerceIn(0f, 1f)
+    }
+
+    /** Done days in each of the last [weeks] weeks (oldest first), for the weekly chart. */
+    fun perWeek(days: Set<Long>, today: Long, weeks: Int = 8): List<Int> {
+        val offset = (java.time.LocalDate.ofEpochDay(today).dayOfWeek.value + 1) % 7
+        val start = today - offset
+        return (weeks - 1 downTo 0).map { w -> val s = start - w * 7; days.count { it in s..s + 6 } }
     }
 
     /** Share of the target met over the last [weeks] weeks (0..1). */

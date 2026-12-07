@@ -132,6 +132,8 @@ class DueEditorViewModel @Inject constructor(
                 val kind = if (f.direction == DueDirection.RECEIVABLE) com.lifora.core.model.smart.SmartKind.LEND else com.lifora.core.model.smart.SmartKind.BORROW
                 runCatching { smart.filed(i, kind) }
             }
+            com.lifora.core.common.Feedback.show(if (f.id.isEmpty()) com.lifora.core.common.FeedbackKind.CREATED else com.lifora.core.common.FeedbackKind.SAVED, if (f.direction == DueDirection.RECEIVABLE) R.string.fb_due_in else R.string.fb_due_out,
+                finance.catalog.first().personById[personId]?.name ?: f.newPersonName, com.lifora.core.model.Currencies.byCode(f.currency).symbol + " " + MoneyInput.fromMinor(amount, com.lifora.core.model.Currencies.byCode(f.currency).minorDigits))
             _form.update { it.copy(savedId = id) }
         }
     }
@@ -155,7 +157,11 @@ class DueDetailViewModel @Inject constructor(
         val d = due.value ?: return false
         val amount = MoneyInput.toMinor(amountText, Currencies.byCode(d.currency).minorDigits) ?: return false
         if (amount <= 0) return false
-        viewModelScope.launch { ledger.addPayment(dueId, amount, paidAt, accountId, note) }
+        viewModelScope.launch {
+            ledger.addPayment(dueId, amount, paidAt, accountId, note)
+            com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.PAID, if (d.direction == DueDirection.RECEIVABLE) com.lifora.core.ui.R.string.fb_received else com.lifora.core.ui.R.string.fb_paid, com.lifora.core.model.Currencies.byCode(d.currency).symbol + " " + MoneyInput.fromMinor(amount, com.lifora.core.model.Currencies.byCode(d.currency).minorDigits),
+                detail = catalog.value.personById[d.personId]?.name.orEmpty())
+        }
         return true
     }
 
@@ -171,6 +177,7 @@ class DueDetailViewModel @Inject constructor(
 
     fun moveToTrash() = viewModelScope.launch {
         ledger.moveToTrash(dueId)
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DELETED, com.lifora.core.ui.R.string.fb_trashed, due.value?.let { d -> catalog.value.personById[d.personId]?.name }.orEmpty(), actionRes = com.lifora.core.ui.R.string.fb_undo, action = com.lifora.core.common.Feedback.later { ledger.restore(dueId) })
         _trashed.value = true
     }
 }

@@ -105,4 +105,6 @@
     <string name="px_spot_name">Name</string>
     <string name="px_osm">Exact name</string>
     <string name="px_osm_info">When the phone only knows the district, Lifora asks OpenStreetMap for the road and area name. Only the coordinates are sent, over a secure (HTTPS) connection; no name, account or anything else. Turn off to stay with the phone\'s own lookup.</string>
+    <string name="fb_prayed">Prayed: %1$s. May Allah accept it.</string>
+    <string name="fb_qaza">Qaza made up: %1$s</string>
 </resources>

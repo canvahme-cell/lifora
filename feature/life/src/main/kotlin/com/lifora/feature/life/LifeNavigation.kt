@@ -64,6 +64,7 @@ fun NavController.openRecord(id: String, kind: String) {
         RecordKind.TASK.name -> navigate(TaskDetailRoute(id))
         RecordKind.HEALTH.name -> navigate(HealthDetailRoute(id))
         RecordKind.DOCUMENT.name, RecordKind.ASSET.name -> navigate(RecordDetailRoute(id))
+        RecordKind.NOTE.name, RecordKind.JOURNAL.name -> navigate(NoteDetailRoute(id))
         else -> navigate(RecordEditRoute(id = id, kind = kind))
     }
 }
@@ -131,7 +132,7 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
     composable<NotesRoute> {
         NotesScreen(
             back,
-            onOpen = { id -> nav.navigate(RecordEditRoute(id = id, kind = RecordKind.NOTE.name)) },
+            onOpen = { id -> nav.navigate(NoteDetailRoute(id)) },
             onNewNote = { nav.newRecord(RecordKind.NOTE) },
             onNewJournal = { nav.newRecord(RecordKind.JOURNAL) },
         )
@@ -165,6 +166,9 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
     }
     composable<MedicineDetailRoute> {
         MedicineDetailScreen(onBack = back, onEdit = { nav.editRecord(it, RecordKind.HEALTH.name) }, onOpenHealth = { nav.navigate(HealthDetailRoute(it)) })
+    }
+    composable<NoteDetailRoute> {
+        NoteDetailScreen(onBack = back, onEdit = { id, kind -> nav.editRecord(id, kind) })
     }
     composable<RecordDetailRoute> { RecordDetailScreen(onBack = back, onEdit = { id, kind -> nav.editRecord(id, kind) }) }
     composable<DocsRoute> {

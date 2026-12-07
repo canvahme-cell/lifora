@@ -96,7 +96,7 @@ import javax.inject.Inject
 private fun productLine(d: ProductData): String = listOf(d.brand, d.variant, d.size.takeIf { it.isNotBlank() }?.let { "$it ${d.unit.lowercase()}" }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
 
 @Composable
-fun PriceBookScreen(onBack: () -> Unit, onOpenProduct: (String) -> Unit, onNewProduct: () -> Unit, viewModel: PriceBookViewModel = hiltViewModel()) {
+fun PriceBookScreen(onBack: () -> Unit, onOpenProduct: (String) -> Unit, onNewProduct: () -> Unit, onOpenBazar: () -> Unit = {}, viewModel: PriceBookViewModel = hiltViewModel()) {
     val products by viewModel.products.collectAsStateWithLifecycle()
     val places by viewModel.places.collectAsStateWithLifecycle()
     val prices by viewModel.prices.collectAsStateWithLifecycle()
@@ -172,60 +172,14 @@ fun PriceBookScreen(onBack: () -> Unit, onOpenProduct: (String) -> Unit, onNewPr
                         }
                     }
                     else -> {
+                        // The shopping list now lives in Bazar, with shelves, quantities, trips and receipts.
                         item {
-                            LiforaTextField(item, { item = it }, stringResource(R.string.pb_list_hint), trailing = {
-                                TextButton(onClick = {
-                                    val match = products.firstOrNull { it.title.equals(item.trim(), true) }
-                                    viewModel.addToList(item, match?.id)
-                                    item = ""
-                                }) { Text("+") }
-                            })
-                            if (item.isNotBlank()) {
-                                val sug = matchProducts(products, item).filter { !it.title.equals(item.trim(), true) }.take(5)
-                                if (sug.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    sug.forEach { p -> androidx.compose.material3.AssistChip(onClick = { viewModel.addToList(p.title, p.id); item = "" }, label = { Text(p.title) }) }
-                                }
+                            GlassCard(Modifier.fillMaxWidth(), onClick = onOpenBazar, strong = true) {
+                                Text("🛒 " + stringResource(R.string.pb_list_moved), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.pb_list_moved_msg, f.number(shopping.count { runCatching { !it.typed<ShoppingData>().checked }.getOrDefault(true) }.toLong())),
+                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = onOpenBazar) { Text(stringResource(R.string.pb_open_bazar)) }
                             }
-                        }
-                        // Buy again: things you usually buy by now (from your purchase history).
-                        val onList = shopping.mapNotNull { runCatching { it.typed<ShoppingData>().productId }.getOrNull() }.toSet()
-                        val again = com.lifora.core.model.records.Shopping.dueAgain(viewModel.points(), onList, System.currentTimeMillis())
-                            .mapNotNull { id -> products.firstOrNull { it.id == id } }
-                        if (again.isNotEmpty()) item {
-                            Text(stringResource(R.string.pb_buy_again), style = MaterialTheme.typography.labelLarge)
-                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                again.forEach { p -> androidx.compose.material3.AssistChip(onClick = { viewModel.addToList(p.title, p.id) }, label = { Text("+ " + p.title) }) }
-                            }
-                        }
-                        if (shopping.isEmpty()) item { Text(stringResource(R.string.pb_list_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp)) }
-                        // Grouped by the shop where each thing is cheapest, so one trip per shop.
-                        fun shopOf(s: com.lifora.core.model.records.Record): String {
-                            val pid = runCatching { s.typed<ShoppingData>().productId }.getOrNull() ?: products.firstOrNull { it.title.equals(s.title, true) }?.id
-                            return pid?.let { viewModel.observations(it).minByOrNull { o -> o.unitPrice }?.data?.placeId }?.let { id -> places.firstOrNull { it.id == id }?.title }.orEmpty()
-                        }
-                        val sorted = shopping.sortedWith(compareBy<com.lifora.core.model.records.Record> { runCatching { it.typed<ShoppingData>().checked }.getOrDefault(false) }.thenBy { shopOf(it) })
-                        items(sorted, key = { it.id }) { s ->
-                            val d = runCatching { s.typed<ShoppingData>() }.getOrDefault(ShoppingData())
-                            val pid = d.productId ?: products.firstOrNull { it.title.equals(s.title, true) }?.id
-                            val obs = pid?.let { viewModel.observations(it) }.orEmpty()
-                            val cheapest = obs.minByOrNull { it.unitPrice }
-                            GlassCard(Modifier.fillMaxWidth().animateItem(), contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    ActionIcon(Icons.Outlined.Check, stringResource(com.lifora.core.ui.R.string.action_check), { viewModel.toggleItem(s) }, tint = if (d.checked) LiforaThemeExtras.colors.income else MaterialTheme.colorScheme.outline)
-                                    Column(Modifier.weight(1f)) {
-                                        Text(s.title, style = MaterialTheme.typography.bodyLarge, textDecoration = if (d.checked) TextDecoration.LineThrough else null)
-                                        val hint = listOfNotNull(
-                                            obs.firstOrNull()?.let { stringResource(R.string.pb_last_price, f.money(it.record.amountMinor ?: 0)) },
-                                            cheapest?.data?.placeId?.let { id -> places.firstOrNull { it.id == id }?.title }?.let { stringResource(R.string.pb_cheapest_at, it) },
-                                        ).joinToString(" · ")
-                                        if (hint.isNotBlank()) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    if (d.checked && pid != null) TextButton(onClick = { buying = pid }) { Text(stringResource(R.string.pb_record_buy)) }
-                                }
-                            }
-                        }
-                        if (shopping.any { runCatching { it.typed<ShoppingData>().checked }.getOrDefault(false) }) {
-                            item { TextButton(onClick = viewModel::clearChecked) { Text(stringResource(R.string.pb_clear_checked)) } }
                         }
                     }
                 }

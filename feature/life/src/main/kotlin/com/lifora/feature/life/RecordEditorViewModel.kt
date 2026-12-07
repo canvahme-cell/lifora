@@ -154,6 +154,13 @@ class RecordEditorViewModel @Inject constructor(
             val td = com.lifora.core.model.records.HealthData(type = com.lifora.core.model.records.HealthType.TEST.name, prescriptionId = id, tests = listOf(t.copy(done = t.result.isNotBlank())))
             records.save(Record("", RecordKind.HEALTH, title = t.name.trim(), personId = r.personId, startAt = t.date ?: r.startAt).withData(com.lifora.core.model.records.HealthData.serializer(), td))
         }
+        com.lifora.core.common.Feedback.show(
+            com.lifora.core.common.FeedbackKind.CREATED, R.string.fb_prescription_saved, r.title,
+            detail = listOfNotNull(
+                meds.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name },
+                tests.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name },
+            ).joinToString(" · "),
+        )
         _closed.value = true
     }
 
@@ -180,12 +187,29 @@ class RecordEditorViewModel @Inject constructor(
     }
 
     fun save(close: Boolean = true) = viewModelScope.launch {
-        if (saveNow() != null && close) _closed.value = true
+        val wasNew = _savedId.value.isEmpty()
+        if (saveNow() != null && close) {
+            val r = _record.value
+            com.lifora.core.common.Feedback.show(
+                if (wasNew) com.lifora.core.common.FeedbackKind.CREATED else com.lifora.core.common.FeedbackKind.SAVED,
+                if (wasNew) com.lifora.core.ui.R.string.fb_created else com.lifora.core.ui.R.string.fb_saved,
+                r?.title?.ifBlank { null } ?: r?.body?.take(40).orEmpty(),
+            )
+            _closed.value = true
+        }
     }
 
     fun delete() = viewModelScope.launch {
         val id = _savedId.value
-        if (id.isNotEmpty()) records.moveToTrash(id)
+        if (id.isNotEmpty()) {
+            records.moveToTrash(id)
+            val t = _record.value?.title.orEmpty()
+            com.lifora.core.common.Feedback.show(
+                com.lifora.core.common.FeedbackKind.DELETED, com.lifora.core.ui.R.string.fb_trashed, t,
+                actionRes = com.lifora.core.ui.R.string.fb_undo,
+                action = com.lifora.core.common.Feedback.later { records.restore(id) },
+            )
+        }
         _closed.value = true
     }
 
@@ -204,6 +228,10 @@ class RecordEditorViewModel @Inject constructor(
         val id = saveNow() ?: return@launch
         records.setTaskDone(id, done)
         _record.value = records.get(id)
+        com.lifora.core.common.Feedback.show(
+            if (done) com.lifora.core.common.FeedbackKind.DONE else com.lifora.core.common.FeedbackKind.INFO,
+            if (done) com.lifora.core.ui.R.string.fb_done else com.lifora.core.ui.R.string.fb_reopened, _record.value?.title.orEmpty(),
+        )
     }
 
     /** Records a cost (e.g. a doctor's bill) as an expense and links it to this record. */
@@ -218,6 +246,7 @@ class RecordEditorViewModel @Inject constructor(
             ),
         )
         links.link(LinkRef(EntityTypes.RECORD, id), LinkRef(EntityTypes.TXN, tid))
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.PAID, R.string.fb_cost_added, _record.value?.title.orEmpty())
     }
 
     /** Records income or expense from a collection item's money field and links it. */

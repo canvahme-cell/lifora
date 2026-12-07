@@ -42,7 +42,10 @@ class LifeSmokeTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Before
-    fun setUp() = hilt.inject()
+    fun setUp() {
+        com.lifora.core.common.Feedback.muted = true
+        hilt.inject()
+    }
 
     private fun shot(name: String) {
         compose.waitForIdle()
@@ -127,7 +130,7 @@ class LifeSmokeTest {
         clickDesc("Back")
 
         // Notes.
-        wait("Price Book")
+        wait("Projects")
         click("Notes & Journal")
         wait("No notes yet")
         click("New note")
@@ -139,7 +142,7 @@ class LifeSmokeTest {
         clickDesc("Back")
 
         // Price book: product and a checked price.
-        wait("Price Book")
+        wait("Projects")
         scrollTo("Price Book")
         click("Price Book")
         wait("Know what everything costs")

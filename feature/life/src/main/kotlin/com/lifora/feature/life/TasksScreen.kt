@@ -75,7 +75,12 @@ class TasksViewModel @Inject constructor(private val records: RecordRepository) 
         records.save(Record("", RecordKind.TASK, title = title.trim(), status = TaskStatus.TODO.name, dueAt = endOfDay))
     }
 
-    fun toggle(t: Record) = viewModelScope.launch { records.setTaskDone(t.id, !t.isDone()) }
+    fun toggle(t: Record) = viewModelScope.launch {
+        val done = !t.isDone()
+        records.setTaskDone(t.id, done)
+        com.lifora.core.common.Feedback.show(if (done) com.lifora.core.common.FeedbackKind.DONE else com.lifora.core.common.FeedbackKind.INFO, if (done) com.lifora.core.ui.R.string.fb_done else com.lifora.core.ui.R.string.fb_reopened, t.title,
+            actionRes = com.lifora.core.ui.R.string.fb_undo, action = com.lifora.core.common.Feedback.later { records.setTaskDone(t.id, !done) })
+    }
 }
 
 /** Filters for the Tasks tab. Top-level tasks only; sub-tasks show inside their task. */

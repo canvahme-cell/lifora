@@ -105,7 +105,12 @@ class FinanceHomeViewModel @Inject constructor(
     ledger: LedgerRepository,
     planning: com.lifora.core.data.finance.PlanningRepository,
     records: com.lifora.core.data.records.RecordRepository,
+    bazar: com.lifora.core.data.records.BazarRepository,
 ) : ViewModel() {
+    /** Bazar expenses → their trip receipt, so one receipt shows as one stacked card in Transactions. */
+    val bazarGroups: StateFlow<Map<String, com.lifora.core.data.records.BazarRepository.TxnGroup>> =
+        bazar.txnGroups.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
 
     /** For each account: the businesses that use it (accounts are shared), most used first; null = common money. */
     val accountUse: StateFlow<Map<String, List<String?>>> = txns.observeRange(0, Long.MAX_VALUE).map { all ->

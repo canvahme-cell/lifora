@@ -122,9 +122,12 @@ class AgendaViewModel @Inject constructor(
         }
     }
 
-    val items: StateFlow<List<AgendaItem>> = combine(_query, minute) { q, now -> q to now }.flatMapLatest { (q, now) ->
+    val showPrayers: StateFlow<Boolean> = agenda.showPrayers
+    fun setShowPrayers(on: Boolean) = agenda.setShowPrayers(on)
+
+    val items: StateFlow<List<AgendaItem>> = combine(_query, minute, agenda.showPrayers) { q, now, sp -> Triple(q, now, sp) }.flatMapLatest { (q, now, sp) ->
         val (from, to) = Agenda.window(q.range, q.status, now, ZoneId.systemDefault(), q.customFrom, q.customTo)
-        agenda.observe(from, to, now).map { Agenda.select(it, q.status, from, to, q.groups) }
+        agenda.observe(from, to, now).map { Agenda.select(it, q.status, from, to, q.groups, hidePrayers = !sp) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
@@ -148,6 +151,7 @@ class AgendaViewModel @Inject constructor(
             AgendaKind.PRAYER -> log.prayed(i.ref2, "🕌 " + i.ref2, if (i.at <= System.currentTimeMillis()) System.currentTimeMillis() else i.at)
             else -> Unit
         }
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DONE, com.lifora.core.ui.R.string.fb_done, if (i.kind == AgendaKind.PRAYER) i.ref2 else i.title)
         minute.value = System.currentTimeMillis()
     }
 
@@ -290,7 +294,10 @@ fun AgendaScreen(onBack: () -> Unit, onOpen: (AgendaItem) -> Unit, viewModel: Ag
                 FilterChip(q.range == r, { if (r == AgendaRange.CUSTOM) picking = true else viewModel.setRange(r) }, label = { Text(label) })
             }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val showPrayers by viewModel.showPrayers.collectAsStateWithLifecycle()
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Prayers come every day: they can be left out of "All" (the Prayer filter still shows them).
+            FilterChip(showPrayers, { viewModel.setShowPrayers(!showPrayers) }, label = { Text("🕌 " + stringResource(if (showPrayers) R.string.ag_prayers_on else R.string.ag_prayers_off)) })
             FilterChip(q.groups.isEmpty(), { viewModel.toggleGroup(null) }, label = { Text(stringResource(R.string.ag_g_all)) })
             AgendaGroup.entries.forEach { g -> FilterChip(g in q.groups, { viewModel.toggleGroup(g) }, label = { Text(groupLabel(g)) }) }
         }
@@ -421,7 +428,9 @@ internal fun AgendaHomeCard(editing: Boolean, onSeeAll: () -> Unit, onOpen: (Age
                 Text(stringResource(R.string.ag_home_sub, LocalAppFormatter.current.number(items.size.toLong()), rangeLabel(q.range)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        val showPrayers by viewModel.showPrayers.collectAsStateWithLifecycle()
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(showPrayers, { viewModel.setShowPrayers(!showPrayers) }, label = { Text("🕌") })
             listOf(AgendaRange.H6, AgendaRange.H12, AgendaRange.TODAY, AgendaRange.D3, AgendaRange.D7).forEach { r ->
                 FilterChip(q.range == r, { viewModel.setRange(r) }, label = { Text(rangeLabel(r)) })
             }

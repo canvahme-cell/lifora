@@ -93,6 +93,7 @@ class AccountEditorViewModel @Inject constructor(
             finance.saveAccount(
                 Account(f.id, f.name.ifBlank { null }, f.systemKey, f.type, f.currency, opening, f.defaultBusinessUnitId, f.archived, f.sort, f.note),
             )
+            com.lifora.core.common.Feedback.show(if (f.id.isEmpty()) com.lifora.core.common.FeedbackKind.CREATED else com.lifora.core.common.FeedbackKind.SAVED, if (f.id.isEmpty()) com.lifora.core.ui.R.string.fb_created else com.lifora.core.ui.R.string.fb_saved, f.name.ifBlank { f.systemKey.orEmpty() })
             _form.update { it.copy(done = true) }
         }
     }
@@ -128,7 +129,10 @@ class CatalogViewModel @Inject constructor(
 
     fun deleteRate(currency: String) = viewModelScope.launch { finance.deleteRate(currency) }
 
-    fun savePerson(p: Person) = viewModelScope.launch { finance.savePerson(p) }
+    fun savePerson(p: Person) = viewModelScope.launch {
+        finance.savePerson(p)
+        com.lifora.core.common.Feedback.show(if (p.id.isEmpty()) com.lifora.core.common.FeedbackKind.CREATED else com.lifora.core.common.FeedbackKind.SAVED, if (p.id.isEmpty()) com.lifora.core.ui.R.string.fb_created else com.lifora.core.ui.R.string.fb_saved, p.name)
+    }
 }
 
 data class PersonSummary(val person: Person, val receivable: Long, val payable: Long)
@@ -161,7 +165,10 @@ class PersonDetailViewModel @Inject constructor(
     private val _trashed = MutableStateFlow(false)
     val trashed: StateFlow<Boolean> = _trashed.asStateFlow()
 
-    fun save(p: Person) = viewModelScope.launch { finance.savePerson(p) }
+    fun save(p: Person) = viewModelScope.launch {
+        finance.savePerson(p)
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.SAVED, com.lifora.core.ui.R.string.fb_saved, p.name)
+    }
     fun moveToTrash() = viewModelScope.launch {
         finance.moveToTrash(personId)
         _trashed.value = true

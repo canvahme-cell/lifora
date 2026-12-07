@@ -255,6 +255,10 @@ private fun DashboardCardView(
     when (card) {
         DashboardCard.CASH -> CashHero(state, editing, canMoveUp, canMoveDown, onMove) { actions.openFinanceTab(3) }
         DashboardCard.INBOX -> InboxCard(state, editing, canMoveUp, canMoveDown, onMove, actions.openInbox)
+        DashboardCard.BAZAR -> Column {
+            BazarHomeCard(editing, actions.openBazar)
+            if (editing) ArrangeArrows(canMoveUp, canMoveDown, onMove)
+        }
         DashboardCard.AGENDA -> Column {
             AgendaHomeCard(editing, actions.openAgenda, actions.openAgendaItem)
             if (editing) ArrangeArrows(canMoveUp, canMoveDown, onMove)

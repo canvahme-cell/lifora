@@ -72,4 +72,7 @@
     <string name="pb_trend_same">Same as last time</string>
     <string name="pb_quick_price">Add a price</string>
     <string name="pb_create_named">+ New product “%1$s”</string>
+    <string name="pb_list_moved">The shopping list is now in Bazar</string>
+    <string name="pb_list_moved_msg">%1$s things on it, grouped by shelf, with trips and a receipt per shop.</string>
+    <string name="pb_open_bazar">Open Bazar</string>
 </resources>

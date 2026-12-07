@@ -44,7 +44,10 @@ class FloatingCaptureTest {
     val compose = createEmptyComposeRule()
 
     @Before
-    fun setUp() = hilt.inject()
+    fun setUp() {
+        com.lifora.core.common.Feedback.muted = true
+        hilt.inject()
+    }
 
     @Test
     fun selectedTextGoesToTheInbox() {

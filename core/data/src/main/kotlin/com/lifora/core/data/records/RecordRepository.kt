@@ -58,11 +58,11 @@ class RecordRepository @Inject constructor(
      * Creates or updates a record. When the title, text or details change, the previous
      * version is kept (last 20) so it can be restored.
      */
-    suspend fun save(record: Record): String = db.withTransaction {
+    suspend fun save(record: Record, keepVersion: Boolean = true): String = db.withTransaction {
         val now = clock.millis()
         val id = record.id.ifEmpty { Ids.newId(now) }
         val old = dao.get(id)
-        if (old != null && (old.title != record.title.trim() || old.body != record.body || old.data != record.data)) {
+        if (keepVersion && old != null && (old.title != record.title.trim() || old.body != record.body || old.data != record.data)) {
             val snap = Snapshot(old.title, old.body, old.data, decodeTags(old.tags))
             dao.insertVersion(RecordVersionEntity(Ids.newId(now), id, RecordJson.encodeToString(Snapshot.serializer(), snap), old.updatedAt))
             dao.trimVersions(id, 20)

@@ -46,7 +46,10 @@ class AppSmokeTest {
     @Inject lateinit var lockManager: AppLockManager
 
     @Before
-    fun setUp() = hilt.inject()
+    fun setUp() {
+        com.lifora.core.common.Feedback.muted = true
+        hilt.inject()
+    }
 
     private fun SemanticsNodeInteractionsProvider.shot(name: String) {
         compose.waitForIdle()
@@ -80,13 +83,18 @@ class AppSmokeTest {
 
         clickDesc("Capture")
         compose.waitUntilAtLeastOneExists(hasSetTextAction(), 10_000)
-        compose.onNode(hasSetTextAction()).performTextInput("Gave Rahim 5000 tk, he will return on the 15th")
+        // The home bazar card has its own quick-add field; the capture sheet's is the other one.
+        compose.onNode(hasSetTextAction().and(androidx.compose.ui.test.hasText("Add to the bazar list").not())).performTextInput("Gave Rahim 5000 tk, he will return on the 15th")
         compose.shot("en_03_capture")
         click("Save to Inbox")
         // The sheet shows the result with the suggestion, then closes by itself.
         waitText("View Inbox")
         compose.shot("en_03b_capture_result")
         compose.waitUntil(45_000) { compose.onAllNodes(hasText("View Inbox")).fetchSemanticsNodes().isEmpty() }
+        // The Inbox card sits below the cash, agenda and bazar cards.
+        compose.waitUntil(10_000) {
+            runCatching { compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(hasText("1 waiting", substring = true)) }.isSuccess
+        }
         waitText("1 waiting")
         compose.shot("en_04_home_after_capture")
 
@@ -159,6 +167,9 @@ class AppSmokeTest {
         compose.shot("en_15_settings_dark")
         clickDesc("Back")
         click("Home")
+        compose.waitUntil(10_000) {
+            runCatching { compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(hasText("Total cash", substring = true)) }.isSuccess
+        }
         waitText("Total cash")
         compose.shot("en_16_home_dark")
     }

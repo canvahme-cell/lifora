@@ -1,0 +1,180 @@
+package com.lifora.feature.life
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.lifora.core.data.finance.FinanceCatalog
+import com.lifora.core.designsystem.component.GlassCard
+import com.lifora.core.designsystem.theme.LiforaThemeExtras
+import com.lifora.core.model.records.Dose
+import com.lifora.core.model.records.DoseLogData
+import com.lifora.core.model.records.HealthData
+import com.lifora.core.model.records.HealthType
+import com.lifora.core.model.records.HealthTypes
+import com.lifora.core.model.records.MedCourse
+import com.lifora.core.model.records.Medicine
+import com.lifora.core.model.records.Record
+import com.lifora.core.ui.LocalAppFormatter
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Every dose planned today, for the whole family, with Taken / Skip right here. */
+@Composable
+internal fun TodayDosesCard(all: List<Record>, logs: List<Pair<Long, DoseLogData>>, cat: FinanceCatalog, onDose: (Record, Medicine, String, Boolean, Long) -> Unit) {
+    val f = LocalAppFormatter.current
+    val ext = LiforaThemeExtras.colors
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val now = System.currentTimeMillis()
+    val doses = all.flatMap { r ->
+        val d = runCatching { r.typed<HealthData>() }.getOrNull() ?: return@flatMap emptyList()
+        d.medicines.filter { it.name.isNotBlank() && (it.remind || it.amounts.any { a -> a > 0 }) }.flatMap { m ->
+            val mine = MedCourse.logsFor(logs, r.id, m.name).filter { (at, l) -> Instant.ofEpochMilli(l.scheduledAt ?: at).atZone(zone).toLocalDate() == today }
+            MedCourse.planned(m, r.startAt, today, today, zone).sortedBy { it.slot }.mapIndexed { i, pd -> Triple(r to m, pd, mine.getOrNull(i)?.second) }
+        }
+    }.sortedBy { it.second.slot }
+    if (doses.isEmpty()) return
+    val taken = doses.count { it.third != null && !it.third!!.skipped }
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("💊 " + stringResource(R.string.hx_today), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(f.number(taken.toLong()) + "/" + f.number(doses.size.toLong()), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        }
+        doses.forEach { (rm, pd, ans) ->
+            val (r, m) = rm
+            val who = r.personId?.let { cat.personById[it]?.name }
+            val at = pd.at(zone)
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(f.digits(pd.slot), style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(52.dp), color = if (ans == null && at + MedCourse.GRACE_MS < now) ext.expense else MaterialTheme.colorScheme.onSurface)
+                Column(Modifier.weight(1f)) {
+                    Text(m.name + " · " + f.digits(Dose.amount(pd.amount)), style = MaterialTheme.typography.bodyMedium)
+                    if (who != null) Text(who, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                when {
+                    ans != null && !ans.skipped -> Text("✓", color = ext.income, style = MaterialTheme.typography.titleMedium)
+                    ans != null -> Text("⏭", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> {
+                        TextButton(onClick = { onDose(r, m, pd.slot, true, at) }) { Text(stringResource(R.string.md_skip)) }
+                        TextButton(onClick = { onDose(r, m, pd.slot, false, at) }) { Text(stringResource(R.string.md_take)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Medicines that run out within a week (counted stock at the planned rate), with one tap to put them all on the bazar list. */
+@Composable
+internal fun RefillCard(all: List<Record>, onRefill: (List<Pair<Record, Medicine>>) -> Unit) {
+    val f = LocalAppFormatter.current
+    val today = LocalDate.now()
+    val soon = all.flatMap { r ->
+        runCatching { r.typed<HealthData>() }.getOrNull()?.medicines.orEmpty()
+            .filter { m -> (m.until == null || Instant.ofEpochMilli(m.until!!).atZone(ZoneId.systemDefault()).toLocalDate() >= today) && (m.daysLeft()?.let { it <= 7 } ?: false) }
+            .map { r to it }
+    }
+    if (soon.isEmpty()) return
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+        Text("⚠️ " + stringResource(R.string.hx_refill, f.number(soon.size.toLong())), style = MaterialTheme.typography.titleSmall, color = LiforaThemeExtras.colors.expense)
+        soon.forEach { (_, m) -> Text("• " + m.name + " — " + stringResource(R.string.med_stock_days, m.daysLeft() ?: 0), style = MaterialTheme.typography.bodySmall) }
+        TextButton(onClick = { onRefill(soon) }) { Text("🛒 " + stringResource(R.string.hx_refill_all)) }
+    }
+}
+
+/**
+ * A report to show the doctor, for one person: current medicines with how regularly they were taken (last 30 days),
+ * recent tests with results and normal ranges, visits, vaccines and the latest measurements. Shared as a PDF.
+ */
+internal fun shareDoctorReport(context: Context, person: String, records: List<Record>, logs: List<Pair<Long, DoseLogData>>, date: (Long) -> String, t: (Int) -> String) {
+    val doc = PdfDocument()
+    var pageNo = 1
+    var page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNo).create())
+    var c = page.canvas
+    val p = Paint().apply { textSize = 11f; isAntiAlias = true }
+    val b = Paint(p).apply { isFakeBoldText = true; textSize = 13f }
+    val h = Paint(p).apply { isFakeBoldText = true; textSize = 18f }
+    var y = 50f
+    fun line(text: String, paint: Paint = p, x: Float = 40f, step: Float = 15f) {
+        if (y > 805) {
+            doc.finishPage(page); pageNo++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNo).create()); c = page.canvas; y = 50f
+        }
+        c.drawText(text.take(110), x, y, paint); y += step
+    }
+    line(t(R.string.hx_report_title) + " — " + person, h, step = 22f)
+    line(date(System.currentTimeMillis()), p, step = 20f)
+    val now = System.currentTimeMillis()
+    val zone = ZoneId.systemDefault()
+    val typed = records.map { it to (runCatching { it.typed<HealthData>() }.getOrNull() ?: HealthData()) }
+    val meds = typed.flatMap { (r, d) -> d.medicines.filter { it.name.isNotBlank() }.map { r to it } }
+        .filter { (_, m) -> m.until == null || m.until!! >= LocalDate.now(zone).minusDays(30).atStartOfDay(zone).toInstant().toEpochMilli() }
+    if (meds.isNotEmpty()) {
+        line(t(R.string.health_medicines), b, step = 18f)
+        meds.forEach { (r, m) ->
+            val s = MedCourse.summary(m, r.startAt, MedCourse.logsFor(logs, r.id, m.name), now, zone)
+            val freq = m.amounts.takeIf { it.isNotEmpty() }?.let { Dose.frequency(it) } ?: m.frequency
+            line("• " + listOf(m.name, m.dose, freq, m.meal).filter { it.isNotBlank() }.joinToString("  "), x = 48f)
+            line(listOfNotNull(
+                t(R.string.md_started) + " " + date(s.startDay.atStartOfDay(zone).toInstant().toEpochMilli()),
+                s.endDay?.let { t(R.string.md_ends) + " " + date(it.atStartOfDay(zone).toInstant().toEpochMilli()) },
+                s.adherence?.let { t(R.string.md_regular) + " $it% (" + s.taken + "/" + s.dueSoFar + ")" },
+            ).joinToString("   "), x = 62f)
+        }
+        y += 6f
+    }
+    val tests = typed.flatMap { (r, d) -> d.tests.filter { it.done && it.name.isNotBlank() }.map { (it.date ?: r.startAt ?: r.createdAt) to it } }.sortedByDescending { it.first }.take(15)
+    if (tests.isNotEmpty()) {
+        line(t(R.string.health_tests), b, step = 18f)
+        tests.forEach { (at, x) -> line("• " + date(at) + "   " + x.name + ": " + x.result + " " + x.unit + (if (x.range.isNotBlank()) "  (" + x.range + ")" else ""), x = 48f) }
+        y += 6f
+    }
+    val visits = typed.filter { HealthTypes.of(it.second) == HealthType.VISIT }.sortedByDescending { it.first.startAt ?: it.first.createdAt }.take(8)
+    if (visits.isNotEmpty()) {
+        line(t(R.string.hh_tab_visits).dropWhile { !it.isLetter() }, b, step = 18f)
+        visits.forEach { (r, d) -> line("• " + date(r.startAt ?: r.createdAt) + "   " + listOf(r.title, d.diagnosis, d.doctor).filter { it.isNotBlank() }.joinToString(" · "), x = 48f) }
+        y += 6f
+    }
+    val vaccines = typed.flatMap { (_, d) -> d.vaccines }
+    if (vaccines.isNotEmpty()) {
+        line(t(R.string.health_vaccines), b, step = 18f)
+        vaccines.forEach { v -> line("• " + v.name + listOfNotNull(v.givenAt?.let { "  " + date(it) }, v.nextDueAt?.let { "  → " + date(it) }).joinToString(""), x = 48f) }
+        y += 6f
+    }
+    val vitals = typed.flatMap { (_, d) -> d.vitals }.sortedByDescending { it.at }.distinctBy { it.type }
+    if (vitals.isNotEmpty()) {
+        line(t(R.string.hx_vitals), b, step = 18f)
+        vitals.forEach { v -> line("• " + v.type.name + ": " + (v.value2?.let { "${v.value.toInt()}/${it.toInt()}" } ?: "%.1f".format(v.value)) + "   " + date(v.at), x = 48f) }
+    }
+    line("")
+    line(t(R.string.health_disclaimer), Paint(p).apply { textSize = 9f })
+    doc.finishPage(page)
+    val dir = File(context.cacheDir, "share").apply { mkdirs() }
+    val file = File(dir, "doctor-report.pdf")
+    file.outputStream().use { doc.writeTo(it) }
+    doc.close()
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    runCatching {
+        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+    }
+}
+
+@Suppress("unused")
+private val keepArrangement = Arrangement.Top

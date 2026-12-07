@@ -37,4 +37,19 @@ class BazarTest {
         assertEquals(Bazar.spent(trip), charges.sumOf { it.totalMinor })
         assertEquals(true, charges.last().credit)
     }
+
+    @Test
+    fun groupsAreCheckedOutTogetherAndListHelpers() {
+        assertEquals(setOf("2", "3"), Bazar.withGroups(trip, setOf("3")))
+        assertEquals(setOf("1", "2", "3"), Bazar.withGroups(trip, setOf("1", "2")))
+        assertEquals(listOf("Fish"), Bazar.toGet(trip).map { it.name })
+        assertEquals(22_000L, Bazar.lots(trip.items.filter { it.groupId == "g" }).single().amountMinor)
+        assertEquals("10" to "tablet", com.lifora.core.model.records.BazarList.splitQuantity("10 tablet"))
+        assertEquals("2.5" to "kg", com.lifora.core.model.records.BazarList.splitQuantity("২.৫kg"))
+        assertEquals("5", com.lifora.core.model.records.BazarList.addQuantity("2", "3"))
+        assertEquals(com.lifora.core.model.records.BazarList.Shelf.MEDICINE, com.lifora.core.model.records.BazarList.shelfOf("sys:medicine"))
+        assertEquals(true, com.lifora.core.model.records.ProductCatalog.all.size > 200)
+        val hits = com.lifora.core.model.records.BazarList.match(com.lifora.core.model.records.ProductCatalog.all, "pot", { it.bn }, { it.en })
+        assertEquals("আলু", hits.first().bn)
+    }
 }

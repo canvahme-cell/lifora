@@ -180,4 +180,12 @@
     <string name="ag_home_sub">%1$s in the next %2$s</string>
     <string name="ag_home_empty">Nothing coming in this time.</string>
     <string name="ag_see_all">See all %1$s</string>
+    <string name="ag_prayers_on">Prayers shown</string>
+    <string name="ag_prayers_off">Prayers hidden</string>
+    <string name="bzc_title">Bazar</string>
+    <string name="bzc_sub">%1$s things on the list</string>
+    <string name="bzc_add_hint">Add to the bazar list</string>
+    <string name="bzc_continue">Continue</string>
+    <string name="bzc_added">%1$s added to the bazar list</string>
+    <string name="bzc_more">%1$s was already on the list: +1</string>
 </resources>

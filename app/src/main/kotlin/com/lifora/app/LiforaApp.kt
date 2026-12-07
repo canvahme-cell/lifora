@@ -242,6 +242,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     "links" -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
                     "review" -> navController.navigate(com.lifora.feature.home.WeeklyReviewRoute)
                     "agenda" -> navController.navigate(com.lifora.feature.home.AgendaRoute)
+                    "bazar" -> navController.navigate(com.lifora.feature.kit.BazarRoute())
                     "journal" -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.JOURNAL.name))
                     else -> showCapture = true
                 }
@@ -300,11 +301,12 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenWeekly = { navController.navigate(com.lifora.feature.home.WeeklyReviewRoute) },
                     onOpenAgenda = { navController.navigate(com.lifora.feature.home.AgendaRoute) },
                     onOpenAgendaItem = { openAgendaItem(navController, it) },
+                    onOpenBazar = { id -> navController.navigate(com.lifora.feature.kit.BazarRoute(tripId = id)) },
                 )
                 financeGraph(navController)
                 secretsGraph(navController)
                 lifeGraph(navController, onOpenRecurring = { navController.navigate(com.lifora.feature.finance.RecurringEditorRoute(it)) })
-                priceBookGraph(navController)
+                priceBookGraph(navController, onOpenBazar = { navController.navigate(com.lifora.feature.kit.BazarRoute()) })
                 searchScreen(onBack = navController::popBackStack)
                 assistantGraph(navController)
                 prayerScreen(onBack = { navController.popBackStack() })
@@ -336,6 +338,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                             Section.ASSETS -> navController.navigate(com.lifora.feature.life.AssetsRoute)
                             Section.ZAKAT -> navController.navigate(com.lifora.feature.finance.ZakatRoute)
                             Section.AGENDA -> navController.navigate(com.lifora.feature.home.AgendaRoute)
+                            Section.BAZAR -> navController.navigate(com.lifora.feature.kit.BazarRoute())
                             else -> navController.navigateToComingSoon(section)
                         }
                     },
@@ -405,6 +408,14 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
             )
         }
+
+        // "Open list" on a message (e.g. after adding a medicine to the bazar list).
+        LaunchedEffect(navController) {
+            com.lifora.core.common.BazarLink.opener = { navController.navigate(com.lifora.feature.kit.BazarRoute()) }
+            com.lifora.core.common.BazarLink.tripOpener = { id -> navController.navigate(com.lifora.feature.kit.BazarRoute(tripId = id)) }
+        }
+        // "What just happened" cards after any action (saved, deleted with Undo, paid…), above everything but the lock.
+        if (!locked) com.lifora.core.ui.FeedbackHost(Modifier.align(Alignment.TopCenter))
 
         if (locked) {
             LockScreen()
@@ -541,6 +552,6 @@ private fun openAgendaItem(nav: androidx.navigation.NavController, i: com.lifora
         com.lifora.core.model.agenda.AgendaKind.EXAM -> nav.navigate(com.lifora.feature.kit.ToolRoute(com.lifora.core.model.records.KitTool.STUDY.name, i.refId))
         com.lifora.core.model.agenda.AgendaKind.FESTIVAL -> nav.navigate(com.lifora.feature.kit.ToolRoute(com.lifora.core.model.records.KitTool.FESTIVAL.name, i.refId))
         com.lifora.core.model.agenda.AgendaKind.VEHICLE -> nav.navigate(com.lifora.feature.kit.ToolRoute(com.lifora.core.model.records.KitTool.VEHICLE.name, i.refId))
-        com.lifora.core.model.agenda.AgendaKind.BAZAR -> nav.navigate(com.lifora.feature.kit.ToolRoute(com.lifora.core.model.records.KitTool.SHOP_SPEND.name, i.refId))
+        com.lifora.core.model.agenda.AgendaKind.BAZAR -> nav.navigate(com.lifora.feature.kit.BazarRoute(tripId = i.refId))
     }
 }

@@ -169,7 +169,7 @@ class TodayWidget : AppWidgetProvider() {
         /** Refreshes every Today and What's-coming widget (after the app changes data). */
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            listOf(TodayWidget::class.java, AgendaWidget::class.java).forEach { cls ->
+            listOf(TodayWidget::class.java, AgendaWidget::class.java, BazarWidget::class.java).forEach { cls ->
                 val ids = manager.getAppWidgetIds(ComponentName(context, cls))
                 if (ids.isNotEmpty()) {
                     context.sendBroadcast(Intent(context, cls).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
@@ -205,7 +205,7 @@ class AgendaWidget : AppWidgetProvider() {
         val status = com.lifora.core.model.agenda.AgendaStatus.UPCOMING
         val (from, to) = com.lifora.core.model.agenda.Agenda.window(range, status, now)
         val all = agenda.observe(from, to, now).first()
-        val coming = com.lifora.core.model.agenda.Agenda.select(all, status, from, to, emptySet())
+        val coming = com.lifora.core.model.agenda.Agenda.select(all, status, from, to, emptySet(), hidePrayers = !agenda.showPrayers.value)
         val missed = all.count { it.status == com.lifora.core.model.agenda.AgendaStatus.MISSED && it.open }
         val time = java.time.format.DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
         val zone = ZoneId.systemDefault()
@@ -261,5 +261,49 @@ class AgendaWidget : AppWidgetProvider() {
         Prayer.ASR -> com.lifora.core.data.R.string.prayer_asr
         Prayer.MAGHRIB -> com.lifora.core.data.R.string.prayer_maghrib
         Prayer.ISHA -> com.lifora.core.data.R.string.prayer_isha
+    }
+}
+
+/** Home-screen widget: the bazar list (how many things, the first few) and the trip under way. Tap opens Bazar. */
+@AndroidEntryPoint
+class BazarWidget : AppWidgetProvider() {
+    @Inject lateinit var bazar: com.lifora.core.data.records.BazarRepository
+    @Inject lateinit var settings: com.lifora.core.data.settings.SettingsRepository
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val views = runCatching { build(context) }.getOrElse { RemoteViews(context.packageName, R.layout.widget_bazar) }
+                views.setOnClickPendingIntent(R.id.w_root, quickIntent(context, "bazar"))
+                ids.forEach { manager.updateAppWidget(it, views) }
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private suspend fun build(context: Context): RemoteViews {
+        val f = AppFormatter.from(settings.settings.first(), context.resources.configuration.locales[0])
+        val list = bazar.list.first().filter { it.data.tripId == null }.sortedByDescending { it.data.urgent }
+        val active = bazar.trips.first().filter { bazar.data(it).stage != com.lifora.core.model.records.Bazar.DONE }.maxByOrNull { it.updatedAt }
+        val est = list.sumOf { it.data.expectedMinor }
+        val rows = listOf(R.id.w_a1, R.id.w_a2, R.id.w_a3, R.id.w_a4, R.id.w_a5)
+        return RemoteViews(context.packageName, R.layout.widget_bazar).apply {
+            setTextViewText(R.id.w_bazar_title, "🛒 " + context.getString(R.string.w_bazar_title))
+            setTextViewText(R.id.w_bazar_sub, context.getString(R.string.w_bazar_sub, f.number(list.size.toLong())) + (if (est > 0) " · ~" + f.money(est) else "") +
+                (active?.let { " · " + context.getString(R.string.w_bazar_trip, it.title) } ?: ""))
+            rows.forEachIndexed { n, id ->
+                val e = list.getOrNull(n)
+                when {
+                    e == null && n == 0 -> { setTextViewText(id, context.getString(R.string.w_bazar_empty)); setViewVisibility(id, android.view.View.VISIBLE) }
+                    e == null -> setViewVisibility(id, android.view.View.GONE)
+                    else -> {
+                        setTextViewText(id, (if (e.data.urgent) "❗ " else "• ") + e.name + " — " + f.digits((e.data.quantity + " " + e.data.unit).trim()))
+                        setViewVisibility(id, android.view.View.VISIBLE)
+                    }
+                }
+            }
+        }
     }
 }

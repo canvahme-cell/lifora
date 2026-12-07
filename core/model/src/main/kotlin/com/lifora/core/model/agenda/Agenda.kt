@@ -70,9 +70,15 @@ object Agenda {
         }
     }
 
-    /** Items of [status] inside [from]..[to] and in [groups] (empty = all), in time order (done and missed: newest first). */
-    fun select(items: List<AgendaItem>, status: AgendaStatus, from: Long, to: Long, groups: Set<AgendaGroup>): List<AgendaItem> =
-        items.filter { it.status == status && (it.at in from..to || (it.open && status == AgendaStatus.MISSED && it.at < from)) && (groups.isEmpty() || it.group in groups) }
+    /**
+     * Items of [status] inside [from]..[to] and in [groups] (empty = all), in time order (done and missed: newest
+     * first). With [hidePrayers], "all" leaves the prayers out (choosing the Prayer filter still shows them).
+     */
+    fun select(items: List<AgendaItem>, status: AgendaStatus, from: Long, to: Long, groups: Set<AgendaGroup>, hidePrayers: Boolean = false): List<AgendaItem> =
+        items.filter {
+            it.status == status && (it.at in from..to || (it.open && status == AgendaStatus.MISSED && it.at < from)) &&
+                (if (groups.isEmpty()) !(hidePrayers && it.group == AgendaGroup.PRAYER) else it.group in groups)
+        }
             .let { l -> if (status == AgendaStatus.UPCOMING) l.sortedBy { it.at } else l.sortedByDescending { it.at } }
 
     /** Money coming in and going out among [items] (base currency only; others are skipped). */

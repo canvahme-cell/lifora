@@ -102,11 +102,35 @@ class DailyLogRepository @Inject constructor(private val records: RecordReposito
         })))
     }
 
-    /** Puts [name] on the shopping list once (not twice while it is still unticked). Returns false when already there. */
-    suspend fun addToShopping(name: String, quantity: String = "1"): Boolean {
+    /**
+     * Puts [name] on the bazar list. When it is already there (not yet bought), the quantity is added to it instead
+     * of a second line, and false is returned. A medicine goes under the medicine category and refills that medicine.
+     */
+    suspend fun addToShopping(
+        name: String,
+        quantity: String = "1",
+        source: String = com.lifora.core.model.records.ShoppingSource.MANUAL,
+        medRecordId: String? = null,
+        medName: String? = null,
+    ): Boolean {
         val list = records.observeKind(RecordKind.SHOPPING).first()
-        if (list.any { it.title.equals(name, true) && runCatching { !it.typed<com.lifora.core.model.records.ShoppingData>().checked }.getOrDefault(true) }) return false
-        records.save(Record("", RecordKind.SHOPPING, title = name).withData(com.lifora.core.model.records.ShoppingData.serializer(), com.lifora.core.model.records.ShoppingData(quantity = quantity)))
+        val (qty, unit) = com.lifora.core.model.records.BazarList.splitQuantity(quantity)
+        val isMed = source == com.lifora.core.model.records.ShoppingSource.MEDICINE
+        val existing = list.firstOrNull { it.title.equals(name, true) && runCatching { !it.typed<com.lifora.core.model.records.ShoppingData>().checked }.getOrDefault(true) }
+        if (existing != null) {
+            val d = runCatching { existing.typed<com.lifora.core.model.records.ShoppingData>() }.getOrDefault(com.lifora.core.model.records.ShoppingData())
+            records.save(existing.withData(com.lifora.core.model.records.ShoppingData.serializer(), d.copy(quantity = com.lifora.core.model.records.BazarList.addQuantity(d.quantity, qty), unit = d.unit.ifBlank { unit })))
+            return false
+        }
+        records.save(
+            Record("", RecordKind.SHOPPING, title = name).withData(
+                com.lifora.core.model.records.ShoppingData.serializer(),
+                com.lifora.core.model.records.ShoppingData(
+                    quantity = qty, unit = unit, source = source, categoryId = if (isMed) com.lifora.core.model.records.BazarList.MEDICINE_KEY else null,
+                    medRecordId = medRecordId, medName = medName ?: if (isMed) name else null,
+                ),
+            ),
+        )
         return true
     }
 
@@ -123,10 +147,14 @@ class DailyLogRepository @Inject constructor(private val records: RecordReposito
         val nm = m.copy(stock = left)
         records.save(r.withData(com.lifora.core.model.records.HealthData.serializer(), h.copy(medicines = h.medicines.map { if (it.name == name) nm else it })))
         if (!com.lifora.core.model.records.MedStock.low(nm)) return null
-        // On the shopping list once.
-        addToShopping(name)
+        // On the bazar list once (with what a week needs), as a medicine.
+        addToShopping(name, com.lifora.core.model.records.Dose.amount(nm.perDay.takeIf { it > 0 }?.let { it * 7 } ?: 10.0).replace("½", ".5"),
+            com.lifora.core.model.records.ShoppingSource.MEDICINE, recordId, name)
         return nm
     }
+
+    /** Focus sessions kept so far (newest first). */
+    val focusSessions: Flow<List<Record>> = entries.map { l -> l.filter { DailyLog.FOCUS in it.tags }.sortedByDescending { it.startAt ?: it.createdAt } }
 
     suspend fun focused(minutes: Int, what: String, at: Long = System.currentTimeMillis()) {
         records.save(Record("", RecordKind.ACTIVITY, title = "🎯 $minutes min" + if (what.isBlank()) "" else " · $what", startAt = at, tags = listOf(DailyLog.FOCUS)))

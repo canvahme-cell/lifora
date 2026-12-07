@@ -94,10 +94,13 @@ class ReminderScheduler @Inject constructor(
         }
         records.observeKind(RecordKind.HABIT).first().forEach { hb ->
             val data = runCatching { hb.typed<HabitData>() }.getOrNull() ?: return@forEach
-            if (data.remindTime.isBlank()) return@forEach
-            nextTimes(data.remindTime, now, horizon, zone).forEach { at ->
-                val day = Instant.ofEpochMilli(at).atZone(zone).toLocalDate().toEpochDay()
-                if (!habits.isDone(hb.id, day)) out += Reminder("habit:${hb.id}:$day", at, "🔥 " + hb.title, context.getString(R.string.rem_habit))
+            data.times().forEach { time ->
+                nextTimes(time, now, horizon, zone).forEach { at ->
+                    val day = Instant.ofEpochMilli(at).atZone(zone).toLocalDate().toEpochDay()
+                    if (data.dueOn(day) && !data.dayLog(day).skipped && !habits.isDone(hb.id, day)) {
+                        out += Reminder("habit:${hb.id}:$day:$time", at, (data.icon.ifBlank { "🔥" }) + " " + hb.title, context.getString(R.string.rem_habit))
+                    }
+                }
             }
         }
         // Nothing rings during a jamaat: alarms from 5 minutes before to 15 after it move to just after.
@@ -604,7 +607,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
 /** Asks the home-screen Today widget (in the app module) to redraw, e.g. after a task was ticked. */
 internal fun refreshTodayWidget(context: Context) {
-    listOf("com.lifora.app.widget.TodayWidget", "com.lifora.app.widget.AgendaWidget").forEach { name ->
+    listOf("com.lifora.app.widget.TodayWidget", "com.lifora.app.widget.AgendaWidget", "com.lifora.app.widget.BazarWidget").forEach { name ->
         runCatching {
             val component = android.content.ComponentName(context.packageName, name)
             val ids = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetIds(component)

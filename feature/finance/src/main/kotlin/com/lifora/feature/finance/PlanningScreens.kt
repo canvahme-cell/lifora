@@ -107,10 +107,20 @@ class RecurringViewModel @Inject constructor(finance: FinanceRepository, private
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
     val items: StateFlow<List<Recurring>> = planning.recurring.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     fun markPaid(id: String, amountText: String?, currency: String) = viewModelScope.launch {
-        planning.markPaid(id, amountText?.let { MoneyInput.toMinor(it, Currencies.byCode(currency).minorDigits) })
+        val r = items.value.firstOrNull { it.id == id }
+        val amount = amountText?.let { MoneyInput.toMinor(it, Currencies.byCode(currency).minorDigits) } ?: r?.amountMinor ?: 0
+        planning.markPaid(id, amount)
+        com.lifora.core.common.Feedback.show(if (r?.type == TxnType.INCOME) com.lifora.core.common.FeedbackKind.ADDED else com.lifora.core.common.FeedbackKind.PAID, if (r?.type == TxnType.INCOME) com.lifora.core.ui.R.string.fb_received else com.lifora.core.ui.R.string.fb_paid,
+            Currencies.byCode(currency).symbol + " " + MoneyInput.fromMinor(amount, Currencies.byCode(currency).minorDigits), detail = r?.name.orEmpty())
     }
-    fun skip(id: String) = viewModelScope.launch { planning.skip(id) }
-    fun postpone(id: String, days: Int?) = viewModelScope.launch { planning.postpone(id, days) }
+    fun skip(id: String) = viewModelScope.launch {
+        planning.skip(id)
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.INFO, R.string.fb_bill_skipped, items.value.firstOrNull { it.id == id }?.name.orEmpty())
+    }
+    fun postpone(id: String, days: Int?) = viewModelScope.launch {
+        planning.postpone(id, days)
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.INFO, R.string.fb_bill_postponed, items.value.firstOrNull { it.id == id }?.name.orEmpty())
+    }
 }
 
 @Composable

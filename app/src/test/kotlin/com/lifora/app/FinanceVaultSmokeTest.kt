@@ -42,7 +42,10 @@ class FinanceVaultSmokeTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Before
-    fun setUp() = hilt.inject()
+    fun setUp() {
+        com.lifora.core.common.Feedback.muted = true
+        hilt.inject()
+    }
 
     private fun shot(name: String) {
         compose.waitForIdle()

@@ -72,4 +72,7 @@
     <string name="pb_trend_same">আগের বারের মতোই</string>
     <string name="pb_quick_price">দাম লিখুন</string>
     <string name="pb_create_named">+ নতুন পণ্য “%1$s”</string>
+    <string name="pb_list_moved">বাজার লিস্ট এখন বাজার সেকশনে</string>
+    <string name="pb_list_moved_msg">এতে %1$sটি জিনিস আছে, তাক অনুযায়ী সাজানো, বাজার আর প্রতি দোকানের রসিদসহ।</string>
+    <string name="pb_open_bazar">বাজার খুলুন</string>
 </resources>

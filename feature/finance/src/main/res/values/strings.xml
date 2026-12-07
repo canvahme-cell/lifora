@@ -582,4 +582,13 @@
     <string name="fin_bill_paid">Paid %1$s (for %2$s)</string>
     <string name="fin_bill_postponed">Put off: %1$s → %2$s</string>
     <string name="fin_bill_skipped">Skipped (%1$s)</string>
+    <string name="fb_txn_added">%1$s recorded</string>
+    <string name="fb_txn_saved">Saved: %1$s</string>
+    <string name="fb_due_in">%1$s owes you %2$s</string>
+    <string name="fb_due_out">You owe %1$s %2$s</string>
+    <string name="fb_bill_skipped">Skipped this time: %1$s</string>
+    <string name="fb_bill_postponed">Put off: %1$s</string>
+    <string name="fin_bazar">Bazar</string>
+    <string name="fin_bazar_n">%1$s expenses</string>
+    <string name="fin_bazar_open">Open the bazar</string>
 </resources>

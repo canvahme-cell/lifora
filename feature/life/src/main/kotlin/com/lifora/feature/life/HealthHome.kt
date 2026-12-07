@@ -35,6 +35,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,10 +77,41 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class HealthViewModel @Inject constructor(records: RecordRepository, finance: FinanceRepository, private val files: AttachmentRepository) : ViewModel() {
+class HealthViewModel @Inject constructor(
+    records: RecordRepository,
+    finance: FinanceRepository,
+    private val files: AttachmentRepository,
+    private val log: com.lifora.core.data.records.DailyLogRepository,
+) : ViewModel() {
+    /** Every dose answered (for today's card, the refill alert and the doctor's report). */
+    val doseLogs: StateFlow<List<Pair<Long, com.lifora.core.model.records.DoseLogData>>> = log.doseLogs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** A dose answered from today's card. */
+    fun dose(recordId: String, m: com.lifora.core.model.records.Medicine, slot: String, skipped: Boolean, at: Long) = viewModelScope.launch {
+        val amount = com.lifora.core.model.records.MedStock.amountAt(m, slot)
+        log.dose(recordId, m.name, slot, amount, skipped, at)
+        if (!skipped) log.useStock(recordId, m.name, slot)
+        com.lifora.core.common.Feedback.show(
+            if (skipped) com.lifora.core.common.FeedbackKind.INFO else com.lifora.core.common.FeedbackKind.DONE,
+            if (skipped) R.string.fb_dose_skipped else R.string.fb_dose_taken, m.name, com.lifora.core.model.records.Dose.amount(amount),
+        )
+    }
+
+    /** Puts every medicine running out this week on the bazar list (what a week needs). */
+    fun refillAll(items: List<Pair<Record, com.lifora.core.model.records.Medicine>>) = viewModelScope.launch {
+        var n = 0
+        items.forEach { (r, m) ->
+            val week = (m.perDay.takeIf { it > 0 } ?: 1.0) * 7
+            if (log.addToShopping(m.name, com.lifora.core.model.records.Dose.amount(week).replace("½", ".5"), com.lifora.core.model.records.ShoppingSource.MEDICINE, r.id, m.name)) n++
+        }
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.ADDED, R.string.hx_refilled, n, actionRes = com.lifora.core.ui.R.string.fb_open,
+            action = { com.lifora.core.common.BazarLink.open() })
+    }
+
     val records: StateFlow<List<Record>> = records.observeKind(RecordKind.HEALTH).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
     /** Photos and files kept on any record (prescriptions, reports), to show on each visit. */
@@ -129,6 +161,7 @@ fun HealthScreen(
     val all by viewModel.records.collectAsStateWithLifecycle()
     val cat by viewModel.catalog.collectAsStateWithLifecycle()
     val atts by viewModel.attachments.collectAsStateWithLifecycle()
+    val doseLogs by viewModel.doseLogs.collectAsStateWithLifecycle()
     val f = LocalAppFormatter.current
     var profile by rememberSaveable { mutableStateOf("") } // "" = me
     var extra by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -181,6 +214,13 @@ fun HealthScreen(
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // A PDF for the doctor: medicines with how regularly they were taken, tests, visits, vaccines, vitals.
+                val memberName = if (profile.isEmpty()) stringResource(R.string.health_me) else name(profile)
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val res = context.resources
+                TextButton(onClick = { shareDoctorReport(context, memberName, mine, doseLogs, { f.date(it) }, { id -> res.getString(id) }) }) {
+                    Text("📄 " + stringResource(R.string.hx_report))
+                }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HealthTab.entries.forEach { t -> FilterChip(tab == t, { tab = t }, label = { Text(stringResource(t.label)) }) }
@@ -188,6 +228,9 @@ fun HealthScreen(
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (tab) {
                     HealthTab.MEDICINES -> {
+                        // Today's doses for the whole family, and medicines running out this week.
+                        item(key = "today") { TodayDosesCard(all, doseLogs, cat) { r, m, slot, skip, at -> viewModel.dose(r.id, m, slot, skip, at) } }
+                        item(key = "refill") { RefillCard(all) { viewModel.refillAll(it) } }
                         // Own medicine records open their page; older records list theirs by name.
                         val meds = data.filter { it.third != com.lifora.core.model.records.HealthType.VITALS }.flatMap { (r, d, t) ->
                             d.medicines.filter { it.name.isNotBlank() }.map { m -> MedRow(r, m, t == com.lifora.core.model.records.HealthType.MEDICINE && d.medicines.size == 1, m.until == null || m.until!! >= today) }

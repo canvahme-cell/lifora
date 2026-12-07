@@ -13,9 +13,9 @@ import kotlinx.serialization.Serializable
 
 fun NavController.openProduct(id: String) = navigate(ProductRoute(id))
 
-fun NavGraphBuilder.priceBookGraph(nav: NavController) {
+fun NavGraphBuilder.priceBookGraph(nav: NavController, onOpenBazar: () -> Unit = {}) {
     composable<PriceBookRoute> {
-        PriceBookScreen({ nav.popBackStack() }, onOpenProduct = { nav.navigate(ProductRoute(it)) }, onNewProduct = { nav.navigate(ProductEditRoute()) })
+        PriceBookScreen({ nav.popBackStack() }, onOpenProduct = { nav.navigate(ProductRoute(it)) }, onNewProduct = { nav.navigate(ProductEditRoute()) }, onOpenBazar = onOpenBazar)
     }
     composable<ProductRoute> { ProductDetailScreen({ nav.popBackStack() }, onEdit = { nav.navigate(ProductEditRoute(it)) }) }
     composable<ProductEditRoute> {

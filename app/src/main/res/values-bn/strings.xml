@@ -57,4 +57,10 @@
     <string name="w_agenda_empty">সামনের ১২ ঘণ্টায় কিছু নেই</string>
     <string name="w_agenda_all_day">আজ</string>
     <string name="w_agenda_jamaat">জামাত</string>
+    <string name="w_bazar_name">Lifora: বাজার লিস্ট</string>
+    <string name="w_bazar_desc">কী কিনতে হবে, আর চলমান বাজার।</string>
+    <string name="w_bazar_title">বাজার</string>
+    <string name="w_bazar_sub">%1$sটি কিনতে হবে</string>
+    <string name="w_bazar_trip">বাজার: %1$s</string>
+    <string name="w_bazar_empty">লিস্ট খালি</string>
 </resources>

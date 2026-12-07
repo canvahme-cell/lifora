@@ -57,4 +57,10 @@
     <string name="w_agenda_empty">Nothing in the next 12 hours</string>
     <string name="w_agenda_all_day">Today</string>
     <string name="w_agenda_jamaat">jamaat</string>
+    <string name="w_bazar_name">Lifora: bazar list</string>
+    <string name="w_bazar_desc">What you need to buy, and the trip under way.</string>
+    <string name="w_bazar_title">Bazar</string>
+    <string name="w_bazar_sub">%1$s to buy</string>
+    <string name="w_bazar_trip">trip: %1$s</string>
+    <string name="w_bazar_empty">The list is empty</string>
 </resources>

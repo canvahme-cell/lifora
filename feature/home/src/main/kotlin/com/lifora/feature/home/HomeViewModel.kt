@@ -71,7 +71,10 @@ class HomeViewModel @Inject constructor(
         list.filter { it.doneAt == null && it.status != "DONE" && (it.dueAt ?: Long.MAX_VALUE) < end }.sortedBy { it.dueAt }.take(5)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun toggleTask(id: String) = viewModelScope.launch { records.setTaskDone(id, true) }
+    fun toggleTask(id: String) = viewModelScope.launch {
+        records.setTaskDone(id, true)
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DONE, com.lifora.core.ui.R.string.fb_done, records.get(id)?.title.orEmpty(), actionRes = com.lifora.core.ui.R.string.fb_undo, action = com.lifora.core.common.Feedback.later { records.setTaskDone(id, false) })
+    }
 
 
     private val zone = ZoneId.systemDefault()

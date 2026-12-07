@@ -180,4 +180,12 @@
     <string name="ag_home_sub">সামনের %2$s-এ %1$sটি</string>
     <string name="ag_home_empty">এই সময়ে কিছু নেই।</string>
     <string name="ag_see_all">সব %1$sটি দেখুন</string>
+    <string name="ag_prayers_on">নামাজ দেখাচ্ছে</string>
+    <string name="ag_prayers_off">নামাজ লুকানো</string>
+    <string name="bzc_title">বাজার</string>
+    <string name="bzc_sub">লিস্টে %1$sটি জিনিস</string>
+    <string name="bzc_add_hint">বাজার লিস্টে যোগ করুন</string>
+    <string name="bzc_continue">চালিয়ে যান</string>
+    <string name="bzc_added">%1$s বাজার লিস্টে যোগ হলো</string>
+    <string name="bzc_more">%1$s আগেই লিস্টে ছিল: +১</string>
 </resources>

@@ -1,5 +1,45 @@
 # Changelog
 
+## Popups that say what happened, smart bazar, sketch board, habits with duas, focus mode (version 0.18.0)
+
+### What was built
+- **"What just happened" popups**: saving, adding, deleting, paying, receiving, ticking a task, a prayer, a dose or a
+  habit shows a short colourful card under the top bar (green for done, blue for saved, red for deleted, amber for
+  warnings) that leaves by itself; swipe it up to close. Deletes have **Undo**; some have **Open**.
+- **Clock that behaves**: hours and minutes are separate boxes with ▲▼, AM/PM and :00 / :15 / :30 / :45; clearing
+  the minutes no longer jumps to the hour (prayer times, Jumu'ah).
+- **What's coming → "All"** has a prayers on/off switch, remembered; the Home card and widget follow it.
+- **Notes and journal open to read first**: the whole note with ticking checklists, tags and files; Edit below.
+- **Bazar is its own section** (More → Bazar, a Home card with quick add, a home-screen widget). One smart list:
+  quantity and unit, shelf, where it came from (medicine, Price Book, by hand), urgent, edit or remove; about 250
+  everyday products in Bangla with their shelf and unit suggested as you type. A trip starts empty — pick what to
+  take from the list. In the shop: a cart grouped by shelf in bordered boxes, pay one shop at a time (receipt #1,
+  #2…), the trip stays open until "Finish bazar", and what wasn't bought goes back to the list. Guess vs real
+  spend, a budget bar (left / over), trip kinds (daily, monthly, festival) and a warning when the chosen account
+  can't cover a payment. Medicines are filed
+  under Medicine, not Groceries. A bazar's expenses show as one stacked card per receipt in Transactions. The
+  Price Book's list tab now points to Bazar.
+- **Health**: today's doses for the whole family with Taken / Skip; medicines running out within a week with
+  "add all to bazar"; a **doctor report** PDF (medicines with how regularly taken, tests with ranges, visits,
+  vaccines, latest measurements).
+- **Sketch board** (notes, journal, ideas, projects — anywhere there are files): pencil, marker, highlighter,
+  eraser; line, arrow, two-way arrow, square, rounded box, circle, triangle, star, diamond, filled or not; text and
+  stickers (arrows, ticks, emoji); select to move, resize, turn, recolour or delete; plain, grid, dotted or lined
+  paper; pinch to zoom and pan; undo / redo. Saved as a picture that keeps the drawing inside, so "Edit sketch"
+  opens it again.
+- **Habits**: yes / no, count (tap anywhere, a buzz each time) or timer; every day, chosen days or X times a week;
+  several reminders; groups; skip a day without breaking the streak; a note for the day; streak and best that
+  understand rest days; a year heat-map and the last 8 weeks; a "today" ring.
+- **Dua & zikr library** (Habits → 📖): Sayyidul Istighfar, tasbih after salah, Ayatul Kursi, the three Quls,
+  "Bismillahilladhi la yadurru", "Hasbiyallahu", SubhanAllahi wa bihamdihi, tahlil, istighfar, salawat, duas for
+  sleeping and waking, eating, leaving home, the toilet, sneezing, the mosque and travelling — each with Arabic,
+  Bangla pronunciation, meaning, virtue and the hadith or Quran reference. One tap makes it a counting habit that
+  shows the Arabic of the part being said. A note asks to check with a trusted scholar.
+- **Focus**: a task or your own words; 25 / 50 / 90 minutes or your own; Pomodoro rounds with breaks; a full-screen
+  timer ring with pause and stop (asked first); a summary with "mark task done"; history with today, the last
+  7 days and a chart. Optional screen pinning to Lifora and Do Not Disturb (put back afterwards). A list of apps to
+  block is kept (social apps chosen); blocking them arrives with an accessibility service in a later update.
+
 ## Everything on one timeline, pages before editors, shared accounts, bazar (version 0.17.0)
 
 ### What was built

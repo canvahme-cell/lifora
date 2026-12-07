@@ -75,6 +75,7 @@ class RecordExtrasViewModel @Inject constructor(
                 _message.value = R.string.extras_too_big
                 return@launch
             }
+            com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.ADDED, com.lifora.core.ui.R.string.fb_file_added, detail = attachments.mime(id).orEmpty())
             // Photos become searchable by the text in them (read on the phone; never for encrypted vault files).
             if (!encrypt && attachments.mime(id)?.startsWith("image/") == true) {
                 runCatching { attachments.bytes(id)?.let { scan.readText(it) }?.let { attachments.saveOcr(id, it) } }
@@ -97,7 +98,10 @@ class RecordExtrasViewModel @Inject constructor(
         }
     }
 
-    fun deleteFile(id: String) = viewModelScope.launch { attachments.delete(id) }
+    fun deleteFile(id: String) = viewModelScope.launch {
+        attachments.delete(id)
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DELETED, R.string.fb_file_deleted)
+    }
 
     fun cameraUri(): Uri = attachments.newCameraUri()
 

@@ -134,25 +134,62 @@ class RecordDetailViewModel @Inject constructor(
     val message: StateFlow<Int?> = _message.asStateFlow()
     fun clearMessage() { _message.value = null }
 
-    fun setDone(done: Boolean) = viewModelScope.launch { records.setTaskDone(id, done) }
-    fun toggleChild(child: Record) = viewModelScope.launch { records.setTaskDone(child.id, child.status != com.lifora.core.model.records.TaskStatus.DONE.name) }
+    fun setDone(done: Boolean) = viewModelScope.launch {
+        records.setTaskDone(id, done)
+        com.lifora.core.common.Feedback.show(if (done) com.lifora.core.common.FeedbackKind.DONE else com.lifora.core.common.FeedbackKind.INFO, if (done) UiR.string.fb_done else UiR.string.fb_reopened, record.value?.title.orEmpty())
+    }
+    fun toggleChild(child: Record) = viewModelScope.launch {
+        val done = child.status != com.lifora.core.model.records.TaskStatus.DONE.name
+        records.setTaskDone(child.id, done)
+        if (done) com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DONE, UiR.string.fb_done, child.title)
+    }
     fun delete() = viewModelScope.launch {
         records.moveToTrash(id)
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DELETED, UiR.string.fb_trashed, record.value?.title.orEmpty(), actionRes = UiR.string.fb_undo, action = com.lifora.core.common.Feedback.later { records.restore(id) })
         _closed.value = true
+    }
+
+    /** For callbacks that want nothing back. */
+    fun deleteNow() { delete() }
+
+    /** Ticks or unticks the checklist line [line] ("- [ ] " ↔ "- [x] ") of the note's text. */
+    fun toggleCheck(line: Int) = viewModelScope.launch {
+        val r = records.get(id) ?: return@launch
+        val lines = r.body.lines().toMutableList()
+        val l = lines.getOrNull(line) ?: return@launch
+        lines[line] = when {
+            l.trimStart().startsWith("- [ ] ") -> l.replaceFirst("- [ ] ", "- [x] ")
+            l.trimStart().startsWith("- [x] ") || l.trimStart().startsWith("- [X] ") -> l.replaceFirst(Regex("- \\[[xX]] "), "- [ ] ")
+            else -> return@launch
+        }
+        records.save(r.copy(body = lines.joinToString("\n")))
     }
 
     /** A dose of [m] answered now from the page (taken or skipped), for the reminder time [slot]. */
     fun dose(recordId: String, m: Medicine, slot: String, skipped: Boolean, scheduledAt: Long?) = viewModelScope.launch {
         val amount = MedStock.amountAt(m, slot)
         log.dose(recordId, m.name, slot, amount, skipped, scheduledAt)
-        if (!skipped) log.useStock(recordId, m.name, slot)?.let { _message.value = R.string.md_low_added }
+        val low = if (!skipped) log.useStock(recordId, m.name, slot) else null
+        com.lifora.core.common.Feedback.show(if (skipped) com.lifora.core.common.FeedbackKind.INFO else com.lifora.core.common.FeedbackKind.DONE, if (skipped) R.string.fb_dose_skipped else R.string.fb_dose_taken, m.name, Dose.amount(amount))
+        if (low != null) com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.WARNING, R.string.md_low_added, detail = m.name, actionRes = UiR.string.fb_open, action = openBazarList)
     }
 
-    fun setStock(recordId: String, name: String, count: Double) = viewModelScope.launch { log.setStock(recordId, name, count) }
-
-    fun addToShopping(name: String, quantity: String) = viewModelScope.launch {
-        _message.value = if (log.addToShopping(name, quantity)) R.string.md_added_shopping else R.string.md_already_shopping
+    fun setStock(recordId: String, name: String, count: Double) = viewModelScope.launch {
+        log.setStock(recordId, name, count)
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.SAVED, R.string.fb_stock_counted, name, Dose.amount(count))
     }
+
+    fun addToShopping(recordId: String, name: String, quantity: String) = viewModelScope.launch {
+        val added = log.addToShopping(name, quantity, com.lifora.core.model.records.ShoppingSource.MEDICINE, recordId, name)
+        com.lifora.core.common.Feedback.show(
+            if (added) com.lifora.core.common.FeedbackKind.ADDED else com.lifora.core.common.FeedbackKind.INFO,
+            if (added) R.string.fb_added_bazar else R.string.fb_more_bazar, name, quantity,
+            actionRes = UiR.string.fb_open, action = openBazarList,
+        )
+    }
+
+    /** Opens the bazar list from a message's button (set by the app; see [BazarLink]). */
+    private val openBazarList: () -> Unit = { com.lifora.core.common.BazarLink.open() }
 
     /** Ends the course today (reminders stop after today). */
     fun stopCourse(recordId: String, name: String) = viewModelScope.launch {
@@ -160,6 +197,7 @@ class RecordDetailViewModel @Inject constructor(
         val h = runCatching { r.typed<HealthData>() }.getOrNull() ?: return@launch
         val today = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         records.save(r.withData(HealthData.serializer(), h.copy(medicines = h.medicines.map { if (it.name == name) it.copy(until = today) else it })))
+        com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.INFO, R.string.fb_course_stopped, name)
     }
 }
 
@@ -520,7 +558,7 @@ private fun MedicineContent(rec: Record, name: String, onBack: () -> Unit, onEdi
                         supporting = unit)
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.addToShopping(m.name, q.ifBlank { "1" } + (unit?.let { " $it" } ?: "")); buying = false }) { Text(stringResource(R.string.life_add)) } },
+            confirmButton = { TextButton(onClick = { vm.addToShopping(rec.id, m.name, q.ifBlank { "1" } + (m.unit.ifBlank { null }?.let { " $it" } ?: "")); buying = false }) { Text(stringResource(R.string.life_add)) } },
             dismissButton = { TextButton(onClick = { buying = false }) { Text(stringResource(UiR.string.action_cancel)) } },
         )
     }

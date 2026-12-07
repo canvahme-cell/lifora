@@ -256,23 +256,12 @@ internal fun PrayerExtras(
 }
 
 /** A clock time for Jumu'ah or the khutbah ("" = none). */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun JumuahDialog(title: String, current: String, around: java.time.LocalTime, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val start = com.lifora.core.model.prayer.PrayerEvents.clock(current) ?: around
-    val state = androidx.compose.material3.rememberTimePickerState(start.hour, start.minute, false)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { androidx.compose.material3.TimeInput(state) },
-        confirmButton = { TextButton(onClick = { onPick("%02d:%02d".format(state.hour, state.minute)) }) { Text(stringResource(R.string.pr_slot_save)) } },
-        dismissButton = {
-            Row {
-                TextButton(onClick = { onPick("") }) { Text(stringResource(R.string.pr_rem_off)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(com.lifora.core.ui.R.string.action_cancel)) }
-            }
-        },
-    )
+    com.lifora.core.ui.ClockDialog(title, start, onPick = { t -> onPick("%02d:%02d".format(t.hour, t.minute)) }, onDismiss = onDismiss, extra = {
+        TextButton(onClick = { onPick("") }) { Text(stringResource(R.string.pr_rem_off)) }
+    })
 }
 
 /** The exact address under the place's name, a way to name this spot, and the OpenStreetMap choice. */

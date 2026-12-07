@@ -159,4 +159,21 @@
     <string name="section_tools_desc">উৎসবের বাজেট, ভাড়াটিয়া, গাড়ি/বাইক, পড়াশোনা, ঘুম ও পানি, ধার দেওয়া জিনিস, খাবার</string>
     <string name="section_agenda">সামনে কী আছে</string>
     <string name="section_agenda_desc">সব সেকশনের সময়ের কাজ এক জায়গায়: টাস্ক, ঔষধ, নামাজ, পাওনা-দেনা, বিল, গোল — আসছে, হয়ে গেছে, মিস</string>
+    <string name="fb_undo">ফিরিয়ে আনুন</string>
+    <string name="fb_open">খুলুন</string>
+    <string name="fb_view">দেখুন</string>
+    <string name="fb_created">যোগ হলো: %1$s</string>
+    <string name="fb_saved">সেভ হলো: %1$s</string>
+    <string name="fb_trashed">ট্র্যাশে গেল: %1$s</string>
+    <string name="fb_restored">ফিরিয়ে আনা হলো: %1$s</string>
+    <string name="fb_done">শেষ হলো: %1$s</string>
+    <string name="fb_reopened">আবার খোলা হলো: %1$s</string>
+    <string name="fb_recorded">%1$s লেখা হলো</string>
+    <string name="fb_paid">পরিশোধ হলো %1$s</string>
+    <string name="fb_received">পাওয়া গেল %1$s</string>
+    <string name="fb_file_added">ফাইল যোগ হলো</string>
+    <string name="clock_hour">ঘণ্টা</string>
+    <string name="clock_minute">মিনিট</string>
+    <string name="section_bazar">বাজার</string>
+    <string name="section_bazar_desc">কী লাগবে তার লিস্ট, বাজার, প্রতি দোকানের আলাদা রসিদ</string>
 </resources>

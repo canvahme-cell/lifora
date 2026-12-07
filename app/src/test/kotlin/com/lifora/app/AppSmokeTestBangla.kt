@@ -45,7 +45,10 @@ class AppSmokeTestBangla {
     @Inject lateinit var lockManager: AppLockManager
 
     @Before
-    fun setUp() = hilt.inject()
+    fun setUp() {
+        com.lifora.core.common.Feedback.muted = true
+        hilt.inject()
+    }
 
     private fun SemanticsNodeInteractionsProvider.shot(name: String) {
         compose.waitForIdle()

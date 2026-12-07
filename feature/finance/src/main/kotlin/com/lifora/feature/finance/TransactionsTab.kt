@@ -2,6 +2,9 @@ package com.lifora.feature.finance
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import com.lifora.core.model.finance.TxnType
@@ -49,6 +52,7 @@ import java.time.format.FormatStyle
 
 @Composable
 internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, actions: FinanceActions) {
+    val bazarGroups by vm.bazarGroups.collectAsStateWithLifecycle()
     val f = LocalAppFormatter.current
     val ext = LiforaThemeExtras.colors
     val zone = ZoneId.systemDefault()
@@ -130,6 +134,7 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
             }
         }
         var index = 0
+        val groups = bazarGroups
         byDay.forEach { (day, list) ->
             item(key = "d$day") {
                 Text(
@@ -139,8 +144,16 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
                     modifier = Modifier.padding(start = 6.dp, top = 8.dp),
                 )
             }
-            items(list, key = { it.id }) { t ->
-                TxnRow(t, state.catalog, onClick = { actions.openTxn(t.id) }, modifier = Modifier.animateItem().reveal(index++))
+            // A bazar receipt (one expense per account and category) shows as one stacked card.
+            val seen = HashSet<String>()
+            list.forEach { t ->
+                val g = groups[t.id]
+                if (g == null) {
+                    item(key = t.id) { TxnRow(t, state.catalog, onClick = { actions.openTxn(t.id) }, modifier = Modifier.animateItem().reveal(index++)) }
+                } else if (seen.add(g.groupId)) {
+                    val members = list.filter { groups[it.id]?.groupId == g.groupId }
+                    item(key = "bz" + g.groupId) { BazarStackCard(g, members, state.catalog, onOpenTxn = { actions.openTxn(it) }, modifier = Modifier.animateItem()) }
+                }
             }
         }
     }
@@ -219,5 +232,43 @@ private fun FilterSheet(state: FinanceHomeState, onApply: (TxnFilter) -> Unit, o
             listOf(com.lifora.core.ui.PickItem("", stringResource(R.string.fin_all))) + personItems(cat),
             f.personId ?: "", { f = f.copy(personId = it.ifEmpty { null }) }, { pick = null },
         )
+    }
+}
+
+/**
+ * One bazar receipt as a stack: "🛒 Friday bazar · Karwan Bazar #1 — ৳2,650", with its expenses (by account and
+ * category) inside when opened. Keeps Transactions short while the categories stay apart for reports.
+ */
+@Composable
+private fun BazarStackCard(g: com.lifora.core.data.records.BazarRepository.TxnGroup, members: List<com.lifora.core.model.finance.Transaction>, cat: com.lifora.core.data.finance.FinanceCatalog, onOpenTxn: (String) -> Unit, modifier: Modifier = Modifier) {
+    val f = LocalAppFormatter.current
+    var open by androidx.compose.runtime.saveable.rememberSaveable(g.groupId) { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box(modifier.fillMaxWidth()) {
+        // The layers behind give the "stack" look.
+        if (!open) {
+            androidx.compose.foundation.layout.Box(Modifier.matchParentSize().padding(horizontal = 14.dp).padding(top = 8.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), androidx.compose.foundation.shape.RoundedCornerShape(22.dp)))
+        }
+        com.lifora.core.designsystem.component.GlassCard(Modifier.fillMaxWidth().padding(bottom = if (open) 0.dp else 6.dp), onClick = { open = !open }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🛒", style = MaterialTheme.typography.titleLarge)
+                androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(g.trip.ifBlank { stringResource(R.string.fin_bazar) }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Text(listOfNotNull(g.shop.ifBlank { null }, "#" + f.number(g.number.toLong()), stringResource(R.string.fin_bazar_n, f.number(members.size.toLong()))).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text("−" + f.money(members.sumOf { it.amountMinor }, members.firstOrNull()?.currency ?: cat.baseCurrency), style = MaterialTheme.typography.titleMedium, color = com.lifora.core.designsystem.theme.LiforaThemeExtras.colors.expense)
+            }
+            if (open) {
+                members.forEach { t ->
+                    Row(Modifier.fillMaxWidth().clickable { onOpenTxn(t.id) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("• " + listOfNotNull(t.categoryId?.let { cat.categoryById[it]?.label() }, cat.accountById[t.accountId]?.label()).joinToString(" · "), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(f.money(t.amountMinor, t.currency), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                androidx.compose.material3.TextButton(onClick = { com.lifora.core.common.BazarLink.openTrip(g.tripId) }) { Text(stringResource(R.string.fin_bazar_open)) }
+            }
+        }
     }
 }

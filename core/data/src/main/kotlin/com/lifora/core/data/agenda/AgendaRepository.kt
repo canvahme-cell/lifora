@@ -64,7 +64,19 @@ class AgendaRepository @Inject constructor(
     private val finance: FinanceRepository,
     private val habits: HabitRepository,
     private val prayers: PrayerSettings,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) {
+    private val prefs = context.getSharedPreferences("agenda", android.content.Context.MODE_PRIVATE)
+    private val _showPrayers = kotlinx.coroutines.flow.MutableStateFlow(prefs.getBoolean("show_prayers", true))
+
+    /** Whether "All" includes the five prayers (the page, the Home card and the widget follow it). */
+    val showPrayers: kotlinx.coroutines.flow.StateFlow<Boolean> = _showPrayers
+
+    fun setShowPrayers(on: Boolean) {
+        prefs.edit().putBoolean("show_prayers", on).apply()
+        _showPrayers.value = on
+    }
+
     private val zone: ZoneId get() = ZoneId.systemDefault()
 
     /** All items whose time falls in [from]..[to], as of [now]. */
@@ -256,11 +268,13 @@ class AgendaRepository @Inject constructor(
             val ticked = checks[h.id].orEmpty()
             var d = fromDay
             while (!d.isAfter(toDay)) {
-                val time = runCatching { LocalTime.parse(hd.remindTime) }.getOrNull()
+                val first = hd.times().firstOrNull().orEmpty()
+                val time = runCatching { LocalTime.parse(first) }.getOrNull()
                 val at = time?.let { d.atTime(it).atZone(zone).toInstant().toEpochMilli() } ?: ms(d)
                 when {
                     d.toEpochDay() in ticked -> if (inRange(at) || inRange(ms(d))) out += AgendaItem("habit:${h.id}:$d", AgendaKind.HABIT, if (inRange(at)) at else ms(d), h.title, AgendaStatus.DONE, refId = h.id)
-                    time != null && at >= now && inRange(at) -> out += AgendaItem("habit:${h.id}:$d", AgendaKind.HABIT, at, h.title, AgendaStatus.UPCOMING, hd.remindTime, refId = h.id)
+                    !hd.dueOn(d.toEpochDay()) || hd.dayLog(d.toEpochDay()).skipped -> Unit
+                    time != null && at >= now && inRange(at) -> out += AgendaItem("habit:${h.id}:$d", AgendaKind.HABIT, at, h.title, AgendaStatus.UPCOMING, first, refId = h.id)
                 }
                 d = d.plusDays(1)
             }

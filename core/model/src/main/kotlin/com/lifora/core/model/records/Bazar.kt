@@ -24,6 +24,31 @@ data class BazarData(
     val txnIds: List<String> = emptyList(),
     val dueId: String? = null,
     val breakdown: List<BazarSpend> = emptyList(),
+    /** DAILY, MONTHLY or FESTIVAL: only a label for the trip. */
+    val kind: String = "DAILY",
+    /** One receipt per shop: what was paid there, how, and what it recorded. Items stay open until checked out. */
+    val checkouts: List<BazarCheckout> = emptyList(),
+)
+
+/**
+ * What was bought at one shop during a trip and paid there (from one or more accounts, the rest on the shop's credit).
+ * [number] counts the trip's receipts (#1, #2…). [txnIds] are the expenses it recorded (one per account and category).
+ */
+@Serializable
+data class BazarCheckout(
+    val id: String,
+    val number: Int,
+    val shop: String = "",
+    val at: Long = 0,
+    val itemIds: List<String> = emptyList(),
+    val payments: List<BazarPayment> = emptyList(),
+    val creditPersonId: String? = null,
+    val creditMinor: Long = 0,
+    val creditDueAt: Long? = null,
+    val totalMinor: Long = 0,
+    val txnIds: List<String> = emptyList(),
+    val dueId: String? = null,
+    val breakdown: List<BazarSpend> = emptyList(),
 )
 
 /**
@@ -47,6 +72,12 @@ data class BazarItem(
     /** A medicine it refills: its stock goes up by [quantity] when the trip is finished. */
     val medRecordId: String? = null,
     val medName: String? = null,
+    /** The shelf it is grouped under ([BazarList.Shelf] key). */
+    val shelf: String = "",
+    /** Not found / not bought this time. */
+    val skipped: Boolean = false,
+    /** The shop receipt that paid for it; null while it is still open. */
+    val checkoutId: String? = null,
 )
 
 @Serializable
@@ -80,15 +111,18 @@ object Bazar {
     /** One thing that costs money: a single item, or a group bought for one price (named after all its items). */
     data class Lot(val name: String, val categoryId: String?, val amountMinor: Long, val items: List<BazarItem>)
 
-    fun lots(d: BazarData): List<Lot> {
+    fun lots(d: BazarData): List<Lot> = lots(d.items.filter { it.bought })
+
+    /** Lots of the given bought items only (a group counts once, with all its members among [items]). */
+    fun lots(items: List<BazarItem>): List<Lot> {
         val out = ArrayList<Lot>()
         val seen = HashSet<String>()
-        d.items.filter { it.bought }.forEach { i ->
+        items.filter { it.bought }.forEach { i ->
             val g = i.groupId
             if (g == null) {
                 out += Lot(label(i), i.categoryId, cost(i), listOf(i))
             } else if (seen.add(g)) {
-                val members = d.items.filter { it.groupId == g && it.bought }
+                val members = items.filter { it.groupId == g && it.bought }
                 out += Lot(members.joinToString(" + ") { label(it) }, members.first().categoryId, members.sumOf { cost(it) }, members)
             }
         }
@@ -138,4 +172,22 @@ object Bazar {
 
     /** Adds [n] (a quantity typed as text, e.g. "10") to a medicine's stock. */
     fun quantityOf(text: String): Double = text.trim().replace(',', '.').takeWhile { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 1.0
+
+    /** Things still to get: not bought, not skipped, not yet on a receipt. */
+    fun toGet(d: BazarData): List<BazarItem> = d.items.filter { !it.bought && !it.skipped && it.checkoutId == null }
+
+    /** Bought but not yet paid on a receipt: the "cart". */
+    fun cart(d: BazarData): List<BazarItem> = d.items.filter { it.bought && it.checkoutId == null }
+
+    /** Everything paid on the trip's receipts so far. */
+    fun paidTotal(d: BazarData): Long = d.checkouts.sumOf { it.totalMinor }
+
+    /** All the members of the groups that [ids] touch, so a group is always checked out together. */
+    fun withGroups(d: BazarData, ids: Set<String>): Set<String> {
+        val groups = d.items.filter { it.id in ids }.mapNotNull { it.groupId }.toSet()
+        return ids + d.items.filter { it.groupId != null && it.groupId in groups }.map { it.id }
+    }
+
+    /** Real price against the guess for the bought items: positive = paid more than thought. */
+    fun overGuess(items: List<BazarItem>): Long = items.filter { it.bought && it.expectedMinor > 0 && it.groupId == null }.sumOf { (it.actualMinor ?: it.expectedMinor) - it.expectedMinor }
 }

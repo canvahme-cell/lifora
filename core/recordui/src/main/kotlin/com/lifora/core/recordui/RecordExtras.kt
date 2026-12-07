@@ -196,9 +196,9 @@ fun RecordExtras(
             }
         }
         if (drawing) {
-            DoodleDialog(onDismiss = { drawing = false }, onSave = { png ->
+            SketchBoard(onDismiss = { drawing = false }, onSave = { png ->
                 drawing = false
-                val file = java.io.File(context.cacheDir, "doodle-${System.currentTimeMillis()}.png").apply { writeBytes(png) }
+                val file = java.io.File(context.cacheDir, "sketch-${System.currentTimeMillis()}.png").apply { writeBytes(png) }
                 viewModel.import(Uri.fromFile(file), encrypt)
             })
         }
@@ -253,7 +253,14 @@ fun RecordExtras(
     }
 
     if (picking) LinkPicker(viewModel, exclude = id, onDismiss = { picking = false })
-    viewing?.let { a -> ImageViewer(a, viewModel) { viewing = null } }
+    viewing?.let { a ->
+        ImageViewer(a, viewModel, onEdit = { png ->
+            val file = java.io.File(context.cacheDir, "sketch-${System.currentTimeMillis()}.png").apply { writeBytes(png) }
+            viewModel.import(Uri.fromFile(file), encrypt)
+            viewModel.deleteFile(a.id)
+            viewing = null
+        }) { viewing = null }
+    }
     deleting?.let { a ->
         ConfirmDialog(stringResource(R.string.extras_delete_file), a.name, stringResource(R.string.extras_delete), { viewModel.deleteFile(a.id) }, { deleting = null })
     }
@@ -311,13 +318,23 @@ private fun FileTile(a: Attachment, vm: RecordExtrasViewModel, onOpen: () -> Uni
 }
 
 @Composable
-private fun ImageViewer(a: Attachment, vm: RecordExtrasViewModel, onDismiss: () -> Unit) {
+private fun ImageViewer(a: Attachment, vm: RecordExtrasViewModel, onEdit: (ByteArray) -> Unit, onDismiss: () -> Unit) {
     val img = rememberThumb(a, vm, max = 1400)
+    // A sketch made here keeps its drawing inside the picture, so it can be opened on the board again.
+    val doc by produceState<SketchDoc?>(null, a.id) {
+        if (a.mime != "image/png") return@produceState
+        value = withContext(Dispatchers.IO) { vm.bytes(a.id)?.let { SketchCodec.extract(it) }?.let { SketchCodec.fromJson(it) } }
+    }
+    var editing by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
             if (img != null) Image(img, a.name, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
+            if (doc != null) {
+                GlassButton(stringResource(R.string.sk_edit), { editing = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp))
+            }
         }
     }
+    if (editing) doc?.let { d -> SketchBoard(d, onDismiss = { editing = false }, onSave = { png -> editing = false; onEdit(png) }) }
 }
 
 /** Search everything and link the picked item. */

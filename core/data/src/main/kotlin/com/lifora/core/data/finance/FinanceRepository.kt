@@ -53,6 +53,19 @@ data class FinanceCatalog(
 
     fun toBase(amountMinor: Long, currency: String): Long? = FinanceMath.toBase(amountMinor, currency, baseCurrency, rates)
 
+    /**
+     * A category written as an id or as "sys:<key>" (a built-in category's key, e.g. "sys:medicine") → its real id
+     * here, or null. Built-in categories are found by key, so they work whatever their id is on this phone.
+     */
+    fun resolveCategory(idOrKey: String?): String? {
+        if (idOrKey.isNullOrBlank()) return null
+        if (idOrKey.startsWith("sys:")) {
+            val key = idOrKey.removePrefix("sys:")
+            return categories.firstOrNull { it.systemKey == key && !it.archived }?.id ?: categoryById["cat_$key"]?.id
+        }
+        return categoryById[idOrKey]?.id ?: categories.firstOrNull { it.systemKey == idOrKey.removePrefix("cat_") }?.id
+    }
+
     fun topCategoryOf(id: String): String? {
         var c = categoryById[id] ?: return null
         while (c.parentId != null) c = categoryById[c.parentId] ?: break

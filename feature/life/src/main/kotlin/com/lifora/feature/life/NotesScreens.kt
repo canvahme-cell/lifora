@@ -302,7 +302,8 @@ fun NoteEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hilt
             } else {
                 TitleField(n.title, { v -> viewModel.update { it.copy(title = v) } }, stringResource(R.string.life_title))
             }
-            if (n.kind != RecordKind.ACTIVITY) MarkdownEditor(n.body, { v -> viewModel.update { it.copy(body = v) } }, startInPreview = savedId.isNotEmpty())
+            // Reading happens on the note's page; here it opens ready to write.
+            if (n.kind != RecordKind.ACTIVITY) MarkdownEditor(n.body, { v -> viewModel.update { it.copy(body = v) } })
             if (n.kind == RecordKind.NOTE) {
                 LiforaTextField(n.status, { v -> viewModel.update { it.copy(status = v.trim()) } }, stringResource(R.string.note_folder))
                 SectionLabel(stringResource(R.string.life_color))
