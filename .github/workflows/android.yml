@@ -1,9 +1,16 @@
 name: Build Android APK
 
+# Builds only what ships: pushes to main. Other branches are not built (each build costs Actions minutes);
+# a build can still be started by hand from the Actions page (Run workflow).
 on:
   push:
-    branches: [main, "ccr-**", "milestone/**"]
-  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".github/workflows/keepalive.yml"
+      - ".github/workflows/supabase*.yml"
+      - "supabase/**"
   workflow_dispatch:
 
 concurrency:
