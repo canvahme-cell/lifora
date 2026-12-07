@@ -537,7 +537,7 @@
     <string name="sc_our_shop">আমাদের দোকান</string>
     <string name="fin_common_money">কমন / পার্সোনাল ক্যাশ</string>
     <string name="fin_account_shared_hint">সব ব্যবসা সব অ্যাকাউন্ট ব্যবহার করতে পারে। প্রতিটা লেনদেনে ব্যবসা লেখা থাকে, তাই অ্যাকাউন্টে কোন ব্যবসার কত টাকা তা দেখা যায়।</string>
-    <string name="fin_business_units">ব্যবসার ইউনিট</string>
+    <string name="fin_business_units">আপনার ব্যবসাগুলো</string>
     <string name="fin_unit_accounts">%1$sটি অ্যাকাউন্ট ব্যবহার করে</string>
     <string name="fin_accounts_shared_hint">সব ব্যবসা মিলে ব্যবহার করে</string>
     <string name="fin_used_by">ব্যবহার করে: %1$s</string>

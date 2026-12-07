@@ -113,7 +113,7 @@ class FinanceV2SmokeTest {
         click("Save")
         wait("Fish")
         click("Fish")
-        wait("Accounts of this business")
+        wait("Its money in each account")
         shot("v2_01_business_empty")
         click("Add account")
         type("Account name", "bKash Fish")

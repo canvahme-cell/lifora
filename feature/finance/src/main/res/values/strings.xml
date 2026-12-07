@@ -537,7 +537,7 @@
     <string name="sc_our_shop">our shop</string>
     <string name="fin_common_money">Common / personal cash</string>
     <string name="fin_account_shared_hint">Every business can use every account. Each entry keeps its business, so the account shows how much belongs to each.</string>
-    <string name="fin_business_units">Business units</string>
+    <string name="fin_business_units">Your businesses</string>
     <string name="fin_unit_accounts">uses %1$s accounts</string>
     <string name="fin_accounts_shared_hint">Shared by all businesses</string>
     <string name="fin_used_by">Used by %1$s</string>
