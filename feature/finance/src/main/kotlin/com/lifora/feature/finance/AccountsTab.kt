@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -43,12 +45,20 @@ import com.lifora.core.ui.label
 import com.lifora.core.ui.labelRes
 
 @Composable
-internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions, onExport: () -> Unit = {}, onExportXlsx: () -> Unit = {}, onExportWeb: () -> Unit = {}) {
+internal fun AccountsTab(
+    state: FinanceHomeState,
+    actions: FinanceActions,
+    accountUse: Map<String, List<String?>> = emptyMap(),
+    onExport: () -> Unit = {},
+    onExportXlsx: () -> Unit = {},
+    onExportWeb: () -> Unit = {},
+) {
     val f = LocalAppFormatter.current
     val cat = state.catalog
-    // Accounts grouped under their business; tapping a business opens its page.
-    val groups = cat.businessUnits.filter { !it.archived }.map { b -> b to cat.accounts.filter { it.account.defaultBusinessUnitId == b.id && !it.account.archived } } +
-        listOf(null to cat.accounts.filter { a -> !a.account.archived && (a.account.defaultBusinessUnitId == null || cat.businessById[a.account.defaultBusinessUnitId]?.archived != false) })
+    // Accounts are kept once (cash, bKash, Nagad, bank…) and shared by every business: grouped by kind, each
+    // shows which businesses use it. Business units are a row of their own; tapping one opens its page.
+    val active = cat.accounts.filter { !it.account.archived }
+    val groups = com.lifora.core.model.finance.AccountType.entries.map { t -> t to active.filter { it.account.type == t } }.filter { it.second.isNotEmpty() }
     val archived = cat.accounts.filter { it.account.archived }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -62,18 +72,45 @@ internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions, onExp
                 }
             }
         }
-        groups.forEachIndexed { gi, (b, list) ->
-            if (b == null && list.isEmpty()) return@forEachIndexed
-            item(key = "g" + (b?.id ?: "shared")) {
-                GlassCard(Modifier.fillMaxWidth().reveal(gi), onClick = b?.let { { actions.openBusiness(it.id) } }, contentPadding = PaddingValues(14.dp), strong = true) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (b != null) GradientIcon(FinanceIcons.of(b.icon), FinanceIcons.gradient(b.color), size = 40.dp, iconSize = 20.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Text(b?.label() ?: stringResource(R.string.fin_shared_account), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Text(f.money(list.sumOf { it.balanceBaseMinor ?: 0 }), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                        if (b != null) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        val units = cat.businessUnits.filter { !it.archived }
+        if (units.isNotEmpty()) {
+            item(key = "units") {
+                Text(stringResource(R.string.fin_business_units), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+                    items(units.size, key = { units[it].id }) { i ->
+                        val b = units[i]
+                        GlassCard(Modifier.width(150.dp), onClick = { actions.openBusiness(b.id) }, contentPadding = PaddingValues(12.dp)) {
+                            GradientIcon(FinanceIcons.of(b.icon), FinanceIcons.gradient(b.color), size = 34.dp, iconSize = 18.dp)
+                            Spacer(Modifier.height(6.dp))
+                            Text(b.label(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val n = active.count { a -> b.id in accountUse[a.account.id].orEmpty() || a.account.defaultBusinessUnitId == b.id }
+                            Text(stringResource(R.string.fin_unit_accounts, f.number(n.toLong())), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    list.forEach { a -> AccountLine(a, cat) { actions.openAccount(a.account.id) } }
+                }
+            }
+        }
+        item(key = "total") {
+            GlassCard(Modifier.fillMaxWidth(), strong = true, contentPadding = PaddingValues(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.fin_all_accounts), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.fin_accounts_shared_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(f.money(cat.totalCashBase), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        groups.forEachIndexed { gi, (type, list) ->
+            item(key = "g" + type.name) {
+                GlassCard(Modifier.fillMaxWidth().reveal(gi), contentPadding = PaddingValues(14.dp), strong = true) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        GradientIcon(FinanceIcons.of(type), FinanceIcons.gradient(FinanceIcons.accountColor(type)), size = 36.dp, iconSize = 18.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(type.labelRes()), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(f.money(list.sumOf { it.balanceBaseMinor ?: 0 }), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    list.forEach { a -> AccountLine(a, cat, accountUse[a.account.id].orEmpty()) { actions.openAccount(a.account.id) } }
                 }
             }
         }
@@ -81,7 +118,7 @@ internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions, onExp
             item(key = "archived") {
                 GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
                     Text(stringResource(R.string.fin_archived).substringBefore(" ("), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    archived.forEach { a -> AccountLine(a, cat) { actions.openAccount(a.account.id) } }
+                    archived.forEach { a -> AccountLine(a, cat, accountUse[a.account.id].orEmpty()) { actions.openAccount(a.account.id) } }
                 }
             }
         }
@@ -109,7 +146,7 @@ internal fun AccountsTab(state: FinanceHomeState, actions: FinanceActions, onExp
 }
 
 @Composable
-private fun AccountLine(a: com.lifora.core.data.finance.AccountWithBalance, cat: com.lifora.core.data.finance.FinanceCatalog, onClick: () -> Unit) {
+private fun AccountLine(a: com.lifora.core.data.finance.AccountWithBalance, cat: com.lifora.core.data.finance.FinanceCatalog, usedBy: List<String?>, onClick: () -> Unit) {
     val f = LocalAppFormatter.current
     val acc = a.account
     Row(
@@ -120,7 +157,12 @@ private fun AccountLine(a: com.lifora.core.data.finance.AccountWithBalance, cat:
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(acc.label(), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val sub = listOfNotNull(stringResource(acc.type.labelRes()), acc.currency.takeIf { it != cat.baseCurrency }).joinToString(" · ")
+            // Which businesses use this account (most used first); "common" when none is written on its entries.
+            val names = (listOfNotNull(acc.defaultBusinessUnitId) + usedBy).distinct().take(3).map { id -> id?.let { cat.businessById[it]?.label() } ?: stringResource(R.string.fin_common_money) }
+            val sub = listOfNotNull(
+                names.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.fin_used_by, it.joinToString(", ")) } ?: stringResource(R.string.fin_common_money),
+                acc.currency.takeIf { it != cat.baseCurrency },
+            ).joinToString(" · ")
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(f.money(a.balanceMinor, acc.currency), style = MaterialTheme.typography.titleSmall)

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.ViewModule
+import androidx.compose.material.icons.outlined.ViewTimeline
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,6 +42,7 @@ enum class Section(
     private val to: Long,
 ) {
 
+    AGENDA("agenda", Icons.Outlined.ViewTimeline, R.string.section_agenda, R.string.section_agenda_desc, null, 0xFF6366F1, 0xFF14B8A6),
     FINANCE("finance", Icons.Outlined.AccountBalanceWallet, R.string.section_finance, R.string.section_finance_desc, null, 0xFF10B981, 0xFF06B6D4),
     LEDGER("ledger", Icons.Outlined.Handshake, R.string.section_ledger, R.string.section_ledger_desc, null, 0xFFF59E0B, 0xFFF97316),
     TASKS("tasks", Icons.Outlined.CheckCircle, R.string.section_tasks, R.string.section_tasks_desc, null, 0xFF6366F1, 0xFF8B5CF6),

@@ -226,11 +226,10 @@ class SmartInboxRepository @Inject constructor(
                 learn(item.text, kind, null, corrected = kind != base.kind)
             }
             com.lifora.core.model.smart.Destination.Type.MEDICINE -> {
-                // Added to the medicine list (one health record that holds them), without reminders until set.
-                val holder = records.observeKind(RecordKind.HEALTH).first().firstOrNull { it.title == medicinesTitle }
-                val data = holder?.let { runCatching { it.typed<com.lifora.core.model.records.HealthData>() }.getOrNull() } ?: com.lifora.core.model.records.HealthData()
-                val updated = data.copy(medicines = data.medicines + com.lifora.core.model.records.Medicine(first.take(60), dose = rest.take(60)))
-                val rec = (holder ?: Record("", RecordKind.HEALTH, title = medicinesTitle)).withData(com.lifora.core.model.records.HealthData.serializer(), updated)
+                // A medicine of its own (Health → Medicines), without reminders until set.
+                val med = com.lifora.core.model.records.Medicine(first.take(60), dose = rest.take(60))
+                val data = com.lifora.core.model.records.HealthData(type = com.lifora.core.model.records.HealthType.MEDICINE.name, medicines = listOf(med))
+                val rec = Record("", RecordKind.HEALTH, title = med.name, startAt = System.currentTimeMillis()).withData(com.lifora.core.model.records.HealthData.serializer(), data)
                 lastCreated = "record" to records.save(rec)
             }
             com.lifora.core.model.smart.Destination.Type.PRODUCT -> lastCreated = "record" to records.save(Record("", RecordKind.PRODUCT, title = first, body = rest))

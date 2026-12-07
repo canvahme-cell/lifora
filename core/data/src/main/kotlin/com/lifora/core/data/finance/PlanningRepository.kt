@@ -30,6 +30,8 @@ class PlanningRepository @Inject constructor(
     private val dao: PlanningDao,
     private val txns: TransactionRepository,
     private val clock: Clock,
+    /** Keeps each bill's history (paid, postponed, skipped) as activity records; null in some tests. */
+    private val records: com.lifora.core.data.records.RecordRepository? = null,
 ) {
     val recurring: Flow<List<Recurring>> = dao.observeRecurring().map { l -> l.map { it.toModel() } }
     val budgets: Flow<List<Budget>> = dao.observeBudgets().map { l -> l.map { Budget(it.id, it.categoryId, it.businessUnitId, it.amountMinor, it.alertPct) } }
@@ -66,17 +68,52 @@ class PlanningRepository @Inject constructor(
                 description = listOf(r.name, r.note).filter { it.isNotBlank() }.joinToString(" · "),
             ),
         )
-        advance(e)
+        val next = advance(e)
+        logEvent(r, com.lifora.core.model.finance.BillEvents.PAID, amountMinor ?: r.amountMinor, e.nextDueAt, next, txnId, at)
         return txnId
     }
 
     /** Moves to the next date without recording anything (e.g. a month with no rent). */
-    suspend fun skip(id: String) { dao.getRecurring(id)?.let { advance(it) } }
+    suspend fun skip(id: String) {
+        dao.getRecurring(id)?.let { e ->
+            val next = advance(e)
+            logEvent(e.toModel(), com.lifora.core.model.finance.BillEvents.SKIPPED, 0, e.nextDueAt, next, null)
+        }
+    }
 
-    private suspend fun advance(e: RecurringEntity) {
+    /** Puts a bill off by [days] (or to the end of its month when null); the reminder follows the new date. */
+    suspend fun postpone(id: String, days: Int?) {
+        val e = dao.getRecurring(id) ?: return
+        val to = com.lifora.core.model.finance.BillEvents.postpone(e.nextDueAt, days)
+        if (to == e.nextDueAt) return
+        dao.upsertRecurring(e.copy(nextDueAt = to, updatedAt = clock.millis(), dirty = true))
+        logEvent(e.toModel(), com.lifora.core.model.finance.BillEvents.POSTPONED, 0, e.nextDueAt, to, null)
+    }
+
+    /** History of one bill (newest first): when it was paid, postponed or skipped. */
+    fun history(id: String): Flow<List<Pair<Long, com.lifora.core.model.finance.BillEventData>>> =
+        (records?.observeKind(com.lifora.core.model.records.RecordKind.ACTIVITY) ?: kotlinx.coroutines.flow.flowOf(emptyList())).map { l ->
+            l.filter { com.lifora.core.model.finance.BillEvents.TAG in it.tags }
+                .mapNotNull { r -> runCatching { r.typed<com.lifora.core.model.finance.BillEventData>() }.getOrNull()?.takeIf { it.recurringId == id }?.let { (r.startAt ?: r.createdAt) to it } }
+                .sortedByDescending { it.first }
+        }
+
+    private suspend fun logEvent(r: Recurring, event: String, amountMinor: Long, fromAt: Long, toAt: Long, txnId: String?, at: Long = clock.millis()) {
+        val repo = records ?: return
+        val d = com.lifora.core.model.finance.BillEventData(r.id, event, amountMinor, r.currency, fromAt, toAt, txnId)
+        runCatching {
+            repo.save(
+                com.lifora.core.model.records.Record("", com.lifora.core.model.records.RecordKind.ACTIVITY, title = "🧾 " + r.name, startAt = at, tags = listOf(com.lifora.core.model.finance.BillEvents.TAG))
+                    .withData(com.lifora.core.model.finance.BillEventData.serializer(), d),
+            )
+        }
+    }
+
+    private suspend fun advance(e: RecurringEntity): Long {
         val next = Schedules.next(e.nextDueAt, RepeatRule.entries.firstOrNull { it.name == e.rule } ?: RepeatRule.MONTHLY, e.intervalN)
         val ended = next > (e.endAt ?: Long.MAX_VALUE)
         dao.upsertRecurring(e.copy(nextDueAt = next, paused = e.paused || ended, updatedAt = clock.millis(), dirty = true))
+        return next
     }
 
     /** Posts bills marked "record automatically" whose date has come. Called by the daily worker. */

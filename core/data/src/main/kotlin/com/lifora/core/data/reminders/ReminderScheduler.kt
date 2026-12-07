@@ -141,11 +141,31 @@ class ReminderScheduler @Inject constructor(
                             out += Reminder("azan:$p:$date", ms, "🕌 " + context.getString(R.string.rem_azan, name), az.toLocalTime().toString(), alert = c.atAzan)
                         }
                     }
-                    com.lifora.core.model.prayer.PrayerEvents.at(t, c.jamaat[p].orEmpty())?.let { j ->
+                    com.lifora.core.model.prayer.PrayerEvents.at(t, c.jamaatSlot(p, date))?.let { j ->
                         val ms = j.minusMinutes(c.jamaatBefore.toLong()).atZone(zone).toInstant().toEpochMilli()
+                        val friday = p == com.lifora.core.model.prayer.Prayer.DHUHR && date.dayOfWeek == java.time.DayOfWeek.FRIDAY
+                        val jName = if (friday) context.getString(R.string.rem_jumuah) else name
+                        val where = c.activeMosque?.name?.let { " · $it" }.orEmpty()
                         if (c.beforeJamaat.isNotBlank() && ms in (now + 1)..horizon) {
-                            out += Reminder("jamaat:$p:$date", ms, "🕌 " + context.getString(R.string.rem_jamaat, name, c.jamaatBefore), j.toLocalTime().toString(), alert = c.beforeJamaat)
+                            out += Reminder("jamaat:$p:$date", ms, "🕌 " + context.getString(R.string.rem_jamaat, jName, c.jamaatBefore), j.toLocalTime().toString() + where, alert = c.beforeJamaat)
                         }
+                        // Time to leave: the walk to the mosque plus five minutes to settle in.
+                        if (c.atLeave.isNotBlank() && c.walk > 0) {
+                            val leave = j.minusMinutes(c.walk + 5L).atZone(zone).toInstant().toEpochMilli()
+                            if (leave in (now + 1)..horizon) {
+                                out += Reminder("leave:$p:$date", leave, "🚶 " + context.getString(R.string.rem_leave, jName), context.getString(R.string.rem_leave_text, j.toLocalTime().toString(), c.walk) + where, alert = c.atLeave)
+                            }
+                        }
+                    }
+                }
+                // Ramadan: before Sehri ends (Fajr starts) and at Iftar (Maghrib).
+                if (c.isRamadan(date)) {
+                    if (p == com.lifora.core.model.prayer.Prayer.FAJR && c.atSehri.isNotBlank()) {
+                        val ms = at - c.sehriBefore * 60_000L
+                        if (ms in (now + 1)..horizon) out += Reminder("sehri:$date", ms, "🌙 " + context.getString(R.string.rem_sehri, c.sehriBefore), t.toLocalTime().toString(), alert = c.atSehri)
+                    }
+                    if (p == com.lifora.core.model.prayer.Prayer.MAGHRIB && c.atIftar.isNotBlank() && at in (now + 1)..horizon) {
+                        out += Reminder("iftar:$date", at, "🌙 " + context.getString(R.string.rem_iftar), t.toLocalTime().toString(), alert = c.atIftar)
                     }
                 }
                 if (c.mode != PhoneMode.OFF) {
@@ -207,7 +227,7 @@ class ReminderScheduler @Inject constructor(
         val fmt = java.time.format.DateTimeFormatter.ofPattern("h:mm")
         val times = prayers.times(today, c, zone).filterKeys { it != com.lifora.core.model.prayer.Prayer.SUNRISE }
         // The next jamaat still to come today is shown beside its prayer.
-        val nextJamaat = times.entries.mapNotNull { (p, t) -> com.lifora.core.model.prayer.PrayerEvents.at(t, c.jamaat[p].orEmpty())?.let { p to it } }
+        val nextJamaat = times.entries.mapNotNull { (p, t) -> com.lifora.core.model.prayer.PrayerEvents.at(t, c.jamaatSlot(p, today))?.let { p to it } }
             .firstOrNull { it.second.isAfter(now) }
         val line = times.entries.joinToString(" · ") { (p, t) ->
             context.getString(prayerName(p)) + " " + t.format(fmt) +
@@ -356,8 +376,8 @@ class ReminderScheduler @Inject constructor(
         fun soundKind(key: String): String = when (key.removePrefix("snooze:").substringBefore(':')) {
             "med" -> "MEDICINE"
             "call" -> "CALL"
-            "azan" -> "AZAN"
-            "jamaat" -> "JAMAAT"
+            "azan", "sehri", "iftar" -> "AZAN"
+            "jamaat", "leave" -> "JAMAAT"
             else -> "TASKS"
         }
 
@@ -377,7 +397,7 @@ class ReminderScheduler @Inject constructor(
         /** "task:<id>", "med:…", "habit:<id>:<day>", "prayer:…", "snooze:<key>" → the kind of notification. */
         fun typeOf(key: String): com.lifora.core.data.notify.NotifyType? = when (key.removePrefix("snooze:").substringBefore(':')) {
             "task", "call" -> com.lifora.core.data.notify.NotifyType.TASKS
-            "azan", "jamaat" -> com.lifora.core.data.notify.NotifyType.PRAYER
+            "azan", "jamaat", "leave", "sehri", "iftar" -> com.lifora.core.data.notify.NotifyType.PRAYER
             "med" -> com.lifora.core.data.notify.NotifyType.MEDICINE
             "habit" -> com.lifora.core.data.notify.NotifyType.HABITS
             "prayer" -> com.lifora.core.data.notify.NotifyType.PRAYER
@@ -513,7 +533,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val text = intent.getStringExtra(ReminderScheduler.EXTRA_TEXT).orEmpty()
         val insisting = intent.getBooleanExtra(ReminderScheduler.EXTRA_INSIST, false)
         val alert = intent.getStringExtra(ReminderScheduler.EXTRA_ALERT).orEmpty()
-        val prayerKey = key.substringAfter("snooze:").let { k -> k.startsWith("prayer:") || k.startsWith("azan:") || k.startsWith("jamaat:") || k.startsWith("mode_") }
+        val prayerKey = key.substringAfter("snooze:").let { k -> k.startsWith("prayer:") || k.startsWith("azan:") || k.startsWith("jamaat:") || k.startsWith("leave:") || k.startsWith("sehri:") || k.startsWith("iftar:") || k.startsWith("mode_") }
         if ((intent.action == ReminderScheduler.ACTION || intent.action == ReminderScheduler.ACTION_NAG) && !prayerKey) {
             val now = System.currentTimeMillis()
             val until = prayerSettings.heldUntil(now)
@@ -553,7 +573,11 @@ class ReminderReceiver : BroadcastReceiver() {
                             "habit" -> parts.getOrNull(1)?.let { h -> if (!habits.isDone(h)) habits.toggle(h) }
                             // "med:<record>:<name>:<time>:<at>" and "prayer:<PRAYER>:<date>": kept in the daily log.
                             "med" -> parts.getOrNull(2)?.let { name ->
-                                log.took(name)
+                                val slot = parts.getOrNull(3).orEmpty() + ":" + parts.getOrNull(4).orEmpty()
+                                val rid = parts.getOrNull(1).orEmpty()
+                                val amount = records.get(rid)?.let { r -> runCatching { r.typed<com.lifora.core.model.records.HealthData>() }.getOrNull() }
+                                    ?.medicines?.firstOrNull { it.name == name }?.let { com.lifora.core.model.records.MedStock.amountAt(it, slot) } ?: 1.0
+                                log.dose(rid, name, slot, amount, scheduledAt = parts.getOrNull(5)?.toLongOrNull())
                                 log.useStock(parts.getOrNull(1).orEmpty(), name, parts.getOrNull(3).orEmpty() + ":" + parts.getOrNull(4).orEmpty())?.let { m ->
                                     ReminderScheduler.showInfo(
                                         context, com.lifora.core.data.notify.NotifyType.MEDICINE, ("low:" + m.name).hashCode(),
@@ -580,14 +604,16 @@ class ReminderReceiver : BroadcastReceiver() {
 
 /** Asks the home-screen Today widget (in the app module) to redraw, e.g. after a task was ticked. */
 internal fun refreshTodayWidget(context: Context) {
-    runCatching {
-        val component = android.content.ComponentName(context.packageName, "com.lifora.app.widget.TodayWidget")
-        val ids = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetIds(component)
-        if (ids.isNotEmpty()) {
-            context.sendBroadcast(
-                Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(component)
-                    .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
-            )
+    listOf("com.lifora.app.widget.TodayWidget", "com.lifora.app.widget.AgendaWidget").forEach { name ->
+        runCatching {
+            val component = android.content.ComponentName(context.packageName, name)
+            val ids = android.appwidget.AppWidgetManager.getInstance(context).getAppWidgetIds(component)
+            if (ids.isNotEmpty()) {
+                context.sendBroadcast(
+                    Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(component)
+                        .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
+                )
+            }
         }
     }
 }

@@ -96,19 +96,36 @@ class HealthViewModel @Inject constructor(records: RecordRepository, finance: Fi
     }.getOrNull()
 }
 
-private enum class HealthTab(val label: Int) { MEDICINES(R.string.hh_tab_meds), VISITS(R.string.hh_tab_visits), TESTS(R.string.hh_tab_tests), VACCINES(R.string.hh_tab_vaccines) }
+private enum class HealthTab(val label: Int, val type: com.lifora.core.model.records.HealthType, val newLabel: Int) {
+    MEDICINES(R.string.hh_tab_meds, com.lifora.core.model.records.HealthType.MEDICINE, R.string.he_new_medicine),
+    VISITS(R.string.hh_tab_visits, com.lifora.core.model.records.HealthType.VISIT, R.string.he_new_visit),
+    TESTS(R.string.hh_tab_tests, com.lifora.core.model.records.HealthType.TEST, R.string.he_new_test),
+    VACCINES(R.string.hh_tab_vaccines, com.lifora.core.model.records.HealthType.VACCINE, R.string.he_new_vaccine),
+}
 
 private val MemberColors = listOf(
     listOf(Color(0xFFF43F5E), Color(0xFFFB7185)), listOf(Color(0xFF8B5CF6), Color(0xFFA78BFA)), listOf(Color(0xFF0EA5E9), Color(0xFF38BDF8)),
     listOf(Color(0xFF10B981), Color(0xFF34D399)), listOf(Color(0xFFF59E0B), Color(0xFFFBBF24)), listOf(Color(0xFFEC4899), Color(0xFFF472B6)),
 )
 
+/** Members shown in the row before "All"; the rest are a search away. */
+private const val ROW_MEMBERS = 6
+
 /**
- * Health for the whole family: one card per person at the top; for the chosen person, tabs for the medicines they
- * take now, every visit / prescription (with its photos), all tests and reports, and vaccines.
+ * Health for the whole family: a compact row of round avatars (any number of members: the most used first, "All"
+ * opens a searchable list) and a summary of the chosen one; tabs for their medicines, prescriptions, tests and
+ * vaccines. Each tab's New button opens a form for that kind only; tapping a row opens its page.
  */
 @Composable
-fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId: String) -> Unit, onTrends: () -> Unit = {}, onEmergency: () -> Unit = {}, viewModel: HealthViewModel = hiltViewModel()) {
+fun HealthScreen(
+    onBack: () -> Unit,
+    onOpen: (String) -> Unit,
+    onOpenMedicine: (String, String) -> Unit,
+    onNew: (personId: String, type: com.lifora.core.model.records.HealthType) -> Unit,
+    onTrends: () -> Unit = {},
+    onEmergency: () -> Unit = {},
+    viewModel: HealthViewModel = hiltViewModel(),
+) {
     val all by viewModel.records.collectAsStateWithLifecycle()
     val cat by viewModel.catalog.collectAsStateWithLifecycle()
     val atts by viewModel.attachments.collectAsStateWithLifecycle()
@@ -116,13 +133,18 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
     var profile by rememberSaveable { mutableStateOf("") } // "" = me
     var extra by rememberSaveable { mutableStateOf(listOf<String>()) }
     var pick by rememberSaveable { mutableStateOf(false) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(HealthTab.MEDICINES) }
-    val members = (listOf("") + all.mapNotNull { it.personId?.takeIf { p -> p.isNotBlank() } } + extra).distinct()
-    val mine = all.filter { (it.personId ?: "") == profile }.sortedByDescending { it.startAt ?: it.createdAt }
-    val data = mine.map { it to (runCatching { it.typed<HealthData>() }.getOrNull() ?: HealthData()) }
     val today = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    // Members by how many records they have (me first), then the ones just added.
+    val counts = all.groupingBy { it.personId.orEmpty() }.eachCount()
+    val members = (listOf("") + counts.keys.filter { it.isNotBlank() }.sortedByDescending { counts[it] ?: 0 } + extra).distinct()
+    val shownMembers = (members.take(ROW_MEMBERS) + profile).distinct()
+    val mine = all.filter { (it.personId ?: "") == profile }.sortedByDescending { it.startAt ?: it.createdAt }
+    val data = mine.map { Triple(it, runCatching { it.typed<HealthData>() }.getOrNull() ?: HealthData(), it) }.map { (r, d, _) -> Triple(r, d, com.lifora.core.model.records.HealthTypes.of(d)) }
     val byOwner = atts.groupBy { it.ownerId }
     fun name(id: String) = if (id.isEmpty()) "" else cat.personById[id]?.name ?: "?"
+    fun activeMeds(id: String) = all.filter { (it.personId ?: "") == id }.sumOf { r -> runCatching { r.typed<HealthData>() }.getOrNull()?.medicines?.count { it.until == null || it.until!! >= today } ?: 0 }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -130,48 +152,59 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
                 GlassIconButton(Icons.Outlined.MedicalInformation, stringResource(R.string.em_screen), onEmergency)
                 GlassIconButton(Icons.Outlined.MonitorHeart, stringResource(R.string.ht_title), onTrends)
             })
-            // One card per family member.
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(members, key = { it.ifEmpty { "me" } }) { id ->
-                    val recs = all.filter { (it.personId ?: "") == id }
-                    val meds = recs.sumOf { r -> runCatching { r.typed<HealthData>() }.getOrNull()?.medicines?.count { it.until == null || it.until!! >= today } ?: 0 }
-                    MemberCard(
+            // Compact member row: avatar + first name; stays tidy with any number of members.
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(shownMembers, key = { it.ifEmpty { "me" } }) { id ->
+                    MemberAvatar(
                         if (id.isEmpty()) stringResource(R.string.health_me) else name(id),
-                        stringResource(R.string.hh_member_sub, f.number(recs.size.toLong()), f.number(meds.toLong())),
                         MemberColors[(members.indexOf(id)).mod(MemberColors.size)],
                         selected = id == profile,
+                        badge = activeMeds(id),
                     ) { profile = id }
                 }
-                item(key = "add") {
-                    Column(
-                        Modifier.width(96.dp).height(118.dp).clip(RoundedCornerShape(20.dp))
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp)).clickable { pick = true }.padding(10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(Icons.Outlined.PersonAdd, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(6.dp))
-                        Text(stringResource(R.string.health_add_member), style = MaterialTheme.typography.labelMedium, maxLines = 2)
-                    }
+                if (members.size > ROW_MEMBERS) item(key = "all") {
+                    RoundButton("+" + f.number((members.size - ROW_MEMBERS).toLong()), stringResource(R.string.hh_all_members)) { showAll = true }
                 }
+                item(key = "add") { RoundButton("＋", stringResource(R.string.health_add_member)) { pick = true } }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The chosen member in one line: name, active medicines, next visit / test.
+            val nextVisit = data.mapNotNull { (_, d, _) -> d.nextVisitAt?.takeIf { it >= today } }.minOrNull()
+            val pendingTests = data.count { (_, d, t) -> t == com.lifora.core.model.records.HealthType.TEST && d.tests.any { !it.done } }
+            GlassCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+                Text(if (profile.isEmpty()) stringResource(R.string.health_me) else name(profile), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    listOfNotNull(
+                        stringResource(R.string.hh_sum_meds, f.number(activeMeds(profile).toLong())),
+                        stringResource(R.string.hh_sum_records, f.number(mine.size.toLong())),
+                        nextVisit?.let { stringResource(R.string.hh_sum_visit, f.date(it)) },
+                        pendingTests.takeIf { it > 0 }?.let { stringResource(R.string.hh_sum_tests, f.number(it.toLong())) },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HealthTab.entries.forEach { t -> FilterChip(tab == t, { tab = t }, label = { Text(stringResource(t.label)) }) }
             }
-            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (tab) {
                     HealthTab.MEDICINES -> {
-                        val meds = data.flatMap { (r, d) -> d.medicines.map { Triple(r, it, it.until == null || it.until!! >= today) } }.sortedByDescending { it.third }
+                        // Own medicine records open their page; older records list theirs by name.
+                        val meds = data.filter { it.third != com.lifora.core.model.records.HealthType.VITALS }.flatMap { (r, d, t) ->
+                            d.medicines.filter { it.name.isNotBlank() }.map { m -> MedRow(r, m, t == com.lifora.core.model.records.HealthType.MEDICINE && d.medicines.size == 1, m.until == null || m.until!! >= today) }
+                        }.sortedByDescending { it.active }
                         if (meds.isEmpty()) item { EmptyState(Icons.Outlined.MonitorHeart, stringResource(R.string.hh_no_meds), stringResource(R.string.hh_no_meds_msg)) }
-                        itemsIndexed(meds, key = { i, (r, m, _) -> "m$i:" + r.id + m.name }) { _, (r, m, active) ->
-                            GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(r.id) }) {
+                        itemsIndexed(meds, key = { i, mr -> "m$i:" + mr.record.id + mr.med.name }) { _, mr ->
+                            val m = mr.med
+                            GlassCard(Modifier.fillMaxWidth(), onClick = { if (mr.own) onOpen(mr.record.id) else onOpenMedicine(mr.record.id, m.name) }) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("💊", style = MaterialTheme.typography.titleLarge)
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(m.name, style = MaterialTheme.typography.titleMedium)
-                                        Text(listOf(m.dose, m.frequency, m.days, m.times.joinToString(", ").let { if (m.remind && it.isNotBlank()) "⏰ $it" else "" }).filter { it.isNotBlank() }.joinToString(" · "),
+                                        val freq = m.amounts.takeIf { it.isNotEmpty() }?.let { com.lifora.core.model.records.Dose.frequency(it) } ?: m.frequency
+                                        Text(listOf(m.dose, freq, m.days, m.times.joinToString(", ").let { if (m.remind && it.isNotBlank()) "⏰ $it" else "" }).filter { it.isNotBlank() }.joinToString(" · "),
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(r.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        if (!mr.own) Text(mr.record.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         m.stock?.let { s ->
                                             val low = com.lifora.core.model.records.MedStock.low(m)
                                             Text(
@@ -180,30 +213,36 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
                                             )
                                         }
                                     }
-                                    Text(stringResource(if (active) R.string.hh_active else R.string.hh_done), style = MaterialTheme.typography.labelMedium,
-                                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(if (mr.active) R.string.hh_active else R.string.hh_done), style = MaterialTheme.typography.labelMedium,
+                                        color = if (mr.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
                     }
                     HealthTab.VISITS -> {
-                        if (data.isEmpty()) item { EmptyState(Icons.Outlined.MonitorHeart, stringResource(R.string.health_empty_title), stringResource(R.string.health_empty_msg)) }
-                        items(data, key = { it.first.id }) { (r, d) ->
+                        val visits = data.filter { it.third == com.lifora.core.model.records.HealthType.VISIT }
+                        if (visits.isEmpty()) item { EmptyState(Icons.Outlined.MonitorHeart, stringResource(R.string.health_empty_title), stringResource(R.string.health_empty_msg)) }
+                        items(visits, key = { it.first.id }) { (r, d, _) ->
                             val pics = byOwner[r.id].orEmpty()
+                            val linkedMeds = all.mapNotNull { o -> runCatching { o.typed<HealthData>() }.getOrNull()?.medicines?.filter { it.prescriptionId == r.id }?.map { it.name } }.flatten()
                             GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(r.id) }) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(r.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(f.date(r.startAt ?: r.createdAt), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                val sub = listOf(d.doctor, d.hospital, d.diagnosis).filter { it.isNotBlank() }.joinToString(" · ")
+                                val doctor = d.doctorId?.let { cat.personById[it]?.name } ?: d.doctor
+                                val sub = listOf(doctor, d.hospital, d.diagnosis).filter { it.isNotBlank() }.joinToString(" · ")
                                 if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                                if (d.medicines.isNotEmpty()) Text("💊 " + d.medicines.joinToString(", ") { it.name }, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                val medNames = d.medicines.map { it.name } + linkedMeds
+                                if (medNames.isNotEmpty()) Text("💊 " + medNames.joinToString(", "), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                d.nextVisitAt?.takeIf { it >= today }?.let { Text("📅 " + stringResource(R.string.hp_next_visit) + ": " + f.date(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                                 if (pics.isNotEmpty()) Thumbs(pics, viewModel)
                             }
                         }
                     }
                     HealthTab.TESTS -> {
-                        val tests = data.flatMap { (r, d) -> d.tests.map { r to it } }.sortedByDescending { (r, t) -> t.date ?: r.startAt ?: r.createdAt }
+                        val tests = data.filter { it.third != com.lifora.core.model.records.HealthType.VITALS }.flatMap { (r, d, _) -> d.tests.map { r to it } }
+                            .sortedWith(compareBy<Pair<com.lifora.core.model.records.Record, com.lifora.core.model.records.LabTest>> { it.second.done }.thenByDescending { (r, t) -> t.date ?: r.startAt ?: r.createdAt })
                         if (tests.isEmpty()) item { EmptyState(Icons.Outlined.MonitorHeart, stringResource(R.string.hh_no_tests), stringResource(R.string.hh_no_tests_msg)) }
                         itemsIndexed(tests, key = { i, (r, t) -> "t$i:" + r.id + t.name }) { _, (r, t) ->
                             val pics = byOwner[r.id].orEmpty()
@@ -213,8 +252,9 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(t.name, style = MaterialTheme.typography.titleMedium)
-                                        if (t.result.isNotBlank()) Text(t.result, style = MaterialTheme.typography.bodyMedium)
-                                        Text(listOfNotNull(f.date(t.date ?: r.startAt ?: r.createdAt), r.title).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (!t.done) Text(stringResource(R.string.ht_pending), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFF59E0B))
+                                        else if (t.result.isNotBlank()) Text(t.result + (t.unit.takeIf { it.isNotBlank() }?.let { " $it" } ?: "") + (t.range.takeIf { it.isNotBlank() }?.let { "  ($it)" } ?: ""), style = MaterialTheme.typography.bodyMedium)
+                                        Text(listOfNotNull(f.date(t.date ?: r.startAt ?: r.createdAt), t.lab.ifBlank { null }).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                                 if (pics.isNotEmpty()) Thumbs(pics, viewModel)
@@ -222,11 +262,11 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
                         }
                     }
                     HealthTab.VACCINES -> {
-                        val vs = data.flatMap { (r, d) -> d.vaccines.map { r to it } }
+                        val vs = data.flatMap { (r, d, _) -> d.vaccines.map { r to it } }
                         if (vs.isEmpty()) item { EmptyState(Icons.Outlined.MonitorHeart, stringResource(R.string.hh_no_vaccines), stringResource(R.string.hh_no_vaccines_msg)) }
                         itemsIndexed(vs, key = { i, (r, v) -> "v$i:" + r.id + v.name }) { _, (r, v) ->
                             GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(r.id) }) {
-                                Text("💉 " + v.name, style = MaterialTheme.typography.titleMedium)
+                                Text("💉 " + v.name + (v.dose.takeIf { it > 0 }?.let { " · " + stringResource(R.string.hv_dose_n, f.number(it.toLong())) } ?: ""), style = MaterialTheme.typography.titleMedium)
                                 Text(listOfNotNull(
                                     v.givenAt?.let { stringResource(R.string.hh_given, f.date(it)) },
                                     v.nextDueAt?.let { stringResource(R.string.hh_next, f.date(it)) },
@@ -238,32 +278,65 @@ fun HealthScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: (personId:
                 item { Disclaimer() }
             }
         }
-        GradientButton(stringResource(R.string.health_new), { onNew(profile) }, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
+        GradientButton(stringResource(tab.newLabel), { onNew(profile, tab.type) }, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
     }
     if (pick) {
-        PickerSheet(stringResource(R.string.health_add_member), cat.people.map { PickItem(it.id, it.name, it.relationship.ifBlank { null }) }, null, { id ->
+        PickerSheet(stringResource(R.string.health_add_member), cat.people.filter { it.id !in members }.map { PickItem(it.id, it.name, it.relationship.ifBlank { null }) }, null, { id ->
             extra = extra + id
             profile = id
         }, { pick = false })
     }
+    if (showAll) {
+        PickerSheet(
+            stringResource(R.string.hh_all_members),
+            members.map { id ->
+                PickItem(id, if (id.isEmpty()) stringResource(R.string.health_me) else name(id),
+                    stringResource(R.string.hh_member_sub, f.number(counts[id]?.toLong() ?: 0L), f.number(activeMeds(id).toLong())))
+            },
+            profile,
+            { profile = it },
+            { showAll = false },
+        )
+    }
 }
 
+private data class MedRow(val record: com.lifora.core.model.records.Record, val med: com.lifora.core.model.records.Medicine, val own: Boolean, val active: Boolean)
+
+/** A round avatar with the first name under it; a small number shows the active medicines. */
 @Composable
-private fun MemberCard(name: String, sub: String, colors: List<Color>, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
-    Column(
-        Modifier.width(118.dp).height(118.dp).clip(shape)
-            .background(if (selected) Brush.linearGradient(colors) else Brush.linearGradient(listOf(colors[0].copy(alpha = 0.14f), colors[1].copy(alpha = 0.08f))), shape)
-            .clickable(onClick = onClick).padding(12.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(if (selected) Color.White.copy(alpha = 0.25f) else colors[0].copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-            Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = if (selected) Color.White else colors[0])
+private fun MemberAvatar(name: String, colors: List<Color>, selected: Boolean, badge: Int, onClick: () -> Unit) {
+    val f = LocalAppFormatter.current
+    Column(Modifier.width(64.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box {
+            Box(
+                Modifier.size(52.dp).clip(CircleShape)
+                    .background(if (selected) Brush.linearGradient(colors) else Brush.linearGradient(listOf(colors[0].copy(alpha = 0.18f), colors[1].copy(alpha = 0.10f))))
+                    .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge, color = if (selected) Color.White else colors[0])
+            }
+            if (badge > 0) {
+                Box(Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                    Text(f.number(badge.toLong()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
         }
-        Column {
-            Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface)
-            Text(sub, style = MaterialTheme.typography.labelSmall, maxLines = 2, color = if (selected) Color.White.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        Text(name.substringBefore(' '), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** A round button in the member row ("+3 more", "add"). */
+@Composable
+private fun RoundButton(symbol: String, label: String, onClick: () -> Unit) {
+    Column(Modifier.width(64.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(52.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape), contentAlignment = Alignment.Center) {
+            Text(symbol, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         }
+        Spacer(Modifier.height(4.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

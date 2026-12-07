@@ -133,8 +133,14 @@ fun AccountEditorScreen(onBack: () -> Unit, onOpenTxn: (String) -> Unit, viewMod
                     keyboardType = KeyboardType.Decimal,
                 )
             }
+            // Accounts are shared by all businesses; this only says which business usually uses it (or none: common cash).
             Label(stringResource(R.string.fin_account_business))
-            ChipSelector(businessChips(cat, form.defaultBusinessUnitId), form.defaultBusinessUnitId, { id -> viewModel.update { it.copy(defaultBusinessUnitId = id) } })
+            ChipSelector(
+                listOf(ChipOption("", stringResource(R.string.fin_common_money))) + businessChips(cat, form.defaultBusinessUnitId),
+                form.defaultBusinessUnitId ?: "",
+                { id -> viewModel.update { it.copy(defaultBusinessUnitId = id.ifEmpty { null }) } },
+            )
+            Text(stringResource(R.string.fin_account_shared_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LiforaTextField(form.note, { v -> viewModel.update { it.copy(note = v) } }, stringResource(R.string.fin_note))
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

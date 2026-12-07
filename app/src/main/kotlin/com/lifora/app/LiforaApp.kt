@@ -241,6 +241,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     "inbox" -> navController.navigateToInbox()
                     "links" -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
                     "review" -> navController.navigate(com.lifora.feature.home.WeeklyReviewRoute)
+                    "agenda" -> navController.navigate(com.lifora.feature.home.AgendaRoute)
                     "journal" -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.JOURNAL.name))
                     else -> showCapture = true
                 }
@@ -297,6 +298,8 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenReport = { navController.navigate(com.lifora.feature.home.ReportCardRoute) },
                     onBackFromReport = { navController.popBackStack() },
                     onOpenWeekly = { navController.navigate(com.lifora.feature.home.WeeklyReviewRoute) },
+                    onOpenAgenda = { navController.navigate(com.lifora.feature.home.AgendaRoute) },
+                    onOpenAgendaItem = { openAgendaItem(navController, it) },
                 )
                 financeGraph(navController)
                 secretsGraph(navController)
@@ -332,6 +335,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                             Section.GOALS -> navController.navigate(com.lifora.feature.life.GoalsRoute)
                             Section.ASSETS -> navController.navigate(com.lifora.feature.life.AssetsRoute)
                             Section.ZAKAT -> navController.navigate(com.lifora.feature.finance.ZakatRoute)
+                            Section.AGENDA -> navController.navigate(com.lifora.feature.home.AgendaRoute)
                             else -> navController.navigateToComingSoon(section)
                         }
                     },
@@ -515,5 +519,28 @@ private fun NavHostController.navigateTopLevel(item: TopLevelDestination) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+}
+
+/** Opens one item of the all-in-one timeline in its own section. */
+private fun openAgendaItem(nav: androidx.navigation.NavController, i: com.lifora.core.model.agenda.AgendaItem) {
+    when (i.kind) {
+        com.lifora.core.model.agenda.AgendaKind.TASK, com.lifora.core.model.agenda.AgendaKind.CALL -> nav.navigate(com.lifora.feature.life.TaskDetailRoute(i.refId))
+        com.lifora.core.model.agenda.AgendaKind.MEDICINE -> if (i.refId.isNotEmpty()) nav.navigate(com.lifora.feature.life.MedicineDetailRoute(i.refId, i.ref2)) else nav.navigate(HealthRoute)
+        com.lifora.core.model.agenda.AgendaKind.VACCINE, com.lifora.core.model.agenda.AgendaKind.VISIT -> nav.navigate(com.lifora.feature.life.HealthDetailRoute(i.refId))
+        com.lifora.core.model.agenda.AgendaKind.PRAYER, com.lifora.core.model.agenda.AgendaKind.JAMAAT -> nav.navigate(com.lifora.feature.prayer.PrayerRoute)
+        com.lifora.core.model.agenda.AgendaKind.DUE_IN, com.lifora.core.model.agenda.AgendaKind.DUE_OUT -> nav.navigate(DueDetailRoute(i.refId))
+        com.lifora.core.model.agenda.AgendaKind.PAYMENT_IN, com.lifora.core.model.agenda.AgendaKind.PAYMENT_OUT -> if (i.refId.isNotEmpty()) nav.navigate(DueDetailRoute(i.refId)) else nav.navigate(TxnEditorRoute(id = i.ref2))
+        com.lifora.core.model.agenda.AgendaKind.BILL, com.lifora.core.model.agenda.AgendaKind.BILL_INCOME -> nav.navigate(com.lifora.feature.finance.RecurringEditorRoute(i.refId))
+        com.lifora.core.model.agenda.AgendaKind.GOAL -> nav.navigate(com.lifora.feature.life.GoalsRoute)
+        com.lifora.core.model.agenda.AgendaKind.PROJECT -> nav.navigate(com.lifora.feature.life.ProjectRoute(i.refId))
+        com.lifora.core.model.agenda.AgendaKind.DOCUMENT, com.lifora.core.model.agenda.AgendaKind.WARRANTY -> nav.navigate(com.lifora.feature.life.RecordDetailRoute(i.refId))
+        com.lifora.core.model.agenda.AgendaKind.HABIT -> nav.navigate(com.lifora.feature.life.HabitsRoute)
+        com.lifora.core.model.agenda.AgendaKind.APPOINTMENT -> nav.navigate(com.lifora.feature.kit.ToolRoute(com.lifora.core.model.records.KitTool.DOCTOR.name, i.refId))
+        com.lifora.core.model.agenda.AgendaKind.RENT -> nav.navigate(com.lifora.feature.kit.ToolRoute(com.lifora.core.model.records.KitTool.RENT.name, i.refId))
+        com.lifora.core.model.agenda.AgendaKind.EXAM -> nav.navigate(com.lifora.feature.kit.ToolRoute(com.lifora.core.model.records.KitTool.STUDY.name, i.refId))
+        com.lifora.core.model.agenda.AgendaKind.FESTIVAL -> nav.navigate(com.lifora.feature.kit.ToolRoute(com.lifora.core.model.records.KitTool.FESTIVAL.name, i.refId))
+        com.lifora.core.model.agenda.AgendaKind.VEHICLE -> nav.navigate(com.lifora.feature.kit.ToolRoute(com.lifora.core.model.records.KitTool.VEHICLE.name, i.refId))
+        com.lifora.core.model.agenda.AgendaKind.BAZAR -> nav.navigate(com.lifora.feature.kit.ToolRoute(com.lifora.core.model.records.KitTool.SHOP_SPEND.name, i.refId))
     }
 }

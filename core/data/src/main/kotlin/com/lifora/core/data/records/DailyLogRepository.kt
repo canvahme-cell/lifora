@@ -20,7 +20,7 @@ class DailyLogRepository @Inject constructor(private val records: RecordReposito
     private val zone = ZoneId.systemDefault()
 
     val entries: Flow<List<Record>> = records.observeKind(RecordKind.ACTIVITY).map { l ->
-        l.filter { it.tags.any { t -> t == DailyLog.PRAYER || t == DailyLog.MEDICINE || t == DailyLog.FOCUS } }
+        l.filter { it.tags.any { t -> t == DailyLog.PRAYER || t == DailyLog.MEDICINE || t == DailyLog.FOCUS || t == DailyLog.QAZA } }
     }
 
     /** Prayer name → logged today. */
@@ -43,8 +43,71 @@ class DailyLogRepository @Inject constructor(private val records: RecordReposito
 
     suspend fun unlog(id: String) = records.moveToTrash(id)
 
+    /** Prayers ticked on each day (prayer names), for the qaza count and the month's figures. */
+    val prayerTicks: Flow<Map<LocalDate, Set<String>>> = entries.map { l ->
+        l.filter { DailyLog.PRAYER in it.tags }.groupBy { DailyLog.day(it.startAt ?: it.createdAt, zone) }
+            .mapValues { (_, v) -> v.mapNotNull { r -> r.tags.firstOrNull { it != DailyLog.PRAYER } }.toSet() }
+    }
+
+    /** Make-up (qaza) prayers logged, by prayer name. */
+    val qazaDone: Flow<Map<String, Int>> = entries.map { l ->
+        l.filter { DailyLog.QAZA in it.tags }.mapNotNull { r -> r.tags.firstOrNull { it != DailyLog.QAZA } }.groupingBy { it }.eachCount()
+    }
+
+    /** One missed prayer made up now. */
+    suspend fun qaza(prayer: String, title: String, at: Long = System.currentTimeMillis()) {
+        records.save(Record("", RecordKind.ACTIVITY, title = title, startAt = at, tags = listOf(DailyLog.QAZA, prayer)))
+    }
+
     suspend fun took(medicine: String, at: Long = System.currentTimeMillis()) {
         records.save(Record("", RecordKind.ACTIVITY, title = "💊 $medicine", startAt = at, tags = listOf(DailyLog.MEDICINE)))
+    }
+
+    /**
+     * A dose answered: taken (or [skipped]) for the medicine [medicine] of health record [recordId] at reminder time
+     * [slot]. Kept with its details so the medicine page can count taken, skipped and missed doses.
+     */
+    suspend fun dose(recordId: String, medicine: String, slot: String, amount: Double, skipped: Boolean = false, scheduledAt: Long? = null, at: Long = System.currentTimeMillis()) {
+        val d = com.lifora.core.model.records.DoseLogData(recordId, medicine, slot, amount, skipped, scheduledAt)
+        records.save(
+            Record("", RecordKind.ACTIVITY, title = (if (skipped) "⏭ " else "💊 ") + medicine, startAt = at, tags = listOf(DailyLog.MEDICINE))
+                .withData(com.lifora.core.model.records.DoseLogData.serializer(), d),
+        )
+    }
+
+    /** Every dose answer (time, details); older entries without details give only the medicine's name. */
+    val doseLogs: Flow<List<Pair<Long, com.lifora.core.model.records.DoseLogData>>> = entries.map { l ->
+        l.filter { DailyLog.MEDICINE in it.tags }.map { r ->
+            val d = runCatching { r.typed<com.lifora.core.model.records.DoseLogData>() }.getOrNull()?.takeIf { it.medicine.isNotBlank() }
+                ?: com.lifora.core.model.records.DoseLogData(medicine = r.title.removePrefix("💊 ").removePrefix("⏭ ").trim())
+            (r.startAt ?: r.createdAt) to d
+        }.sortedByDescending { it.first }
+    }
+
+    /** Sets the counted stock of a medicine (also the base for "how many should be left"). */
+    suspend fun setStock(recordId: String, name: String, count: Double, at: Long = System.currentTimeMillis()) {
+        val r = records.get(recordId) ?: return
+        val h = runCatching { r.typed<com.lifora.core.model.records.HealthData>() }.getOrNull() ?: return
+        records.save(r.withData(com.lifora.core.model.records.HealthData.serializer(), h.copy(medicines = h.medicines.map {
+            if (it.name == name) it.copy(stock = count, stockCounted = count, stockCountedAt = at) else it
+        })))
+    }
+
+    /** Bought more of a medicine: its stock goes up by [add] (counted now). */
+    suspend fun refill(recordId: String, name: String, add: Double, at: Long = System.currentTimeMillis()) {
+        val r = records.get(recordId) ?: return
+        val h = runCatching { r.typed<com.lifora.core.model.records.HealthData>() }.getOrNull() ?: return
+        records.save(r.withData(com.lifora.core.model.records.HealthData.serializer(), h.copy(medicines = h.medicines.map {
+            if (it.name == name) { val n = (it.stock ?: 0.0) + add; it.copy(stock = n, stockCounted = n, stockCountedAt = at) } else it
+        })))
+    }
+
+    /** Puts [name] on the shopping list once (not twice while it is still unticked). Returns false when already there. */
+    suspend fun addToShopping(name: String, quantity: String = "1"): Boolean {
+        val list = records.observeKind(RecordKind.SHOPPING).first()
+        if (list.any { it.title.equals(name, true) && runCatching { !it.typed<com.lifora.core.model.records.ShoppingData>().checked }.getOrDefault(true) }) return false
+        records.save(Record("", RecordKind.SHOPPING, title = name).withData(com.lifora.core.model.records.ShoppingData.serializer(), com.lifora.core.model.records.ShoppingData(quantity = quantity)))
+        return true
     }
 
     /**
@@ -60,11 +123,8 @@ class DailyLogRepository @Inject constructor(private val records: RecordReposito
         val nm = m.copy(stock = left)
         records.save(r.withData(com.lifora.core.model.records.HealthData.serializer(), h.copy(medicines = h.medicines.map { if (it.name == name) nm else it })))
         if (!com.lifora.core.model.records.MedStock.low(nm)) return null
-        // On the Price Book shopping list once.
-        val list = records.observeKind(RecordKind.SHOPPING).first()
-        if (list.none { it.title.equals(name, true) && runCatching { !it.typed<com.lifora.core.model.records.ShoppingData>().checked }.getOrDefault(true) }) {
-            records.save(Record("", RecordKind.SHOPPING, title = name).withData(com.lifora.core.model.records.ShoppingData.serializer(), com.lifora.core.model.records.ShoppingData()))
-        }
+        // On the shopping list once.
+        addToShopping(name)
         return nm
     }
 

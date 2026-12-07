@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -109,6 +110,7 @@ class RecurringViewModel @Inject constructor(finance: FinanceRepository, private
         planning.markPaid(id, amountText?.let { MoneyInput.toMinor(it, Currencies.byCode(currency).minorDigits) })
     }
     fun skip(id: String) = viewModelScope.launch { planning.skip(id) }
+    fun postpone(id: String, days: Int?) = viewModelScope.launch { planning.postpone(id, days) }
 }
 
 @Composable
@@ -118,6 +120,7 @@ fun RecurringScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Rec
     val f = LocalAppFormatter.current
     val ext = LiforaThemeExtras.colors
     var paying by rememberSaveable { mutableStateOf<String?>(null) }
+    var later by rememberSaveable { mutableStateOf<String?>(null) }
     // Overdue means the date has passed, not just the time of day.
     val now = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     val monthTotal = items.filter { !it.paused && it.type == TxnType.EXPENSE }.sumOf { r ->
@@ -173,6 +176,7 @@ fun RecurringScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Rec
                             Spacer(Modifier.weight(1f))
                             if (!r.paused) {
                                 TextButton(onClick = { viewModel.skip(r.id) }) { Text(stringResource(R.string.fin_skip)) }
+                                TextButton(onClick = { later = r.id }) { Text(stringResource(R.string.fin_postpone)) }
                                 TextButton(onClick = { paying = r.id }) {
                                     Text(stringResource(if (r.type == TxnType.INCOME) R.string.fin_mark_received else R.string.fin_mark_paid))
                                 }
@@ -183,6 +187,35 @@ fun RecurringScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Rec
             }
         }
         GradientButton(stringResource(R.string.fin_new_recurring), { onEdit("") }, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
+    }
+    later?.let { id ->
+        val r = items.firstOrNull { it.id == id } ?: return@let
+        FormSheet(
+            onDismissRequest = { later = null },
+            title = { Text(stringResource(R.string.fin_postpone_title, r.name)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.fin_postpone_hint, f.date(r.nextDueAt)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    listOf<Pair<Int?, String>>(
+                        1 to stringResource(R.string.fin_postpone_days, f.number(1)),
+                        3 to stringResource(R.string.fin_postpone_days, f.number(3)),
+                        7 to stringResource(R.string.fin_postpone_days, f.number(7)),
+                        15 to stringResource(R.string.fin_postpone_days, f.number(15)),
+                        null to stringResource(R.string.fin_postpone_eom),
+                    ).forEach { (days, label) ->
+                        val to = com.lifora.core.model.finance.BillEvents.postpone(r.nextDueAt, days)
+                        GlassCard(Modifier.fillMaxWidth(), onClick = { viewModel.postpone(id, days); later = null }, contentPadding = PaddingValues(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                Text("→ " + f.date(to), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { later = null }) { Text(stringResource(UiR.string.action_cancel)) } },
+        )
     }
     paying?.let { id ->
         val r = items.firstOrNull { it.id == id } ?: return@let
@@ -239,6 +272,9 @@ class RecurringEditorViewModel @Inject constructor(
 ) : ViewModel() {
     private val editId = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
+    /** When this bill was paid, put off or skipped (newest first). */
+    val history: StateFlow<List<Pair<Long, com.lifora.core.model.finance.BillEventData>>> =
+        (editId?.let { planning.history(it) } ?: kotlinx.coroutines.flow.flowOf(emptyList())).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val _form = MutableStateFlow(RecurringForm())
     val form: StateFlow<RecurringForm> = _form.asStateFlow()
 
@@ -365,6 +401,25 @@ fun RecurringEditorScreen(onBack: () -> Unit, viewModel: RecurringEditorViewMode
                 }
             }
             LiforaTextField(form.note, { v -> viewModel.update { it.copy(note = v) } }, stringResource(R.string.fin_note))
+            // The bill's history: paid (how much), put off (from → to), skipped.
+            val history by viewModel.history.collectAsStateWithLifecycle()
+            if (history.isNotEmpty()) {
+                val f = LocalAppFormatter.current
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.fin_bill_history), style = MaterialTheme.typography.titleSmall)
+                    history.take(24).forEach { (at, e) ->
+                        val text = when (e.event) {
+                            com.lifora.core.model.finance.BillEvents.PAID -> stringResource(R.string.fin_bill_paid, f.money(e.amountMinor, e.currency.ifEmpty { cat.baseCurrency }), f.date(e.fromAt))
+                            com.lifora.core.model.finance.BillEvents.POSTPONED -> stringResource(R.string.fin_bill_postponed, f.date(e.fromAt), f.date(e.toAt))
+                            else -> stringResource(R.string.fin_bill_skipped, f.date(e.fromAt))
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                            Text(f.date(at), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(96.dp))
+                            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
         }
         Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {

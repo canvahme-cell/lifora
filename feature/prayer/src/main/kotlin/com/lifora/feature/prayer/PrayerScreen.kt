@@ -123,6 +123,28 @@ class PrayerViewModel @Inject constructor(
         if (changed) runCatching { reminders.reschedule() }
     }
     fun times(date: LocalDate) = settings.times(date)
+
+    /** Prayers ticked per day and make-up prayers logged: for the qaza count and the month's figures. */
+    val ticks = log.prayerTicks.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
+    val qazaDone = log.qazaDone.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
+    fun madeUp(p: Prayer, title: String) = viewModelScope.launch { log.qaza(p.name, "🕌 $title") }
+
+    /** Adds the place the phone is at now as a mosque (its times start as the main table's). */
+    fun addMosqueHere(name: String, walk: Int) {
+        val c = settings.config.value
+        val m = com.lifora.core.model.prayer.Mosque(com.lifora.core.common.Ids.newId(System.currentTimeMillis()), name.trim(), c.place.lat, c.place.lng, walkMinutes = walk)
+        update { it.copy(mosques = it.mosques + m, mosqueId = m.id) }
+    }
+    fun saveMosque(m: com.lifora.core.model.prayer.Mosque) = update { it.copy(mosques = it.mosques.map { o -> if (o.id == m.id) m else o }) }
+    fun deleteMosque(id: String) = update { it.copy(mosques = it.mosques.filter { m -> m.id != id }, mosqueId = it.mosqueId.takeIf { m -> m != id }) }
+    fun nameThisSpot(name: String) {
+        settings.nameThisSpot(name)
+        viewModelScope.launch { runCatching { reminders.reschedule() } }
+    }
+    fun setOnlineNames(context: android.content.Context, on: Boolean) = viewModelScope.launch {
+        com.lifora.core.data.reminders.PrayerLocation.setOnlineAllowed(context, on)
+        runCatching { settings.refreshName() }
+    }
 }
 
 @Composable
@@ -222,7 +244,7 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                         Text(time(t), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         if (p != Prayer.SUNRISE) {
                             val az = com.lifora.core.model.prayer.PrayerEvents.at(t, c.azan[p].orEmpty())
-                            val ja = com.lifora.core.model.prayer.PrayerEvents.at(t, c.jamaat[p].orEmpty())
+                            val ja = com.lifora.core.model.prayer.PrayerEvents.at(t, c.jamaatSlot(p, today))
                             Text(az?.let { time(it) } ?: "—", Modifier.weight(1f).clickable { editing = p to true }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                             Text(ja?.let { time(it) } ?: "—", Modifier.weight(1f).clickable { editing = p to false }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                             val on = p in c.notify
@@ -234,6 +256,8 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                 }
                 Text(stringResource(R.string.pr_sehri_line, time(times.getValue(Prayer.FAJR)), time(times.getValue(Prayer.MAGHRIB))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            // Which mosque's times are used, Friday, leaving on time, Ramadan, makruh times and qaza.
+            PrayerExtras(c, viewModel, times, tomorrow, today, ::time)
             // Three moments, each with its own way to ring.
             GlassCard(Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.pr_rem_title), style = MaterialTheme.typography.titleMedium)
@@ -300,6 +324,7 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                 Switch(c.autoLocation, { on -> if (on) locPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) else viewModel.update { it.copy(autoLocation = false) } })
             }
             if (locError || locating == "!") Text(stringResource(R.string.pr_loc_error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            LocationExtras(c, viewModel)
             Text(stringResource(R.string.pr_method), style = MaterialTheme.typography.labelLarge)
             ChipSelector(
                 listOf(
@@ -337,7 +362,8 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
         }
     }
     editing?.let { (p, isAzan) ->
-        val current = (if (isAzan) c.azan[p] else c.jamaat[p]).orEmpty()
+        val mosque = c.activeMosque
+        val current = (if (isAzan) c.azan[p] else mosque?.jamaat?.get(p.name)?.takeIf { it.isNotBlank() } ?: c.jamaat[p]).orEmpty()
         // Where the fixed-time picker starts: the time this setting gives today, else the prayer's start.
         val start = times[p]
         val shown = start?.let { com.lifora.core.model.prayer.PrayerEvents.at(it, current) ?: it }?.toLocalTime()
@@ -345,7 +371,16 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
             title = stringResource(if (isAzan) R.string.pr_set_azan else R.string.pr_set_jamaat, p.label()),
             current = current,
             startAt = shown ?: java.time.LocalTime.of(13, 30),
-            onPick = { v -> viewModel.update { cfg -> if (isAzan) cfg.copy(azan = cfg.azan + (p to v)) else cfg.copy(jamaat = cfg.jamaat + (p to v)) }; editing = null },
+            onPick = { v ->
+                viewModel.update { cfg ->
+                    when {
+                        isAzan -> cfg.copy(azan = cfg.azan + (p to v))
+                        mosque != null -> cfg.copy(mosques = cfg.mosques.map { m -> if (m.id == mosque.id) m.copy(jamaat = m.jamaat + (p.name to v)) else m })
+                        else -> cfg.copy(jamaat = cfg.jamaat + (p to v))
+                    }
+                }
+                editing = null
+            },
             onDismiss = { editing = null },
         )
     }

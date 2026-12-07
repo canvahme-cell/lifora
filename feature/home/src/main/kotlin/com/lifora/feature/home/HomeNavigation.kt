@@ -27,6 +27,9 @@ class HomeActions(
     val openGoals: () -> Unit = {},
     val openTimeline: () -> Unit = {},
     val openReport: () -> Unit = {},
+    /** The all-in-one timeline, and one of its items (opened in its own section). */
+    val openAgenda: () -> Unit = {},
+    val openAgendaItem: (com.lifora.core.model.agenda.AgendaItem) -> Unit = {},
 )
 
 fun NavGraphBuilder.homeScreen(
@@ -49,10 +52,13 @@ fun NavGraphBuilder.homeScreen(
     onOpenReport: () -> Unit = {},
     onBackFromReport: () -> Unit = {},
     onOpenWeekly: () -> Unit = {},
+    onOpenAgenda: () -> Unit = {},
+    onOpenAgendaItem: (com.lifora.core.model.agenda.AgendaItem) -> Unit = {},
 ) {
+    composable<AgendaRoute> { AgendaScreen(onBack = onBackFromReport, onOpen = onOpenAgendaItem) }
     composable<ReportCardRoute> { ReportCardScreen(onBack = onBackFromReport, onWeekly = onOpenWeekly) }
     composable<WeeklyReviewRoute> { WeeklyReviewScreen(onBack = onBackFromReport) }
     composable<HomeRoute> {
-        HomeScreen(HomeActions(onOpenInbox, onOpenSettings, onCapture, onNewTxn, onNewDue, onOpenFinanceTab, onOpenTxn, onOpenDue, onSearch, onOpenTask, onOpenTasks, onMakeBill, onOpenBudgets, onOpenCashflow, onOpenGoals, onOpenTimeline, onOpenReport))
+        HomeScreen(HomeActions(onOpenInbox, onOpenSettings, onCapture, onNewTxn, onNewDue, onOpenFinanceTab, onOpenTxn, onOpenDue, onSearch, onOpenTask, onOpenTasks, onMakeBill, onOpenBudgets, onOpenCashflow, onOpenGoals, onOpenTimeline, onOpenReport, onOpenAgenda, onOpenAgendaItem))
     }
 }

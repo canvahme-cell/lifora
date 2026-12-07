@@ -157,4 +157,6 @@
     <string name="voice_speak">Speak (tap বাং/EN to change language)</string>
     <string name="section_tools">Tools</string>
     <string name="section_tools_desc">Festival budget, tenants, bike/car, study, sleep &amp; water, lent items, food</string>
+    <string name="section_agenda">What\'s coming</string>
+    <string name="section_agenda_desc">Everything with a time, from every section: tasks, medicine, prayer, dues, bills, goals — coming, done and missed</string>
 </resources>

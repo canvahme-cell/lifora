@@ -102,6 +102,13 @@ data class Medicine(
     val meal: String = "",
     /** How many are left at home (tablets, ml…); null = not counted. Goes down with each "Taken". */
     val stock: Double? = null,
+    /** First day of the course (start of day millis); null = the record's date. */
+    val startAt: Long? = null,
+    /** The prescription (health record) that gave this medicine. */
+    val prescriptionId: String? = null,
+    /** The last time the stock was counted by hand, and the count then (for "how many should be left"). */
+    val stockCountedAt: Long? = null,
+    val stockCounted: Double? = null,
 ) {
     /** Units taken in a day by the dose buttons. */
     val perDay: Double get() = amounts.sum()
@@ -168,10 +175,23 @@ data class HabitData(val perWeek: Int = 7, val remindTime: String = "", val colo
 data class GoalData(val current: Long = 0, val accountId: String? = null, val money: Boolean = true, val unit: String = "")
 
 @Serializable
-data class LabTest(val name: String, val result: String = "", val date: Long? = null)
+data class LabTest(
+    val name: String,
+    val result: String = "",
+    val date: Long? = null,
+    /** Lab or hospital where it was done. */
+    val lab: String = "",
+    /** Unit of the result (mg/dL, mmol/L…) and the normal range as printed on the report ("70–110"). */
+    val unit: String = "",
+    val range: String = "",
+    /** False while the test is only advised and not done yet. */
+    val done: Boolean = true,
+)
 
 @Serializable
 data class HealthData(
+    /** What this record is: see [HealthType]. Empty for records made before the types (read by [HealthTypes.of]). */
+    val type: String = "",
     val symptoms: String = "",
     val diagnosis: String = "",
     val doctor: String = "",
@@ -183,10 +203,16 @@ data class HealthData(
     val vitals: List<Vital> = emptyList(),
     /** Vaccines given, with the next dose (reminded a week before). */
     val vaccines: List<Vaccine> = emptyList(),
+    /** The doctor as a person in People (the [doctor] text is kept for the name). */
+    val doctorId: String? = null,
+    /** Next visit the doctor asked for. */
+    val nextVisitAt: Long? = null,
+    /** For a test or vaccine record: the prescription it came from. */
+    val prescriptionId: String? = null,
 )
 
 @Serializable
-data class Vaccine(val name: String, val givenAt: Long? = null, val nextDueAt: Long? = null)
+data class Vaccine(val name: String, val givenAt: Long? = null, val nextDueAt: Long? = null, val dose: Int = 0, val place: String = "")
 
 /** One measurement: weight (kg), blood pressure ([value] / [value2] mmHg), blood sugar (mmol/L) or pulse (bpm). */
 @Serializable

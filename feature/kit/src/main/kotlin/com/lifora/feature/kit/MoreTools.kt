@@ -392,12 +392,3 @@ internal fun MeterScreen(id: String, onBack: () -> Unit, viewModel: KitViewModel
     if (deleting) ConfirmDialog(stringResource(R.string.kt_delete_q), r.title, stringResource(R.string.kt_delete), { viewModel.delete(r); onBack() }, { deleting = false })
 }
 
-// ---------------- Shopping spend (planned) ----------------
-
-/** A place kept for "shopping done → one expense"; it will be built from the user's own app design. */
-@Composable
-internal fun ShopSpendScreen(onBack: () -> Unit) {
-    ToolScaffold(stringResource(R.string.kt_shopspend), onBack) {
-        item { EmptyTool("🛒", stringResource(R.string.kt_shopspend_soon), stringResource(R.string.kt_shopspend_plan)) }
-    }
-}

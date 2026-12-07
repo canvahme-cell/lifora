@@ -126,7 +126,7 @@ fun AmountField(
         label?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         OutlinedTextField(
             value = text,
-            onValueChange = { onTextChange(com.lifora.core.common.MoneyInput.sanitize(it)) },
+            onValueChange = { onTextChange(com.lifora.core.common.MoneyInput.sanitizeExpression(it)) },
             prefix = { Text("$currencySymbol ", style = MaterialTheme.typography.displaySmall, color = color) },
             placeholder = { Text("0", style = MaterialTheme.typography.displaySmall, color = color.copy(alpha = 0.35f)) },
             textStyle = MaterialTheme.typography.displaySmall.copy(color = color, textAlign = TextAlign.Start),
@@ -140,6 +140,15 @@ fun AmountField(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
+        // A calculation ("500+250×2") shows its result as you type; the amount saved is the result.
+        if (com.lifora.core.common.MoneyInput.isExpression(text)) {
+            val v = com.lifora.core.common.MoneyInput.toMinor(text)
+            Text(
+                if (v == null) "= …" else "= " + LocalAppFormatter.current.money(v).replaceFirst(com.lifora.core.model.Currencies.byCode(com.lifora.core.model.Currencies.BASE_CODE).symbol, currencySymbol),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 

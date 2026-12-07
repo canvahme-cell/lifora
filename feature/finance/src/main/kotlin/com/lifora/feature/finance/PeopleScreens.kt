@@ -100,15 +100,34 @@ fun PeopleScreen(onBack: () -> Unit, onOpen: (String) -> Unit, viewModel: People
     var query by rememberSaveable { mutableStateOf("") }
     var adding by rememberSaveable { mutableStateOf(false) }
     var role by rememberSaveable { mutableStateOf<String?>(null) }
+    // 0 = A–Z, 1 = most owed to me, 2 = most I owe; [withDues] shows only people with open dues.
+    var sort by rememberSaveable { mutableStateOf(0) }
+    var withDues by rememberSaveable { mutableStateOf(false) }
+    val bal = cat.people.associate { it.id to balances(dues, cat, it.id) }
     val shown = cat.people.filter {
-        (query.isBlank() || it.name.contains(query, true) || it.phone.contains(query) || it.altPhone.contains(query)) &&
-            (role == null || it.roles.any { r -> r.name == role })
+        (query.isBlank() || it.name.contains(query, true) || it.phone.contains(query) || it.altPhone.contains(query) || it.address.contains(query, true)) &&
+            (role == null || it.roles.any { r -> r.name == role }) &&
+            (!withDues || bal[it.id].let { b -> b != null && (b.first > 0 || b.second > 0) })
+    }.let { l ->
+        when (sort) {
+            1 -> l.sortedByDescending { bal[it.id]?.first ?: 0 }
+            2 -> l.sortedByDescending { bal[it.id]?.second ?: 0 }
+            else -> l.sortedBy { it.name.lowercase() }
+        }
     }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             LiforaTopBar(stringResource(R.string.fin_people), onBack = onBack, backDescription = stringResource(UiR.string.action_back))
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (cat.people.size > 5) item { LiforaTextField(query, { query = it }, stringResource(UiR.string.form_search), leading = Icons.Outlined.Search) }
+                if (cat.people.isNotEmpty()) item { LiforaTextField(query, { query = it }, stringResource(R.string.fin_people_search), leading = Icons.Outlined.Search) }
+                if (cat.people.size > 1) item {
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item { androidx.compose.material3.FilterChip(withDues, { withDues = !withDues }, label = { Text(stringResource(R.string.fin_people_with_dues)) }) }
+                        listOf(R.string.fin_people_sort_name, R.string.fin_people_sort_owed, R.string.fin_people_sort_owe).forEachIndexed { i, l ->
+                            item { androidx.compose.material3.FilterChip(sort == i, { sort = i }, label = { Text(stringResource(l)) }) }
+                        }
+                    }
+                }
                 if (cat.people.any { it.roles.isNotEmpty() }) {
                     item {
                         com.lifora.core.ui.ChipSelector(
@@ -119,12 +138,17 @@ fun PeopleScreen(onBack: () -> Unit, onOpen: (String) -> Unit, viewModel: People
                         )
                     }
                 }
-                item { Text(stringResource(R.string.fin_people_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp)) }
+                item {
+                    Text(
+                        stringResource(R.string.fin_people_count, f.number(shown.size.toLong()), f.number(cat.people.size.toLong())) + " · " + stringResource(R.string.fin_people_explain),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
                 if (cat.people.isEmpty()) {
                     item { EmptyState(Icons.Outlined.People, stringResource(R.string.fin_people), stringResource(UiR.string.section_people_desc), actionLabel = stringResource(R.string.fin_add_person), onAction = { adding = true }) }
                 }
                 itemsIndexed(shown, key = { _, p -> p.id }) { i, p ->
-                    val (rec, pay) = balances(dues, cat, p.id)
+                    val (rec, pay) = bal[p.id] ?: (0L to 0L)
                     GlassCard(Modifier.fillMaxWidth().reveal(i), onClick = { onOpen(p.id) }, contentPadding = PaddingValues(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Avatar(p.name)
@@ -364,5 +388,7 @@ internal fun PersonRole.labelRes(): Int = when (this) {
     PersonRole.FAMILY -> R.string.role_family
     PersonRole.FRIEND -> R.string.role_friend
     PersonRole.STAFF -> R.string.role_staff
+    PersonRole.DOCTOR -> R.string.role_doctor
+    PersonRole.SHOP -> R.string.role_shop
     PersonRole.OTHER -> R.string.role_other
 }

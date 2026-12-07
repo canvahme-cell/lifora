@@ -46,7 +46,42 @@ data class PrayerConfig(
     /** When the location was last read, and how exact it was (metres). */
     val locatedAt: Long = 0,
     val accuracyM: Float = 0f,
-)
+    /** Other mosques with their own times; [mosqueId] is the one used now (null = the main table above). */
+    val mosques: List<com.lifora.core.model.prayer.Mosque> = emptyList(),
+    val mosqueId: String? = null,
+    /** Switch to the nearest saved mosque when the location changes. */
+    val autoMosque: Boolean = true,
+    /** Friday at the main mosque: khutbah and Jumu'ah jamaat ("13:30"; "" = like any Dhuhr). */
+    val khutbah: String = "",
+    val jumuah: String = "13:30",
+    /** Minutes to walk to the main mosque; with [atLeave] set, a "time to leave" reminder before each jamaat. */
+    val walkMinutes: Int = 0,
+    val atLeave: String = "",
+    /** Ramadan reminders: AUTO (in the Hijri month), ON or OFF; before Sehri ends and at Iftar. */
+    val ramadan: String = "AUTO",
+    val atSehri: String = "SOUND",
+    val sehriBefore: Int = 30,
+    val atIftar: String = "SOUND",
+    /** The exact address of the place, as found for the location (street, area, city). */
+    val address: String = "",
+    /** Names given to spots by the user; used instead of the looked-up name when the phone is there. */
+    val savedSpots: List<com.lifora.core.model.prayer.SavedSpot> = emptyList(),
+) {
+    val activeMosque: com.lifora.core.model.prayer.Mosque? get() = mosques.firstOrNull { it.id == mosqueId }
+
+    /** The jamaat setting for [p] on [date]: Jumu'ah on Friday, the active mosque's own time, else the main table. */
+    fun jamaatSlot(p: Prayer, date: LocalDate): String =
+        com.lifora.core.model.prayer.Mosques.jamaatSlot(jamaat, activeMosque, activeMosque?.let { "" } ?: jumuah, p, date)
+
+    /** Minutes to walk to the mosque used now. */
+    val walk: Int get() = activeMosque?.walkMinutes ?: walkMinutes
+
+    fun isRamadan(date: LocalDate): Boolean = when (ramadan) {
+        "ON" -> true
+        "OFF" -> false
+        else -> com.lifora.core.model.prayer.PrayerTimes.hijri(date, hijriOffset).second == 9
+    }
+}
 
 /** Prayer settings (kept on the phone) and the times they give. */
 @Singleton
@@ -77,6 +112,23 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
         autoLocation = prefs.getBoolean("auto_loc", false),
         locatedAt = prefs.getLong("located_at", 0),
         accuracyM = prefs.getFloat("accuracy", 0f),
+        mosques = prefs.getString("mosques", null)?.let { j ->
+            runCatching { com.lifora.core.model.records.RecordJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(com.lifora.core.model.prayer.Mosque.serializer()), j) }.getOrNull()
+        }.orEmpty(),
+        mosqueId = prefs.getString("mosque_id", null),
+        autoMosque = prefs.getBoolean("auto_mosque", true),
+        khutbah = prefs.getString("khutbah", "").orEmpty(),
+        jumuah = prefs.getString("jumuah", "13:30").orEmpty(),
+        walkMinutes = prefs.getInt("walk", 0),
+        atLeave = prefs.getString("at_leave", "").orEmpty(),
+        ramadan = prefs.getString("ramadan", "AUTO").orEmpty(),
+        atSehri = prefs.getString("at_sehri", "SOUND").orEmpty(),
+        sehriBefore = prefs.getInt("sehri_before", 30),
+        atIftar = prefs.getString("at_iftar", "SOUND").orEmpty(),
+        address = prefs.getString("address", "").orEmpty(),
+        savedSpots = prefs.getString("spots", null)?.let { j ->
+            runCatching { com.lifora.core.model.records.RecordJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(com.lifora.core.model.prayer.SavedSpot.serializer()), j) }.getOrNull()
+        }.orEmpty(),
     )
 
     fun update(block: (PrayerConfig) -> PrayerConfig) {
@@ -89,6 +141,11 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
             .putString("at_start", c.atStart).putString("at_azan", c.atAzan).putString("before_jamaat", c.beforeJamaat).putInt("jamaat_before", c.jamaatBefore)
             .putBoolean("auto_loc", c.autoLocation).putLong("located_at", c.locatedAt).putFloat("accuracy", c.accuracyM)
             .putBoolean("hold_jamaat", c.holdForJamaat).putInt("hold_before", c.holdBefore).putInt("hold_after", c.holdAfter)
+            .putString("mosques", com.lifora.core.model.records.RecordJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(com.lifora.core.model.prayer.Mosque.serializer()), c.mosques))
+            .putString("mosque_id", c.mosqueId).putBoolean("auto_mosque", c.autoMosque).putString("khutbah", c.khutbah).putString("jumuah", c.jumuah)
+            .putInt("walk", c.walkMinutes).putString("at_leave", c.atLeave).putString("ramadan", c.ramadan).putString("at_sehri", c.atSehri)
+            .putInt("sehri_before", c.sehriBefore).putString("at_iftar", c.atIftar).putString("address", c.address)
+            .putString("spots", com.lifora.core.model.records.RecordJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(com.lifora.core.model.prayer.SavedSpot.serializer()), c.savedSpots))
             .also { e -> c.azan.forEach { (p, v) -> e.putString("azan_${p.name}", v) }; c.jamaat.forEach { (p, v) -> e.putString("jamaat_${p.name}", v) } }
             .apply()
         _config.value = c
@@ -103,9 +160,36 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
         if (!c.autoLocation && !force) return false
         if (!force && System.currentTimeMillis() - c.locatedAt < maxAgeMs) return false
         val fix = PrayerLocation.current(context) ?: return false
-        val moved = PrayerLocation.km(c.place, fix.place) > 0.5 || c.place.name != fix.place.name
-        update { it.copy(place = fix.place, autoLocation = true, locatedAt = System.currentTimeMillis(), accuracyM = fix.accuracyM) }
-        return moved
+        val moved = PrayerLocation.km(c.place, fix.place) > 0.5
+        // At a saved mosque (within a kilometre): use its times; away from all of them: the main table.
+        val near = if (c.autoMosque && c.mosques.isNotEmpty()) com.lifora.core.model.prayer.Mosques.nearest(c.mosques, fix.place.lat, fix.place.lng)?.id else c.mosqueId
+        // A name the user gave this spot ("Home") wins over the looked-up one.
+        val named = com.lifora.core.model.prayer.SavedSpots.nameAt(c.savedSpots, fix.place.lat, fix.place.lng)
+        update {
+            it.copy(
+                place = named?.let { n -> fix.place.copy(name = n) } ?: fix.place, address = fix.address.ifBlank { it.address },
+                autoLocation = true, locatedAt = System.currentTimeMillis(), accuracyM = fix.accuracyM, mosqueId = near,
+            )
+        }
+        return moved || near != c.mosqueId
+    }
+
+    /** Gives the current spot a name of the user's own ("Home", "Office"); kept for this spot from now on. */
+    fun nameThisSpot(name: String) {
+        val c = _config.value
+        val n = name.trim()
+        if (n.isEmpty()) return
+        val spots = c.savedSpots.filter { com.lifora.core.model.prayer.Mosques.km(it.lat, it.lng, c.place.lat, c.place.lng) > it.radiusKm } +
+            com.lifora.core.model.prayer.SavedSpot(n, c.place.lat, c.place.lng)
+        update { it.copy(place = it.place.copy(name = n), savedSpots = spots) }
+    }
+
+    /** Looks the exact name of the current spot up again (after turning online names on or off). */
+    suspend fun refreshName() {
+        val c = _config.value
+        val spot = PrayerLocation.spot(context, c.place.lat, c.place.lng)
+        val named = com.lifora.core.model.prayer.SavedSpots.nameAt(c.savedSpots, c.place.lat, c.place.lng)
+        update { it.copy(place = it.place.copy(name = named ?: spot.name), address = spot.address) }
     }
 
     fun times(date: LocalDate, c: PrayerConfig = _config.value, zone: ZoneId = ZoneId.systemDefault()): Map<Prayer, LocalDateTime> =
@@ -121,7 +205,7 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
         val t = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()
         val jamaats = (-1..1).flatMap { d ->
             times(t.toLocalDate().plusDays(d.toLong()), c, zone).filterKeys { it != Prayer.SUNRISE }
-                .mapNotNull { (p, start) -> com.lifora.core.model.prayer.PrayerEvents.at(start, c.jamaat[p].orEmpty()) }
+                .mapNotNull { (p, start) -> com.lifora.core.model.prayer.PrayerEvents.at(start, c.jamaatSlot(p, start.toLocalDate())) }
         }
         val held = com.lifora.core.model.prayer.PrayerEvents.heldUntil(t, com.lifora.core.model.prayer.PrayerEvents.quietWindows(jamaats, c.holdBefore, c.holdAfter))
         return if (held == t) at else held.atZone(zone).toInstant().toEpochMilli()

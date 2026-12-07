@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -105,6 +106,17 @@ class FinanceHomeViewModel @Inject constructor(
     planning: com.lifora.core.data.finance.PlanningRepository,
     records: com.lifora.core.data.records.RecordRepository,
 ) : ViewModel() {
+
+    /** For each account: the businesses that use it (accounts are shared), most used first; null = common money. */
+    val accountUse: StateFlow<Map<String, List<String?>>> = txns.observeRange(0, Long.MAX_VALUE).map { all ->
+        val byAccount = HashMap<String, MutableList<com.lifora.core.model.finance.Transaction>>()
+        all.forEach { t ->
+            byAccount.getOrPut(t.accountId) { ArrayList() }.add(t)
+            val to = t.toAccountId
+            if (t.type.isTransfer && to != null && to != t.accountId) byAccount.getOrPut(to) { ArrayList() }.add(t)
+        }
+        byAccount.mapValues { (id, l) -> com.lifora.core.model.finance.FinanceMath.businessesUsing(id, l) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Excel workbook of all money data, shared to any app. */
     fun exportXlsx(context: android.content.Context) {

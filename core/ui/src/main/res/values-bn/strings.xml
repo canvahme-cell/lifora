@@ -157,4 +157,6 @@
     <string name="voice_speak">বলে লিখুন (ভাষা বদলাতে বাং/EN চাপুন)</string>
     <string name="section_tools">টুলস</string>
     <string name="section_tools_desc">উৎসবের বাজেট, ভাড়াটিয়া, গাড়ি/বাইক, পড়াশোনা, ঘুম ও পানি, ধার দেওয়া জিনিস, খাবার</string>
+    <string name="section_agenda">সামনে কী আছে</string>
+    <string name="section_agenda_desc">সব সেকশনের সময়ের কাজ এক জায়গায়: টাস্ক, ঔষধ, নামাজ, পাওনা-দেনা, বিল, গোল — আসছে, হয়ে গেছে, মিস</string>
 </resources>

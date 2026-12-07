@@ -88,7 +88,7 @@ data class Category(
 )
 
 /** What a person is to you; a person can have several roles. */
-enum class PersonRole { CUSTOMER, SUPPLIER, FAMILY, FRIEND, STAFF, OTHER }
+enum class PersonRole { CUSTOMER, SUPPLIER, FAMILY, FRIEND, STAFF, DOCTOR, SHOP, OTHER }
 
 data class Person(
     val id: String,
@@ -236,3 +236,31 @@ object Schedules {
 /** Money lent, borrowed or paid back: it belongs to Dues, not to everyday income and spending. */
 val TxnType.isDueMove: Boolean
     get() = this == TxnType.LOAN_GIVEN || this == TxnType.LOAN_TAKEN || this == TxnType.REPAYMENT_RECEIVED || this == TxnType.REPAYMENT_PAID
+
+/** One thing that happened to a recurring bill, kept as an ACTIVITY record tagged [BillEvents.TAG]. */
+@kotlinx.serialization.Serializable
+data class BillEventData(
+    val recurringId: String = "",
+    /** PAID, POSTPONED or SKIPPED. */
+    val event: String = "",
+    val amountMinor: Long = 0,
+    val currency: String = "",
+    /** The bill's date before and after (postponed / moved on). */
+    val fromAt: Long = 0,
+    val toAt: Long = 0,
+    val txnId: String? = null,
+)
+
+object BillEvents {
+    const val TAG = "bill"
+    const val PAID = "PAID"
+    const val POSTPONED = "POSTPONED"
+    const val SKIPPED = "SKIPPED"
+
+    /** The new date when a bill is put off by [days], or to the last day of its month when [days] is null. */
+    fun postpone(fromAt: Long, days: Int?, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long {
+        val d = java.time.Instant.ofEpochMilli(fromAt).atZone(zone)
+        val n = if (days != null) d.plusDays(days.toLong()) else d.with(java.time.temporal.TemporalAdjusters.lastDayOfMonth())
+        return n.toInstant().toEpochMilli()
+    }
+}

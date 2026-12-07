@@ -60,6 +60,7 @@ interface FinanceActions {
     fun importStatement() {}
     fun moneyTools() {}
     fun scanReceipt() {}
+    fun openPerson(id: String) {}
 }
 
 @Composable
@@ -106,7 +107,7 @@ fun FinanceHomeScreen(actions: FinanceActions, initialTab: Int = 0, viewModel: F
                     0 -> TransactionsTab(state, viewModel, actions)
                     1 -> LedgerTab(state, actions)
                     2 -> ReportsTab(state, viewModel)
-                    else -> AccountsTab(state, actions, onExport = { viewModel.exportCsv(context) }, onExportXlsx = { viewModel.exportXlsx(context) }, onExportWeb = { viewModel.exportWeb(context) })
+                    else -> AccountsTab(state, actions, accountUse = viewModel.accountUse.collectAsStateWithLifecycle().value, onExport = { viewModel.exportCsv(context) }, onExportXlsx = { viewModel.exportXlsx(context) }, onExportWeb = { viewModel.exportWeb(context) })
                 }
             }
         }

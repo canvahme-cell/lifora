@@ -1,5 +1,58 @@
 # Changelog
 
+## Everything on one timeline, pages before editors, shared accounts, bazar (version 0.17.0)
+
+### What was built
+- **What's coming** (More → What's coming, a Home card and a home-screen widget): tasks and call reminders, medicine
+  doses, prayers and jamaats, money owed both ways, bills, goals and projects, vaccines and doctor visits,
+  appointments, document expiry and warranties, habits, rent, exams, festivals and shopping trips on one line.
+  Coming / Done / Missed; 6 h, 12 h, today, 3, 7, 30 days or any dates; filters (tasks, health, prayer, money,
+  goals); money in and out for the period; quick "Done", "Taken", "Prayed" on each row; tap opens the item.
+- **A page first, then Edit**: tasks, medicines, prescriptions, tests, vaccines, documents and valuables open a
+  page to read (status, history, files); the pencil opens the editor.
+- **Medicine page**: dose (1+0+½), food, reminders, course day "6 of 14", doses taken / skipped / missed and how
+  regular (%), a 4-week calendar, stock left after "Taken" and what should be left by the plan, the day it runs
+  out, "buy N more to finish", one tap to the shopping list, the prescription it came from, "stop this medicine".
+  Today's doses can be answered on the page. Each answer is kept with its time and slot.
+- **Health split**: each tab has its own form: prescription (patient, doctor from People, symptoms, diagnosis,
+  medicines and tests given, next visit, photo), medicine, test or report (result, unit, normal range, lab, earlier
+  results), vaccine (dose number, place). A prescription's medicines and tests become their own records, linked.
+  Older records are read as before. Inbox "medicine" makes a medicine of its own.
+- **Family members**: a compact row of round avatars with the number of medicines; "All" opens a searchable list,
+  so 15 members stay tidy; a one-line summary of the chosen member.
+- **Shared accounts**: an account (cash, bKash, Nagad, bank) is kept once and used by every business. Accounts are
+  grouped by kind with "used by" businesses; the account page shows whose money is in it (per business) and filters
+  its entries by business; a business page shows its money in each account. "Usually used for" can be left as
+  common / personal cash. The transaction form lists all accounts (the business's usual ones first).
+- **Dues like a ledger**: Timeline (overdue, this week, later, no date, settled) or By person (net, open dues,
+  since when), with search, filters (they owe / I owe / overdue / business / role) and sort; "Dues" on a person
+  shows only theirs. People: search, "with dues", sort by name or balance, count.
+- **Bills**: "Later" puts a bill off (1, 3, 7, 15 days or month end) and each bill shows its history (paid,
+  postponed, skipped).
+- **Bazar** (Tools → Shopping): a trip in three steps — list (from the shopping list, with medicines running low,
+  rough prices from the Price Book), at the shop (tick with the real price, or several things for one price),
+  pay (one or more accounts; the rest on the shop's credit). Finishing records one expense per payment and
+  category with each thing as a line, a due to the shop for the credit, prices in the Price Book, medicine stock
+  topped up, and clears the shopping list. Budget, shop and business per trip; this month's shopping total.
+- **Prayer**: several mosques with their own jamaat times, switched by place; Jumu'ah and khutbah times; "time to
+  leave" before each jamaat from the walk to the mosque; Sehri and Iftar reminders in Ramadan; today's makruh
+  times; this month's ticked prayers and qaza left from the last 30 days with "made up one".
+- **Exact place name**: the road, area and city (several geocoder results; OpenStreetMap over HTTPS with only the
+  coordinates when the phone only knows the district — can be turned off); the full address under it; "Name this
+  place" (Home, Office) is used whenever you are there.
+- **Amounts can be sums**: type 500+250×2 in any amount field; the result shows as you type and is saved.
+- Person roles Doctor and Shop.
+
+### How to test
+1. Home → What's coming card: switch 6 h / today / 3 days; tap "Taken" on a medicine dose; "See all" → Missed.
+2. Tasks → tap a task: the page opens; ✎ edits. Health → Medicines → New medicine; open it: course, history, stock.
+3. Health → Prescriptions → New prescription with two medicines: both appear under Medicines, linked back.
+4. Finance → Accounts: accounts by kind; open bKash: "Whose money is in it" and the business filter.
+5. Finance → Dues → By person; search a name; "Dues" shows only theirs.
+6. Tools → Shopping → New → tick things with prices → pay part from bKash, part cash, rest on credit → Finish:
+   Transactions shows one expense per payment and category; Dues shows the shop.
+7. Prayer: add a mosque here with a walk time; set Jumu'ah; turn on "Leave in time".
+
 ## Crash fix (version 0.16.1)
 
 ### Fixed

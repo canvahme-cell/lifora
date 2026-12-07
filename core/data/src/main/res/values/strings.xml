@@ -124,4 +124,9 @@
     <string name="night_write">Tap to write a line about today.</string>
     <string name="med_low_title">💊 %1$s is running low</string>
     <string name="med_low_text">%1$s left, about %2$d days. Added to your shopping list.</string>
+    <string name="rem_jumuah">Jumu\'ah</string>
+    <string name="rem_leave">Time to leave for %1$s jamaat</string>
+    <string name="rem_leave_text">Jamaat at %1$s · %2$d min walk</string>
+    <string name="rem_sehri">Sehri ends in %1$d min</string>
+    <string name="rem_iftar">Iftar time</string>
 </resources>

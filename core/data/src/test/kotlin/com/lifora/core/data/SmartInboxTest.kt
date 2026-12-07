@@ -141,7 +141,8 @@ class SmartInboxTest {
 
         val med = inbox.capture("Napa Extra\n1 tab")!!
         smart.fileTo(inbox.items.first().first { it.id == med }, com.lifora.core.model.smart.Destination.MEDICINE, smart.analyze("Napa Extra"), "My medicines")
-        val holder = recordRepo.observeKind(RecordKind.HEALTH).first().single { it.title == "My medicines" }
+        val holder = recordRepo.observeKind(RecordKind.HEALTH).first().single { it.title == "Napa Extra" }
+        assertEquals(com.lifora.core.model.records.HealthType.MEDICINE, com.lifora.core.model.records.HealthTypes.of(holder))
         assertEquals("Napa Extra", holder.typed<com.lifora.core.model.records.HealthData>().medicines.single().name)
     }
 }

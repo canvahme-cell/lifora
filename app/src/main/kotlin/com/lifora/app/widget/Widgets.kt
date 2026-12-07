@@ -166,12 +166,100 @@ class TodayWidget : AppWidgetProvider() {
     }
 
     companion object {
-        /** Refreshes every Today widget (after the app changes data). */
+        /** Refreshes every Today and What's-coming widget (after the app changes data). */
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, TodayWidget::class.java))
-            if (ids.isEmpty()) return
-            context.sendBroadcast(Intent(context, TodayWidget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
+            listOf(TodayWidget::class.java, AgendaWidget::class.java).forEach { cls ->
+                val ids = manager.getAppWidgetIds(ComponentName(context, cls))
+                if (ids.isNotEmpty()) {
+                    context.sendBroadcast(Intent(context, cls).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
+                }
+            }
         }
+    }
+}
+
+/** Home-screen widget: the next things coming in the next 12 hours, from every section. Tap opens the timeline. */
+@AndroidEntryPoint
+class AgendaWidget : AppWidgetProvider() {
+    @Inject lateinit var agenda: com.lifora.core.data.agenda.AgendaRepository
+    @Inject lateinit var settings: com.lifora.core.data.settings.SettingsRepository
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val views = runCatching { build(context) }.getOrElse { RemoteViews(context.packageName, R.layout.widget_agenda) }
+                views.setOnClickPendingIntent(R.id.w_root, quickIntent(context, "agenda"))
+                ids.forEach { manager.updateAppWidget(it, views) }
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private suspend fun build(context: Context): RemoteViews {
+        val now = System.currentTimeMillis()
+        val f = AppFormatter.from(settings.settings.first(), context.resources.configuration.locales[0])
+        val range = com.lifora.core.model.agenda.AgendaRange.H12
+        val status = com.lifora.core.model.agenda.AgendaStatus.UPCOMING
+        val (from, to) = com.lifora.core.model.agenda.Agenda.window(range, status, now)
+        val all = agenda.observe(from, to, now).first()
+        val coming = com.lifora.core.model.agenda.Agenda.select(all, status, from, to, emptySet())
+        val missed = all.count { it.status == com.lifora.core.model.agenda.AgendaStatus.MISSED && it.open }
+        val time = java.time.format.DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+        val zone = ZoneId.systemDefault()
+        fun line(i: com.lifora.core.model.agenda.AgendaItem): String {
+            val t = if (i.allDay) context.getString(R.string.w_agenda_all_day) else f.digits(java.time.Instant.ofEpochMilli(i.at).atZone(zone).toLocalTime().format(time))
+            val title = when (i.kind) {
+                com.lifora.core.model.agenda.AgendaKind.PRAYER, com.lifora.core.model.agenda.AgendaKind.JAMAAT ->
+                    Prayer.entries.firstOrNull { it.name == i.ref2 }?.let { context.getString(prayerName(it)) }.orEmpty() +
+                        if (i.kind == com.lifora.core.model.agenda.AgendaKind.JAMAAT) " · " + context.getString(R.string.w_agenda_jamaat) else ""
+                else -> i.title
+            }
+            val money = i.amountMinor?.let { " · " + f.money(it, i.currency ?: com.lifora.core.model.Currencies.BASE_CODE) }.orEmpty()
+            return "$t  ${emoji(i.kind)} $title$money"
+        }
+        val rows = listOf(R.id.w_a1, R.id.w_a2, R.id.w_a3, R.id.w_a4, R.id.w_a5)
+        return RemoteViews(context.packageName, R.layout.widget_agenda).apply {
+            setTextViewText(R.id.w_agenda_title, context.getString(R.string.w_agenda_title))
+            setTextViewText(
+                R.id.w_agenda_sub,
+                context.getString(R.string.w_agenda_sub, f.number(coming.size.toLong())) + if (missed > 0) " · " + context.getString(R.string.w_agenda_missed, f.number(missed.toLong())) else "",
+            )
+            rows.forEachIndexed { n, id ->
+                val i = coming.getOrNull(n)
+                if (i == null && n == 0) {
+                    setTextViewText(id, context.getString(R.string.w_agenda_empty))
+                    setViewVisibility(id, android.view.View.VISIBLE)
+                } else if (i == null) {
+                    setViewVisibility(id, android.view.View.GONE)
+                } else {
+                    setTextViewText(id, line(i))
+                    setViewVisibility(id, android.view.View.VISIBLE)
+                }
+            }
+        }
+    }
+
+    private fun emoji(k: com.lifora.core.model.agenda.AgendaKind): String = when (k) {
+        com.lifora.core.model.agenda.AgendaKind.MEDICINE -> "💊"
+        com.lifora.core.model.agenda.AgendaKind.PRAYER, com.lifora.core.model.agenda.AgendaKind.JAMAAT -> "🕌"
+        com.lifora.core.model.agenda.AgendaKind.CALL -> "📞"
+        com.lifora.core.model.agenda.AgendaKind.DUE_IN, com.lifora.core.model.agenda.AgendaKind.BILL_INCOME, com.lifora.core.model.agenda.AgendaKind.RENT -> "💰"
+        com.lifora.core.model.agenda.AgendaKind.DUE_OUT, com.lifora.core.model.agenda.AgendaKind.BILL -> "💸"
+        com.lifora.core.model.agenda.AgendaKind.TASK -> "✅"
+        com.lifora.core.model.agenda.AgendaKind.HABIT -> "🔥"
+        com.lifora.core.model.agenda.AgendaKind.BAZAR -> "🛒"
+        else -> "•"
+    }
+
+    private fun prayerName(p: Prayer): Int = when (p) {
+        Prayer.FAJR -> com.lifora.core.data.R.string.prayer_fajr
+        Prayer.SUNRISE -> com.lifora.core.data.R.string.prayer_sunrise
+        Prayer.DHUHR -> com.lifora.core.data.R.string.prayer_dhuhr
+        Prayer.ASR -> com.lifora.core.data.R.string.prayer_asr
+        Prayer.MAGHRIB -> com.lifora.core.data.R.string.prayer_maghrib
+        Prayer.ISHA -> com.lifora.core.data.R.string.prayer_isha
     }
 }

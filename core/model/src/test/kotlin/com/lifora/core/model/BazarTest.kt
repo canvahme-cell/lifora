@@ -1,0 +1,40 @@
+package com.lifora.core.model
+
+import com.lifora.core.model.records.Bazar
+import com.lifora.core.model.records.BazarData
+import com.lifora.core.model.records.BazarItem
+import com.lifora.core.model.records.BazarPayment
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class BazarTest {
+    private val trip = BazarData(
+        items = listOf(
+            BazarItem("1", "Rice", "5", "kg", expectedMinor = 35_000, actualMinor = 36_000, bought = true, categoryId = "cat_groceries"),
+            BazarItem("2", "Onion", "1", "kg", actualMinor = 22_000, bought = true, groupId = "g", categoryId = "cat_groceries"),
+            BazarItem("3", "Garlic", actualMinor = 0, bought = true, groupId = "g", categoryId = "cat_groceries"),
+            BazarItem("4", "Napa", "10", actualMinor = 12_000, bought = true, categoryId = "cat_medicine"),
+            BazarItem("5", "Fish", expectedMinor = 50_000),
+        ),
+        payments = listOf(BazarPayment("bkash", 50_000), BazarPayment("cash", 15_000)),
+    )
+
+    @Test
+    fun totalsAndGroups() {
+        assertEquals(70_000L, Bazar.spent(trip))
+        assertEquals(65_000L, Bazar.paid(trip))
+        assertEquals(5_000L, Bazar.credit(trip))
+        val lots = Bazar.lots(trip)
+        assertEquals(listOf("Rice (5 kg)", "Onion (1 kg) + Garlic", "Napa (10)"), lots.map { it.name })
+    }
+
+    @Test
+    fun eachPaymentIsSplitByCategoryAndTotalsMatch() {
+        val charges = Bazar.allocate(Bazar.lots(trip), trip.payments, Bazar.credit(trip))
+        // bKash 500: rice 360 + onion group 140 (groceries); cash 150: rest of the group 80 + napa 70; credit 50: napa.
+        assertEquals(listOf("bkash" to "cat_groceries", "cash" to "cat_groceries", "cash" to "cat_medicine", null to "cat_medicine"), charges.map { it.accountId to it.categoryId })
+        assertEquals(listOf(50_000L, 8_000L, 7_000L, 5_000L), charges.map { it.totalMinor })
+        assertEquals(Bazar.spent(trip), charges.sumOf { it.totalMinor })
+        assertEquals(true, charges.last().credit)
+    }
+}

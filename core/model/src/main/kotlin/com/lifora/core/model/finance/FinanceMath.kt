@@ -19,6 +19,32 @@ object FinanceMath {
         return effect
     }
 
+    /**
+     * How much of an account's balance belongs to each business (key null = common money with no business). One
+     * account can serve many businesses: each entry counts for the business written on it; the opening balance
+     * counts for the account's usual business. Moving money between businesses inside one account shifts the shares
+     * and leaves the balance as it is. The shares always add up to the balance.
+     */
+    fun businessShares(account: Account, txns: Iterable<Transaction>): Map<String?, Long> {
+        val out = LinkedHashMap<String?, Long>()
+        fun add(k: String?, v: Long) { if (v != 0L) out[k] = (out[k] ?: 0L) + v }
+        add(account.defaultBusinessUnitId, account.openingBalanceMinor)
+        txns.forEach { t ->
+            if (t.accountId == account.id) add(t.businessUnitId, if (t.type.isInflow) t.amountMinor else -t.amountMinor)
+            if (t.type.isTransfer && t.toAccountId == account.id) add(t.toBusinessUnitId ?: t.businessUnitId, t.toAmountMinor ?: t.amountMinor)
+        }
+        return out.filterValues { it != 0L }
+    }
+
+    /** Businesses that use an account (have any entry in it), most used first. */
+    fun businessesUsing(accountId: String, txns: Iterable<Transaction>): List<String?> =
+        txns.flatMap { t ->
+            buildList {
+                if (t.accountId == accountId) add(t.businessUnitId)
+                if (t.type.isTransfer && t.toAccountId == accountId) add(t.toBusinessUnitId ?: t.businessUnitId)
+            }
+        }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+
     fun balance(account: Account, txns: Iterable<Transaction>): Long =
         txns.fold(account.openingBalanceMinor) { acc, t -> Math.addExact(acc, accountEffect(t, account.id)) }
 

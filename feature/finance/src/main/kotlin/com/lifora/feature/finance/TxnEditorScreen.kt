@@ -167,16 +167,7 @@ fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: 
                 Label(stringResource(if (form.type == TxnType.INCOME) R.string.fin_received_into else R.string.fin_paid_from))
                 AccountChooser(cat, form.businessUnitId, form.accountId, { viewModel.setAccount(it) }, { sheet = "from_other" })
                 if (form.error == TxnError.ACCOUNT) ErrorText(stringResource(R.string.fin_err_account))
-                val owner = account?.defaultBusinessUnitId
-                if (account != null && owner != null && form.businessUnitId != null && owner != form.businessUnitId) {
-                    InfoCard(
-                        stringResource(
-                            if (form.type == TxnType.INCOME) R.string.fin_other_account_income else R.string.fin_other_account_expense,
-                            cat.businessById[form.businessUnitId]?.label().orEmpty(),
-                            cat.businessById[owner]?.label().orEmpty(),
-                        ),
-                    )
-                }
+                // Accounts are shared between businesses, so any business may use any account (no warning).
                 val c = form.categoryId?.let { cat.categoryById[it] }
                 PickerRow(
                     stringResource(R.string.fin_category),

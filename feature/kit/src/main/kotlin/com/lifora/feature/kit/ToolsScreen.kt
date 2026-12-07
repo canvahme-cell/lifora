@@ -64,7 +64,7 @@ fun NavGraphBuilder.kitGraph(nav: NavController, onShopCredit: () -> Unit = {}) 
             KitTool.QURAN -> QuranScreen(back)
             KitTool.DOCTOR -> DoctorScreen(back)
             KitTool.METER -> if (r.id.isEmpty()) MeterListScreen(back, open) else MeterScreen(r.id, back)
-            KitTool.SHOP_SPEND -> ShopSpendScreen(back)
+            KitTool.SHOP_SPEND -> if (r.id.isEmpty()) BazarListScreen(back, open) else BazarTripScreen(r.id, back)
         }
     }
 }
@@ -81,7 +81,7 @@ internal val Tools = listOf(
     ToolInfo(KitTool.QURAN, "📖", R.string.kt_quran, R.string.kt_quran_d, listOf(Color(0xFF059669), Color(0xFF0F766E))),
     ToolInfo(KitTool.DOCTOR, "🩺", R.string.kt_doctor, R.string.kt_doctor_d, listOf(Color(0xFFF43F5E), Color(0xFFEC4899))),
     ToolInfo(KitTool.METER, "⚡", R.string.kt_meter, R.string.kt_meter_d, listOf(Color(0xFFEAB308), Color(0xFFF97316))),
-    ToolInfo(KitTool.SHOP_SPEND, "🛒", R.string.kt_shopspend, R.string.kt_shopspend_d, listOf(Color(0xFF64748B), Color(0xFF94A3B8))),
+    ToolInfo(KitTool.SHOP_SPEND, "🛒", R.string.kt_shopspend, R.string.kt_shopspend_d, listOf(Color(0xFF16A34A), Color(0xFF0EA5E9))),
     ToolInfo(KitTool.FOOD, "🍛", R.string.kt_food, R.string.kt_food_d, listOf(Color(0xFF22C55E), Color(0xFF14B8A6))),
 )
 

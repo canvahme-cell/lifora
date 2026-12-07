@@ -30,4 +30,17 @@ class MoneyInputTest {
         assertEquals("12.34", MoneyInput.sanitize("12.3.4"))
         assertEquals("0.", MoneyInput.sanitize("."))
     }
+
+    @Test
+    fun calculations() {
+        assertEquals(100_000L, MoneyInput.toMinor("500+250*2"))
+        assertEquals(100_000L, MoneyInput.toMinor("৫০০+২৫০×২"))
+        assertEquals(10_000L, MoneyInput.toMinor("(120+80)÷2"))
+        assertEquals(33_333L, MoneyInput.toMinor("1000/3"))
+        assertEquals(null, MoneyInput.toMinor("500+"))
+        assertEquals(null, MoneyInput.toMinor("5÷0"))
+        assertEquals("500+250×2", MoneyInput.sanitizeExpression("500+250*2"))
+        assertEquals("12.5", MoneyInput.sanitizeExpression("12.5"))
+        assertEquals("5-2", MoneyInput.sanitizeExpression("5+-2"))
+    }
 }

@@ -259,7 +259,11 @@ class TxnEditorViewModel @Inject constructor(
 
 
 /** Accounts shown for a business: its own accounts plus shared accounts that belong to no business. */
+/**
+ * Accounts to choose for a business. Accounts are shared: any business can use any account (one bKash or bank
+ * account serves several businesses; each entry keeps its business). Those usually used for this business come
+ * first, then the common ones, then the rest.
+ */
 internal fun accountsOf(cat: FinanceCatalog, businessId: String?, keep: String? = null): List<com.lifora.core.model.finance.Account> =
-    cat.accounts.map { it.account }.filter { a ->
-        (!a.archived && (a.defaultBusinessUnitId == null || a.defaultBusinessUnitId == businessId)) || a.id == keep
-    }
+    cat.accounts.map { it.account }.filter { a -> !a.archived || a.id == keep }
+        .sortedBy { a -> when (a.defaultBusinessUnitId) { businessId -> 0; null -> 1; else -> 2 } }

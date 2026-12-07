@@ -49,4 +49,12 @@
     <string name="w_voice_name">Lifora voice</string>
     <string name="w_voice_desc">Tap and speak: an expense, a task or a note is filed for you.</string>
     <string name="w_voice_prompt">Say an expense, a task or a note</string>
+    <string name="w_agenda_name">Lifora: what\'s coming</string>
+    <string name="w_agenda_desc">The next 12 hours from every section: tasks, medicine, prayer, dues, bills.</string>
+    <string name="w_agenda_title">What\'s coming</string>
+    <string name="w_agenda_sub">%1$s in the next 12 hours</string>
+    <string name="w_agenda_missed">%1$s overdue</string>
+    <string name="w_agenda_empty">Nothing in the next 12 hours</string>
+    <string name="w_agenda_all_day">Today</string>
+    <string name="w_agenda_jamaat">jamaat</string>
 </resources>

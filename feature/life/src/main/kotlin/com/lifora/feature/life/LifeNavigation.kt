@@ -26,6 +26,10 @@ data class RecordEditRoute(
     val inboxId: String = "",
     /** A new task that is a call reminder: opens the contact picker and rings as an alarm. */
     val call: Boolean = false,
+    /** A new health record of this type (HealthType name): each Health tab opens its own form. */
+    val healthType: String = "",
+    /** A new medicine or test given by this prescription. */
+    val prescriptionId: String = "",
 )
 
 @Serializable data object CalendarRoute
@@ -52,13 +56,20 @@ data class RecordEditRoute(
 
 @Serializable data class CollectionDefRoute(val id: String = "")
 
+/** Opens a record: a page to read it first (tasks, health, documents, valuables), the editor for the rest. */
 fun NavController.openRecord(id: String, kind: String) {
     when (kind) {
         RecordKind.PROJECT.name -> navigate(ProjectRoute(id))
         RecordKind.IDEA.name -> navigate(IdeaRoute(id))
+        RecordKind.TASK.name -> navigate(TaskDetailRoute(id))
+        RecordKind.HEALTH.name -> navigate(HealthDetailRoute(id))
+        RecordKind.DOCUMENT.name, RecordKind.ASSET.name -> navigate(RecordDetailRoute(id))
         else -> navigate(RecordEditRoute(id = id, kind = kind))
     }
 }
+
+/** Opens the editor of an existing record. */
+fun NavController.editRecord(id: String, kind: String) = navigate(RecordEditRoute(id = id, kind = kind))
 
 fun NavController.newRecord(kind: RecordKind, projectId: String = "", personId: String = "", collectionId: String = "", title: String = "", body: String = "") =
     navigate(RecordEditRoute(kind = kind.name, projectId = projectId, personId = personId, collectionId = collectionId, title = title, body = body))
@@ -126,8 +137,36 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
         )
     }
     composable<HealthRoute> {
-        HealthScreen(back, onOpen = { nav.openRecord(it, RecordKind.HEALTH.name) }, onNew = { nav.newRecord(RecordKind.HEALTH, personId = it) }, onTrends = { nav.navigate(HealthTrendsRoute) }, onEmergency = { nav.navigate(EmergencyRoute) })
+        HealthScreen(
+            back,
+            onOpen = { nav.openRecord(it, RecordKind.HEALTH.name) },
+            onOpenMedicine = { id, name -> nav.navigate(MedicineDetailRoute(id, name)) },
+            onNew = { person, type -> nav.navigate(RecordEditRoute(kind = RecordKind.HEALTH.name, personId = person, healthType = type.name)) },
+            onTrends = { nav.navigate(HealthTrendsRoute) },
+            onEmergency = { nav.navigate(EmergencyRoute) },
+        )
     }
+    composable<TaskDetailRoute> {
+        TaskDetailScreen(
+            onBack = back,
+            onEdit = { nav.editRecord(it, RecordKind.TASK.name) },
+            onOpenTask = { nav.navigate(TaskDetailRoute(it)) },
+            onOpenProject = { nav.navigate(ProjectRoute(it)) },
+        )
+    }
+    composable<HealthDetailRoute> {
+        HealthDetailScreen(
+            onBack = back,
+            onEdit = { nav.editRecord(it, RecordKind.HEALTH.name) },
+            onOpenHealth = { nav.navigate(HealthDetailRoute(it)) },
+            onOpenMedicine = { id, name -> nav.navigate(MedicineDetailRoute(id, name)) },
+            onNewLinked = { pid, person, type -> nav.navigate(RecordEditRoute(kind = RecordKind.HEALTH.name, personId = person, healthType = type.name, prescriptionId = pid)) },
+        )
+    }
+    composable<MedicineDetailRoute> {
+        MedicineDetailScreen(onBack = back, onEdit = { nav.editRecord(it, RecordKind.HEALTH.name) }, onOpenHealth = { nav.navigate(HealthDetailRoute(it)) })
+    }
+    composable<RecordDetailRoute> { RecordDetailScreen(onBack = back, onEdit = { id, kind -> nav.editRecord(id, kind) }) }
     composable<DocsRoute> {
         DocsScreen(back, onOpen = { nav.openRecord(it, RecordKind.DOCUMENT.name) }, onNew = { nav.newRecord(RecordKind.DOCUMENT) }, onOpenAsset = { nav.openRecord(it, RecordKind.ASSET.name) })
     }

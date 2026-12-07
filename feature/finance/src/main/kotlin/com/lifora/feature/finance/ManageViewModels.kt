@@ -75,7 +75,7 @@ class AccountEditorViewModel @Inject constructor(
                     a.defaultBusinessUnitId, a.archived, a.note, a.sort, loaded = true, inUse = finance.accountHasTransactions(a.id),
                 )
             } else {
-                AccountForm(currency = cat.baseCurrency, defaultBusinessUnitId = startBusiness ?: cat.businessUnits.firstOrNull()?.id, loaded = true)
+                AccountForm(currency = cat.baseCurrency, defaultBusinessUnitId = startBusiness, loaded = true)
             }
         }
     }

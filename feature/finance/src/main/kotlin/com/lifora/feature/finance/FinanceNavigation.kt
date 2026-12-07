@@ -118,6 +118,7 @@ private fun NavController.actions() = object : FinanceActions {
     override fun importStatement() = navigate(StatementImportRoute)
     override fun moneyTools() = navigate(MoneyToolsRoute)
     override fun scanReceipt() = navigate(ReceiptRoute())
+    override fun openPerson(id: String) = navigate(PersonRoute(id))
 }
 
 fun NavGraphBuilder.financeGraph(nav: NavController) {

@@ -33,6 +33,8 @@ object DailyLog {
     const val PRAYER = "prayer"
     const val MEDICINE = "medicine"
     const val FOCUS = "focus"
+    /** A missed prayer made up later (qaza), tagged with the prayer's name too. */
+    const val QAZA = "qaza"
 
     /** Days in a row (ending today or yesterday) on which all [perDay] were done. */
     fun streak(doneByDay: Map<LocalDate, Int>, perDay: Int, today: LocalDate): Int {

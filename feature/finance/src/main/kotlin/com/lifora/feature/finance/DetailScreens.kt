@@ -156,6 +156,8 @@ fun AccountDetailScreen(
     val f = LocalAppFormatter.current
     val ext = LiforaThemeExtras.colors
     var adjusting by rememberSaveable { mutableStateOf(false) }
+    // "" = all businesses; "-" = common money (no business); otherwise a business id.
+    var only by rememberSaveable { mutableStateOf("") }
     val row = cat.accounts.firstOrNull { it.account.id == viewModel.accountId }
     val acc = row?.account
     Column(Modifier.fillMaxSize()) {
@@ -237,6 +239,26 @@ fun AccountDetailScreen(
                     }
                 }
             }
+            // One account, many businesses: how much of this balance belongs to each.
+            val shares = FinanceMath.businessShares(acc, txns)
+            if (shares.keys.any { it != null } || shares.size > 1) item {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.fin_share_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.fin_share_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val total = shares.values.sumOf { kotlin.math.abs(it) }.coerceAtLeast(1)
+                    shares.entries.sortedByDescending { it.value }.forEach { (b, v) ->
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(b?.let { cat.businessById[it]?.label() } ?: stringResource(R.string.fin_common_money), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(f.money(v, acc.currency), style = MaterialTheme.typography.titleSmall, color = if (v < 0) ext.expense else MaterialTheme.colorScheme.onSurface)
+                        }
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { (kotlin.math.abs(v).toFloat() / total).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
+                            color = if (v < 0) ext.expense else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     item { ActionTile(Icons.Outlined.RemoveCircleOutline, stringResource(TxnType.EXPENSE.labelRes()), OutColors) { onNewTxn("EXPENSE", acc.id, bu) } }
@@ -246,12 +268,30 @@ fun AccountDetailScreen(
                 }
             }
             item { SectionTitle(stringResource(R.string.fin_tab_txns)) }
-            if (txns.isEmpty()) item { Text(stringResource(R.string.fin_empty_msg), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp)) }
-            items(withRunning, key = { it.first.id }) { (t, bal) ->
+            // Filter by business: each entry shows which business it was for.
+            val used = (listOf<String?>(acc.defaultBusinessUnitId) + FinanceMath.businessesUsing(acc.id, txns)).distinct()
+            if (used.size > 1) item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item { androidx.compose.material3.FilterChip(only.isEmpty(), { only = "" }, label = { Text(stringResource(R.string.fin_all_businesses)) }) }
+                    used.forEach { b ->
+                        val key = b ?: "-"
+                        item(key = "f$key") {
+                            androidx.compose.material3.FilterChip(only == key, { only = if (only == key) "" else key }, label = { Text(b?.let { cat.businessById[it]?.label() } ?: stringResource(R.string.fin_common_money)) })
+                        }
+                    }
+                }
+            }
+            fun businessOf(t: Transaction): String? = if (t.type.isTransfer && t.toAccountId == acc.id && t.accountId != acc.id) t.toBusinessUnitId ?: t.businessUnitId else t.businessUnitId
+            val shown = if (only.isEmpty()) withRunning else withRunning.filter { (t, _) -> (businessOf(t) ?: "-") == only }
+            if (shown.isEmpty()) item { Text(stringResource(R.string.fin_empty_msg), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp)) }
+            items(shown, key = { it.first.id }) { (t, bal) ->
                 Column {
                     TxnRow(t, cat, onClick = { onOpenTxn(t.id) })
                     Text(
-                        stringResource(R.string.fin_balance_after, f.money(bal, acc.currency)),
+                        listOfNotNull(
+                            businessOf(t)?.let { cat.businessById[it]?.label() } ?: stringResource(R.string.fin_common_money),
+                            if (only.isEmpty()) stringResource(R.string.fin_balance_after, f.money(bal, acc.currency)) else null,
+                        ).joinToString(" · "),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.End).padding(end = 12.dp, top = 2.dp),
                     )
@@ -359,7 +399,11 @@ fun BusinessDetailScreen(
         val periodDocs = docs.filter { it.txn.occurredAt >= from }
         val salesDocs = periodDocs.filter { it.kind == DocKind.SALE }
         val buyDocs = periodDocs.filter { it.kind == DocKind.PURCHASE }
-        val accounts = cat.accounts.filter { it.account.defaultBusinessUnitId == bu.id && !it.account.archived }
+        // Accounts are shared: this business's money in each account (its own entries in it, plus the opening
+        // balance of accounts usually used for it). Only accounts holding some of its money, or usually used for it.
+        val shareByAccount = cat.accounts.associate { a -> a.account.id to (FinanceMath.businessShares(a.account, all.filter { t -> t.accountId == a.account.id || t.toAccountId == a.account.id })[bu.id] ?: 0L) }
+        val accounts = cat.accounts.filter { a -> !a.account.archived && (a.account.defaultBusinessUnitId == bu.id || (shareByAccount[a.account.id] ?: 0L) != 0L) }
+            .sortedByDescending { shareByAccount[it.account.id] ?: 0L }
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 SegmentedTabs(
@@ -376,7 +420,7 @@ fun BusinessDetailScreen(
                         Row(Modifier.fillMaxWidth()) {
                             HeroCell(stringResource(R.string.fin_income), f.money(sum.incomeMinor), Modifier.weight(1f))
                             HeroCell(stringResource(R.string.fin_expense), f.money(sum.expenseMinor), Modifier.weight(1f))
-                            HeroCell(stringResource(R.string.fin_cash_here), f.money(accounts.sumOf { it.balanceBaseMinor ?: 0 }), Modifier.weight(1f))
+                            HeroCell(stringResource(R.string.fin_cash_here), f.money(accounts.sumOf { a -> cat.toBase(shareByAccount[a.account.id] ?: 0L, a.account.currency) ?: 0 }), Modifier.weight(1f))
                         }
                     }
                 }
@@ -454,8 +498,11 @@ fun BusinessDetailScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GradientIcon(FinanceIcons.of(a.account.type), FinanceIcons.gradient(FinanceIcons.accountColor(a.account.type)), size = 40.dp, iconSize = 20.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text(a.account.label(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(f.money(a.balanceMinor, a.account.currency), style = MaterialTheme.typography.titleMedium)
+                        Column(Modifier.weight(1f)) {
+                            Text(a.account.label(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.fin_account_total, f.money(a.balanceMinor, a.account.currency)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(f.money(shareByAccount[a.account.id] ?: 0L, a.account.currency), style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }

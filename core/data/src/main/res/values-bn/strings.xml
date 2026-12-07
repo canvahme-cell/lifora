@@ -124,4 +124,9 @@
     <string name="night_write">চাপ দিয়ে আজকের দিন নিয়ে এক লাইন লিখুন।</string>
     <string name="med_low_title">💊 %1$s ফুরিয়ে আসছে</string>
     <string name="med_low_text">আর %1$sটি আছে, প্রায় %2$d দিন চলবে। বাজারের তালিকায় যোগ করা হয়েছে।</string>
+    <string name="rem_jumuah">জুমা</string>
+    <string name="rem_leave">%1$s জামাতের জন্য এখন বের হোন</string>
+    <string name="rem_leave_text">জামাত %1$s · হেঁটে %2$d মিনিট</string>
+    <string name="rem_sehri">সেহরির সময় শেষ হতে %1$d মিনিট বাকি</string>
+    <string name="rem_iftar">ইফতারের সময়</string>
 </resources>

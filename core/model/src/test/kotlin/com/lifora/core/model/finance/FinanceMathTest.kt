@@ -123,4 +123,23 @@ class FinanceMathTest {
         // 1 dozen eggs for ৳150 → ৳12.50 per piece
         assertEquals(12_50, UnitPrice.perBaseUnit(150_00, BigDecimal("1"), UnitPrice.Unit.DOZEN))
     }
+
+    @Test
+    fun oneAccountManyBusinesses() {
+        val bkash = Account("bk", "bKash", null, AccountType.BKASH, "BDT", 1_000, defaultBusinessUnitId = null)
+        val t = listOf(
+            Transaction("1", TxnType.INCOME, 30_000, "BDT", 1, "bk", businessUnitId = "fish"),
+            Transaction("2", TxnType.INCOME, 15_000, "BDT", 2, "bk", businessUnitId = "shop"),
+            Transaction("3", TxnType.EXPENSE, 5_000, "BDT", 3, "bk", businessUnitId = "fish"),
+            // Fish money moved to personal inside the same bKash: balance unchanged, shares move.
+            Transaction("4", TxnType.BUSINESS_TRANSFER, 2_000, "BDT", 4, "bk", toAccountId = "bk", businessUnitId = "fish", toBusinessUnitId = "personal"),
+        )
+        val shares = FinanceMath.businessShares(bkash, t)
+        assertEquals(1_000L, shares[null])
+        assertEquals(23_000L, shares["fish"])
+        assertEquals(15_000L, shares["shop"])
+        assertEquals(2_000L, shares["personal"])
+        assertEquals(FinanceMath.balance(bkash, t), shares.values.sum())
+        assertEquals("fish", FinanceMath.businessesUsing("bk", t).first())
+    }
 }
