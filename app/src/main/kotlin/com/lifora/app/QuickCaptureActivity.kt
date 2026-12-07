@@ -37,6 +37,8 @@ class QuickCaptureActivity : ComponentActivity() {
     private val pasted = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     /** What was heard when opened from the voice widget; the sheet starts again with it. */
     private val heard = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** The voice sheet is open (from the voice widget). */
+    private val voiceOpen = kotlinx.coroutines.flow.MutableStateFlow(false)
     private val listen = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
         val text = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (text.isNullOrBlank()) { if (openedEmpty) finish() } else heard.value = text
@@ -59,20 +61,13 @@ class QuickCaptureActivity : ComponentActivity() {
         val initial = textFrom(intent)
         openedEmpty = initial.isEmpty()
         if (intent?.action == VOICE_ACTION && savedInstanceState == null) {
-            // Voice widget: listen at once (Bangla or English, as chosen on the mic), then file what was said.
+            // Voice widget: listen at once in Lifora's voice sheet (Bangla by default, English on the switch).
             checkedClip = true
-            val tag = if (com.lifora.core.ui.VoiceLang.effective(this) == "bn") "bn-BD" else "en-US"
-            runCatching {
-                listen.launch(
-                    Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, tag)
-                        .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, getString(R.string.w_voice_prompt)),
-                )
-            }.onFailure { finish() }
+            voiceOpen.value = true
         }
         setContent {
             val clip by pasted.collectAsStateWithLifecycle()
+            val voice by voiceOpen.collectAsStateWithLifecycle()
             val spoken by heard.collectAsStateWithLifecycle()
             val s by settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val lockState by lock.state.collectAsStateWithLifecycle()
@@ -84,7 +79,14 @@ class QuickCaptureActivity : ComponentActivity() {
             }
             LiforaTheme(darkTheme = dark, dynamicColor = userSettings.dynamicColor, reduceMotion = userSettings.reduceMotion) {
                 CompositionLocalProvider(LocalAppFormatter provides rememberAppFormatter(userSettings)) {
-                    androidx.compose.runtime.key(spoken) { FloatingCapture(
+                    if (voice) {
+                        com.lifora.core.ui.VoiceSheet(
+                            onText = { t -> voiceOpen.value = false; if (t.isNotBlank()) heard.value = t },
+                            onFallback = { voiceOpen.value = false; googleVoice() },
+                            onDismiss = { voiceOpen.value = false; if (openedEmpty && heard.value == null) finish() },
+                        )
+                    }
+                    if (!voice) androidx.compose.runtime.key(spoken) { FloatingCapture(
                         initialText = spoken ?: initial,
                         pastedText = clip,
                         // Filing straight into money or tasks needs the app unlocked; the Inbox does not.
@@ -108,6 +110,19 @@ class QuickCaptureActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Google's own voice window (when the phone can't listen inside apps), in the chosen language. */
+    private fun googleVoice() {
+        val tag = com.lifora.core.ui.VoiceLang.tag(com.lifora.core.ui.VoiceLang.effective(this))
+        runCatching {
+            listen.launch(
+                Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, tag)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, getString(R.string.w_voice_prompt)),
+            )
+        }.onFailure { finish() }
     }
 
     private fun textFrom(i: Intent?): String = when (i?.action) {

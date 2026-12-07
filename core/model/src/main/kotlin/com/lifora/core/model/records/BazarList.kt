@@ -18,6 +18,40 @@ object BazarList {
         return (num.ifBlank { "1" }) to unit
     }
 
+    private val SPOKEN_NUMBERS = mapOf(
+        "এক" to "1", "একটা" to "1", "একটি" to "1", "দুই" to "2", "দুটো" to "2", "দুটি" to "2", "তিন" to "3", "তিনটা" to "3", "চার" to "4", "চারটা" to "4",
+        "পাঁচ" to "5", "পাঁচটা" to "5", "ছয়" to "6", "সাত" to "7", "আট" to "8", "নয়" to "9", "দশ" to "10", "বারো" to "12", "আধা" to "0.5", "আড়াই" to "2.5", "দেড়" to "1.5",
+        "one" to "1", "two" to "2", "three" to "3", "four" to "4", "five" to "5", "half" to "0.5", "ten" to "10", "twelve" to "12",
+    )
+    private val SPOKEN_UNITS = mapOf(
+        "কেজি" to "কেজি", "kg" to "কেজি", "kilo" to "কেজি", "গ্রাম" to "গ্রাম", "gram" to "গ্রাম", "লিটার" to "লিটার", "litre" to "লিটার", "liter" to "লিটার",
+        "ডজন" to "ডজন", "dozen" to "ডজন", "পিস" to "পিস", "piece" to "পিস", "টা" to "পিস", "প্যাকেট" to "প্যাকেট", "packet" to "প্যাকেট", "হালি" to "হালি", "আঁটি" to "আঁটি",
+    )
+
+    /**
+     * A thing said aloud for the bazar list: "আলু দুই কেজি" or "২ কেজি আলু" → (name, quantity, unit). Words that are
+     * not a number or a unit stay in the name; quantity and unit are empty when not said.
+     */
+    fun spoken(text: String): Triple<String, String, String> {
+        val bn = "০১২৩৪৫৬৭৮৯"
+        val words = text.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        var qty = ""
+        var unit = ""
+        val name = ArrayList<String>()
+        words.forEach { w ->
+            val latin = w.map { c -> bn.indexOf(c).takeIf { it >= 0 }?.let { '0' + it } ?: c }.joinToString("")
+            val low = latin.lowercase().trimEnd('।', ',', '.')
+            val num = low.toDoubleOrNull()?.let { low } ?: SPOKEN_NUMBERS[low]
+            val u = SPOKEN_UNITS[low]
+            when {
+                num != null && qty.isEmpty() -> qty = num
+                u != null && unit.isEmpty() -> unit = u
+                else -> name += w
+            }
+        }
+        return Triple(name.joinToString(" ").ifBlank { text.trim() }, qty, unit)
+    }
+
     /** "2" + "3" → "5"; when either is not a number, the newer one wins. */
     fun addQuantity(a: String, b: String): String {
         val x = a.trim().toDoubleOrNull()

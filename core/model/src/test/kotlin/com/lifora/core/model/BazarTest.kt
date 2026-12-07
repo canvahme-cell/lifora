@@ -68,4 +68,12 @@ class BazarTest {
         assertEquals("আলু", BazarList.match(names, "alu", { it.bn }, { it.en }, 3).first().bn)
         assertTrue(com.lifora.core.model.records.ProductCatalog.popular.all { com.lifora.core.model.records.ProductCatalog.find(it) != null })
     }
+
+    @Test
+    fun spokenBazarItems() {
+        assertEquals(Triple("আলু", "2", "কেজি"), BazarList.spoken("আলু দুই কেজি"))
+        assertEquals(Triple("ডিম", "1", "ডজন"), BazarList.spoken("১ ডজন ডিম"))
+        assertEquals(Triple("সয়াবিন তেল", "", ""), BazarList.spoken("সয়াবিন তেল"))
+        assertEquals(Triple("onion", "2", "কেজি"), BazarList.spoken("onion 2 kg"))
+    }
 }

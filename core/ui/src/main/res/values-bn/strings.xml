@@ -154,7 +154,7 @@
     <string name="section_prayer_desc">আপনার জেলার নামাজের সময়, হিজরি তারিখ, সেহরি-ইফতার, রিমাইন্ডার আর সাইলেন্ট মোড।</string>
     <string name="section_links">লিংক</string>
     <string name="section_links_desc">কপি বা শেয়ার করা ভিডিও আর ওয়েবসাইট, শিরোনামসহ</string>
-    <string name="voice_speak">বলে লিখুন (ভাষা বদলাতে বাং/EN চাপুন)</string>
+    <string name="voice_speak">বলুন</string>
     <string name="section_tools">টুলস</string>
     <string name="section_tools_desc">উৎসবের বাজেট, ভাড়াটিয়া, গাড়ি/বাইক, পড়াশোনা, ঘুম ও পানি, ধার দেওয়া জিনিস, খাবার</string>
     <string name="section_agenda">সামনে কী আছে</string>
@@ -176,4 +176,19 @@
     <string name="clock_minute">মিনিট</string>
     <string name="section_bazar">বাজার</string>
     <string name="section_bazar_desc">কী লাগবে তার লিস্ট, বাজার, প্রতি দোকানের আলাদা রসিদ</string>
+    <string name="voice_listening_bn">বাংলায় শুনছি… বলুন</string>
+    <string name="voice_listening_en">ইংরেজিতে শুনছি… বলুন</string>
+    <string name="voice_starting">মাইক চালু হচ্ছে…</string>
+    <string name="voice_check">লেখাটা দেখে নিন, দরকার হলে ঠিক করুন, তারপর \"ব্যবহার করুন\" চাপুন</string>
+    <string name="voice_heard">যা শোনা গেল</string>
+    <string name="voice_again">বলুন</string>
+    <string name="voice_more">আরও বলুন</string>
+    <string name="voice_clear">মুছুন</string>
+    <string name="voice_use">ব্যবহার করুন</string>
+    <string name="voice_google">Google-এর উইন্ডো দিয়ে চেষ্টা</string>
+    <string name="voice_err_nothing">কিছু শোনা যায়নি — \"বলুন\" চেপে আবার চেষ্টা করুন</string>
+    <string name="voice_err_network">এই ভাষার জন্য এখন ইন্টারনেট লাগবে</string>
+    <string name="voice_err_permission">এখানে বলতে মাইক্রোফোনের অনুমতি দিন</string>
+    <string name="voice_err_language">এই ফোন অ্যাপের ভেতরে এই ভাষা শুনতে পারছে না — Google-এর উইন্ডো দিয়ে চেষ্টা করুন, বা Google অ্যাপ আপডেট করুন</string>
+    <string name="voice_err_other">মাইক চালু হলো না — Google-এর উইন্ডো দিয়ে চেষ্টা করুন</string>
 </resources>

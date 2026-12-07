@@ -154,7 +154,7 @@
     <string name="section_prayer_desc">Prayer times for your district, Hijri date, sehri and iftar, reminders and silent mode.</string>
     <string name="section_links">Links</string>
     <string name="section_links_desc">Videos and pages you copied or shared, with titles</string>
-    <string name="voice_speak">Speak (tap বাং/EN to change language)</string>
+    <string name="voice_speak">Speak</string>
     <string name="section_tools">Tools</string>
     <string name="section_tools_desc">Festival budget, tenants, bike/car, study, sleep &amp; water, lent items, food</string>
     <string name="section_agenda">What\'s coming</string>
@@ -176,4 +176,19 @@
     <string name="clock_minute">Minute</string>
     <string name="section_bazar">Bazar</string>
     <string name="section_bazar_desc">What we need, shopping trips, each shop paid on its own receipt</string>
+    <string name="voice_listening_bn">Listening in Bangla… speak now</string>
+    <string name="voice_listening_en">Listening in English… speak now</string>
+    <string name="voice_starting">Starting the microphone…</string>
+    <string name="voice_check">Check the words, correct them if needed, then tap Use</string>
+    <string name="voice_heard">What was heard</string>
+    <string name="voice_again">Speak</string>
+    <string name="voice_more">Say more</string>
+    <string name="voice_clear">Clear</string>
+    <string name="voice_use">Use</string>
+    <string name="voice_google">Try Google\'s window</string>
+    <string name="voice_err_nothing">Didn\'t catch that — tap Speak and try again</string>
+    <string name="voice_err_network">Needs internet for this language right now</string>
+    <string name="voice_err_permission">Allow the microphone to speak here</string>
+    <string name="voice_err_language">This phone can\'t listen in this language inside apps — try Google\'s window, or update the Google app</string>
+    <string name="voice_err_other">The microphone couldn\'t start — try Google\'s window</string>
 </resources>

@@ -471,7 +471,16 @@ private fun QuickAdd(vm: BazarViewModel, onAdd: (String, String, String, String?
     val sug = remember(name, products) { if (productId != null) emptyList() else suggest(products, name, 8) }
     GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LiforaTextField(name, { name = it; productId = null }, stringResource(R.string.bz_add_hint), Modifier.weight(1f))
+            LiforaTextField(name, { name = it; productId = null }, stringResource(R.string.bz_add_hint), Modifier.weight(1f),
+                // Say it: "আলু দুই কেজি" fills the name and, when said, the quantity and unit.
+                trailing = {
+                    com.lifora.core.ui.VoiceMic { heard ->
+                        val (n, q, u) = BazarList.spoken(heard)
+                        name = n; productId = null
+                        if (q.isNotBlank()) qty = q
+                        if (u.isNotBlank()) unit = u
+                    }
+                })
             LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.bz_qty), Modifier.width(76.dp), keyboardType = KeyboardType.Decimal)
         }
         if (sug.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
@@ -1099,7 +1108,15 @@ private fun AddItemSheet(vm: BazarViewModel, onAdd: (String, String, String, Lon
         title = { Text(stringResource(R.string.bz_add_item)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LiforaTextField(name, { name = it; productId = null }, stringResource(R.string.bz_item_name), supporting = stringResource(R.string.bz_item_hint))
+                LiforaTextField(name, { name = it; productId = null }, stringResource(R.string.bz_item_name), supporting = stringResource(R.string.bz_item_hint),
+                    trailing = {
+                        com.lifora.core.ui.VoiceMic { heard ->
+                            val (n, q, u) = BazarList.spoken(heard)
+                            name = n; productId = null
+                            if (q.isNotBlank()) qty = q
+                            if (u.isNotBlank()) unit = u
+                        }
+                    })
                 if (sug.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     sug.forEach { p ->
                         FilterChip(false, { name = p.name; productId = p.productId ?: ""; unit = p.unit }, label = { Text(p.name + (p.unit.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")) })
