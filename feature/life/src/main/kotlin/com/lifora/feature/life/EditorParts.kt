@@ -102,27 +102,21 @@ internal fun TimeRow(millis: Long?, hasTime: Boolean, onChange: (Long?, Boolean)
         onClick = { open = true },
     )
     if (open) {
-        val start = millis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalTime() } ?: LocalTime.of(9, 0)
-        val state = rememberTimePickerState(start.hour, start.minute, is24Hour = false)
-        AlertDialog(
-            onDismissRequest = { open = false },
-            containerColor = LiforaThemeExtras.colors.glassFillStrong,
-            text = { TimePicker(state) },
-            confirmButton = {
-                TextButton(onClick = {
-                    val base = (millis ?: System.currentTimeMillis()).let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-                    onChange(base.atTime(state.hour, state.minute).atZone(zone).toInstant().toEpochMilli(), true)
-                    open = false
-                }) { Text(stringResource(UiR.string.action_done)) }
+        val start = millis?.takeIf { hasTime }?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalTime() } ?: LocalTime.of(9, 0)
+        // The smart clock: 12-hour dial, ready times, "in 15 minutes", or the time said in words.
+        com.lifora.core.ui.SmartTimeDialog(
+            stringResource(R.string.task_time), start, relative = true,
+            onPick = { t ->
+                val base = (millis ?: System.currentTimeMillis()).let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+                onChange(base.atTime(t.hour, t.minute).atZone(zone).toInstant().toEpochMilli(), true)
+                open = false
             },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        onChange(millis, false)
-                        open = false
-                    }) { Text(stringResource(R.string.task_no_time)) }
-                    TextButton(onClick = { open = false }) { Text(stringResource(UiR.string.action_cancel)) }
-                }
+            onDismiss = { open = false },
+            extra = {
+                TextButton(onClick = {
+                    onChange(millis, false)
+                    open = false
+                }) { Text(stringResource(R.string.task_no_time)) }
             },
         )
     }

@@ -94,21 +94,8 @@ fun ClockField(time: LocalTime, onChange: (LocalTime) -> Unit, modifier: Modifie
     }
 }
 
-/** A dialog around [ClockField]. [extra] adds buttons beside Cancel (e.g. "Off"). */
+/** Choosing a time: the smart clock ([SmartTimeDialog]). [extra] adds buttons beside Cancel (e.g. "Off"). */
 @Composable
 fun ClockDialog(title: String, initial: LocalTime, onPick: (LocalTime) -> Unit, onDismiss: () -> Unit, extra: @Composable () -> Unit = {}) {
-    var t by rememberSaveable { mutableStateOf(initial.toString()) }
-    val time = runCatching { LocalTime.parse(t) }.getOrDefault(initial)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { ClockField(time, { t = it.toString() }) },
-        confirmButton = { TextButton(onClick = { onPick(time) }) { Text(stringResource(R.string.action_save)) } },
-        dismissButton = {
-            Row {
-                extra()
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-            }
-        },
-    )
+    SmartTimeDialog(title, initial, onPick, onDismiss, extra = extra)
 }

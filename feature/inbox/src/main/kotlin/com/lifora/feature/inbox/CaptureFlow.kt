@@ -175,7 +175,12 @@ class CaptureFlowViewModel @Inject constructor(
 
     /** Lifora's own idea of where it goes: a learned habit ("Idea → LifOra"), else the suggested kind. */
     val place: StateFlow<com.lifora.core.model.smart.Destination?> = suggestion.mapLatest { p ->
-        p?.let { runCatching { smart.suggestPlace(text.value, it) }.getOrNull() ?: com.lifora.core.model.smart.Destination.of(it.kind) }
+        p?.let {
+            runCatching { smart.suggestPlace(text.value, it) }.getOrNull()
+                // A health tip (shared or copied): keep it in the medicine guide.
+                ?: com.lifora.core.model.smart.Destination.GUIDE.takeIf { _ -> (it.kind == SmartKind.NOTE || it.kind == SmartKind.IDEA) && com.lifora.core.model.smart.HealthTipWords.looksLikeTip(text.value) }
+                ?: com.lifora.core.model.smart.Destination.of(it.kind)
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Saves straight to [dest] (after the user confirmed): a project, the medicine list, the price book or a kind. */

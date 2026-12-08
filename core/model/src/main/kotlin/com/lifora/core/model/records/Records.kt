@@ -19,6 +19,8 @@ enum class RecordKind {
     LINK,
     /** One of the everyday tools (festival budget, tenants, vehicle, study, sleep & water, lent items, food). */
     KIT,
+    /** The user's own entry in the medicine guide: a health tip or a medicine ([GuideEntryData]). */
+    GUIDE,
 }
 
 enum class TaskStatus { TODO, DOING, DONE }
@@ -328,6 +330,31 @@ data class DocumentData(
     val issuedAt: Long? = null,
     val remindDays: Int = 30,
 )
+
+/**
+ * The user's own entry in the medicine guide ([RecordKind.GUIDE]): a health tip (title, text in the body) or a
+ * medicine (title = its name). Tips can come from anywhere: shared, copied, or filed from the Inbox.
+ */
+@Serializable
+data class GuideEntryData(
+    /** "TIP" or "MED". */
+    val type: String = TIP,
+    /** For a medicine: one of the guide's groups (pain, stomach…); for a tip: its own topic. */
+    val group: String = "",
+    val icon: String = "",
+    val brands: String = "",
+    val use: String = "",
+    val how: String = "",
+    val caution: String = "",
+    val rx: Boolean = false,
+    /** Where it came from (a web link), if any. */
+    val source: String = "",
+) {
+    companion object {
+        const val TIP = "TIP"
+        const val MED = "MED"
+    }
+}
 
 @Serializable
 data class ProductData(

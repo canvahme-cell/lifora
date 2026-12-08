@@ -63,7 +63,7 @@ fun NavController.openRecord(id: String, kind: String) {
         RecordKind.IDEA.name -> navigate(IdeaRoute(id))
         RecordKind.TASK.name -> navigate(TaskDetailRoute(id))
         RecordKind.HEALTH.name -> navigate(HealthDetailRoute(id))
-        RecordKind.DOCUMENT.name, RecordKind.ASSET.name -> navigate(RecordDetailRoute(id))
+        RecordKind.DOCUMENT.name, RecordKind.ASSET.name, RecordKind.GUIDE.name -> navigate(RecordDetailRoute(id))
         RecordKind.NOTE.name, RecordKind.JOURNAL.name -> navigate(NoteDetailRoute(id))
         else -> navigate(RecordEditRoute(id = id, kind = kind))
     }
@@ -107,6 +107,7 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
             RecordKind.PROJECT.name -> ProjectEditorScreen(back)
             RecordKind.HEALTH.name -> HealthEditorScreen(back)
             RecordKind.DOCUMENT.name -> DocEditorScreen(back)
+            RecordKind.GUIDE.name -> GuideEditorScreen(back)
             RecordKind.ASSET.name -> AssetEditorScreen(back)
             RecordKind.COLLECTION_ITEM.name -> CollectionItemEditorScreen(back)
             else -> NoteEditorScreen(back)
@@ -147,6 +148,8 @@ fun NavGraphBuilder.lifeGraph(nav: NavController, onOpenRecurring: (String) -> U
             onNew = { person, type -> nav.navigate(RecordEditRoute(kind = RecordKind.HEALTH.name, personId = person, healthType = type.name)) },
             onTrends = { nav.navigate(HealthTrendsRoute) },
             onEmergency = { nav.navigate(EmergencyRoute) },
+            onOpenGuide = { nav.openRecord(it, RecordKind.GUIDE.name) },
+            onNewGuide = { type -> nav.navigate(RecordEditRoute(kind = RecordKind.GUIDE.name, healthType = type)) },
         )
     }
     composable<TaskDetailRoute> {

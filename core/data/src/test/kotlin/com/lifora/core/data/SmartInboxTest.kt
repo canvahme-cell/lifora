@@ -144,5 +144,13 @@ class SmartInboxTest {
         val holder = recordRepo.observeKind(RecordKind.HEALTH).first().single { it.title == "Napa Extra" }
         assertEquals(com.lifora.core.model.records.HealthType.MEDICINE, com.lifora.core.model.records.HealthTypes.of(holder))
         assertEquals("Napa Extra", holder.typed<com.lifora.core.model.records.HealthData>().medicines.single().name)
+
+        // A health tip shared from another app goes to the medicine guide, with its link kept apart.
+        val tip = inbox.capture("রোজ ৮ গ্লাস পানি পান করুন\nকিডনি ও ত্বক ভালো থাকে https://example.com/water")!!
+        smart.fileTo(inbox.items.first().first { it.id == tip }, com.lifora.core.model.smart.Destination.GUIDE, smart.analyze("tip"))
+        val kept = recordRepo.observeKind(RecordKind.GUIDE).first().single()
+        assertEquals("রোজ ৮ গ্লাস পানি পান করুন", kept.title)
+        assertEquals("কিডনি ও ত্বক ভালো থাকে", kept.body)
+        assertEquals("https://example.com/water", kept.typed<com.lifora.core.model.records.GuideEntryData>().source)
     }
 }

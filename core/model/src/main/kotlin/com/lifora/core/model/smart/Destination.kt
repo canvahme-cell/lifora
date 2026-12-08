@@ -5,7 +5,7 @@ package com.lifora.core.model.smart
  * medicine list or the price book. [key] is how it is remembered for learning.
  */
 data class Destination(val type: Type, val kind: SmartKind? = null, val projectId: String? = null) {
-    enum class Type { INBOX, KIND, PROJECT, MEDICINE, PRODUCT }
+    enum class Type { INBOX, KIND, PROJECT, MEDICINE, PRODUCT, GUIDE }
 
     val key: String get() = when (type) {
         Type.INBOX -> "inbox"
@@ -13,6 +13,7 @@ data class Destination(val type: Type, val kind: SmartKind? = null, val projectI
         Type.PROJECT -> "project:$projectId:${kind?.name ?: SmartKind.IDEA.name}"
         Type.MEDICINE -> "medicine"
         Type.PRODUCT -> "product"
+        Type.GUIDE -> "guide"
     }
 
     companion object {
@@ -20,6 +21,8 @@ data class Destination(val type: Type, val kind: SmartKind? = null, val projectI
         val INBOX = Destination(Type.INBOX)
         val MEDICINE = Destination(Type.MEDICINE)
         val PRODUCT = Destination(Type.PRODUCT)
+        /** The medicine guide's health tips (Health → Guide). */
+        val GUIDE = Destination(Type.GUIDE)
         fun of(kind: SmartKind) = Destination(Type.KIND, kind)
         fun project(id: String, kind: SmartKind) = Destination(Type.PROJECT, kind, id)
 
@@ -29,6 +32,7 @@ data class Destination(val type: Type, val kind: SmartKind? = null, val projectI
                 "inbox" -> INBOX
                 "medicine" -> MEDICINE
                 "product" -> PRODUCT
+                "guide" -> GUIDE
                 "kind" -> SmartKind.entries.firstOrNull { it.name == p.getOrNull(1) }?.let { of(it) }
                 "project" -> p.getOrNull(1)?.takeIf { it.isNotEmpty() }?.let { id -> project(id, SmartKind.entries.firstOrNull { it.name == p.getOrNull(2) } ?: SmartKind.IDEA) }
                 else -> null

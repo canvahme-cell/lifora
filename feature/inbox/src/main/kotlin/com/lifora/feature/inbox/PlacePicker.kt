@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
@@ -35,6 +36,7 @@ internal fun placeLabel(d: Destination, projects: List<Record>): String = when (
     Destination.Type.PROJECT -> kindLabel(d.kind ?: SmartKind.IDEA) + " → " + (projects.firstOrNull { it.id == d.projectId }?.title ?: "?")
     Destination.Type.MEDICINE -> stringResource(R.string.place_medicine)
     Destination.Type.PRODUCT -> stringResource(R.string.place_product)
+    Destination.Type.GUIDE -> stringResource(R.string.place_guide)
 }
 
 /**
@@ -78,6 +80,7 @@ internal fun PlaceDialog(projects: List<Record>, onDismiss: () -> Unit, onPick: 
                         TextButton(onClick = { choosingProject = true }) { Icon(Icons.Outlined.Folder, null); Text("  " + stringResource(R.string.place_project)) }
                         TextButton(onClick = { onPick(Destination.MEDICINE) }) { Icon(Icons.Outlined.Medication, null); Text("  " + stringResource(R.string.place_medicine)) }
                         TextButton(onClick = { onPick(Destination.PRODUCT) }) { Icon(Icons.Outlined.ShoppingBag, null); Text("  " + stringResource(R.string.place_product)) }
+                        TextButton(onClick = { onPick(Destination.GUIDE) }) { Icon(Icons.Outlined.HealthAndSafety, null); Text("  " + stringResource(R.string.place_guide)) }
                     }
                 }
             }

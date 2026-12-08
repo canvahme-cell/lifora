@@ -108,6 +108,7 @@
     <string name="place_project">কোনো প্রজেক্টে…</string>
     <string name="place_medicine">ওষুধের তালিকা</string>
     <string name="place_product">প্রোডাক্ট (দামের খাতা)</string>
+    <string name="place_guide">স্বাস্থ্য গাইড (টিপস)</string>
     <string name="place_no_projects">এখনো কোনো প্রজেক্ট নেই।</string>
     <string name="place_cancel">বাতিল</string>
     <string name="place_confirm_title">এখানে রাখবেন?</string>

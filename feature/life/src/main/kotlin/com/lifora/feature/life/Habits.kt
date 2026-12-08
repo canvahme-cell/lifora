@@ -1,5 +1,6 @@
 package com.lifora.feature.life
 
+import com.lifora.core.ui.time12
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -573,7 +574,7 @@ private fun HabitEditor(row: HabitRow?, groups: List<String>, vm: HabitsViewMode
                 }
                 Text(stringResource(R.string.hb_reminders), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    times.sorted().forEach { t -> FilterChip(true, { times.remove(t) }, label = { Text("⏰ " + f.digits(t) + "  ✕") }) }
+                    times.sorted().forEach { t -> FilterChip(true, { times.remove(t) }, label = { Text("⏰ " + with(f) { time12(t) } + "  ✕") }) }
                     FilterChip(false, { addTime = true }, label = { Text("＋ " + stringResource(R.string.hb_add_time)) })
                 }
                 LiforaTextField(group, { group = it }, stringResource(R.string.hb_group))

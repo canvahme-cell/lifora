@@ -64,7 +64,16 @@ private fun groupLabel(g: String): String = stringResource(
  * The medicine guide: common medicines (what they are for, how they work, what to watch for), the family's own
  * medicines first, searchable by generic or brand name; and health tips. General information, not a prescription.
  */
-internal fun LazyListScope.medicineGuide(st: GuideState, familyMeds: List<String>) {
+internal fun LazyListScope.medicineGuide(
+    st: GuideState,
+    familyMeds: List<String>,
+    own: List<com.lifora.core.model.records.Record> = emptyList(),
+    onOpenOwn: (String) -> Unit = {},
+) {
+    fun data(r: com.lifora.core.model.records.Record) =
+        runCatching { r.typed<com.lifora.core.model.records.GuideEntryData>() }.getOrDefault(com.lifora.core.model.records.GuideEntryData())
+    val ownTips = own.filter { data(it).type == com.lifora.core.model.records.GuideEntryData.TIP }.sortedByDescending { it.updatedAt }
+    val ownMeds = own.filter { data(it).type == com.lifora.core.model.records.GuideEntryData.MED }.sortedBy { it.title.lowercase() }
     item(key = "guide-head") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -82,6 +91,9 @@ internal fun LazyListScope.medicineGuide(st: GuideState, familyMeds: List<String
         }
     }
     if (st.showTips.value) {
+        // How to bring tips in from anywhere, then the user's own (newest first), then the built-in ones.
+        item(key = "tip-how") { BringTipsHint() }
+        items(ownTips, key = { "own-tip-" + it.id }) { r -> OwnTipCard(r, data(r)) { onOpenOwn(r.id) } }
         items(MedGuide.tips, key = { "tip-" + it.titleEn }) { t -> TipCard(t) }
         return
     }
@@ -91,7 +103,13 @@ internal fun LazyListScope.medicineGuide(st: GuideState, familyMeds: List<String
         .filter { st.group.value.isEmpty() || it.group == st.group.value }
         .filter { m -> q.isEmpty() || listOf(m.generic, m.brands, m.useBn, m.useEn).any { it.lowercase().contains(q) } }
         .sortedByDescending { it.id in mine }
-    if (shown.isEmpty()) item(key = "guide-none") {
+    // The user's own medicines first, searchable like the rest.
+    val ownShown = ownMeds.filter { r ->
+        val d = data(r)
+        (st.group.value.isEmpty() || d.group == st.group.value) && (q.isEmpty() || listOf(r.title, d.brands, d.use).any { it.lowercase().contains(q) })
+    }
+    items(ownShown, key = { "own-med-" + it.id }) { r -> OwnMedCard(r, data(r)) { onOpenOwn(r.id) } }
+    if (shown.isEmpty() && ownShown.isEmpty()) item(key = "guide-none") {
         Text(stringResource(R.string.mg_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     items(shown, key = { "med-" + it.id }) { m -> GuideCard(m, m.id in mine, st.open.value == m.id) { st.open.value = if (st.open.value == m.id) "" else m.id } }
@@ -168,3 +186,61 @@ internal fun GuideForMedicine(name: String, others: List<String>) {
     }
     InteractionCard((others + name).distinct())
 }
+
+/** "Share a health tip from any app, or copy it, and keep it here." */
+@Composable
+private fun BringTipsHint() {
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Text("📥", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.mg_bring_title), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.mg_bring_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** A tip the user kept (written, shared or copied in), marked as theirs; tap to open. */
+@Composable
+private fun OwnTipCard(r: com.lifora.core.model.records.Record, d: com.lifora.core.model.records.GuideEntryData, onOpen: () -> Unit) {
+    GlassCard(Modifier.fillMaxWidth(), onClick = onOpen, contentPadding = PaddingValues(14.dp), strong = true) {
+        Row(verticalAlignment = Alignment.Top) {
+            Text(d.icon.ifBlank { "💡" }, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(r.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text("★ " + stringResource(R.string.mg_mine), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+                if (r.body.isNotBlank()) Text(r.body, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (d.source.isNotBlank()) {
+                    Text("🔗 " + runCatching { android.net.Uri.parse(d.source).host }.getOrNull().orEmpty().removePrefix("www."), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+/** A medicine the user added to the guide, marked as theirs; tap to open. */
+@Composable
+private fun OwnMedCard(r: com.lifora.core.model.records.Record, d: com.lifora.core.model.records.GuideEntryData, onOpen: () -> Unit) {
+    GlassCard(Modifier.fillMaxWidth(), onClick = onOpen, contentPadding = PaddingValues(14.dp), strong = true) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("💊", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(r.title, style = MaterialTheme.typography.titleMedium)
+                if (d.brands.isNotBlank()) Text(stringResource(R.string.mg_brands, d.brands), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (d.use.isNotBlank()) Text(d.use, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("★ " + stringResource(R.string.mg_mine), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                if (d.rx) Text("℞ " + stringResource(R.string.mg_rx), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+/** The name of a medicine group, for the guide editor and pages. */
+@Composable
+internal fun guideGroupLabel(g: String): String = groupLabel(g)

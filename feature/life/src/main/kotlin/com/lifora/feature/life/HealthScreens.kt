@@ -307,11 +307,10 @@ internal fun MedicineFields(m: Medicine, startAt: Long?, nameError: Boolean, sho
             })
         }
         if (m.remind) {
-            LiforaTextField(
-                m.times.joinToString(", "),
-                { v -> upd(m.copy(times = v.split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() })) },
-                stringResource(R.string.health_med_times),
-                supporting = stringResource(R.string.health_med_times_hint),
+            // Each reminder time as a chip; tapping one (or "Add time") opens the smart clock with meal times ready.
+            com.lifora.core.ui.TimesEditor(
+                stringResource(R.string.health_med_times), m.times, { upd(m.copy(times = it)) },
+                presets = medicinePresets(),
             )
             DateRow(stringResource(R.string.health_med_until), m.until, { upd(m.copy(until = it)) }, clearable = true)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -357,3 +356,15 @@ internal fun CostSheet(cat: FinanceCatalog, onSave: (Long, String, String?) -> U
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(com.lifora.core.ui.R.string.action_cancel)) } },
     )
 }
+
+
+/** Ready times for medicines: before / after the usual meals and at bedtime. */
+@Composable
+internal fun medicinePresets(): List<com.lifora.core.ui.TimePreset> = listOf(
+    com.lifora.core.ui.TimePreset(java.time.LocalTime.of(7, 0), stringResource(R.string.med_t_empty)),
+    com.lifora.core.ui.TimePreset(java.time.LocalTime.of(8, 30), stringResource(R.string.med_t_breakfast)),
+    com.lifora.core.ui.TimePreset(java.time.LocalTime.of(14, 0), stringResource(R.string.med_t_lunch)),
+    com.lifora.core.ui.TimePreset(java.time.LocalTime.of(18, 0), stringResource(R.string.med_t_evening)),
+    com.lifora.core.ui.TimePreset(java.time.LocalTime.of(21, 30), stringResource(R.string.med_t_dinner)),
+    com.lifora.core.ui.TimePreset(java.time.LocalTime.of(22, 30), stringResource(R.string.med_t_bed)),
+)

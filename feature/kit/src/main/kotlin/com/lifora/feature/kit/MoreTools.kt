@@ -215,7 +215,7 @@ internal fun DoctorScreen(onBack: () -> Unit, viewModel: KitViewModel = hiltView
                     LiforaTextField(whom, { whom = it }, stringResource(R.string.kt_doc_for))
                     LiforaTextField(place, { place = it }, stringResource(R.string.kt_doc_place))
                     DateRow(stringResource(R.string.kt_date), date, { v -> v?.let { date = it } })
-                    LiforaTextField(time, { time = it.filter { c -> c.isDigit() || c == ':' }.take(5) }, stringResource(R.string.kt_study_time), keyboardType = KeyboardType.Number)
+                    com.lifora.core.ui.TimeField(stringResource(R.string.kt_study_time), time, { time = it })
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         LiforaTextField(serial, { serial = it }, stringResource(R.string.kt_doc_serial), Modifier.weight(1f))
                         LiforaTextField(fee, { fee = MoneyInput.sanitize(it) }, stringResource(R.string.kt_doc_fee), Modifier.weight(1f), keyboardType = KeyboardType.Decimal)

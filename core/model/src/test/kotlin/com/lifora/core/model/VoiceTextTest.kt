@@ -66,3 +66,13 @@ class VoiceTextTest {
         assertEquals("রহিমার", VoiceLearning.apply("রহিমার", mapOf("রহিমা" to "রহিম")))
     }
 }
+
+class HealthTipWordsTest {
+    @Test
+    fun spotsHealthTips() {
+        org.junit.Assert.assertTrue(com.lifora.core.model.smart.HealthTipWords.looksLikeTip("প্রতিদিন ৮ গ্লাস পানি পান করলে কিডনি ভালো থাকে এবং ত্বক উজ্জ্বল হয়"))
+        org.junit.Assert.assertTrue(com.lifora.core.model.smart.HealthTipWords.looksLikeTip("5 tips to lower blood pressure: walk daily, less salt, sleep well"))
+        org.junit.Assert.assertFalse(com.lifora.core.model.smart.HealthTipWords.looksLikeTip("কাল সকাল ১০টায় ব্যাংকে যেতে হবে"))
+        org.junit.Assert.assertFalse(com.lifora.core.model.smart.HealthTipWords.looksLikeTip("রিকশা ভাড়া ৫০ টাকা"))
+    }
+}

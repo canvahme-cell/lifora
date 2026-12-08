@@ -434,7 +434,8 @@ private fun PrayerSlotDialog(title: String, current: String, startAt: java.time.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChipSelector(listOf(ChipOption(false, stringResource(R.string.pr_slot_after)), ChipOption(true, stringResource(R.string.pr_slot_fixed))), fixed, { fixed = it })
                 if (fixed) {
-                    com.lifora.core.ui.ClockField(picked, { picked = it })
+                    // The smart clock opens from here (12-hour dial, ready times, or say the time).
+                    com.lifora.core.ui.TimeField(title, "%02d:%02d".format(picked.hour, picked.minute), { v -> runCatching { java.time.LocalTime.parse(v) }.getOrNull()?.let { picked = it } })
                 } else {
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0, 5, 10, 15, 20, 30, 45, 60).forEach { m ->

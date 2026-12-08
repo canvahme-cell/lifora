@@ -47,6 +47,7 @@ class AttachmentRepository @Inject constructor(
     private val dir get() = File(context.filesDir, "attachments").apply { mkdirs() }
     private val openDir get() = File(context.cacheDir, "open").apply { mkdirs() }
     private val cameraDir get() = File(context.cacheDir, "camera").apply { mkdirs() }
+    private val shareDir get() = File(context.cacheDir, "share").apply { mkdirs() }
     val authority: String get() = "${context.packageName}.files"
 
     fun observe(ownerType: String, ownerId: String): Flow<List<Attachment>> = dao.observeFor(ownerType, ownerId).map { l ->
@@ -118,6 +119,18 @@ class AttachmentRepository @Inject constructor(
         FileProvider.getUriForFile(context, authority, file) to a.mime
     }
 
+    /** Info about one file (name, type, whether it is encrypted). */
+    suspend fun info(id: String): Attachment? = withContext(io) { dao.get(id)?.let { Attachment(it.id, it.ownerType, it.ownerId, it.name, it.mime, it.size, it.encrypted, it.createdAt) } }
+
+    /**
+     * A file made to be shared (e.g. a document as one PDF), written to the share folder (emptied at the next
+     * start) and offered through the app's file provider.
+     */
+    suspend fun shareBytes(name: String, bytes: ByteArray): Uri = withContext(io) {
+        val f = File(shareDir, safeName(name)).apply { writeBytes(bytes) }
+        FileProvider.getUriForFile(context, authority, f)
+    }
+
     suspend fun delete(id: String) = withContext(io) {
         dao.get(id)?.let { File(context.filesDir, it.localPath).delete() }
         dao.delete(id)
@@ -127,6 +140,7 @@ class AttachmentRepository @Inject constructor(
     fun clearOpenCache() {
         openDir.listFiles()?.forEach { it.delete() }
         cameraDir.listFiles()?.forEach { it.delete() }
+        shareDir.listFiles()?.forEach { it.delete() }
     }
 
     private fun safeName(n: String) = n.replace(Regex("[^\\p{L}\\p{N}._-]"), "_").take(80).ifEmpty { "file" }

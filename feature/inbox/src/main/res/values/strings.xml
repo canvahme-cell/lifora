@@ -108,6 +108,7 @@
     <string name="place_project">A project…</string>
     <string name="place_medicine">Medicine list</string>
     <string name="place_product">Product (price book)</string>
+    <string name="place_guide">Health guide (tips)</string>
     <string name="place_no_projects">No projects yet.</string>
     <string name="place_cancel">Cancel</string>
     <string name="place_confirm_title">Save it here?</string>

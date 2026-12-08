@@ -92,6 +92,14 @@ class RecordEditorViewModel @Inject constructor(
                         ?: if (isCall) (System.currentTimeMillis() / 60_000 + 60) * 60_000 else null,
                 ).let { r ->
                     if (argKind == RecordKind.HEALTH) newHealth(r, savedState.get<String>("healthType").orEmpty(), savedState.get<String>("prescriptionId").orEmpty())
+                    // A guide entry: a tip or a medicine ("healthType" carries which).
+                    else if (argKind == RecordKind.GUIDE) r.withData(
+                        com.lifora.core.model.records.GuideEntryData.serializer(),
+                        com.lifora.core.model.records.GuideEntryData(
+                            type = savedState.get<String>("healthType")?.takeIf { it == com.lifora.core.model.records.GuideEntryData.MED } ?: com.lifora.core.model.records.GuideEntryData.TIP,
+                            icon = "💡",
+                        ),
+                    )
                     else if (isCall) r.withData(com.lifora.core.model.records.TaskData.serializer(),
                         com.lifora.core.model.records.TaskData(remindAtTime = true, alert = com.lifora.core.model.records.AlertStyle.ALARM)) else r
                 }

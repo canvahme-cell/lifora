@@ -94,8 +94,15 @@ fun NotificationSettingsScreen(onBack: () -> Unit, onChanged: () -> Unit = {}) {
     fun changed() { tick++; onChanged() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     fun open(intent: Intent) = runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    fun pickTime(t: LocalTime, set: (LocalTime) -> Unit) =
-        TimePickerDialog(context, { _, h, m -> set(LocalTime.of(h, m)); changed() }, t.hour, t.minute, false).show()
+    // The smart clock (12-hour, ready times, say or write the time).
+    var picking by remember { mutableStateOf<Pair<LocalTime, (LocalTime) -> Unit>?>(null) }
+    fun pickTime(t: LocalTime, set: (LocalTime) -> Unit) { picking = t to set }
+    picking?.let { (t, set) ->
+        com.lifora.core.ui.SmartTimeDialog(
+            androidx.compose.ui.res.stringResource(com.lifora.core.ui.R.string.st_choose), t,
+            onPick = { v -> set(v); changed(); picking = null }, onDismiss = { picking = null },
+        )
+    }
 
     Column(Modifier.fillMaxSize()) {
         LiforaTopBar(stringResource(R.string.nf_title), onBack = onBack, backDescription = stringResource(UiR.string.action_back))

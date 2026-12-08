@@ -72,6 +72,7 @@ fun kindStyle(type: String, kind: String): KindStyle = when {
         "GOAL" -> KindStyle(R.string.section_goals, Section.GOALS.icon, Section.GOALS.gradient)
         "LINK" -> KindStyle(R.string.section_links, Section.LINKS.icon, Section.LINKS.gradient)
         "KIT" -> KindStyle(R.string.section_tools, Section.TOOLS.icon, Section.TOOLS.gradient)
+        "GUIDE" -> KindStyle(R.string.kind_guide, Icons.Outlined.MonitorHeart, Section.HEALTH.gradient)
         else -> KindStyle(R.string.kind_collection_item, Icons.Outlined.ViewModule, Section.COLLECTIONS.gradient)
     }
 }

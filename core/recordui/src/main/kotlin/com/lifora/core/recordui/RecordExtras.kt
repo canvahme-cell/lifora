@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -382,6 +384,22 @@ private fun ImageViewer(a: Attachment, vm: RecordExtrasViewModel, onEdit: (ByteA
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
             if (img != null) Image(img, a.name, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
+            // Share this picture (a decrypted copy, for the app the user picks).
+            val context = androidx.compose.ui.platform.LocalContext.current
+            ActionIcon(
+                Icons.Outlined.Share, stringResource(R.string.extras_share_image),
+                {
+                    scope.launch {
+                        vm.shareable(a.id)?.let { (uri, mime) ->
+                            val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            vm.beforeExternalApp()
+                            runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }
+                    }
+                },
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
+                tint = androidx.compose.ui.graphics.Color.White,
+            )
             if (doc != null) {
                 GlassButton(stringResource(R.string.sk_edit), { editing = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp))
             } else if (img != null) {

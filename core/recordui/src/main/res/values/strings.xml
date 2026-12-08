@@ -55,4 +55,5 @@
     <string name="sk_button_hint">Draw, plan or mind-map: shapes, arrows, text and stickers; stays editable.</string>
     <string name="sk_new">New sketch</string>
     <string name="sk_on_photo">Draw on this photo</string>
+    <string name="extras_share_image">Share this picture</string>
 </resources>

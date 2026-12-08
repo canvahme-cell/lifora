@@ -1,5 +1,6 @@
 package com.lifora.feature.life
 
+import com.lifora.core.ui.time12
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -87,6 +88,8 @@ class HealthViewModel @Inject constructor(
     private val files: AttachmentRepository,
     private val log: com.lifora.core.data.records.DailyLogRepository,
 ) : ViewModel() {
+    /** The user's own guide entries (tips and medicines). */
+    val guide: StateFlow<List<Record>> = records.observeKind(RecordKind.GUIDE).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     /** Every dose answered (for today's card, the refill alert and the doctor's report). */
     val doseLogs: StateFlow<List<Pair<Long, com.lifora.core.model.records.DoseLogData>>> = log.doseLogs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -157,8 +160,15 @@ fun HealthScreen(
     onNew: (personId: String, type: com.lifora.core.model.records.HealthType) -> Unit,
     onTrends: () -> Unit = {},
     onEmergency: () -> Unit = {},
+    onOpenGuide: (String) -> Unit = {},
+    onNewGuide: (type: String) -> Unit = {},
     viewModel: HealthViewModel = hiltViewModel(),
 ) {
+    val ownGuide by viewModel.guide.collectAsStateWithLifecycle()
+    val guide = GuideState(
+        rememberSaveable { mutableStateOf(false) }, rememberSaveable { mutableStateOf("") },
+        rememberSaveable { mutableStateOf("") }, rememberSaveable { mutableStateOf("") },
+    )
     val all by viewModel.records.collectAsStateWithLifecycle()
     val cat by viewModel.catalog.collectAsStateWithLifecycle()
     val atts by viewModel.attachments.collectAsStateWithLifecycle()
@@ -221,10 +231,6 @@ fun HealthScreen(
             val context = androidx.compose.ui.platform.LocalContext.current
             val res = context.resources
             val report = { shareDoctorReport(context, memberName, mine, doseLogs, { f.date(it) }, { id -> res.getString(id) }) }
-            val guide = GuideState(
-                rememberSaveable { mutableStateOf(false) }, rememberSaveable { mutableStateOf("") },
-                rememberSaveable { mutableStateOf("") }, rememberSaveable { mutableStateOf("") },
-            )
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HealthTab.entries.forEach { t -> FilterChip(tab == t, { tab = t }, label = { Text(stringResource(t.label)) }) }
             }
@@ -253,7 +259,8 @@ fun HealthScreen(
                                     Column(Modifier.weight(1f)) {
                                         Text(m.name, style = MaterialTheme.typography.titleMedium)
                                         val freq = m.amounts.takeIf { it.isNotEmpty() }?.let { com.lifora.core.model.records.Dose.frequency(it) } ?: m.frequency
-                                        Text(listOf(m.dose, freq, m.days, m.times.joinToString(", ").let { if (m.remind && it.isNotBlank()) "⏰ $it" else "" }).filter { it.isNotBlank() }.joinToString(" · "),
+                                        val fmt = com.lifora.core.ui.LocalAppFormatter.current
+                                        Text(listOf(m.dose, freq, m.days, m.times.joinToString(", ") { with(fmt) { time12(it) } }.let { if (m.remind && it.isNotBlank()) "⏰ $it" else "" }).filter { it.isNotBlank() }.joinToString(" · "),
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         if (!mr.own) Text(mr.record.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         m.stock?.let { s ->
@@ -273,7 +280,7 @@ fun HealthScreen(
                     }
                     HealthTab.GUIDE -> {
                         val names = all.flatMap { r -> runCatching { r.typed<HealthData>() }.getOrNull()?.medicines?.filter { it.until == null || it.until!! >= today }?.map { it.name }.orEmpty() }
-                        medicineGuide(guide, names)
+                        medicineGuide(guide, names, ownGuide, onOpenGuide)
                     }
                     HealthTab.VISITS -> {
                         val visits = data.filter { it.third == com.lifora.core.model.records.HealthType.VISIT }
@@ -336,6 +343,12 @@ fun HealthScreen(
             }
         }
         if (tab != HealthTab.GUIDE) GradientButton(stringResource(tab.newLabel), { onNew(profile, tab.type) }, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
+        // The guide: add your own tip or medicine (whichever list is shown).
+        else GradientButton(
+            stringResource(if (guide.showTips.value) R.string.mg_add_tip else R.string.mg_add_med),
+            { onNewGuide(if (guide.showTips.value) com.lifora.core.model.records.GuideEntryData.TIP else com.lifora.core.model.records.GuideEntryData.MED) },
+            icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
+        )
     }
     if (pick) {
         PickerSheet(stringResource(R.string.health_add_member), cat.people.filter { it.id !in members }.map { PickItem(it.id, it.name, it.relationship.ifBlank { null }) }, null, { id ->

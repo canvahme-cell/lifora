@@ -1,5 +1,40 @@
 # Changelog
 
+## A premium document Vault with sharing, a smart 12-hour clock everywhere, your own medicine guide (version 0.25.0)
+
+### What was built
+- **Document Vault, redesigned:** a summary card (documents kept, expiring soon, expired), search, filters by type
+  with counts, and the documents as cards in two columns with their first picture, type sign and colour, expiry
+  and number of files; soon-expiring and expired ones first.
+- **A page for each document:** a card in its type's colours with the number hidden until shown (and a copy button
+  that tells Android 13+ it is sensitive), issue and expiry dates with a bar for time used, pictures to swipe
+  through and open full screen, the renewal checklist, notes and files.
+- **Share a document:** as **one PDF** (details on the first page, then every picture and every page of its PDF
+  files), **all its files as they are**, or **only the details**; the full number only when switched on. Any single
+  picture can be shared from full screen (in every section's picture viewer too). The sheet reminds that shared
+  copies are not encrypted; the copies are cleared at the next start.
+- **The Vault's lock now covers each document and its editor** (opened from search too); once unlocked, its
+  documents open without asking again until you leave the Vault or are away for 30 seconds.
+- **Smart clock everywhere a time is chosen** (task times, medicine reminders, habits, prayer azan / jamaat,
+  notification times, doctor appointments, class routine): 12-hour dial or typing, **the time said or written in
+  words** ("রাত সাড়ে ৯টা", "8:15 pm"), ready times for the part of the day (for medicines: empty stomach, after
+  breakfast, lunch, dinner, bedtime), "in 15 min / 1 h" for reminders, ±5 minutes.
+- **Medicine reminder times are chips** ("⏰ 8:30 AM") instead of typed "08:00, 20:00"; times show 12-hour across
+  Health and Habits.
+- **Medicine guide: add your own** health tips and medicines (group, brands, use, how it works, cautions, ℞), shown
+  first and marked "Mine", searchable, shareable, with files and links to tasks, notes or medicines.
+- **Health tips from anywhere:** in every "Where to?" (Inbox cards, shared text, copied text, the capture sheet) there
+  is now **Health guide**, and Lifora suggests it by itself for text that reads like a health tip; the link it came
+  from is kept as its source.
+
+### How to test
+1. Vault: add a passport with two photos and a scanned PDF; the card shows the first photo. Open it → Share → one
+   PDF: the PDF has the details, both photos and the scanned pages.
+2. A medicine → reminders on → Add time: the smart clock; tap "After dinner", or write "রাত সাড়ে ৯টা". The chip
+   shows 9:30 PM.
+3. Share a health article's text from a browser to Lifora: "Where to?" suggests Health guide; add it and find it
+   first in Health → Medicine guide → Health tips.
+
 ## Prayer widget with all three times, a quieter app lock, vaults that always ask (version 0.24.0)
 
 ### What was built

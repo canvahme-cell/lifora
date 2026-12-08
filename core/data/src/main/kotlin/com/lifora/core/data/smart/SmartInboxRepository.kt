@@ -233,6 +233,17 @@ class SmartInboxRepository @Inject constructor(
                 lastCreated = "record" to records.save(rec)
             }
             com.lifora.core.model.smart.Destination.Type.PRODUCT -> lastCreated = "record" to records.save(Record("", RecordKind.PRODUCT, title = first, body = rest))
+            com.lifora.core.model.smart.Destination.Type.GUIDE -> {
+                // A health tip in the medicine guide (Health → Guide), with the link it came from, if any.
+                val source = Regex("""https?://\S+""").find(text)?.value.orEmpty()
+                val lines = (if (source.isEmpty()) text else text.replace(source, "")).lines().map { it.trim() }.filter { it.isNotEmpty() }
+                // The first line is the title (a long one is cut at a word, and then kept whole in the text).
+                val head = lines.firstOrNull() ?: source
+                val title = if (head.length > 90) head.take(80).substringBeforeLast(' ') + "…" else head
+                val body = (if (title.endsWith("…")) lines else lines.drop(1)).joinToString("\n")
+                val data = com.lifora.core.model.records.GuideEntryData(type = com.lifora.core.model.records.GuideEntryData.TIP, icon = "💡", source = source)
+                lastCreated = "record" to records.save(Record("", RecordKind.GUIDE, title = title, body = body).withData(com.lifora.core.model.records.GuideEntryData.serializer(), data))
+            }
             else -> Unit
         }
         change { it.learnPlace(item.text, base.kind, dest.key) }

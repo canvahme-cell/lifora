@@ -287,7 +287,7 @@ internal fun StudyScreen(onBack: () -> Unit, viewModel: KitViewModel = hiltViewM
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LiforaTextField(subject, { subject = it }, stringResource(R.string.kt_study_subject))
-                    LiforaTextField(time, { time = it.filter { c -> c.isDigit() || c == ':' }.take(5) }, stringResource(R.string.kt_study_time), keyboardType = KeyboardType.Number)
+                    com.lifora.core.ui.TimeField(stringResource(R.string.kt_study_time), time, { time = it })
                     LiforaTextField(room, { room = it }, stringResource(R.string.kt_study_room))
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         week.forEach { w ->

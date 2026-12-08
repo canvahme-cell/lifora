@@ -1,5 +1,6 @@
 package com.lifora.feature.life
 
+import com.lifora.core.ui.time12
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -433,7 +434,7 @@ private fun MedicineContent(rec: Record, name: String, onBack: () -> Unit, onEdi
                     when (m.meal) { "before" -> stringResource(R.string.md_meal_before); "after" -> stringResource(R.string.md_meal_after); "empty" -> stringResource(R.string.md_meal_empty); else -> null },
                 ).joinToString(" · "))
                 InfoLine(stringResource(R.string.md_per_day), MedCourse.slots(m).sumOf { it.second }.takeIf { it > 0 }?.let { amt(it) })
-                InfoLine(stringResource(R.string.md_times), if (m.remind) f.digits(m.times.joinToString(", ")) + " · " + alertText(m.alert) else stringResource(R.string.md_no_reminder))
+                InfoLine(stringResource(R.string.md_times), if (m.remind) m.times.joinToString(", ") { with(f) { time12(it) } } + " · " + alertText(m.alert) else stringResource(R.string.md_no_reminder))
                 InfoLine(stringResource(R.string.md_for), personName(rec, cat))
             }
             // The course: where it is now.
@@ -765,6 +766,15 @@ fun RecordDetailScreen(onBack: () -> Unit, onEdit: (String, String) -> Unit, vie
     val f = LocalAppFormatter.current
     LaunchedEffect(closed) { if (closed) onBack() }
     val rec = r ?: return
+    // Documents have their own page, behind the Vault's lock.
+    if (rec.kind == RecordKind.DOCUMENT) {
+        DocumentDetail(rec, onBack, onEdit = { onEdit(rec.id, rec.kind.name) }, onDelete = viewModel::delete)
+        return
+    }
+    if (rec.kind == RecordKind.GUIDE) {
+        GuideEntryDetail(rec, onBack, onEdit = { onEdit(rec.id, rec.kind.name) }, onDelete = viewModel::delete)
+        return
+    }
     val today = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val ext = LiforaThemeExtras.colors
     var showNumber by rememberSaveable { mutableStateOf(false) }
