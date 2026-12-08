@@ -155,6 +155,7 @@
     <string name="section_links">লিংক</string>
     <string name="section_links_desc">কপি বা শেয়ার করা ভিডিও আর ওয়েবসাইট, শিরোনামসহ</string>
     <string name="voice_speak">বলুন</string>
+    <string name="voice_fab">ভয়েস কমান্ড (চাপ দিয়ে বলুন, ধরে রেখে বলুন, টেনে সরান)</string>
     <string name="section_tools">টুলস</string>
     <string name="section_tools_desc">উৎসবের বাজেট, ভাড়াটিয়া, গাড়ি/বাইক, পড়াশোনা, ঘুম ও পানি, ধার দেওয়া জিনিস, খাবার</string>
     <string name="section_agenda">সামনে কী আছে</string>
@@ -193,4 +194,21 @@
     <string name="voice_err_other">মাইক চালু হলো না — Google-এর উইন্ডো দিয়ে চেষ্টা করুন</string>
     <string name="voice_stop">থামুন</string>
     <string name="voice_idle_stop">এক মিনিট কিছু বলা হয়নি, তাই থেমেছে। চালিয়ে যেতে \"আরও বলুন\" চাপুন।</string>
+    <string name="voice_hearing">শুনছি…</string>
+    <string name="voice_listening_auto">বাংলা ও ইংরেজি দুটোই শুনছি… মাঝে থামলেও শুনতে থাকব, শেষ হলে \"থামুন\" চাপুন</string>
+    <string name="voice_paused">থেমে আছে — চালিয়ে যেতে মাইকে চাপুন</string>
+    <string name="voice_lang_auto">অটো</string>
+    <string name="voice_offline_badge">অফলাইনে শুনছি</string>
+    <string name="voice_tap_to_edit">থামিয়ে লেখা ঠিক করুন</string>
+    <string name="voice_or">অথবা:</string>
+    <string name="voice_undo_last">শেষ বাক্যটা মুছুন</string>
+    <string name="voice_try">বলে দেখুন</string>
+    <string name="voice_hold_release">শুনছি — শেষ হলে আঙুল ছাড়ুন</string>
+    <string-array name="voice_examples">
+        <item>রিকশা ভাড়া পঞ্চাশ টাকা</item>
+        <item>কাল সকাল নয়টায় ডাক্তার</item>
+        <item>বাজারে দুই কেজি আলু যোগ করো</item>
+        <item>রহিমকে পাঁচশো টাকা ধার দিলাম</item>
+        <item>আইডিয়া: পরিবারের সাপ্তাহিক বাজেট</item>
+    </string-array>
 </resources>

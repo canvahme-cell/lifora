@@ -415,6 +415,25 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
             )
         }
 
+        // The floating microphone (main screens): what is said is reviewed with Lifora's suggestion, then confirmed.
+        val micOn by com.lifora.core.ui.VoicePrefs.floatingMic(ctx).collectAsState()
+        var voiceText by rememberSaveable { mutableStateOf<String?>(null) }
+        if (micOn == true && showBottomBar && !locked && !showCapture && clipText == null && voiceText == null) {
+            com.lifora.core.ui.FloatingVoiceMic(
+                onText = { voiceText = it },
+                preview = { com.lifora.feature.inbox.VoiceCommandPreview(it) },
+            )
+        }
+        voiceText?.let { t ->
+            com.lifora.feature.inbox.CaptureReviewSheet(
+                t, onDismiss = { voiceText = null }, onOpenInbox = { navController.navigateToInbox() },
+                onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
+                fromVoice = true,
+            )
+        }
+        // Names and categories the recognizer should lean towards.
+        LaunchedEffect(Unit) { shell.vocabulary.collect { com.lifora.core.ui.VoiceVocabulary.words = it } }
+
         // "Open list" on a message (e.g. after adding a medicine to the bazar list).
         LaunchedEffect(navController) {
             com.lifora.core.common.BazarLink.opener = { navController.navigate(com.lifora.feature.kit.BazarRoute()) }

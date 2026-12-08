@@ -29,6 +29,14 @@
     <string name="clip_money_add">Add</string>
     <string name="process_text_label">Lifora</string>
     <string name="tile_capture">Lifora capture</string>
+    <string name="tile_voice">Lifora voice</string>
+    <string name="shortcut_voice">Voice command</string>
+    <string name="shortcut_voice_long">Speak a voice command</string>
+    <string name="vb_channel">Voice bubble</string>
+    <string name="vb_title">Lifora voice bubble</string>
+    <string name="vb_text">Tap the bubble to speak a command. It never listens by itself.</string>
+    <string name="vb_speak">Speak</string>
+    <string name="vb_off">Turn off</string>
     <string name="share_shortcut_long">Lifora Inbox</string>
     <string name="share_shortcut_short">Inbox</string>
     <string name="pop_done">Done</string>

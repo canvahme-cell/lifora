@@ -1,0 +1,474 @@
+package com.lifora.core.ui
+
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.lifora.core.model.smart.SpokenNumbers
+import com.lifora.core.model.smart.VoiceLearning
+
+/** Where listening is. */
+enum class VoicePhase {
+    /** Not started yet, or the microphone is being prepared. */
+    STARTING,
+    /** Ready and waiting for words. */
+    LISTENING,
+    /** Words are coming in right now. */
+    HEARING,
+    /** Listening stopped (Stop, Use, a minute of silence, or editing the text). */
+    STOPPED,
+    /** Something went wrong; [VoiceEngine.error] says what. */
+    ERROR,
+}
+
+/** One sentence heard between pauses, with the recognizer's other guesses for it. */
+data class VoiceSegment(val text: String, val alternatives: List<String> = emptyList())
+
+/**
+ * Listening with the phone's speech recognizer, for every microphone in Lifora.
+ *
+ * - **One start sound.** On Android 13+ the recognizer is asked for one long session that sends each sentence as it
+ *   ends, so it never restarts (and never beeps) at a pause. Phones that can't do that restart after each pause, with
+ *   the start sound muted for that moment ([VoicePrefs.quietRepeats]); the user's music is never muted.
+ * - Spoken numbers become digits and the user's learned corrections are applied as each sentence arrives.
+ * - Up to three guesses per sentence, so a wrong word can be swapped with one tap.
+ * - Leans towards the user's own names and words (Android 13+), hears Bangla and English mixed (Android 14+, "auto"),
+ *   and uses the phone's offline model when the user prefers it.
+ *
+ * All callbacks run on the main thread; the state is Compose state, so the UI follows it directly.
+ */
+class VoiceEngine(context: Context) {
+    private val ctx = context.applicationContext
+    private val main = Handler(Looper.getMainLooper())
+
+    var phase by mutableStateOf(VoicePhase.STARTING); private set
+    /** The sentences heard so far (each can be undone or swapped for another guess). */
+    val segments = mutableStateListOf<VoiceSegment>()
+    /** Words of the sentence being spoken now (not final yet). */
+    var partial by mutableStateOf(""); private set
+    /** Loudness now, 0..1. */
+    var level by mutableFloatStateOf(0f); private set
+    /** The last few loudness values, oldest first, for the wave. */
+    val levels = mutableStateListOf<Float>().apply { repeat(WAVE_BARS) { add(0f) } }
+    /** A string resource when something went wrong, or the reason listening stopped by itself. */
+    var error by mutableStateOf<Int?>(null); private set
+    /** "bn", "en" or "auto" (Android 14+: both, in one sentence). */
+    var lang by mutableStateOf(VoiceLang.effective(ctx).let { if (it != "en" && VoicePrefs.autoLanguage(ctx) && autoLanguageAvailable) "auto" else it }); private set
+    /** The language the recognizer says it heard ("auto" only). */
+    var detected by mutableStateOf<String?>(null); private set
+    /** Listening with the phone's offline model. */
+    var offline by mutableStateOf(false); private set
+    /** When this listening began (for the timer), and when words were last heard (for the one-minute stop). */
+    var startedAt by mutableLongStateOf(0L); private set
+    var lastHeard by mutableLongStateOf(0L); private set
+
+    /** All that was heard, as one text. */
+    val text: String get() = segments.joinToString(" ") { it.text }.trim()
+    /** [text] with the words still coming. */
+    val live: String get() = listOf(text, partial).filter { it.isNotBlank() }.joinToString(" ")
+    val active: Boolean get() = phase == VoicePhase.LISTENING || phase == VoicePhase.HEARING || phase == VoicePhase.STARTING
+
+    private var recognizer: SpeechRecognizer? = null
+    private var keepOn = false
+    private var restarts = 0
+    private var gotReady = false
+    /** This listening round asked for one long segmented session. */
+    private var segmentedRound = false
+    /** Segmented sessions failed at the start on this phone in this session: use restarts instead. */
+    private var segmentedOff = false
+    private val muter = EarconMuter(ctx)
+    private var released = false
+
+    val available: Boolean get() = SpeechRecognizer.isRecognitionAvailable(ctx)
+
+    /** Starts (or goes on) listening. Words heard are added after the ones before. */
+    fun start() {
+        if (released) return
+        // Already listening (e.g. a new language): end that session first.
+        if (active) runCatching { recognizer?.cancel() }
+        keepOn = true
+        error = null
+        restarts = 0
+        val now = SystemClock.elapsedRealtime()
+        if (startedAt == 0L || phase == VoicePhase.STOPPED || phase == VoicePhase.ERROR) startedAt = now
+        lastHeard = now
+        listen()
+    }
+
+    /** Stops listening; the sentence being spoken is still finished and added. */
+    fun stop() {
+        keepOn = false
+        if (phase == VoicePhase.LISTENING || phase == VoicePhase.HEARING || phase == VoicePhase.STARTING) {
+            runCatching { recognizer?.stopListening() }
+            // If the recognizer sends nothing more, end here anyway (keeping the words still on screen).
+            main.postDelayed(finishStop, 1_800)
+        }
+    }
+
+    private val finishStop = Runnable {
+        if (phase != VoicePhase.STOPPED && phase != VoicePhase.ERROR) {
+            commitPartial()
+            runCatching { recognizer?.cancel() }
+            settle(VoicePhase.STOPPED)
+        }
+    }
+
+    /** Stops at once (to edit the text): the words still coming are kept as they are. */
+    fun pause() {
+        keepOn = false
+        main.removeCallbacks(restart)
+        main.removeCallbacks(finishStop)
+        runCatching { recognizer?.cancel() }
+        commitPartial()
+        if (phase != VoicePhase.ERROR) settle(VoicePhase.STOPPED)
+    }
+
+    /** Switches language ("bn", "en" or "auto") and listens again. */
+    fun switchLanguage(l: String) {
+        if (l == lang) return
+        lang = l
+        detected = null
+        if (l == "auto") VoicePrefs.setAutoLanguage(ctx, true) else {
+            VoicePrefs.setAutoLanguage(ctx, false)
+            VoiceLang.set(ctx, l)
+        }
+        start()
+    }
+
+    /** The text after editing by hand: it becomes one sentence. */
+    fun setText(t: String) {
+        segments.clear()
+        if (t.isNotBlank()) segments.add(VoiceSegment(t))
+        partial = ""
+    }
+
+    fun removeLast() { if (segments.isNotEmpty()) segments.removeAt(segments.lastIndex) }
+
+    /** Swaps the last sentence for another of the recognizer's guesses. */
+    fun useAlternative(alt: String) {
+        val i = segments.lastIndex
+        if (i < 0) return
+        val s = segments[i]
+        segments[i] = VoiceSegment(alt, (listOf(s.text) + s.alternatives).filter { it != alt })
+    }
+
+    fun clear() { segments.clear(); partial = "" }
+
+    /** Lets go of the phone's recognizer until the next start (the engine stays usable). */
+    fun dropRecognizer() {
+        if (active) return
+        runCatching { recognizer?.destroy() }
+        recognizer = null
+    }
+
+    fun release() {
+        released = true
+        keepOn = false
+        main.removeCallbacksAndMessages(null)
+        runCatching { recognizer?.cancel() }
+        runCatching { recognizer?.destroy() }
+        recognizer = null
+        muter.restore()
+    }
+
+    // ---- Listening ----
+
+    private fun recognizerFor(): SpeechRecognizer? {
+        recognizer?.let { return it }
+        val wantOffline = VoicePrefs.preferOffline(ctx) && Build.VERSION.SDK_INT >= 31 && !offlineFailed &&
+            runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx) }.getOrDefault(false)
+        val r = runCatching {
+            if (wantOffline && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx) else SpeechRecognizer.createSpeechRecognizer(ctx)
+        }.getOrNull() ?: return null
+        offline = wantOffline
+        r.setRecognitionListener(listener)
+        recognizer = r
+        return r
+    }
+
+    /** The offline model could not listen in this language: the normal recognizer is used from now on. */
+    private var offlineFailed = false
+
+    private fun listen() {
+        main.removeCallbacks(restart)
+        main.removeCallbacks(finishStop)
+        val r = recognizerFor() ?: run { fail(R.string.voice_err_other); return }
+        // (No cancel() here: the last session has ended, and cancelling an ended one makes some phones report an error.)
+        partial = ""
+        gotReady = false
+        phase = VoicePhase.STARTING
+        // A restart after a pause (not the first start): mute the start sound for this moment.
+        if (restarts > 0 && VoicePrefs.quietRepeats(ctx)) muter.mute()
+        segmentedRound = Build.VERSION.SDK_INT >= 33 && !segmentedOff && VoicePrefs.segmented(ctx) != "no"
+        runCatching { r.startListening(intent()) }.onFailure { muter.restore(); fail(R.string.voice_err_other) }
+    }
+
+    private fun intent(): Intent {
+        val tag = VoiceLang.tag(if (lang == "auto") "bn" else lang)
+        return Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, tag)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
+            if (offline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            if (Build.VERSION.SDK_INT >= 33) {
+                if (segmentedRound) {
+                    // One long session: sentences arrive one by one; it ends only after a long silence.
+                    putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, SESSION_SILENCE_MS)
+                } else {
+                    // People pause while thinking: wait a little longer before deciding the sentence is over.
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+                }
+                val words = VoiceVocabulary.words.filter { it.isNotBlank() }.distinct().take(100)
+                if (words.isNotEmpty()) putExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(words))
+            } else {
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+            }
+            if (lang == "auto" && Build.VERSION.SDK_INT >= 34) {
+                val both = arrayListOf("bn-BD", "en-US")
+                putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, both)
+                putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, both)
+            }
+        }
+    }
+
+    private val restart = Runnable { if (keepOn && !released) { restarts++; listen() } }
+
+    /** After a pause or a finished session: listen again, unless stopped or a minute passed with nothing said. */
+    private fun next(delay: Long = RESTART_DELAY_MS) {
+        if (!keepOn) { settle(VoicePhase.STOPPED); return }
+        if (SystemClock.elapsedRealtime() - lastHeard > IDLE_LIMIT_MS) {
+            keepOn = false
+            error = R.string.voice_idle_stop
+            settle(VoicePhase.STOPPED)
+            return
+        }
+        main.removeCallbacks(restart)
+        main.postDelayed(restart, delay)
+    }
+
+    private fun settle(p: VoicePhase) {
+        main.removeCallbacks(finishStop)
+        phase = p
+        level = 0f
+        partial = ""
+        muter.restore()
+    }
+
+    private fun fail(res: Int) {
+        keepOn = false
+        commitPartial()
+        error = res
+        settle(VoicePhase.ERROR)
+    }
+
+    private fun commitPartial() {
+        val p = partial.trim()
+        if (p.isNotBlank()) segments.add(VoiceSegment(clean(p)))
+        partial = ""
+    }
+
+    /** Numbers as digits and the user's learned corrections, applied to each sentence as it arrives. */
+    private fun clean(s: String): String = VoiceLearning.apply(SpokenNumbers.normalize(s.trim()), VoicePrefs.rules(ctx))
+
+    private fun take(results: Bundle?) {
+        val all = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().map { it.trim() }.filter { it.isNotBlank() }
+        partial = ""
+        val best = all.firstOrNull() ?: return
+        val first = clean(best)
+        val others = all.drop(1).map(::clean).filter { it != first }.distinct().take(2)
+        segments.add(VoiceSegment(first, others))
+        lastHeard = SystemClock.elapsedRealtime()
+    }
+
+    private val listener = object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) {
+            gotReady = true
+            error = null
+            if (phase == VoicePhase.STARTING) phase = VoicePhase.LISTENING
+            // The start sound plays around now; give it a moment, then bring the sound back.
+            main.postDelayed({ muter.restore() }, 450)
+        }
+        override fun onBeginningOfSpeech() { if (keepOn || phase != VoicePhase.STOPPED) phase = VoicePhase.HEARING }
+        override fun onRmsChanged(rmsdB: Float) {
+            val v = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+            level = level * 0.4f + v * 0.6f
+            if (levels.size >= WAVE_BARS) levels.removeAt(0)
+            levels.add(level)
+        }
+        override fun onBufferReceived(buffer: ByteArray?) {}
+        override fun onEndOfSpeech() { if (phase == VoicePhase.HEARING) phase = VoicePhase.LISTENING }
+
+        override fun onError(code: Int) {
+            level = 0f
+            muter.restore()
+            // A segmented session refused at the start: listen the ordinary way for the rest of this session.
+            if (segmentedRound && !gotReady && !segmentedOff && code !in ORDINARY_ERRORS) {
+                segmentedOff = true
+                if (keepOn) { next(150); return }
+            }
+            // The offline model can't do this language: use the normal recognizer.
+            if (offline && (code == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || code == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)) {
+                offlineFailed = true
+                runCatching { recognizer?.destroy() }
+                recognizer = null
+                offline = false
+                if (keepOn) { next(150); return }
+            }
+            val quiet = code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+            val transient = code == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || code == SpeechRecognizer.ERROR_CLIENT
+            if (!keepOn && (quiet || transient)) { commitPartial(); settle(VoicePhase.STOPPED); return }
+            if (keepOn && (quiet || transient)) {
+                commitPartial()
+                next(if (code == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 400 else RESTART_DELAY_MS)
+                return
+            }
+            fail(
+                when (code) {
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER,
+                    SpeechRecognizer.ERROR_SERVER_DISCONNECTED, SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> R.string.voice_err_network
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.voice_err_permission
+                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> R.string.voice_err_language
+                    else -> R.string.voice_err_other
+                },
+            )
+        }
+
+        override fun onResults(results: Bundle?) {
+            // Asked for a segmented session but got a plain result: this phone restarts at each pause instead.
+            // (Not when the user stopped it: some recognizers end a stopped session this way.)
+            if (segmentedRound && keepOn) VoicePrefs.setSegmented(ctx, "no")
+            take(results)
+            next()
+        }
+
+        override fun onPartialResults(partialResults: Bundle?) {
+            val p = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            partial = p
+            if (p.isNotBlank()) lastHeard = SystemClock.elapsedRealtime()
+        }
+
+        override fun onSegmentResults(segmentResults: Bundle) {
+            VoicePrefs.setSegmented(ctx, "yes")
+            take(segmentResults)
+            if (phase == VoicePhase.HEARING) phase = VoicePhase.LISTENING
+            // Stopped by the user: the sentence being spoken is in, so end here.
+            if (!keepOn) { runCatching { recognizer?.cancel() }; settle(VoicePhase.STOPPED) }
+        }
+
+        override fun onEndOfSegmentedSession() {
+            commitPartial()
+            next()
+        }
+
+        override fun onLanguageDetection(results: Bundle) {
+            results.getString(SpeechRecognizer.DETECTED_LANGUAGE)?.let { detected = if (it.startsWith("en")) "en" else "bn" }
+        }
+
+        override fun onEvent(eventType: Int, params: Bundle?) {}
+    }
+
+    companion object {
+        const val WAVE_BARS = 28
+        /** Listening stops by itself after this long with nothing said (so the mic is never left on by mistake). */
+        const val IDLE_LIMIT_MS = 60_000L
+        /** A segmented session ends after this much silence (then a new one starts, quietly). */
+        private const val SESSION_SILENCE_MS = 20_000L
+        private const val RESTART_DELAY_MS = 120L
+        /** Errors that happen in any session, so they say nothing about segmented sessions. */
+        private val ORDINARY_ERRORS = setOf(
+            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+            SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, SpeechRecognizer.ERROR_SERVER_DISCONNECTED, SpeechRecognizer.ERROR_TOO_MANY_REQUESTS,
+            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
+        )
+        /** Bangla and English mixed in one sentence needs Android 14. */
+        val autoLanguageAvailable: Boolean get() = Build.VERSION.SDK_INT >= 34
+    }
+}
+
+/**
+ * Mutes the recognizer's start sound when listening starts again after a pause (phones without segmented sessions).
+ * Only streams that are not muted already are touched, music only while none is playing, and everything is put back
+ * a moment later, when listening stops, or after two seconds at the most.
+ */
+internal class EarconMuter(context: Context) {
+    private val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val muted = mutableListOf<Int>()
+    private val main = Handler(Looper.getMainLooper())
+    private val safety = Runnable { restore() }
+
+    fun mute() {
+        val a = audio ?: return
+        if (muted.isNotEmpty()) return
+        val streams = buildList {
+            // Only in normal ringer mode: in vibrate or silent mode these are quiet already, and touching them could
+            // change the ringer mode.
+            if (a.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+                add(AudioManager.STREAM_NOTIFICATION)
+                add(AudioManager.STREAM_SYSTEM)
+            }
+            if (!a.isMusicActive) add(AudioManager.STREAM_MUSIC)
+        }
+        streams.forEach { s ->
+            // Do Not Disturb may refuse a stream; then it is simply left alone.
+            if (!a.isStreamMute(s) && runCatching { a.adjustStreamVolume(s, AudioManager.ADJUST_MUTE, 0) }.isSuccess) muted += s
+        }
+        main.removeCallbacks(safety)
+        main.postDelayed(safety, 2_000)
+    }
+
+    fun restore() {
+        main.removeCallbacks(safety)
+        val a = audio ?: return
+        muted.forEach { s -> runCatching { a.adjustStreamVolume(s, AudioManager.ADJUST_UNMUTE, 0) } }
+        muted.clear()
+    }
+}
+
+/**
+ * A voice engine for this screen, released when the screen goes away; listening stops when the app goes to the
+ * background (the microphone is never left on behind the user's back).
+ */
+@Composable
+fun rememberVoiceEngine(): VoiceEngine {
+    val context = LocalContext.current
+    val engine = remember { VoiceEngine(context) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(engine, owner) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP && engine.active) engine.pause() }
+        owner.lifecycle.addObserver(obs)
+        onDispose {
+            owner.lifecycle.removeObserver(obs)
+            engine.release()
+        }
+    }
+    return engine
+}

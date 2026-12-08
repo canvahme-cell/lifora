@@ -67,6 +67,9 @@
     <string name="cap_open_app">Lifora খুলুন</string>
     <string name="cap_locked_hint">Lifora লক করা: এখন Inbox-এ রাখতে পারেন, আনলক করে পরে যোগ করবেন।</string>
     <string name="cap_clip_title">কপি করা লেখা</string>
+    <string name="cap_voice_title">ভয়েস কমান্ড</string>
+    <string name="cap_ai_busy">AI-কে জিজ্ঞেস করছি…</string>
+    <string name="cap_ai_done">AI সাজিয়েছে — দেখে নিয়ে যোগ করুন</string>
     <string name="cap_floating_title">Lifora-তে যোগ</string>
     <string name="cap_clip_found">কপি করা লেখা পাওয়া গেছে</string>
     <string name="cap_clip_ask">Inbox-এ নেবেন?</string>

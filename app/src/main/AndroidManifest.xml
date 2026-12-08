@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Voice input inside the app (the phone's own speech recognizer; asked the first time the mic is used). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The voice bubble over other apps (only when the user turns it on and allows "Display over other apps"). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Android 11+: lets the app find the phone's speech recognizer and Google's voice window. -->
     <queries>
@@ -19,6 +21,10 @@
         </intent>
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <!-- Saying aloud what a voice command saved (the phone's text-to-speech). -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 
@@ -113,6 +119,27 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
+        </service>
+
+        <service
+            android:name=".voice.VoiceTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_voice"
+            android:label="@string/tile_voice"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- The voice bubble over other apps: a microphone the user taps to speak (never listens by itself). -->
+        <service
+            android:name=".voice.VoiceBubbleService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Shows a floating microphone button over other apps that the user turned on; tapping it opens voice input." />
         </service>
 
         <receiver

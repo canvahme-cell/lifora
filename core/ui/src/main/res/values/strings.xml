@@ -155,6 +155,7 @@
     <string name="section_links">Links</string>
     <string name="section_links_desc">Videos and pages you copied or shared, with titles</string>
     <string name="voice_speak">Speak</string>
+    <string name="voice_fab">Voice command (tap to speak, hold to talk, drag to move)</string>
     <string name="section_tools">Tools</string>
     <string name="section_tools_desc">Festival budget, tenants, bike/car, study, sleep &amp; water, lent items, food</string>
     <string name="section_agenda">What\'s coming</string>
@@ -193,4 +194,21 @@
     <string name="voice_err_other">The microphone couldn\'t start — try Google\'s window</string>
     <string name="voice_stop">Stop</string>
     <string name="voice_idle_stop">Stopped: nothing said for a minute. Tap Say more to go on.</string>
+    <string name="voice_hearing">Hearing you…</string>
+    <string name="voice_listening_auto">Listening in Bangla and English… pause freely, tap Stop when done</string>
+    <string name="voice_paused">Paused — tap the microphone to go on</string>
+    <string name="voice_lang_auto">Auto</string>
+    <string name="voice_offline_badge">Listening offline</string>
+    <string name="voice_tap_to_edit">Stop and correct the words</string>
+    <string name="voice_or">Or:</string>
+    <string name="voice_undo_last">Remove the last sentence</string>
+    <string name="voice_try">Try saying</string>
+    <string name="voice_hold_release">Listening — let go when done</string>
+    <string-array name="voice_examples">
+        <item>Rickshaw 50 taka</item>
+        <item>Tomorrow 9 am doctor</item>
+        <item>Add 2 kg potatoes to the bazar list</item>
+        <item>Lent Rahim 500 taka</item>
+        <item>Idea: a weekly family budget</item>
+    </string-array>
 </resources>

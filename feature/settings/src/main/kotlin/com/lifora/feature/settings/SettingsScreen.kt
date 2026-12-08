@@ -191,6 +191,8 @@ fun SettingsScreen(
                 )
             }
 
+            VoiceSection(7)
+
             SectionHeader(stringResource(R.string.settings_group_numbers))
             Group(1) {
                 ValueRow(Icons.Outlined.Numbers, G_TEAL, stringResource(R.string.settings_digits), s.digitStyle.label()) {

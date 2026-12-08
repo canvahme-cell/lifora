@@ -67,6 +67,9 @@
     <string name="cap_open_app">Open Lifora</string>
     <string name="cap_locked_hint">Lifora is locked: you can save to the Inbox now and file it after unlocking.</string>
     <string name="cap_clip_title">Copied text</string>
+    <string name="cap_voice_title">Voice command</string>
+    <string name="cap_ai_busy">Asking the AI…</string>
+    <string name="cap_ai_done">Arranged by the AI — check it, then add</string>
     <string name="cap_floating_title">Add to Lifora</string>
     <string name="cap_clip_found">Copied text found</string>
     <string name="cap_clip_ask">Add it to the Inbox?</string>

@@ -51,12 +51,15 @@ class LiforaApplication : Application(), Configuration.Provider {
         runCatching { com.lifora.core.sync.google.FullBackup.applyIfReady(this) }
         CrashReporter.install(this)
         super.onCreate()
+        com.lifora.core.ui.VoicePrefs.bubbleSwitch = { c, on -> com.lifora.app.voice.VoiceBubble.apply(c, on) }
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
                     com.lifora.core.sync.SyncRepository.syncNow(this@LiforaApplication)
                     lockManager.onAppForegrounded()
                     secretsRepository.onAppForegrounded()
+                    // The voice bubble comes back when Lifora is opened (Android allows starting it only from the front).
+                    if (com.lifora.core.ui.VoicePrefs.bubble(this@LiforaApplication)) com.lifora.app.voice.VoiceBubble.apply(this@LiforaApplication, true)
                 }
 
                 override fun onStop(owner: LifecycleOwner) {

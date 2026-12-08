@@ -84,6 +84,7 @@ class QuickCaptureActivity : ComponentActivity() {
                             onText = { t -> voiceOpen.value = false; if (t.isNotBlank()) heard.value = t },
                             onFallback = { voiceOpen.value = false; googleVoice() },
                             onDismiss = { voiceOpen.value = false; if (openedEmpty && heard.value == null) finish() },
+                            preview = { com.lifora.feature.inbox.VoiceCommandPreview(it) },
                         )
                     }
                     if (!voice) androidx.compose.runtime.key(spoken) { FloatingCapture(
@@ -99,6 +100,7 @@ class QuickCaptureActivity : ComponentActivity() {
                             finish()
                         },
                         onDone = { finish() },
+                        fromVoice = spoken != null,
                         onOpenLinks = {
                             startActivity(
                                 Intent(this, MainActivity::class.java).setAction(com.lifora.app.widget.QUICK_ACTION)

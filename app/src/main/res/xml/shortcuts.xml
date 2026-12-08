@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Puts "Lifora Inbox" in the top row of Android's share sheet (also when sharing from the copy preview). -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Long-press the app icon: "Voice command" opens Lifora's voice sheet straight away. -->
+    <shortcut
+        android:shortcutId="voice"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_voice"
+        android:shortcutShortLabel="@string/shortcut_voice"
+        android:shortcutLongLabel="@string/shortcut_voice_long">
+        <intent
+            android:action="com.lifora.app.VOICE"
+            android:targetPackage="com.lifora.app"
+            android:targetClass="com.lifora.app.QuickCaptureActivity" />
+    </shortcut>
     <share-target android:targetClass="com.lifora.app.QuickCaptureActivity">
         <data android:mimeType="text/plain" />
         <category android:name="com.lifora.app.category.SHARE_CAPTURE" />

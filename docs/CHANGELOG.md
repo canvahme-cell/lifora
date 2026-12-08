@@ -1,5 +1,45 @@
 # Changelog
 
+## Voice commands from anywhere, one start sound, a livelier voice sheet (version 0.23.0)
+
+### What was built
+- **No more beep at every pause.** On Android 13+ the recognizer keeps one long session and sends each sentence as
+  it ends, so it never restarts at a pause. Phones that can't do that restart as before, but Google's start sound
+  is muted for that moment (only in normal ringer mode, never while music plays; the sound is always put back).
+  Settings → Voice → "Start sound only once" turns this off. Words are no longer lost in the gap between rounds.
+- **A new voice sheet:** a microphone orb that grows with your voice, a moving sound wave, a timer, a ring that
+  counts down the last 30 seconds before it stops by itself, words appearing live (the words still coming in grey),
+  a rotating "try saying…" example, and a light buzz at the start, at each sentence and at the end.
+- **Fix: words were doubled** when the text was edited while the mic was listening. Tapping the words now stops
+  listening first, then they can be corrected; "Say more" goes on after them.
+- **Each sentence can be undone** (↶) and, when the recognizer was unsure, **swapped for its other guess** in one tap.
+- **Spoken numbers become digits:** "সাড়ে তিনশো টাকা" → ৩৫০ টাকা, "দুই হাজার পাঁচশো" → ২৫০০, "কাল সকাল নয়টায়" →
+  ৯টায়. Ordinary words ("এক বন্ধু", "একটা কথা") are left as they are.
+- **Lifora learns your corrections:** a word you correct by hand twice is fixed by itself after that
+  (Settings → Voice → Learned corrections, which can be forgotten).
+- **Leans towards your own names and categories** (Android 13+), **Bangla and English in one sentence** ("Auto",
+  Android 14+), and **offline listening** with the phone's own Bangla model where it has one (Settings → Voice shows
+  whether it is there and can start the download).
+- **Floating microphone** on the main screens: tap to open the voice sheet, **hold to talk** (let go to finish, like
+  a voice message), drag to move it to either side. What you said opens as a **voice command**: Lifora's suggestion
+  ("Expense · ৳50 · Transport") shows while you speak, then you check it and add it, or keep it in the Inbox.
+- **✨ Arrange with AI** in every capture review (when an AI account is set up), and optionally **by itself for
+  voice commands Lifora is unsure of** (Settings → Voice, off by default; it uses your AI key and you still confirm).
+- **Say the result aloud** after a voice command ("যোগ হয়েছে: খরচ"), with the phone's voice (off by default).
+- **Voice from outside Lifora:** a **"Lifora voice" Quick Settings tile**, a **"Voice command" app shortcut**
+  (long-press the Lifora icon), and an optional **voice bubble over other apps** (Settings → Voice; needs "Display
+  over other apps"; it listens only after a tap and can be turned off from its notification).
+
+### How to test
+1. Open any mic, speak, pause for a few seconds, speak again: on most Android 13+ phones there is one start sound
+   only; elsewhere the later ones should be silent. Play music and repeat: the music is never muted.
+2. While it listens, tap the words: listening stops; correct a word, tap "Say more", speak: nothing is doubled.
+3. Say "সাড়ে তিনশো টাকা রিকশা": the sheet shows "৩৫০ টাকা রিকশা" and the suggestion "Expense · ৳350".
+4. On Home, hold the floating mic, say "কাল সকাল নয়টায় ডাক্তার", let go: the voice command sheet shows a task for
+   tomorrow 9:00; Add now asks to confirm. Drag the mic to the other side; it stays there after reopening.
+5. Settings → Voice: try the bubble (allow "Display over other apps"), the tile and the app shortcut; each opens
+   the voice sheet over the current app.
+
 ## Voice input that listens in Bangla until you stop (version 0.22.0)
 
 ### What was built

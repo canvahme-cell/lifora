@@ -29,6 +29,14 @@
     <string name="clip_money_add">যোগ করুন</string>
     <string name="process_text_label">Lifora</string>
     <string name="tile_capture">Lifora ক্যাপচার</string>
+    <string name="tile_voice">Lifora ভয়েস</string>
+    <string name="shortcut_voice">ভয়েস কমান্ড</string>
+    <string name="shortcut_voice_long">ভয়েস কমান্ড বলুন</string>
+    <string name="vb_channel">ভয়েস বাবল</string>
+    <string name="vb_title">Lifora ভয়েস বাবল</string>
+    <string name="vb_text">কমান্ড বলতে বাবলে চাপুন। নিজে থেকে কখনো শোনে না।</string>
+    <string name="vb_speak">বলুন</string>
+    <string name="vb_off">বন্ধ করুন</string>
     <string name="share_shortcut_long">Lifora ইনবক্স</string>
     <string name="share_shortcut_short">ইনবক্স</string>
     <string name="pop_done">শেষ করেছি</string>
