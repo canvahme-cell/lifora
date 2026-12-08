@@ -56,6 +56,7 @@ class LiforaApplication : Application(), Configuration.Provider {
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
                     com.lifora.core.sync.SyncRepository.syncNow(this@LiforaApplication)
+                    com.lifora.core.ui.AppAway.back()
                     lockManager.onAppForegrounded()
                     secretsRepository.onAppForegrounded()
                     // The voice bubble comes back when Lifora is opened (Android allows starting it only from the front).
@@ -64,6 +65,7 @@ class LiforaApplication : Application(), Configuration.Provider {
 
                 override fun onStop(owner: LifecycleOwner) {
                     com.lifora.core.sync.SyncRepository.syncNow(this@LiforaApplication)
+                    com.lifora.core.ui.AppAway.left()
                     lockManager.onAppBackgrounded()
                     secretsRepository.onAppBackgrounded()
                 }

@@ -72,8 +72,14 @@
     <string name="w_bazar_trip">trip: %1$s</string>
     <string name="w_bazar_empty">The list is empty</string>
     <string name="w_pr_name">Prayer times</string>
-    <string name="w_pr_desc">Next prayer with a countdown and today\'s times</string>
+    <string name="w_pr_desc">Next prayer with a countdown; when each prayer starts, its azan and jamaat</string>
     <string name="w_pr_ramadan">Sehri ends %1$s · Iftar %2$s</string>
+    <string name="w_pr_col_start">Starts</string>
+    <string name="w_pr_col_azan">Azan</string>
+    <string name="w_pr_col_jamaat">Jamaat</string>
+    <string name="w_pr_az_short">Az</string>
+    <string name="w_pr_jm_short">Jm</string>
+    <string name="w_pr_jumuah">Jumu\'ah</string>
     <string name="fg_channel">Focus</string>
     <string name="fg_running">Focus is on</string>
     <string name="fg_running_text">%1$d apps stay closed until it ends</string>

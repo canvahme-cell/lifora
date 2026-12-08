@@ -69,12 +69,17 @@ class AgendaRepository @Inject constructor(
     private val prefs = context.getSharedPreferences("agenda", android.content.Context.MODE_PRIVATE)
     private val _showPrayers = kotlinx.coroutines.flow.MutableStateFlow(prefs.getBoolean("show_prayers", true))
 
-    /** Whether "All" includes the five prayers (the page, the Home card and the widget follow it). */
+    /**
+     * Whether "All" includes the five prayers (the page, the Home card and the widget follow it). Prayers appear only
+     * when prayer times are also turned on in Prayer; the Prayer widget has them anyway.
+     */
     val showPrayers: kotlinx.coroutines.flow.StateFlow<Boolean> = _showPrayers
 
     fun setShowPrayers(on: Boolean) {
         prefs.edit().putBoolean("show_prayers", on).apply()
         _showPrayers.value = on
+        // The What's-coming widget follows this at once (not at its next half-hourly update).
+        com.lifora.core.data.reminders.refreshTodayWidget(context)
     }
 
     private val zone: ZoneId get() = ZoneId.systemDefault()

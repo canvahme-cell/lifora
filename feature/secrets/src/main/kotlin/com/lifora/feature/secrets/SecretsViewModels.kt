@@ -37,6 +37,10 @@ sealed interface GateEvent {
 
 @HiltViewModel
 class VaultViewModel @Inject constructor(private val repo: SecretsRepository) : ViewModel() {
+    // Counts as a vault screen: leaving the vault (its last screen) locks it.
+    init { repo.enterSection() }
+    override fun onCleared() { repo.leaveSection() }
+
     val state: StateFlow<VaultState> = repo.state
 
     val items: StateFlow<List<SecretItem>> = repo.items.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -112,6 +116,10 @@ class ItemEditorViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val repo: SecretsRepository,
 ) : ViewModel() {
+    // Counts as a vault screen: leaving the vault (its last screen) locks it.
+    init { repo.enterSection() }
+    override fun onCleared() { repo.leaveSection() }
+
     private val editId: String? = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
     private val template: String = savedState.get<String>("template").orEmpty()
     private val customTemplateId: String? = savedState.get<String>("customTemplateId")?.takeIf { it.isNotEmpty() }
@@ -202,6 +210,10 @@ class ItemDetailViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val repo: SecretsRepository,
 ) : ViewModel() {
+    // Counts as a vault screen: leaving the vault (its last screen) locks it.
+    init { repo.enterSection() }
+    override fun onCleared() { repo.leaveSection() }
+
     val id: String = checkNotNull(savedState.get<String>("id"))
     val items: StateFlow<List<SecretItem>> = repo.items.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val history: StateFlow<List<VaultLogEntry>> = combine(repo.log, MutableStateFlow(id)) { l, i -> l.filter { it.itemId == i }.take(30) }
@@ -225,6 +237,10 @@ class ItemDetailViewModel @Inject constructor(
 
 @HiltViewModel
 class VaultSettingsViewModel @Inject constructor(private val repo: SecretsRepository) : ViewModel() {
+    // Counts as a vault screen: leaving the vault (its last screen) locks it.
+    init { repo.enterSection() }
+    override fun onCleared() { repo.leaveSection() }
+
     val autoLock: StateFlow<VaultAutoLock> = repo.autoLock.stateIn(viewModelScope, SharingStarted.Eagerly, VaultAutoLock.MINUTE_1)
     val log: StateFlow<List<VaultLogEntry>> = repo.log.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val items: StateFlow<List<SecretItem>> = repo.items.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

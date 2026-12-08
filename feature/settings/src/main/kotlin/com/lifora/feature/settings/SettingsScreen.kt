@@ -244,7 +244,10 @@ fun SettingsScreen(
                         viewModel::setBiometric,
                         enabled = biometricHardware,
                     )
-                    ValueRow(Icons.Outlined.LockClock, G_TEAL, stringResource(R.string.settings_autolock), s.autoLockTimeout.label()) {
+                    ValueRow(
+                        Icons.Outlined.LockClock, G_TEAL, stringResource(R.string.settings_autolock), s.autoLockTimeout.label(),
+                        supporting = stringResource(R.string.settings_autolock_secure),
+                    ) {
                         dialog = SettingsDialog.AUTOLOCK
                     }
                 }

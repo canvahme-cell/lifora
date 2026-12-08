@@ -61,6 +61,8 @@ fun NoteDetailScreen(onBack: () -> Unit, onEdit: (String, String) -> Unit, start
     val lockTitle = stringResource(R.string.note_lock_title)
     val lockSub = stringResource(R.string.docs_unlock_sub)
     LaunchedEffect(n.locked) { if (n.locked && !unlocked) context.confirmIdentity(lockTitle, lockSub) { unlocked = true } }
+    // Back after being away: a locked note hides again and asks again.
+    com.lifora.core.ui.RelockAfterAway { if (n.locked && unlocked) { unlocked = false; context.confirmIdentity(lockTitle, lockSub) { unlocked = true } } }
     val journal = n.kind == RecordKind.JOURNAL
     val title = when (n.kind) {
         RecordKind.JOURNAL -> stringResource(R.string.notes_tab_journal)

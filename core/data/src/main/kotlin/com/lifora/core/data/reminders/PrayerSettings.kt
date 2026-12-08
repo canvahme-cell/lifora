@@ -149,6 +149,8 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
             .also { e -> c.azan.forEach { (p, v) -> e.putString("azan_${p.name}", v) }; c.jamaat.forEach { (p, v) -> e.putString("jamaat_${p.name}", v) } }
             .apply()
         _config.value = c
+        // The prayer widget and the What's-coming widget show these times: redraw them now.
+        refreshTodayWidget(context)
     }
 
     /**

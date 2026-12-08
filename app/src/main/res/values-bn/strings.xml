@@ -72,8 +72,14 @@
     <string name="w_bazar_trip">বাজার: %1$s</string>
     <string name="w_bazar_empty">লিস্ট খালি</string>
     <string name="w_pr_name">নামাজের সময়</string>
-    <string name="w_pr_desc">পরের নামাজ, কতক্ষণ বাকি ও আজকের সময়সূচি</string>
+    <string name="w_pr_desc">পরের নামাজ ও কতক্ষণ বাকি; প্রতি ওয়াক্তের শুরু, আজান ও জামাত</string>
     <string name="w_pr_ramadan">সেহরি শেষ %1$s · ইফতার %2$s</string>
+    <string name="w_pr_col_start">শুরু</string>
+    <string name="w_pr_col_azan">আজান</string>
+    <string name="w_pr_col_jamaat">জামাত</string>
+    <string name="w_pr_az_short">আ</string>
+    <string name="w_pr_jm_short">জা</string>
+    <string name="w_pr_jumuah">জুমা</string>
     <string name="fg_channel">ফোকাস</string>
     <string name="fg_running">ফোকাস চলছে</string>
     <string name="fg_running_text">শেষ না হওয়া পর্যন্ত %1$dটি অ্যাপ বন্ধ থাকবে</string>

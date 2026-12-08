@@ -455,6 +455,20 @@ class SecretsRepository @Inject constructor(
         true
     }
 
+    /** Vault screens open now; when the last one closes (the user left the vault), it locks. */
+    private var openScreens = 0
+
+    /** A vault screen opened. */
+    @Synchronized
+    fun enterSection() { openScreens++ }
+
+    /** A vault screen closed: leaving the vault locks it, so opening it again always asks. */
+    @Synchronized
+    fun leaveSection() {
+        openScreens = (openScreens - 1).coerceAtLeast(0)
+        if (openScreens == 0) lock()
+    }
+
     fun lock() {
         lockJob?.cancel()
         vaultKey.value?.fill(0)

@@ -11,6 +11,10 @@ enum class AutoLockTimeout(val millis: Long) {
     MINUTE_1(60_000L),
     MINUTES_5(5 * 60_000L),
     MINUTES_15(15 * 60_000L),
+    HOUR_1(60 * 60_000L),
+    HOURS_4(4 * 60 * 60_000L),
+    /** Once a day: the first time Lifora is opened on a new day (or after 24 hours away). */
+    DAILY(24 * 60 * 60_000L),
 }
 
 /** Cards on the Home dashboard. Order is user-defined. */

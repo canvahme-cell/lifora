@@ -23,7 +23,12 @@ internal fun Context.confirmIdentity(title: String, subtitle: String, onOk: () -
     val activity = findFragmentActivity()
     val hasLock = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && BiometricManager.from(this).canAuthenticate(auth) == BiometricManager.BIOMETRIC_SUCCESS
     if (!hasLock || activity == null) { onOk(); return }
+    com.lifora.core.ui.AppAway.promptStarted()
     BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
-        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onOk()
+        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+            com.lifora.core.ui.AppAway.promptEnded()
+            onOk()
+        }
+        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = com.lifora.core.ui.AppAway.promptEnded()
     }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(title).setSubtitle(subtitle).setAllowedAuthenticators(auth).build())
 }

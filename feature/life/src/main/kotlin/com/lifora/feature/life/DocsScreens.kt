@@ -115,15 +115,20 @@ fun DocsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNew: () -> Unit, 
         if (!hasLock || activity == null) {
             unlocked = true
         } else {
+            com.lifora.core.ui.AppAway.promptStarted()
             BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    com.lifora.core.ui.AppAway.promptEnded()
                     viewModel.unlocked = true
                     unlocked = true
                 }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = com.lifora.core.ui.AppAway.promptEnded()
             }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(title).setSubtitle(sub).setAllowedAuthenticators(authenticators).build())
         }
     }
     LaunchedEffect(Unit) { if (!unlocked) prompt() }
+    // Back after being away: the Vault closes and asks again (even when the app lock waits longer).
+    com.lifora.core.ui.RelockAfterAway { if (unlocked && hasLock) { viewModel.unlocked = false; unlocked = false; prompt() } }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {

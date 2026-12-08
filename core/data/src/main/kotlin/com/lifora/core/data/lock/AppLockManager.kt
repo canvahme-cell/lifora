@@ -20,8 +20,12 @@ import javax.inject.Singleton
 enum class LockState { LOADING, LOCKED, UNLOCKED }
 
 /**
- * Decides when the app must show the lock screen: at start-up and when it returns from the
- * background after the auto-lock timeout. The lock is active only when it is enabled and a PIN exists.
+ * Decides when the app must show the lock screen: at start-up and when it returns from the background after the
+ * auto-lock timeout (from right away up to once a day). The lock is active only when it is enabled and a PIN exists.
+ *
+ * When and where the app was last left and unlocked is kept on the phone, so a long timeout also holds after Android
+ * closed Lifora in the background; a start after a crash, or the first start, always asks. The Secrets vault,
+ * the Documents vault and locked notes ask every time on their own, whatever this timeout is.
  */
 @Singleton
 class AppLockManager @Inject constructor(
@@ -29,7 +33,11 @@ class AppLockManager @Inject constructor(
     private val pinStore: PinStore,
     private val clock: Clock,
     @ApplicationScope private val scope: CoroutineScope,
+    @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context,
 ) {
+    private val prefs = context.getSharedPreferences("app_lock", android.content.Context.MODE_PRIVATE)
+    private fun saved(key: String): Long? = prefs.getLong(key, 0L).takeIf { it > 0L }
+
     private val _state = MutableStateFlow(LockState.LOADING)
     val state: StateFlow<LockState> = _state.asStateFlow()
 
@@ -43,18 +51,22 @@ class AppLockManager @Inject constructor(
 
     init {
         scope.launch {
-            val active = combine(settingsRepository.settings, pinStore.hasPin) { s, hasPin ->
-                s.appLockEnabled && hasPin
+            val (active, timeout) = combine(settingsRepository.settings, pinStore.hasPin) { s, hasPin ->
+                (s.appLockEnabled && hasPin) to s.autoLockTimeout
             }.first()
+            val lock = LockPolicy.shouldLockAtStart(active, saved(KEY_AWAY), clock.millis(), timeout, saved(KEY_UNLOCKED))
             _state.update { current ->
                 if (current != LockState.LOADING) current
-                else if (active) LockState.LOCKED else LockState.UNLOCKED
+                else if (lock) LockState.LOCKED else LockState.UNLOCKED
             }
         }
     }
 
     fun onAppBackgrounded() {
-        backgroundedAt = clock.millis()
+        val now = clock.millis()
+        backgroundedAt = now
+        // Only while unlocked: a start from here may skip the lock within the timeout.
+        if (_state.value == LockState.UNLOCKED) prefs.edit().putLong(KEY_AWAY, now).apply() else prefs.edit().remove(KEY_AWAY).apply()
     }
 
     fun onAppForegrounded() {
@@ -64,9 +76,11 @@ class AppLockManager @Inject constructor(
         if (now < suppressUntil) return
         scope.launch {
             val timeout = settingsRepository.settings.first().autoLockTimeout
-            if (LockPolicy.shouldLockOnReturn(lockActive.value, wentAt, now, timeout)) {
+            if (LockPolicy.shouldLockOnReturn(lockActive.value, wentAt, now, timeout, saved(KEY_UNLOCKED))) {
                 _state.value = LockState.LOCKED
             }
+            // Back in the app: a start from now on (after a crash) must ask again.
+            prefs.edit().remove(KEY_AWAY).apply()
         }
     }
 
@@ -77,9 +91,18 @@ class AppLockManager @Inject constructor(
 
     fun unlock() {
         _state.value = LockState.UNLOCKED
+        prefs.edit().putLong(KEY_UNLOCKED, clock.millis()).apply()
     }
 
     fun lockNow() {
-        if (lockActive.value) _state.value = LockState.LOCKED
+        if (lockActive.value) {
+            _state.value = LockState.LOCKED
+            prefs.edit().remove(KEY_AWAY).apply()
+        }
+    }
+
+    private companion object {
+        const val KEY_AWAY = "away_at"
+        const val KEY_UNLOCKED = "unlocked_at"
     }
 }

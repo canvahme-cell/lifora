@@ -1,5 +1,29 @@
 # Changelog
 
+## Prayer widget with all three times, a quieter app lock, vaults that always ask (version 0.24.0)
+
+### What was built
+- **Prayer widget: start, azan and jamaat for every prayer.** At its usual size each column shows the prayer, when
+  it starts, then "আ" (azan) and "জা" (jamaat); made taller, it becomes a neat table (শুরু · আজান · জামাত) with the
+  next prayer's row highlighted. Friday's Dhuhr shows as Jumu'ah with its own jamaat. New widgets start tall.
+- **What's coming widget follows the prayer setting at once:** prayers show in it only while the 🕌 switch on the
+  What's coming page is on (and prayer times are on in Prayer); turning it off or on updates the widget right
+  away instead of at its next half-hourly refresh. Changing prayer settings redraws the prayer widget at once too.
+- **App lock: longer choices** — after 1 hour, after 4 hours, or **once a day** (the first time you open Lifora each
+  day). The choice now also holds when Android closes Lifora in the background; a start after a crash still asks.
+  Setting the phone's clock back always locks.
+- **Private places always ask, whatever the app lock waits:** the **Secrets vault locks as soon as you leave it**, so
+  opening it again needs the fingerprint or master password; the **document Vault** and **locked notes** ask each
+  time they are opened, and hide again and ask when you come back to Lifora after 30 seconds or more away.
+
+### How to test
+1. Add the Lifora prayer widget: it shows the start, azan and jamaat of all five prayers; make it taller to see the
+   table, shorter for the columns. Change a jamaat time in Prayer: the widget changes at once.
+2. Add the What's coming widget, then turn 🕌 off on the What's coming page: prayer times leave the widget at once.
+3. Settings → Security → Lock again after → Once a day. Leave and reopen Lifora: no PIN; the next day it asks once.
+4. Open Secrets, unlock, go back to Settings, open Secrets again: it asks again. Open a locked note, leave Lifora for
+   a minute, come back: the note is hidden and asks for the fingerprint.
+
 ## Voice commands from anywhere, one start sound, a livelier voice sheet (version 0.23.0)
 
 ### What was built

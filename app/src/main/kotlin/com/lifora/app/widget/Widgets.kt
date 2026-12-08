@@ -124,7 +124,7 @@ class TodayWidget : AppWidgetProvider() {
             context.getString(R.string.w_budget_today, f.money((left / days).coerceAtLeast(0)))
         }.getOrDefault("")
         val (hd, hm, hy) = PrayerTimes.hijri(today)
-        val date = today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) + " · " + f.number(hd.toLong()) + "/" + f.number(hm.toLong()) + "/" + f.number(hy.toLong())
+        val date = today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) + " · " + f.digits("$hd/$hm/$hy")
         val prayerLine = runCatching {
             val c = prayers.config.value
             val now = LocalDateTime.now(zone)
@@ -322,9 +322,19 @@ class PrayerWidget : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val views = runCatching { build(context) }.getOrElse { RemoteViews(context.packageName, R.layout.widget_prayer) }
-                views.setOnClickPendingIntent(R.id.w_root, quickIntent(context, "prayer"))
-                ids.forEach { manager.updateAppWidget(it, views) }
+                val small = runCatching { build(context, table = false) }.getOrElse { RemoteViews(context.packageName, R.layout.widget_prayer) }
+                val tall = runCatching { build(context, table = true) }.getOrElse { RemoteViews(context.packageName, R.layout.widget_prayer_table) }
+                listOf(small, tall).forEach { it.setOnClickPendingIntent(R.id.w_root, quickIntent(context, "prayer")) }
+                ids.forEach { id ->
+                    val views = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        // The launcher picks the one that fits: five columns when short, the full table when tall.
+                        RemoteViews(mapOf(android.util.SizeF(180f, 100f) to small, android.util.SizeF(180f, TABLE_MIN_HEIGHT) to tall))
+                    } else {
+                        val h = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+                        if (h >= TABLE_MIN_HEIGHT) tall else small
+                    }
+                    manager.updateAppWidget(id, views)
+                }
                 // Redraw just after the next prayer begins (the countdown then moves on to the one after).
                 nextAt?.let { at ->
                     val again = Intent(context, PrayerWidget::class.java).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
@@ -337,50 +347,125 @@ class PrayerWidget : AppWidgetProvider() {
         }
     }
 
-    private suspend fun build(context: Context): RemoteViews {
-        val f = AppFormatter.from(settings.settings.first(), context.resources.configuration.locales[0])
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
-        val now = LocalDateTime.now(zone)
-        val c = prayers.config.value
-        val times = prayers.times(today, c, zone)
-        val next = listOf(today, today.plusDays(1)).flatMap { d -> prayers.times(d, c, zone).entries }
-            .filter { it.key != Prayer.SUNRISE && it.value.isAfter(now) }.minByOrNull { it.value }
-        nextAt = next?.value?.atZone(zone)?.toInstant()?.toEpochMilli()
-        fun t(d: LocalDateTime) = f.digits(d.toLocalTime().format(DateTimeFormatter.ofPattern("h:mm")))
-        val (hd, hm, hy) = PrayerTimes.hijri(today, c.hijriOffset)
-        return RemoteViews(context.packageName, R.layout.widget_prayer).apply {
-            setTextViewText(R.id.w_pr_place, "🕌 " + c.place.name + " · " + f.number(hd.toLong()) + "/" + f.number(hm.toLong()) + "/" + f.number(hy.toLong()))
-            if (next != null) {
-                setTextViewText(R.id.w_pr_next, context.getString(prayerName(next.key)) + "  " + t(next.value))
-                val left = java.time.Duration.between(now, next.value).toMillis()
-                // A live countdown, kept by the launcher without waking the app.
-                setChronometer(R.id.w_pr_count, android.os.SystemClock.elapsedRealtime() + left, null, true)
-                setChronometerCountDown(R.id.w_pr_count, true)
-            }
-            val cells = listOf(R.id.w_pr_1 to Prayer.FAJR, R.id.w_pr_2 to Prayer.DHUHR, R.id.w_pr_3 to Prayer.ASR, R.id.w_pr_4 to Prayer.MAGHRIB, R.id.w_pr_5 to Prayer.ISHA)
-            cells.forEach { (id, p) ->
-                val at = times[p] ?: return@forEach
-                val mark = if (next?.key == p && next.value.toLocalDate() == today) "▶ " else ""
-                setTextViewText(id, mark + context.getString(prayerName(p)) + "\n" + t(at))
-                setTextColor(id, if (mark.isNotEmpty()) 0xFFFDE68A.toInt() else 0xFFFFFFFF.toInt())
-            }
-            if (hm == 9) {
-                val sehri = (if (now.isBefore(times.getValue(Prayer.FAJR))) times else prayers.times(today.plusDays(1), c, zone)).getValue(Prayer.FAJR)
-                setTextViewText(R.id.w_pr_ramadan, context.getString(R.string.w_pr_ramadan, t(sehri), t(times.getValue(Prayer.MAGHRIB))))
-                setViewVisibility(R.id.w_pr_ramadan, android.view.View.VISIBLE)
-            } else {
-                setViewVisibility(R.id.w_pr_ramadan, android.view.View.GONE)
-            }
-        }
+    /** Resized on Android 11 and below: draw again for the new size. */
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: android.os.Bundle?) {
+        onUpdate(context, manager, intArrayOf(id))
     }
 
-    private fun prayerName(p: Prayer): Int = when (p) {
-        Prayer.FAJR -> com.lifora.core.data.R.string.prayer_fajr
-        Prayer.SUNRISE -> com.lifora.core.data.R.string.prayer_sunrise
-        Prayer.DHUHR -> com.lifora.core.data.R.string.prayer_dhuhr
-        Prayer.ASR -> com.lifora.core.data.R.string.prayer_asr
-        Prayer.MAGHRIB -> com.lifora.core.data.R.string.prayer_maghrib
-        Prayer.ISHA -> com.lifora.core.data.R.string.prayer_isha
+    /**
+     * The widget: place and Hijri date, the next prayer with a live countdown, and for each of the five prayers when
+     * its time starts, the azan and the jamaat ([table]: a table with a row per prayer; else five columns).
+     */
+    private suspend fun build(context: Context, table: Boolean): RemoteViews {
+        val (views, at) = renderPrayerWidget(context, prayers, settings.settings.first(), LocalDateTime.now(ZoneId.systemDefault()), table)
+        nextAt = at
+        return views
     }
+
+    private companion object {
+        /** From this height (dp) the widget shows the full table. */
+        const val TABLE_MIN_HEIGHT = 190f
+    }
+}
+
+/** The prayer widget's views for [now], and when the next prayer starts (to redraw then). Also used by the tests. */
+internal fun renderPrayerWidget(
+    context: Context,
+    prayers: PrayerSettings,
+    userSettings: com.lifora.core.model.UserSettings,
+    now: LocalDateTime,
+    table: Boolean,
+): Pair<RemoteViews, Long?> {
+    val f = AppFormatter.from(userSettings, context.resources.configuration.locales[0])
+    val zone = ZoneId.systemDefault()
+    val today = now.toLocalDate()
+    val c = prayers.config.value
+    val times = prayers.times(today, c, zone)
+    val next = listOf(today, today.plusDays(1)).flatMap { d -> prayers.times(d, c, zone).entries }
+        .filter { it.key != Prayer.SUNRISE && it.value.isAfter(now) }.minByOrNull { it.value }
+    val nextAt = next?.value?.atZone(zone)?.toInstant()?.toEpochMilli()
+    fun t(d: LocalDateTime?) = d?.let { f.digits(it.toLocalTime().format(DateTimeFormatter.ofPattern("h:mm"))) } ?: "–"
+    val (hd, hm, hy) = PrayerTimes.hijri(today, c.hijriOffset)
+    val order = listOf(Prayer.FAJR, Prayer.DHUHR, Prayer.ASR, Prayer.MAGHRIB, Prayer.ISHA)
+    // Start, azan and jamaat of each prayer today (Friday's Dhuhr is the Jumu'ah).
+    val rows = order.mapNotNull { p ->
+        val start = times[p] ?: return@mapNotNull null
+        val azan = com.lifora.core.model.prayer.PrayerEvents.at(start, c.azan[p].orEmpty())
+        val jamaat = com.lifora.core.model.prayer.PrayerEvents.at(start, c.jamaatSlot(p, today))
+        Triple(p, start, azan to jamaat)
+    }
+    val friday = today.dayOfWeek == java.time.DayOfWeek.FRIDAY
+    fun name(p: Prayer) = if (friday && p == Prayer.DHUHR) context.getString(R.string.w_pr_jumuah) else context.getString(prayerNameRes(p))
+    val isNext: (Prayer) -> Boolean = { p -> next?.key == p && next.value.toLocalDate() == today }
+    return RemoteViews(context.packageName, if (table) R.layout.widget_prayer_table else R.layout.widget_prayer).apply {
+        fun prayerName(p: Prayer): Int = prayerNameRes(p)
+        setTextViewText(R.id.w_pr_place, "🕌 " + c.place.name + " · " + f.digits("$hd/$hm/$hy"))
+        if (next != null) {
+            setTextViewText(R.id.w_pr_next, (if (friday && next.key == Prayer.DHUHR && next.value.toLocalDate() == today) context.getString(R.string.w_pr_jumuah) else context.getString(prayerName(next.key))) + "  " + t(next.value))
+            val left = java.time.Duration.between(now, next.value).toMillis()
+            // A live countdown, kept by the launcher without waking the app.
+            setChronometer(R.id.w_pr_count, android.os.SystemClock.elapsedRealtime() + left, null, true)
+            setChronometerCountDown(R.id.w_pr_count, true)
+        }
+        if (table) {
+            setTextViewText(R.id.w_pt_h_start, context.getString(R.string.w_pr_col_start))
+            setTextViewText(R.id.w_pt_h_azan, context.getString(R.string.w_pr_col_azan))
+            setTextViewText(R.id.w_pt_h_jamaat, context.getString(R.string.w_pr_col_jamaat))
+            val ids = listOf(
+                arrayOf(R.id.w_pt_row_1, R.id.w_pt_1_name, R.id.w_pt_1_start, R.id.w_pt_1_azan, R.id.w_pt_1_jamaat),
+                arrayOf(R.id.w_pt_row_2, R.id.w_pt_2_name, R.id.w_pt_2_start, R.id.w_pt_2_azan, R.id.w_pt_2_jamaat),
+                arrayOf(R.id.w_pt_row_3, R.id.w_pt_3_name, R.id.w_pt_3_start, R.id.w_pt_3_azan, R.id.w_pt_3_jamaat),
+                arrayOf(R.id.w_pt_row_4, R.id.w_pt_4_name, R.id.w_pt_4_start, R.id.w_pt_4_azan, R.id.w_pt_4_jamaat),
+                arrayOf(R.id.w_pt_row_5, R.id.w_pt_5_name, R.id.w_pt_5_start, R.id.w_pt_5_azan, R.id.w_pt_5_jamaat),
+            )
+            rows.forEachIndexed { i, (p, start, aj) ->
+                val (row, n, st, az, jm) = ids.getOrNull(i) ?: return@forEachIndexed
+                val mark = isNext(p)
+                setTextViewText(n, (if (mark) "▶ " else "") + name(p))
+                setTextViewText(st, t(start))
+                setTextViewText(az, t(aj.first))
+                setTextViewText(jm, t(aj.second))
+                setTextColor(n, if (mark) 0xFFFDE68A.toInt() else 0xFFFFFFFF.toInt())
+                // The next prayer's row stands out.
+                setInt(row, "setBackgroundResource", if (mark) R.drawable.widget_chip else 0)
+            }
+        } else {
+            val cells = listOf(R.id.w_pr_1, R.id.w_pr_2, R.id.w_pr_3, R.id.w_pr_4, R.id.w_pr_5)
+            val az = context.getString(R.string.w_pr_az_short)
+            val jm = context.getString(R.string.w_pr_jm_short)
+            rows.forEachIndexed { i, (p, start, aj) ->
+                val id = cells.getOrNull(i) ?: return@forEachIndexed
+                val mark = isNext(p)
+                // Name, start time, then azan and jamaat a little smaller.
+                val head = (if (mark) "▶ " else "") + name(p)
+                val body = "\n" + t(start)
+                val azan = "\n" + az + " " + t(aj.first)
+                val jamaat = "\n" + jm + " " + t(aj.second)
+                val text = android.text.SpannableString(head + body + azan + jamaat)
+                val a = head.length + body.length
+                text.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, head.length, 0)
+                text.setSpan(android.text.style.RelativeSizeSpan(0.88f), a, text.length, 0)
+                text.setSpan(android.text.style.ForegroundColorSpan(0xFFC7D2FE.toInt()), a, a + azan.length, 0)
+                text.setSpan(android.text.style.ForegroundColorSpan(0xFFA7F3D0.toInt()), a + azan.length, text.length, 0)
+                setTextViewText(id, text)
+                setTextColor(id, if (mark) 0xFFFDE68A.toInt() else 0xFFFFFFFF.toInt())
+            }
+        }
+        if (hm == 9) {
+            val sehri = (if (now.isBefore(times.getValue(Prayer.FAJR))) times else prayers.times(today.plusDays(1), c, zone)).getValue(Prayer.FAJR)
+            setTextViewText(R.id.w_pr_ramadan, context.getString(R.string.w_pr_ramadan, t(sehri), t(times.getValue(Prayer.MAGHRIB))))
+            setViewVisibility(R.id.w_pr_ramadan, android.view.View.VISIBLE)
+        } else {
+            setViewVisibility(R.id.w_pr_ramadan, android.view.View.GONE)
+        }
+    } to nextAt
+}
+
+private fun prayerNameRes(p: Prayer): Int = when (p) {
+    Prayer.FAJR -> com.lifora.core.data.R.string.prayer_fajr
+    Prayer.SUNRISE -> com.lifora.core.data.R.string.prayer_sunrise
+    Prayer.DHUHR -> com.lifora.core.data.R.string.prayer_dhuhr
+    Prayer.ASR -> com.lifora.core.data.R.string.prayer_asr
+    Prayer.MAGHRIB -> com.lifora.core.data.R.string.prayer_maghrib
+    Prayer.ISHA -> com.lifora.core.data.R.string.prayer_isha
 }

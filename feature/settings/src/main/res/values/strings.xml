@@ -33,6 +33,9 @@
     <string name="settings_autolock_immediately">Immediately when I leave the app</string>
     <string name="settings_autolock_seconds">%1$s seconds in the background</string>
     <string name="settings_autolock_minutes">%1$s min in the background</string>
+    <string name="settings_autolock_hours">%1$s h in the background</string>
+    <string name="settings_autolock_daily">Once a day (the first time you open it each day)</string>
+    <string name="settings_autolock_secure">The Secrets vault, the document Vault and locked notes always ask for your fingerprint or PIN, whatever you choose here</string>
     <string name="settings_secure_screen">Hide content in recent apps</string>
     <string name="settings_secure_screen_desc">Blanks Lifora in the app switcher and blocks screenshots</string>
 

@@ -42,6 +42,9 @@ fun AutoLockTimeout.label(): String {
         AutoLockTimeout.MINUTE_1 -> stringResource(R.string.settings_autolock_minutes, f.number(1))
         AutoLockTimeout.MINUTES_5 -> stringResource(R.string.settings_autolock_minutes, f.number(5))
         AutoLockTimeout.MINUTES_15 -> stringResource(R.string.settings_autolock_minutes, f.number(15))
+        AutoLockTimeout.HOUR_1 -> stringResource(R.string.settings_autolock_hours, f.number(1))
+        AutoLockTimeout.HOURS_4 -> stringResource(R.string.settings_autolock_hours, f.number(4))
+        AutoLockTimeout.DAILY -> stringResource(R.string.settings_autolock_daily)
     }
 }
 

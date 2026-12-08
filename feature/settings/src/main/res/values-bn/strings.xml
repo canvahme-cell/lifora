@@ -33,6 +33,9 @@
     <string name="settings_autolock_immediately">অ্যাপ থেকে বের হলেই সাথে সাথে</string>
     <string name="settings_autolock_seconds">ব্যাকগ্রাউন্ডে %1$s সেকেন্ড পর</string>
     <string name="settings_autolock_minutes">ব্যাকগ্রাউন্ডে %1$s মিনিট পর</string>
+    <string name="settings_autolock_hours">ব্যাকগ্রাউন্ডে %1$s ঘণ্টা পর</string>
+    <string name="settings_autolock_daily">দিনে একবার (প্রতিদিন প্রথমবার খোলার সময়)</string>
+    <string name="settings_autolock_secure">যেটাই বাছুন, সিক্রেটস ভল্ট, ডকুমেন্টের ভল্ট আর লক করা নোট খুলতে প্রতিবার ফিঙ্গার বা পিন লাগবে</string>
     <string name="settings_secure_screen">সাম্প্রতিক অ্যাপে বিষয়বস্তু লুকান</string>
     <string name="settings_secure_screen_desc">অ্যাপ সুইচারে লাইফোরা ফাঁকা দেখাবে এবং স্ক্রিনশট বন্ধ থাকবে</string>
 

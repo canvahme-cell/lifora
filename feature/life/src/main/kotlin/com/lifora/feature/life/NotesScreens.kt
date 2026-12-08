@@ -258,6 +258,8 @@ fun NoteEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewModel = hilt
     val lockTitle = stringResource(R.string.note_lock_title)
     val lockSub = stringResource(R.string.docs_unlock_sub)
     LaunchedEffect(wasLocked) { if (wasLocked && !unlocked) context.confirmIdentity(lockTitle, lockSub) { unlocked = true } }
+    // Back after being away: the locked note being edited hides again and asks again.
+    com.lifora.core.ui.RelockAfterAway { if (wasLocked && unlocked) { unlocked = false; context.confirmIdentity(lockTitle, lockSub) { unlocked = true } } }
     if (wasLocked && !unlocked) {
         Column(Modifier.fillMaxSize()) {
             EditorTopBar(stringResource(R.string.note_edit), onBack, false, {})

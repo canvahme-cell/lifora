@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The prayer widget when it is tall enough: a table with the start, azan and jamaat of each prayer. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="12dp">
+    <TextView
+        android:id="@+id/w_pr_place"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#C7D2FE"
+        android:textSize="12sp" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/w_pr_next"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+        <Chronometer
+            android:id="@+id/w_pr_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FDE68A"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+        <TextView style="@style/WidgetPrayerHead" android:layout_weight="1.3" android:gravity="start" android:text="" />
+        <TextView android:id="@+id/w_pt_h_start" style="@style/WidgetPrayerHead" />
+        <TextView android:id="@+id/w_pt_h_azan" style="@style/WidgetPrayerHead" />
+        <TextView android:id="@+id/w_pt_h_jamaat" style="@style/WidgetPrayerHead" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/w_pt_row_1"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+        <TextView android:id="@+id/w_pt_1_name" style="@style/WidgetPrayerName" />
+        <TextView android:id="@+id/w_pt_1_start" style="@style/WidgetPrayerTime" />
+        <TextView android:id="@+id/w_pt_1_azan" style="@style/WidgetPrayerTime" />
+        <TextView android:id="@+id/w_pt_1_jamaat" style="@style/WidgetPrayerJamaat" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/w_pt_row_2"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+        <TextView android:id="@+id/w_pt_2_name" style="@style/WidgetPrayerName" />
+        <TextView android:id="@+id/w_pt_2_start" style="@style/WidgetPrayerTime" />
+        <TextView android:id="@+id/w_pt_2_azan" style="@style/WidgetPrayerTime" />
+        <TextView android:id="@+id/w_pt_2_jamaat" style="@style/WidgetPrayerJamaat" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/w_pt_row_3"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+        <TextView android:id="@+id/w_pt_3_name" style="@style/WidgetPrayerName" />
+        <TextView android:id="@+id/w_pt_3_start" style="@style/WidgetPrayerTime" />
+        <TextView android:id="@+id/w_pt_3_azan" style="@style/WidgetPrayerTime" />
+        <TextView android:id="@+id/w_pt_3_jamaat" style="@style/WidgetPrayerJamaat" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/w_pt_row_4"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+        <TextView android:id="@+id/w_pt_4_name" style="@style/WidgetPrayerName" />
+        <TextView android:id="@+id/w_pt_4_start" style="@style/WidgetPrayerTime" />
+        <TextView android:id="@+id/w_pt_4_azan" style="@style/WidgetPrayerTime" />
+        <TextView android:id="@+id/w_pt_4_jamaat" style="@style/WidgetPrayerJamaat" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/w_pt_row_5"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+        <TextView android:id="@+id/w_pt_5_name" style="@style/WidgetPrayerName" />
+        <TextView android:id="@+id/w_pt_5_start" style="@style/WidgetPrayerTime" />
+        <TextView android:id="@+id/w_pt_5_azan" style="@style/WidgetPrayerTime" />
+        <TextView android:id="@+id/w_pt_5_jamaat" style="@style/WidgetPrayerJamaat" />
+    </LinearLayout>
+    <TextView
+        android:id="@+id/w_pr_ramadan"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:maxLines="1"
+        android:textColor="#A7F3D0"
+        android:textSize="12sp"
+        android:visibility="gone" />
+</LinearLayout>
