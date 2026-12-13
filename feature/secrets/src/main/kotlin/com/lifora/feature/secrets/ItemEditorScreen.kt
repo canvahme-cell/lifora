@@ -82,6 +82,16 @@ fun ItemEditorScreen(onBack: () -> Unit, onSaved: () -> Unit, viewModel: ItemEdi
     var generatorFor by rememberSaveable { mutableStateOf<String?>(null) }
     var addField by rememberSaveable { mutableStateOf(false) }
     var linkPicker by rememberSaveable { mutableStateOf(false) }
+    // Which section a new field goes to (null = the item's own fields), which file field is being filled.
+    var addFieldTo by rememberSaveable { mutableStateOf<String?>(null) }
+    var addSection by rememberSaveable { mutableStateOf(false) }
+    var fileFor by rememberSaveable { mutableStateOf<Pair<String?, String>?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pickFile = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        val target = fileFor
+        if (uri != null && target != null) viewModel.attachFile(target.first, target.second, uri, context)
+        fileFor = null
+    }
     LaunchedEffect(st.done) { if (st.done) onSaved() }
     val item = st.item
     val t = item.templateEnum
@@ -116,9 +126,41 @@ fun ItemEditorScreen(onBack: () -> Unit, onSaved: () -> Unit, viewModel: ItemEdi
                     onUp = if (index > 0) ({ viewModel.moveField(field.id, -1) }) else null,
                     onDown = if (index < item.fields.lastIndex) ({ viewModel.moveField(field.id, 1) }) else null,
                     onGenerate = { generatorFor = field.id },
+                    onPickFile = { fileFor = null to field.id; pickFile.launch(arrayOf("*/*")) },
+                    onReadKeystore = { viewModel.readKeystore(null, field.id) },
                 )
             }
-            GlassButton(stringResource(R.string.sec_add_field), { addField = true }, modifier = Modifier.fillMaxWidth())
+            GlassButton(stringResource(R.string.sec_add_field), { addFieldTo = null; addField = true }, modifier = Modifier.fillMaxWidth())
+
+            // Sections: this item's own parts (an app's upload key, Firebase…), each with its own fields.
+            item.sections.forEachIndexed { si, section ->
+                SectionEditor(
+                    section, st.keystoreMsg,
+                    onTitle = { v -> viewModel.updateSection(section.id) { it.copy(title = v) } },
+                    onToggle = { viewModel.updateSection(section.id) { it.copy(collapsed = !it.collapsed) } },
+                    onUp = if (si > 0) ({ viewModel.moveSection(section.id, -1) }) else null,
+                    onDown = if (si < item.sections.lastIndex) ({ viewModel.moveSection(section.id, 1) }) else null,
+                    onRemove = { viewModel.removeSection(section.id) },
+                    onSplit = { viewModel.splitSection(section.id) },
+                    onAddField = { addFieldTo = section.id; addField = true },
+                ) { index, field ->
+                    FieldEditor(
+                        field,
+                        onValue = { viewModel.setSectionField(section.id, field.id, it) },
+                        onLabel = { viewModel.renameSectionField(section.id, field.id, it) },
+                        onRemove = { viewModel.removeSectionField(section.id, field.id) },
+                        onUp = if (index > 0) ({ viewModel.moveSectionField(section.id, field.id, -1) }) else null,
+                        onDown = if (index < section.fields.lastIndex) ({ viewModel.moveSectionField(section.id, field.id, 1) }) else null,
+                        onGenerate = { generatorFor = section.id + "/" + field.id },
+                        onPickFile = { fileFor = section.id to field.id; pickFile.launch(arrayOf("*/*")) },
+                        onReadKeystore = { viewModel.readKeystore(section.id, field.id) },
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GlassButton(stringResource(R.string.sec_add_section), { addSection = true }, modifier = Modifier.weight(1f))
+                com.lifora.core.designsystem.component.InfoTip(stringResource(R.string.sec_add_section), stringResource(R.string.sec_sections_info))
+            }
 
             // Links: e.g. an app → its GitHub account, database and API keys.
             Text(stringResource(R.string.sec_links), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
@@ -141,7 +183,28 @@ fun ItemEditorScreen(onBack: () -> Unit, onSaved: () -> Unit, viewModel: ItemEdi
     }
 
     generatorFor?.let { fid ->
-        GeneratorSheet(onUse = { pw -> viewModel.setField(fid, pw) }, onDismiss = { generatorFor = null })
+        GeneratorSheet(onUse = { pw ->
+            if (fid.contains('/')) viewModel.setSectionField(fid.substringBefore('/'), fid.substringAfter('/'), pw) else viewModel.setField(fid, pw)
+        }, onDismiss = { generatorFor = null })
+    }
+    if (addSection) {
+        FormSheet(
+            onDismissRequest = { addSection = false },
+            containerColor = LiforaThemeExtras.colors.glassFillStrong,
+            title = { Text(stringResource(R.string.sec_add_section)) },
+            text = {
+                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                    com.lifora.core.model.secrets.SectionTemplate.entries.forEach { s ->
+                        val name = s.label()
+                        TextButton(onClick = { viewModel.addSection(s, if (s == com.lifora.core.model.secrets.SectionTemplate.CUSTOM) "" else name); addSection = false }, modifier = Modifier.fillMaxWidth()) {
+                            Text(name, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { addSection = false }) { Text(stringResource(UiR.string.action_cancel)) } },
+        )
     }
     if (addField) {
         var label by rememberSaveable { mutableStateOf("") }
@@ -165,7 +228,7 @@ fun ItemEditorScreen(onBack: () -> Unit, onSaved: () -> Unit, viewModel: ItemEdi
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.addField(label.trim(), type)
+                    addFieldTo?.let { sid -> viewModel.addSectionField(sid, label.trim(), type) } ?: viewModel.addField(label.trim(), type)
                     addField = false
                 }, enabled = label.isNotBlank()) { Text(stringResource(UiR.string.action_save)) }
             },
@@ -184,6 +247,8 @@ private fun FieldEditor(
     onUp: (() -> Unit)?,
     onDown: (() -> Unit)?,
     onGenerate: () -> Unit,
+    onPickFile: () -> Unit = {},
+    onReadKeystore: () -> Unit = {},
 ) {
     val label = field.displayLabel()
     var renaming by rememberSaveable { mutableStateOf(false) }
@@ -209,6 +274,18 @@ private fun FieldEditor(
                 )
                 FieldType.SECRET, FieldType.OTP -> SecretTextField(field.value, onValue, label, singleLine = false)
                 FieldType.MULTILINE -> LiforaTextField(field.value, onValue, label, singleLine = false, minLines = 3)
+                FieldType.FILE -> {
+                    // A file kept encrypted in the vault: its name and size, choose another, and read a keystore.
+                    val ref = com.lifora.core.model.secrets.FileRef.decode(field.value)
+                    Column {
+                        if (ref != null) Text(ref.name + " · " + android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, ref.size), style = MaterialTheme.typography.bodyMedium)
+                        Row {
+                            TextButton(onClick = onPickFile) { Text(stringResource(if (ref == null) R.string.sec_choose_file else R.string.sec_change_file)) }
+                            val keystore = field.labelKey == "keystore_file" || ref?.name?.lowercase()?.let { n -> n.endsWith(".p12") || n.endsWith(".jks") || n.endsWith(".keystore") || n.endsWith(".pfx") } == true
+                            if (ref != null && keystore) TextButton(onClick = onReadKeystore) { Text(stringResource(R.string.sec_read_keystore)) }
+                        }
+                    }
+                }
                 FieldType.DATE -> {
                     val millis = field.value.toLongOrNull()
                     DateRow(label, millis, { v -> onValue(v?.toString().orEmpty()) }, clearable = true)
@@ -326,3 +403,58 @@ private fun LinkPickerSheet(items: List<com.lifora.core.model.secrets.SecretItem
     }
 }
 
+/**
+ * One section of an item in the editor: its name, fold / unfold, move, make it its own item, remove; its fields
+ * and "Add field". A keystore just read says what it found.
+ */
+@Composable
+private fun SectionEditor(
+    section: com.lifora.core.model.secrets.SecretSection,
+    keystoreMsg: String?,
+    onTitle: (String) -> Unit,
+    onToggle: () -> Unit,
+    onUp: (() -> Unit)?,
+    onDown: (() -> Unit)?,
+    onRemove: () -> Unit,
+    onSplit: () -> Unit,
+    onAddField: () -> Unit,
+    field: @Composable (Int, SecretField) -> Unit,
+) {
+    GlassCard(Modifier.fillMaxWidth(), strong = true) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ActionIcon(
+                if (section.collapsed) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowUp,
+                stringResource(if (section.collapsed) R.string.sec_unfold else R.string.sec_fold), onToggle,
+            )
+            Box(Modifier.weight(1f)) { LiforaTextField(section.title, onTitle, section.templateEnum.label()) }
+            onUp?.let { ActionIcon(Icons.Outlined.KeyboardArrowUp, stringResource(com.lifora.core.ui.R.string.action_move_up), it) }
+            onDown?.let { ActionIcon(Icons.Outlined.KeyboardArrowDown, stringResource(com.lifora.core.ui.R.string.action_move_down), it) }
+            ActionIcon(Icons.Outlined.Close, stringResource(R.string.sec_remove_section), onRemove)
+        }
+        if (!section.collapsed) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                section.fields.forEachIndexed { i, f -> field(i, f) }
+                keystoreMsg?.let { m -> if (section.templateEnum.isSigning || section.fields.any { it.type == FieldType.FILE }) KeystoreMessage(m) }
+                Row {
+                    TextButton(onClick = onAddField) { Text(stringResource(R.string.sec_add_field)) }
+                    TextButton(onClick = onSplit) { Text(stringResource(R.string.sec_split_section)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeystoreMessage(m: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    when {
+        m.startsWith("ok:") -> Text(stringResource(R.string.sec_ks_ok, m.split(':').getOrNull(2).orEmpty()), style = MaterialTheme.typography.bodySmall, color = LiforaThemeExtras.colors.income)
+        m.startsWith("jks:") -> Column {
+            Text(stringResource(R.string.sec_ks_jks), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = { com.lifora.core.data.capture.ClipboardHub.copy(context, "keytool", m.removePrefix("jks:")) }) { Text(stringResource(R.string.sec_copy_command)) }
+        }
+        m == "wrong" -> Text(stringResource(R.string.sec_ks_wrong), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        m == "missing" -> Text(stringResource(R.string.sec_ks_missing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        else -> Text(stringResource(R.string.sec_ks_none), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}

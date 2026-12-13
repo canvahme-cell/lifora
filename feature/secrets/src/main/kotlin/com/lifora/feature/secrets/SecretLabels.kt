@@ -3,6 +3,7 @@ package com.lifora.feature.secrets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Email
@@ -107,6 +108,33 @@ private val fieldNames = mapOf(
     "security" to R.string.fld_security,
     "note" to R.string.fld_note,
     "service" to R.string.fld_service,
+    "keystore_file" to R.string.fld_keystore_file,
+    "not_after" to R.string.fld_not_after,
+    "project_id" to R.string.fld_project_id,
+    "console_url" to R.string.fld_console_url,
+    "web_api_key" to R.string.fld_web_api_key,
+    "service_account" to R.string.fld_service_account,
+    "account" to R.string.fld_account,
+    "apple_id" to R.string.fld_apple_id,
+    "team_id" to R.string.fld_team_id,
+    "bundle_id" to R.string.fld_bundle_id,
+)
+
+/** A section template's own name. */
+@Composable
+fun com.lifora.core.model.secrets.SectionTemplate.label(): String = stringResource(
+    when (this) {
+        com.lifora.core.model.secrets.SectionTemplate.UPLOAD_KEY -> R.string.st_upload_key
+        com.lifora.core.model.secrets.SectionTemplate.APP_SIGNING_KEY -> R.string.st_app_signing_key
+        com.lifora.core.model.secrets.SectionTemplate.FIREBASE -> R.string.st_firebase
+        com.lifora.core.model.secrets.SectionTemplate.PLAY_CONSOLE -> R.string.st_play_console
+        com.lifora.core.model.secrets.SectionTemplate.APP_STORE -> R.string.st_app_store
+        com.lifora.core.model.secrets.SectionTemplate.DATABASE -> R.string.st_database
+        com.lifora.core.model.secrets.SectionTemplate.API_KEYS -> R.string.st_api_keys
+        com.lifora.core.model.secrets.SectionTemplate.HOSTING -> R.string.st_hosting
+        com.lifora.core.model.secrets.SectionTemplate.DOMAIN -> R.string.st_domain
+        com.lifora.core.model.secrets.SectionTemplate.CUSTOM -> R.string.st_custom
+    },
 )
 
 private val typeNames = mapOf(
@@ -122,6 +150,7 @@ private val typeNames = mapOf(
     FieldType.SECRET to R.string.ft_SECRET,
     FieldType.MULTILINE to R.string.ft_MULTILINE,
     FieldType.OTP to R.string.ft_OTP,
+    FieldType.FILE to R.string.ft_FILE,
 )
 
 private val actionNames = mapOf(
@@ -191,5 +220,6 @@ fun FieldType.icon(): ImageVector = when (this) {
     FieldType.SECRET -> Icons.Outlined.Key
     FieldType.EMAIL -> Icons.Outlined.Email
     FieldType.URL -> Icons.Outlined.Language
+    FieldType.FILE -> Icons.Outlined.AttachFile
     else -> Icons.AutoMirrored.Outlined.Notes
 }

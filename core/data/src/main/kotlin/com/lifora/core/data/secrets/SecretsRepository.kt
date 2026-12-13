@@ -514,6 +514,38 @@ class SecretsRepository @Inject constructor(
         log(VaultAction.DELETED, id)
     }
 
+    // ---------------------------------------------------------------- files (keystores…)
+
+    private val filesDir get() = java.io.File(context.filesDir, "vault_files").apply { mkdirs() }
+
+    /**
+     * Keeps a file in the vault: encrypted with the vault key (AES-GCM, its id as associated data) in the app's own
+     * files. Returns its reference for a FILE field. Only on this phone: vault backups carry the fields, not files.
+     */
+    suspend fun saveFile(bytes: ByteArray, name: String): com.lifora.core.model.secrets.FileRef = withContext(io) {
+        val key = checkNotNull(vaultKey.value) { "Vault is locked" }
+        val id = java.util.UUID.randomUUID().toString()
+        java.io.File(filesDir, "$id.bin").writeBytes(VaultCrypto.encrypt(key, bytes, id.toByteArray()))
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        com.lifora.core.model.secrets.FileRef(id, name.take(120), bytes.size.toLong(), sha)
+    }
+
+    /** The plain bytes of a vault file, or null when it is missing (another phone) or the vault is locked. */
+    suspend fun readFile(ref: com.lifora.core.model.secrets.FileRef): ByteArray? = withContext(io) {
+        val key = vaultKey.value ?: return@withContext null
+        val f = java.io.File(filesDir, "${ref.fileId}.bin")
+        if (!f.exists()) return@withContext null
+        runCatching { VaultCrypto.decrypt(key, f.readBytes(), ref.fileId.toByteArray()) }.getOrNull()
+    }
+
+    /** Writes a vault file out (Save as…); every export is in the item's history. */
+    suspend fun exportFile(ref: com.lifora.core.model.secrets.FileRef, itemId: String, to: android.net.Uri): Boolean = withContext(io) {
+        val bytes = readFile(ref) ?: return@withContext false
+        val ok = runCatching { context.contentResolver.openOutputStream(to)?.use { it.write(bytes) } != null }.getOrDefault(false)
+        if (ok) log(VaultAction.EXPORTED, itemId)
+        ok
+    }
+
     suspend fun log(action: VaultAction, itemId: String?) {
         dao.log(SecretLogEntity(Ids.newId(clock.millis()), itemId, action.name, clock.millis()))
         dao.trimLog(clock.millis() - 180L * 24 * 60 * 60 * 1000)

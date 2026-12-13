@@ -77,6 +77,19 @@ fun ItemDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onOpenItem: (
     val item = items.firstOrNull { it.id == viewModel.id }
     val usedBy = items.filter { viewModel.id in it.links }
     val linked = item?.links?.mapNotNull { id -> items.firstOrNull { it.id == id } }.orEmpty()
+    // "Save as" for a vault file (a keystore…): Android asks where; every export is in the history.
+    var saving by remember { mutableStateOf<com.lifora.core.model.secrets.FileRef?>(null) }
+    val savedMsg = stringResource(R.string.sec_file_saved)
+    val saveTo = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val ref = saving
+        if (uri != null && ref != null) viewModel.exportFile(ref, uri) { ok -> if (ok) scope.launch { snackbar.showSnackbar(savedMsg) } }
+        saving = null
+    }
+    val onCopy: (String, String) -> Unit = { label, value ->
+        viewModel.copy(label, value)
+        scope.launch { snackbar.showSnackbar(copiedMsg) }
+    }
+    val onFile: (com.lifora.core.model.secrets.FileRef) -> Unit = { ref -> saving = ref; saveTo.launch(ref.name) }
 
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -101,10 +114,20 @@ fun ItemDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onOpenItem: (
                     }
                 }
                 items(item.fields.filter { it.value.isNotEmpty() }, key = { it.id }) { field ->
-                    FieldView(field, onCopy = { label, value ->
-                        viewModel.copy(label, value)
-                        scope.launch { snackbar.showSnackbar(copiedMsg) }
-                    }, onReveal = viewModel::revealed)
+                    FieldView(field, onCopy = onCopy, onReveal = viewModel::revealed, onFile = onFile)
+                }
+                // Sections: each with its own fields; a signing key also gets copy-ready snippets.
+                item.sections.forEach { s ->
+                    item(key = "sh" + s.id) { SectionTitle(s.title.ifBlank { s.templateEnum.label() }) }
+                    items(s.fields.filter { it.value.isNotEmpty() }, key = { s.id + it.id }) { field ->
+                        FieldView(field, onCopy = onCopy, onReveal = viewModel::revealed, onFile = onFile)
+                    }
+                    if (s.templateEnum.isSigning || s.fields.any { it.labelKey == "keystore_file" }) {
+                        item(key = "snip" + s.id) { SigningSnippetsCard(s.fields, viewModel, onCopy) }
+                    }
+                }
+                if (item.templateEnum == com.lifora.core.model.secrets.SecretTemplate.SIGNING_KEY) {
+                    item(key = "snip-item") { SigningSnippetsCard(item.fields, viewModel, onCopy) }
                 }
                 if (item.notes.isNotBlank()) {
                     item(key = "notes") {
@@ -148,7 +171,7 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun FieldView(field: SecretField, onCopy: (String, String) -> Unit, onReveal: () -> Unit) {
+private fun FieldView(field: SecretField, onCopy: (String, String) -> Unit, onReveal: () -> Unit, onFile: (com.lifora.core.model.secrets.FileRef) -> Unit = {}) {
     val f = LocalAppFormatter.current
     var shown by rememberSaveable { mutableStateOf(false) }
     val label = field.displayLabel()
@@ -158,6 +181,14 @@ private fun FieldView(field: SecretField, onCopy: (String, String) -> Unit, onRe
                 Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when (field.type) {
                     FieldType.OTP -> TotpView(field.value, onCopy = { code -> onCopy(label, code) })
+                    FieldType.FILE -> {
+                        val ref = com.lifora.core.model.secrets.FileRef.decode(field.value)
+                        Text(
+                            ref?.let { it.name + " · " + android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, it.size) } ?: "—",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        if (ref != null) androidx.compose.material3.TextButton(onClick = { onFile(ref) }) { Text(stringResource(R.string.sec_save_as)) }
+                    }
                     FieldType.DATE -> Text(field.value.toLongOrNull()?.let { f.date(it) } ?: field.value, style = MaterialTheme.typography.bodyLarge)
                     else -> {
                         val hidden = field.type.hidden && !shown
@@ -175,16 +206,45 @@ private fun FieldView(field: SecretField, onCopy: (String, String) -> Unit, onRe
                     shown = !shown
                 })
             }
-            if (field.type != FieldType.OTP) {
+            if (field.type != FieldType.OTP && field.type != FieldType.FILE) {
                 ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.sec_copy), { onCopy(label, field.value) })
             }
         }
     }
 }
 
+/**
+ * Copy-ready text for a signing key: keystore.properties, Gradle signingConfigs, the GitHub Actions secrets (with the
+ * keystore as base64) and the SHA-1 / SHA-256 for Firebase and Google Sign-in.
+ */
+@Composable
+private fun SigningSnippetsCard(fields: List<SecretField>, viewModel: ItemDetailViewModel, onCopy: (String, String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    fun v(key: String) = fields.firstOrNull { it.labelKey == key }?.value.orEmpty()
+    val ref = fields.firstOrNull { it.type == FieldType.FILE }?.let { com.lifora.core.model.secrets.FileRef.decode(it.value) }
+    val fileName = ref?.name ?: "upload.p12"
+    val props = stringResource(R.string.sec_snip_props)
+    val gradle = stringResource(R.string.sec_snip_gradle)
+    val github = stringResource(R.string.sec_snip_github)
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.sec_snippets), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.material3.AssistChip({ onCopy(props, com.lifora.core.data.secrets.SigningSnippets.keystoreProperties(fileName, v("keystore_password"), v("key_alias"), v("key_password"))) }, { Text(props) })
+            androidx.compose.material3.AssistChip({ onCopy(gradle, com.lifora.core.data.secrets.SigningSnippets.gradle()) }, { Text(gradle) })
+            if (ref != null) androidx.compose.material3.AssistChip({
+                scope.launch {
+                    viewModel.fileBase64(ref)?.let { b64 -> onCopy(github, com.lifora.core.data.secrets.SigningSnippets.githubSecrets(b64, v("keystore_password"), v("key_alias"), v("key_password"))) }
+                }
+            }, { Text(github) })
+            if (v("sha1").isNotBlank()) androidx.compose.material3.AssistChip({ onCopy("SHA-1", v("sha1")) }, { Text("SHA-1") })
+            if (v("sha256").isNotBlank()) androidx.compose.material3.AssistChip({ onCopy("SHA-256", v("sha256")) }, { Text("SHA-256") })
+        }
+    }
+}
+
 /** Live 2FA code with a ring showing the seconds left. */
 @Composable
-private fun TotpView(setup: String, onCopy: (String) -> Unit) {
+internal fun TotpView(setup: String, onCopy: (String) -> Unit) {
     val params = remember(setup) { Totp.parse(setup) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(params) {

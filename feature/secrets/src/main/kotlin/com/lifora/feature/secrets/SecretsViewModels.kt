@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -44,6 +45,10 @@ class VaultViewModel @Inject constructor(private val repo: SecretsRepository) : 
     val state: StateFlow<VaultState> = repo.state
 
     val items: StateFlow<List<SecretItem>> = repo.items.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** When each item was last used (opened, copied, revealed…), for "recently used". */
+    val recent: StateFlow<Map<String, Long>> = repo.log.map { l -> l.filter { it.itemId != null }.groupBy { it.itemId!! }.mapValues { e -> e.value.maxOf { it.at } } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -109,6 +114,8 @@ data class EditorState(
     val titleError: Boolean = false,
     val done: Boolean = false,
     val templateSaved: Boolean = false,
+    /** What reading a keystore found: "ok:<n>", "jks:<command>", "wrong", "none", "missing" or null. */
+    val keystoreMsg: String? = null,
 )
 
 @HiltViewModel
@@ -174,6 +181,87 @@ class ItemEditorViewModel @Inject constructor(
 
     fun toggleLink(id: String) = update { i -> i.copy(links = if (id in i.links) i.links - id else i.links + id) }
 
+    // ---------------------------------------------------------------- sections
+
+    /** Adds a section made from [t] (an app's upload key, Firebase…), with its fields ready. */
+    fun addSection(t: com.lifora.core.model.secrets.SectionTemplate, title: String) = update { i ->
+        i.copy(sections = i.sections + com.lifora.core.model.secrets.SecretSection(Ids.newId(), title, t.name, t.fields.map { (k, ft) -> SecretField(Ids.newId(), labelKey = k, type = ft) }))
+    }
+
+    fun updateSection(sid: String, block: (com.lifora.core.model.secrets.SecretSection) -> com.lifora.core.model.secrets.SecretSection) =
+        update { i -> i.copy(sections = i.sections.map { if (it.id == sid) block(it) else it }) }
+
+    fun removeSection(sid: String) = update { i -> i.copy(sections = i.sections.filterNot { it.id == sid }) }
+
+    fun moveSection(sid: String, delta: Int) = update { i ->
+        val list = i.sections.toMutableList()
+        val from = list.indexOfFirst { it.id == sid }
+        val to = from + delta
+        if (from < 0 || to !in list.indices) return@update i
+        list.add(to, list.removeAt(from))
+        i.copy(sections = list)
+    }
+
+    fun setSectionField(sid: String, fid: String, value: String) = updateSection(sid) { s -> s.copy(fields = s.fields.map { if (it.id == fid) it.copy(value = value) else it }) }
+    fun renameSectionField(sid: String, fid: String, label: String) = updateSection(sid) { s -> s.copy(fields = s.fields.map { if (it.id == fid) it.copy(label = label) else it }) }
+    fun removeSectionField(sid: String, fid: String) = updateSection(sid) { s -> s.copy(fields = s.fields.filterNot { it.id == fid }) }
+    fun addSectionField(sid: String, label: String, type: FieldType) = updateSection(sid) { s -> s.copy(fields = s.fields + SecretField(Ids.newId(), label = label, type = type)) }
+    fun moveSectionField(sid: String, fid: String, delta: Int) = updateSection(sid) { s ->
+        val list = s.fields.toMutableList()
+        val from = list.indexOfFirst { it.id == fid }
+        val to = from + delta
+        if (from < 0 || to !in list.indices) s else { list.add(to, list.removeAt(from)); s.copy(fields = list) }
+    }
+
+    /** Sets a field's value wherever it is (the item's own fields or a section). */
+    private fun setAnyField(sid: String?, fid: String, value: String) = if (sid == null) setField(fid, value) else setSectionField(sid, fid, value)
+
+    /** Keeps the chosen file encrypted in the vault and puts it in the FILE field. */
+    fun attachFile(sid: String?, fid: String, uri: android.net.Uri, context: android.content.Context) = viewModelScope.launch {
+        val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: return@launch
+        val name = runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull() ?: "file"
+        setAnyField(sid, fid, repo.saveFile(bytes, name).encode())
+        _state.update { it.copy(keystoreMsg = null) }
+    }
+
+    /**
+     * Opens the keystore in [fid] with the keystore password next to it and fills in the alias, SHA-1, SHA-256 and the
+     * certificate's end date.
+     */
+    fun readKeystore(sid: String?, fid: String) = viewModelScope.launch {
+        val item = _state.value.item
+        val fields = if (sid == null) item.fields else item.sections.firstOrNull { it.id == sid }?.fields.orEmpty()
+        val ref = fields.firstOrNull { it.id == fid }?.let { com.lifora.core.model.secrets.FileRef.decode(it.value) }
+        val bytes = ref?.let { repo.readFile(it) }
+        if (ref == null || bytes == null) { _state.update { it.copy(keystoreMsg = "missing") }; return@launch }
+        val pass = fields.firstOrNull { it.labelKey == "keystore_password" }?.value.orEmpty()
+        val msg = when (val r = com.lifora.core.data.secrets.KeystoreReader.read(bytes, pass.toCharArray())) {
+            is com.lifora.core.data.secrets.KeystoreReader.Result.Keys -> {
+                val k = r.keys.firstOrNull()
+                if (k != null) {
+                    fun fill(key: String, v: String) = fields.firstOrNull { it.labelKey == key }?.let { setAnyField(sid, it.id, v) }
+                    if (fields.firstOrNull { it.labelKey == "key_alias" }?.value.isNullOrBlank()) fill("key_alias", k.alias)
+                    fill("sha1", k.sha1); fill("sha256", k.sha256); fill("not_after", k.notAfter.toString())
+                }
+                "ok:" + r.keys.size + ":" + r.keys.joinToString { it.alias }
+            }
+            com.lifora.core.data.secrets.KeystoreReader.Result.Jks -> "jks:" + com.lifora.core.data.secrets.SigningSnippets.jksToPkcs12(ref.name)
+            com.lifora.core.data.secrets.KeystoreReader.Result.WrongPassword -> "wrong"
+            com.lifora.core.data.secrets.KeystoreReader.Result.NotAKeystore -> "none"
+        }
+        _state.update { it.copy(keystoreMsg = msg) }
+    }
+
+    /** Makes a section its own item (linked from this one), e.g. when several projects share it. */
+    fun splitSection(sid: String) = viewModelScope.launch {
+        val s = _state.value.item.sections.firstOrNull { it.id == sid } ?: return@launch
+        val t = if (s.templateEnum.isSigning) com.lifora.core.model.secrets.SecretTemplate.SIGNING_KEY else com.lifora.core.model.secrets.SecretTemplate.CUSTOM
+        val newId = repo.save(SecretItem("", template = t.name, title = s.title.ifBlank { _state.value.item.title + " · " + s.templateEnum.name.lowercase() }, fields = s.fields))
+        update { i -> i.copy(sections = i.sections.filterNot { it.id == sid }, links = i.links + newId) }
+    }
+
     fun save() {
         val i = _state.value.item
         if (i.title.isBlank()) {
@@ -228,6 +316,12 @@ class ItemDetailViewModel @Inject constructor(
 
     fun revealed() = viewModelScope.launch { repo.log(VaultAction.REVEALED, id) }
     fun copy(label: String, text: String) = repo.copyToClipboard(label, text, id)
+
+    /** Saves a vault file out (Save as…). */
+    fun exportFile(ref: com.lifora.core.model.secrets.FileRef, to: android.net.Uri, done: (Boolean) -> Unit) = viewModelScope.launch { done(repo.exportFile(ref, id, to)) }
+
+    /** The file as base64 (for a GitHub Actions secret); null when it is not on this phone. */
+    suspend fun fileBase64(ref: com.lifora.core.model.secrets.FileRef): String? = repo.readFile(ref)?.let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
     fun toggleFavorite(item: SecretItem) = viewModelScope.launch { repo.save(item.copy(favorite = !item.favorite)) }
     fun moveToTrash() = viewModelScope.launch {
         repo.moveToTrash(id)

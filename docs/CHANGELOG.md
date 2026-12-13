@@ -1,5 +1,39 @@
 # Changelog
 
+## Secure Vault: sections inside an app, keystores read for you, instant filters, all 2FA codes in one place (version 0.30.0)
+
+### What was built
+- **Sections inside an item:** an App / Project item gets **+ Add section** — Upload key, App signing key, Firebase,
+  Play Console, App Store, Database, API keys, Hosting / server, Domain or your own. Each section is a card that
+  folds, with its own fields (add, rename, move, remove), and sections can be moved or **made their own item**
+  (then linked). Guidance: what belongs to this project goes in its sections; what several projects share (one
+  GitHub account) is its own item, linked. Search finds section names and file names, never secret values.
+- **Files in the vault (FILE field):** choose a keystore (.jks / .keystore / .p12) or a service-account JSON; it is
+  kept **encrypted with the vault key** (AES-GCM) in Lifora's own files and shown by name and size. **Save as…**
+  writes it out, and each export is in the item's history.
+- **Keystores read for you:** **Read keystore** opens a PKCS12 keystore with the keystore password beside it and
+  fills in the alias, **SHA-1, SHA-256** and the certificate's **end date**. A JKS keystore (Android cannot open
+  those) is recognised, with a **Copy the command** button for `keytool -importkeystore … -deststoretype pkcs12`.
+- **Copy for your project** (signing key items and sections): `keystore.properties`, Gradle `signingConfigs`,
+  **GitHub Actions secrets** (with the keystore as base64), SHA-1 and SHA-256 — all copied as sensitive.
+- **Instant filters:** two views — **Items** and **Fields** (every password, PIN, key, 2FA and file as its own row:
+  item · section · field, hidden value with show and copy). Filter chips that combine: passwords, PIN, API keys /
+  tokens, 2FA, signing keys, cards, Wi-Fi, URLs, notes, ★ favourites, **weak**, **reused**, **over a year old**,
+  **expire soon** (expiry, renewal and certificate dates within 60 days) and **recently used**; order by name,
+  changed or used.
+- **Security check card** on the vault home: how many items have weak or reused passwords and how many expire
+  soon; tapping one opens that filter.
+- **All 2FA codes** in one sheet (🛡 at the top), each counting down, one tap to copy.
+- New signing-key items get a keystore file field and a "valid until" date; older items keep their fields.
+
+### How to test
+1. Vault → new App / Project → + Add section → Upload key → Choose file (a .p12) → type the keystore password →
+   Read keystore: alias, SHA-1, SHA-256 and the end date are filled in. Save, open it: "Copy for your project".
+2. Choose a .jks file instead: the message offers the keytool command to copy.
+3. Vault home → Fields → chips "Passwords" + "Weak": only weak passwords are listed.
+4. Two items with the same password: the security card says "2 reused"; tap it.
+5. 🛡 at the top: every 2FA code with its countdown.
+
 ## Finance: match every balance in one tap, check the books, delete the way you mean (version 0.29.0)
 
 ### What was built

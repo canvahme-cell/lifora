@@ -22,6 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -276,25 +280,36 @@ private fun VaultList(
     onSettings: () -> Unit,
 ) {
     val all by vm.items.collectAsStateWithLifecycle()
+    val recent by vm.recent.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf<String?>(null) }
     var choose by rememberSaveable { mutableStateOf(false) }
+    // Filter chips (all must hold), the "Fields" view (each secret field as a row), the order, and the OTP board.
+    var picked by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var fieldsView by rememberSaveable { mutableStateOf(false) }
+    var sort by rememberSaveable { mutableStateOf(com.lifora.core.data.secrets.VaultSort.NAME) }
+    var otpBoard by rememberSaveable { mutableStateOf(false) }
+    val chipsOn = picked.mapNotNull { n -> com.lifora.core.data.secrets.VaultChip.entries.firstOrNull { it.name == n } }.toSet()
+    val now = System.currentTimeMillis()
     val items = all.filter { it.kind == ItemKind.ITEM }
     val templates = all.filter { it.kind == ItemKind.TEMPLATE }
-    val shown = items.filter { i ->
-        (query.isBlank() || i.searchText().contains(query.trim().lowercase())) &&
-            when (group) {
-                null -> true
-                "fav" -> i.favorite
-                else -> SecretGroup.entries.firstOrNull { it.name == group }?.templates?.contains(i.templateEnum) == true
-            }
-    }.sortedWith(compareByDescending<SecretItem> { it.favorite }.thenBy { it.title.lowercase() })
+    val grouped = items.filter { i ->
+        when (group) {
+            null -> true
+            "fav" -> i.favorite
+            else -> SecretGroup.entries.firstOrNull { it.name == group }?.templates?.contains(i.templateEnum) == true
+        }
+    }
+    val shown = com.lifora.core.data.secrets.VaultFilter.items(grouped, query, chipsOn, now, recent, sort = sort)
+    val fieldRows = if (fieldsView) com.lifora.core.data.secrets.VaultFilter.fields(grouped, query, chipsOn, now, recent) else emptyList()
+    val health = remember(items) { com.lifora.core.data.secrets.PasswordHealth.report(items, now) }
     val chips = listOf(ChipOption<String?>(null, stringResource(R.string.sec_all)), ChipOption<String?>("fav", stringResource(R.string.sec_favorites), Icons.Filled.Star, 0xFFF59E0B)) +
         SecretGroup.entries.filter { g -> items.any { g.templates.contains(it.templateEnum) } }.map { ChipOption<String?>(it.name, stringResource(it.label)) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             LiforaTopBar(stringResource(R.string.sec_title), onBack = onBack, backDescription = stringResource(UiR.string.action_back)) {
+                GlassIconButton(Icons.Outlined.VerifiedUser, stringResource(R.string.sec_otp_board), { otpBoard = true })
                 GlassIconButton(Icons.Outlined.Settings, stringResource(R.string.sec_settings), onSettings)
                 GlassIconButton(Icons.Outlined.Lock, stringResource(R.string.sec_lock), vm::lock)
             }
@@ -302,18 +317,50 @@ private fun VaultList(
                 if (items.isNotEmpty()) {
                     item(key = "search") { LiforaTextField(query, { query = it }, stringResource(R.string.sec_search), leading = Icons.Outlined.Search) }
                     item(key = "chips") { ChipSelector(chips, group, { group = it }) }
+                    // The security report: weak, reused and soon-expiring; tapping one filters to it.
+                    if (health.weak + health.reused + health.expiring > 0) item(key = "health") {
+                        GlassCard(Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.sec_health), style = MaterialTheme.typography.titleSmall)
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (health.weak > 0) androidx.compose.material3.AssistChip({ picked = setOf("WEAK") }, { Text(stringResource(R.string.sec_h_weak, health.weak)) })
+                                if (health.reused > 0) androidx.compose.material3.AssistChip({ picked = setOf("REUSED") }, { Text(stringResource(R.string.sec_h_reused, health.reused)) })
+                                if (health.expiring > 0) androidx.compose.material3.AssistChip({ picked = setOf("EXPIRING") }, { Text(stringResource(R.string.sec_h_expiring, health.expiring)) })
+                            }
+                        }
+                    }
+                    item(key = "filters") {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                androidx.compose.material3.FilterChip(!fieldsView, { fieldsView = false }, label = { Text(stringResource(R.string.sec_view_items)) })
+                                androidx.compose.material3.FilterChip(fieldsView, { fieldsView = true }, label = { Text(stringResource(R.string.sec_view_fields)) })
+                                com.lifora.core.data.secrets.VaultSort.entries.forEach { o ->
+                                    androidx.compose.material3.FilterChip(sort == o, { sort = o }, label = { Text(sortLabel(o)) })
+                                }
+                            }
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                com.lifora.core.data.secrets.VaultChip.entries.forEach { c ->
+                                    androidx.compose.material3.FilterChip(c.name in picked, { picked = if (c.name in picked) picked - c.name else picked + c.name }, label = { Text(chipLabel(c)) })
+                                }
+                            }
+                        }
+                    }
                 } else {
                     item(key = "empty") {
                         EmptyState(Icons.Outlined.Key, stringResource(R.string.sec_empty_title), stringResource(R.string.sec_empty_msg), actionLabel = stringResource(R.string.sec_new_item), onAction = { choose = true })
                     }
                 }
-                itemsIndexed(shown, key = { _, i -> i.id }) { idx, item ->
+                if (fieldsView) {
+                    itemsIndexed(fieldRows, key = { _, r -> r.item.id + (r.section?.id ?: "") + r.field.id }) { _, r ->
+                        FieldRowCard(r, onOpen = { onOpenItem(r.item.id) }, onCopy = { label, value -> vm.copy(label, value, r.item.id) })
+                    }
+                } else itemsIndexed(shown, key = { _, i -> i.id }) { idx, item ->
                     SecretRow(item, all, Modifier.animateItem().reveal(idx)) { onOpenItem(item.id) }
                 }
             }
         }
         GradientButton(stringResource(R.string.sec_new_item), { choose = true }, icon = Icons.Filled.Add, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
     }
+    if (otpBoard) OtpBoard(items, onCopy = { label, code, id -> vm.copy(label, code, id) }) { otpBoard = false }
     if (choose) {
         ModalBottomSheet(
             onDismissRequest = { choose = false },
@@ -377,3 +424,77 @@ internal fun SecretRow(item: SecretItem, all: List<SecretItem>, modifier: Modifi
     }
 }
 
+@Composable
+private fun sortLabel(o: com.lifora.core.data.secrets.VaultSort): String = stringResource(
+    when (o) {
+        com.lifora.core.data.secrets.VaultSort.NAME -> R.string.sec_sort_name
+        com.lifora.core.data.secrets.VaultSort.CHANGED -> R.string.sec_sort_changed
+        com.lifora.core.data.secrets.VaultSort.USED -> R.string.sec_sort_used
+    },
+)
+
+@Composable
+private fun chipLabel(c: com.lifora.core.data.secrets.VaultChip): String = stringResource(
+    when (c) {
+        com.lifora.core.data.secrets.VaultChip.PASSWORD -> R.string.vc_password
+        com.lifora.core.data.secrets.VaultChip.PIN -> R.string.vc_pin
+        com.lifora.core.data.secrets.VaultChip.SECRET -> R.string.vc_secret
+        com.lifora.core.data.secrets.VaultChip.OTP -> R.string.vc_otp
+        com.lifora.core.data.secrets.VaultChip.SIGNING -> R.string.vc_signing
+        com.lifora.core.data.secrets.VaultChip.CARD -> R.string.vc_card
+        com.lifora.core.data.secrets.VaultChip.WIFI -> R.string.vc_wifi
+        com.lifora.core.data.secrets.VaultChip.URL -> R.string.vc_url
+        com.lifora.core.data.secrets.VaultChip.NOTE -> R.string.vc_note
+        com.lifora.core.data.secrets.VaultChip.FAVORITE -> R.string.vc_favorite
+        com.lifora.core.data.secrets.VaultChip.WEAK -> R.string.vc_weak
+        com.lifora.core.data.secrets.VaultChip.REUSED -> R.string.vc_reused
+        com.lifora.core.data.secrets.VaultChip.OLD -> R.string.vc_old
+        com.lifora.core.data.secrets.VaultChip.EXPIRING -> R.string.vc_expiring
+        com.lifora.core.data.secrets.VaultChip.RECENT -> R.string.vc_recent
+    },
+)
+
+/** One secret field in the "Fields" view: item and section · field name · hidden value, with show and copy. */
+@Composable
+private fun FieldRowCard(r: com.lifora.core.data.secrets.FieldRow, onOpen: () -> Unit, onCopy: (String, String) -> Unit) {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    val label = r.field.displayLabel()
+    GlassCard(Modifier.fillMaxWidth(), onClick = onOpen, contentPadding = PaddingValues(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(listOfNotNull(r.item.title, r.section?.title?.ifBlank { null }).joinToString(" · ") + " · " + label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val value = when (r.field.type) {
+                    com.lifora.core.model.secrets.FieldType.FILE -> com.lifora.core.model.secrets.FileRef.decode(r.field.value)?.name.orEmpty()
+                    com.lifora.core.model.secrets.FieldType.DATE -> r.field.value.toLongOrNull()?.let { com.lifora.core.ui.LocalAppFormatter.current.date(it) }.orEmpty()
+                    else -> if (shown || !r.field.type.hidden) r.field.value else "••••••••"
+                }
+                Text(value, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
+            }
+            if (r.field.type.hidden) {
+                com.lifora.core.designsystem.component.ActionIcon(
+                    if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, stringResource(if (shown) R.string.sec_hide else R.string.sec_show), { shown = !shown },
+                )
+                com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.sec_copy), { onCopy(label, r.field.value) })
+            }
+        }
+    }
+}
+
+/** Every two-factor code in one place, each counting down. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OtpBoard(items: List<SecretItem>, onCopy: (String, String, String) -> Unit, onDismiss: () -> Unit) {
+    val otps = items.flatMap { i -> i.allFields().filter { (_, f) -> f.type == com.lifora.core.model.secrets.FieldType.OTP && f.value.isNotBlank() }.map { (s, f) -> Triple(i, s, f) } }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = LiforaThemeExtras.colors.glassFillStrong) {
+        LazyColumn(Modifier.padding(horizontal = 16.dp).navigationBarsPadding(), contentPadding = PaddingValues(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text(stringResource(R.string.sec_otp_board), style = MaterialTheme.typography.headlineSmall) }
+            if (otps.isEmpty()) item { Text(stringResource(R.string.sec_otp_none), style = MaterialTheme.typography.bodyMedium) }
+            itemsIndexed(otps, key = { _, t -> t.first.id + t.third.id }) { _, (i, s, f) ->
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text(listOfNotNull(i.title, s?.title?.ifBlank { null }).joinToString(" · "), style = MaterialTheme.typography.titleSmall)
+                    TotpView(f.value, onCopy = { code -> onCopy(i.title, code, i.id) })
+                }
+            }
+        }
+    }
+}

@@ -13,6 +13,9 @@ enum class FieldType {
 
     /** Two-factor setup key (Base32 or otpauth:// link); the app shows the current 6-digit code. */
     OTP,
+
+    /** A file kept encrypted in the vault (a keystore…). The value is a [FileRef] as JSON. */
+    FILE,
     ;
 
     val hidden: Boolean get() = this == PASSWORD || this == PIN || this == SECRET || this == OTP
@@ -31,6 +34,54 @@ data class SecretField(
 @Serializable
 enum class ItemKind { ITEM, TEMPLATE }
 
+/** A file kept in the vault: its encrypted copy's id, name, size and SHA-256 (of the plain file). */
+@Serializable
+data class FileRef(val fileId: String, val name: String, val size: Long, val sha256: String) {
+    fun encode(): String = SecretItem.json.encodeToString(serializer(), this)
+
+    companion object {
+        fun decode(value: String): FileRef? = runCatching { SecretItem.json.decodeFromString(serializer(), value) }.getOrNull()
+    }
+}
+
+/**
+ * A part of an item with its own fields, e.g. an app's upload key, Firebase or Play Console. What belongs to one
+ * project lives in its sections; what several projects share (one GitHub account) is a linked item instead.
+ */
+@Serializable
+data class SecretSection(
+    val id: String,
+    val title: String = "",
+    /** A [SectionTemplate] name. */
+    val template: String = SectionTemplate.CUSTOM.name,
+    val fields: List<SecretField> = emptyList(),
+    val collapsed: Boolean = false,
+) {
+    val templateEnum: SectionTemplate get() = SectionTemplate.entries.firstOrNull { it.name == template } ?: SectionTemplate.CUSTOM
+}
+
+/** Ready-made sections for an app or project. */
+enum class SectionTemplate(val fields: List<Pair<String, FieldType>>) {
+    UPLOAD_KEY(SIGNING), APP_SIGNING_KEY(SIGNING),
+    FIREBASE(listOf("project_id" to FieldType.TEXT, "console_url" to FieldType.URL, "web_api_key" to FieldType.SECRET, "service_account" to FieldType.FILE)),
+    PLAY_CONSOLE(listOf("account" to FieldType.EMAIL, "package_or_url" to FieldType.URL, "service_account" to FieldType.FILE)),
+    APP_STORE(listOf("apple_id" to FieldType.EMAIL, "team_id" to FieldType.TEXT, "bundle_id" to FieldType.TEXT, "api_key" to FieldType.SECRET)),
+    DATABASE(listOf("host" to FieldType.URL, "db_name" to FieldType.TEXT, "username" to FieldType.USERNAME, "password" to FieldType.PASSWORD, "connection_string" to FieldType.SECRET)),
+    API_KEYS(listOf("provider" to FieldType.TEXT, "api_key" to FieldType.SECRET, "api_secret" to FieldType.SECRET, "expires" to FieldType.DATE)),
+    HOSTING(listOf("host" to FieldType.URL, "username" to FieldType.USERNAME, "password" to FieldType.PASSWORD, "control_panel" to FieldType.URL)),
+    DOMAIN(listOf("domain" to FieldType.URL, "registrar" to FieldType.TEXT, "renewal_date" to FieldType.DATE)),
+    CUSTOM(emptyList()),
+    ;
+
+    val isSigning: Boolean get() = this == UPLOAD_KEY || this == APP_SIGNING_KEY
+}
+
+/** The fields of a signing key (as an item or as a section). */
+val SIGNING: List<Pair<String, FieldType>> = listOf(
+    "keystore_file" to FieldType.FILE, "key_alias" to FieldType.TEXT, "keystore_password" to FieldType.PASSWORD, "key_password" to FieldType.PASSWORD,
+    "sha1" to FieldType.TEXT, "sha256" to FieldType.TEXT, "not_after" to FieldType.DATE,
+)
+
 /** Everything about one vault item. Stored only as encrypted JSON. */
 @Serializable
 data class SecretItem(
@@ -46,18 +97,25 @@ data class SecretItem(
     /** Other vault items this one uses, e.g. an app → its GitHub account, database and API keys. */
     val links: List<String> = emptyList(),
     val favorite: Boolean = false,
+    /** Parts of this item with their own fields (an app's signing keys, Firebase…). */
+    val sections: List<SecretSection> = emptyList(),
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
 ) {
     val templateEnum: SecretTemplate get() = SecretTemplate.entries.firstOrNull { it.name == template } ?: SecretTemplate.CUSTOM
 
-    /** Text used for searching: titles, labels, tags, notes and non-secret values. Never secret values. */
+    /** Every field with the section it is in (null = the item's own fields). */
+    fun allFields(): List<Pair<SecretSection?, SecretField>> = fields.map { null to it } + sections.flatMap { s -> s.fields.map { s to it } }
+
+    /** Text used for searching: titles, labels, tags, notes, section titles and non-secret values. Never secret values. */
     fun searchText(): String = buildString {
         append(title).append(' ').append(notes).append(' ')
         tags.forEach { append(it).append(' ') }
-        fields.forEach { f ->
-            append(f.label).append(' ')
-            if (!f.type.hidden) append(f.value).append(' ')
+        sections.forEach { append(it.title).append(' ') }
+        allFields().forEach { (_, f) ->
+            append(f.label).append(' ').append(f.labelKey.orEmpty()).append(' ')
+            if (!f.type.hidden && f.type != FieldType.FILE) append(f.value).append(' ')
+            if (f.type == FieldType.FILE) FileRef.decode(f.value)?.let { append(it.name).append(' ') }
         }
     }.lowercase()
 
@@ -83,7 +141,7 @@ enum class SecretTemplate(val fields: List<Pair<String, FieldType>>) {
     API_KEY(listOf("provider" to FieldType.TEXT, "api_key" to FieldType.SECRET, "api_secret" to FieldType.SECRET, "expires" to FieldType.DATE, "dashboard_url" to FieldType.URL)),
     SERVER(listOf("host" to FieldType.URL, "ip" to FieldType.TEXT, "port" to FieldType.NUMBER, "username" to FieldType.USERNAME, "password" to FieldType.PASSWORD, "ssh_key" to FieldType.SECRET, "control_panel" to FieldType.URL)),
     DOMAIN_HOSTING(listOf("domain" to FieldType.URL, "registrar" to FieldType.TEXT, "username" to FieldType.USERNAME, "password" to FieldType.PASSWORD, "renewal_date" to FieldType.DATE, "dns_notes" to FieldType.MULTILINE)),
-    SIGNING_KEY(listOf("key_alias" to FieldType.TEXT, "keystore_password" to FieldType.PASSWORD, "key_password" to FieldType.PASSWORD, "keystore_base64" to FieldType.SECRET, "sha1" to FieldType.TEXT, "sha256" to FieldType.TEXT)),
+    SIGNING_KEY(SIGNING),
     APP_PROJECT(listOf("platform" to FieldType.TEXT, "package_or_url" to FieldType.URL, "repository" to FieldType.URL, "github_account" to FieldType.TEXT, "database" to FieldType.TEXT, "hosting" to FieldType.TEXT, "store_listing" to FieldType.URL)),
     BANK_CARD(listOf("card_holder" to FieldType.TEXT, "card_number" to FieldType.SECRET, "expiry" to FieldType.TEXT, "cvv" to FieldType.PIN, "pin" to FieldType.PIN, "bank" to FieldType.TEXT)),
     MOBILE_BANKING(listOf("provider" to FieldType.TEXT, "phone" to FieldType.PHONE, "pin" to FieldType.PIN)),
