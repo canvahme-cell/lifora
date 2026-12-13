@@ -152,17 +152,26 @@ class ClipKeyboardService : InputMethodService(), LifecycleOwner, ViewModelStore
 
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        move(Lifecycle.Event.ON_RESUME)
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        move(Lifecycle.Event.ON_PAUSE)
     }
 
     override fun onDestroy() {
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-        store.clear()
+        // Android's own onDestroy finishes the input view first (which calls onFinishInputView): only then is the
+        // keyboard destroyed. A destroyed lifecycle never moves again.
         super.onDestroy()
+        move(Lifecycle.Event.ON_DESTROY)
+        store.clear()
+    }
+
+    /** Moves the keyboard's lifecycle, never out of DESTROYED (Android may call the view callbacks late). */
+    private fun move(event: Lifecycle.Event) {
+        if (lifecycleRegistry.currentState == Lifecycle.State.DESTROYED) return
+        if (event == Lifecycle.Event.ON_RESUME && lifecycleRegistry.currentState == Lifecycle.State.INITIALIZED) return
+        lifecycleRegistry.handleLifecycleEvent(event)
     }
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## Fix: the clipboard keyboard crashed when Android closed it (version 0.35.1)
+
+### What was fixed
+- Lifora crashed ("Unable to stop service ClipKeyboardService … State is DESTROYED") when Android stopped the
+  clipboard keyboard, e.g. after switching back to Gboard. Android's own clean-up now runs first, and the keyboard
+  ignores any late call after it has been closed. A test now does exactly what the phone did.
+
+### How to test
+1. Turn on the Lifora clipboard keyboard, switch to it in any app, paste a clip, switch back to Gboard, repeat a few
+   times, and turn the keyboard off in Android settings: no crash.
+
 ## Paste your clips anywhere: the Lifora clipboard keyboard (version 0.35.0)
 
 ### What was built
