@@ -1,5 +1,38 @@
 # Changelog
 
+## Prayer phone mode: quiet once at the start, general once at the end, never stuck on silent (version 0.27.1)
+
+### What was built
+- **New rules for the phone mode around prayer**, exactly once each:
+  - **At the start** of each prayer's window the chosen mode goes on, unless the phone is already quieter (the order
+    is ringer on < vibrate < silent < Do not disturb): then it stays as it is.
+  - **At the end** the phone goes **general** (ringer on, nothing blocked), whatever it was before.
+  - **Nothing in between:** a mode you set after the prayer stays until the next prayer's window starts.
+- **The window follows the jamaat:** from **10 minutes before** to **20 minutes after** the jamaat by default (5–30
+  before, 10–45 after in Prayer settings). Without a jamaat time it runs from the prayer's start for the chosen
+  minutes; Friday uses the Jumu'ah time. Windows that overlap become one. Other alarms that would ring during the
+  prayer wait for the same window to end, so the phone and the alarms follow one schedule.
+- **Never stuck on silent:** the end is handled by the window's own exact alarm, a second check two minutes later, a
+  restart or time change, opening Lifora, every re-plan, and a 15-minute check that runs only while a window is on
+  or one starts within two hours. When the end is noticed late, the phone goes general only if it is still in the
+  mode Lifora put on; if you changed it meanwhile, it is left alone. Turning the setting off in the middle still ends
+  the window that is on.
+- **A quiet notification while it is on:** "🕌 Isha — silent until 8:20 pm" with **Make it general now**. If Android
+  refuses to turn the ringer back on, the notification says so and offers Do Not Disturb access; it is tried again
+  at the next check.
+- **Safer planning:** a new plan is made before the old alarms are removed, so a failed plan no longer wipes every
+  reminder; phone-mode alarms are kept apart from the 80-alarm limit. Phones that were in the old phone mode when
+  updating are put back to general at the first check.
+
+### How to test
+1. Prayer → Phone mode: Silent, before 10, after 10. Set a jamaat a few minutes ahead. At (jamaat − 10) the phone
+   goes silent and the "🕌 … silent until …" notification shows; at (jamaat + 10) it goes back to ringer on.
+2. Put the phone on vibrate before the window with the mode set to Vibrate... then Silent: at the start it becomes
+   silent; set it to Do not disturb yourself first: it stays DND and still ends general.
+3. During a window, tap **Make it general now**: ringer on at once, and nothing changes until the next prayer.
+4. After a window ends, silence the phone yourself: it stays silent until the next prayer's window.
+5. During a window, restart the phone and wait past the end: within minutes of starting up it is general again.
+
 ## Alarms that can always be stopped and never get lost, a share sheet that always takes the new text (version 0.27.0)
 
 ### What was built

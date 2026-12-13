@@ -27,12 +27,15 @@
     <string name="pr_shafi">শাফেয়ি, মালিকি, হাম্বলি</string>
     <string name="pr_hijri_adjust">হিজরি তারিখ সমন্বয় (দিন)</string>
     <string name="pr_phone_mode">নামাজের সময় ফোনের মোড</string>
-    <string name="pr_phone_mode_desc">প্রতিটা নামাজের সময় বাছাই করা মিনিটের জন্য ফোনের মোড বদলাবে, তারপর আগের মতো হয়ে যাবে।</string>
+    <string name="pr_phone_mode_desc">প্রতিটা জামাতের সময় ফোন একবার চুপ হবে (আগে থেকে বেশি চুপ থাকলে সেটাই থাকবে), শেষে জেনারেল হবে। দুই নামাজের মাঝে আপনি যেভাবে রাখবেন, সেভাবেই থাকবে।</string>
     <string name="pr_mode_off">বন্ধ</string>
     <string name="pr_mode_vibrate">ভাইব্রেট</string>
     <string name="pr_mode_silent">সাইলেন্ট</string>
     <string name="pr_mode_dnd">বিরক্ত করবেন না</string>
     <string name="pr_minutes">%1$s মিনিট</string>
+    <string name="pr_mode_before">জামাতের আগে</string>
+    <string name="pr_mode_after">জামাতের পরে</string>
+    <string name="pr_mode_fallback">জামাতের সময় না থাকলে: শুরু থেকে</string>
     <string name="pr_need_access">সাইলেন্ট আর “বিরক্ত করবেন না”-এর জন্য অনুমতি লাগবে; ততক্ষণ শুধু ভাইব্রেট হবে।</string>
     <string name="pr_grant">অনুমতি দিন</string>
     <string name="pr_log_title">আজ পড়েছি: %1$s / ৫</string>

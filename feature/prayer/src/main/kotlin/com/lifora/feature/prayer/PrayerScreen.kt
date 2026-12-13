@@ -372,6 +372,12 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                     c.mode, { m -> viewModel.update { it.copy(mode = m, enabled = it.enabled || m != PhoneMode.OFF) } },
                 )
                 if (c.mode != PhoneMode.OFF) {
+                    // Quiet around the jamaat: from some minutes before it to some minutes after.
+                    Text(stringResource(R.string.pr_mode_before), style = MaterialTheme.typography.labelLarge)
+                    ChipSelector(listOf(5, 10, 15, 20, 30).map { ChipOption(it, stringResource(R.string.pr_minutes, f.number(it.toLong()))) }, c.modeBefore, { v -> viewModel.update { it.copy(modeBefore = v) } })
+                    Text(stringResource(R.string.pr_mode_after), style = MaterialTheme.typography.labelLarge)
+                    ChipSelector(listOf(10, 15, 20, 30, 45).map { ChipOption(it, stringResource(R.string.pr_minutes, f.number(it.toLong()))) }, c.modeAfter, { v -> viewModel.update { it.copy(modeAfter = v) } })
+                    Text(stringResource(R.string.pr_mode_fallback), style = MaterialTheme.typography.labelLarge)
                     ChipSelector(listOf(10, 15, 20, 30, 45).map { ChipOption(it, stringResource(R.string.pr_minutes, f.number(it.toLong()))) }, c.modeMinutes, { v -> viewModel.update { it.copy(modeMinutes = v) } })
                     if ((c.mode == PhoneMode.SILENT || c.mode == PhoneMode.DND) && nm?.isNotificationPolicyAccessGranted != true) {
                         Text(stringResource(R.string.pr_need_access), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

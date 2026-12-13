@@ -21,6 +21,7 @@ import com.lifora.core.model.records.HabitData
 import com.lifora.core.model.records.HealthData
 import com.lifora.core.model.records.RecordKind
 import com.lifora.core.model.records.TaskData
+import com.lifora.core.model.prayer.PhoneModeState
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -121,7 +122,30 @@ class ReminderScheduler @Inject constructor(
         }
         // Kinds switched off in Settings → Notifications are not scheduled (phone-mode alarms are not notifications).
         val prefs = com.lifora.core.data.notify.NotificationCenter.prefs(context)
-        return out.filter { r -> typeOf(r.key)?.let { prefs.enabled(it) } ?: true }.sortedBy { it.at }.take(80)
+        // The phone-mode alarms are kept apart from the 80-alarm limit, so they are never cut off.
+        return (out.filter { r -> typeOf(r.key)?.let { prefs.enabled(it) } ?: true }.sortedBy { it.at }.take(80) + modeReminders(now, horizon)).sortedBy { it.at }
+    }
+
+    /**
+     * Phone mode: at the start of each window, at its end and a check two minutes after it; and the end of a window
+     * that is on even when the setting was turned off meanwhile. Each of them runs the same rules ([PhoneModeRunner]).
+     */
+    private fun modeReminders(now: Long, horizon: Long): List<Reminder> {
+        val out = ArrayList<Reminder>()
+        val c = prayers.config.value
+        val windows = if (c.enabled && c.mode != PhoneMode.OFF) PhoneModeRunner.spans(prayers, now) else emptyList()
+        windows.forEach { w ->
+            if (w.start in (now + 1)..horizon) out += Reminder("mode_on:${w.id}", w.start, "", "", ACTION_MODE_ON)
+            if (w.end in (now + 1)..horizon) out += Reminder("mode_off:${w.id}", w.end, "", "", ACTION_MODE_OFF)
+            val check = w.end + PhoneModeState.GRACE_MS
+            if (check in (now + 1)..horizon) out += Reminder("mode_check:${w.id}", check, "", "", ACTION_MODE_OFF)
+        }
+        PhoneModeRunner.open(context)?.takeIf { r -> windows.none { it.id == r.windowId } }?.let { r ->
+            val at = maxOf(r.end, now + 60_000)
+            out += Reminder("mode_off:${r.windowId}", at, "", "", ACTION_MODE_OFF)
+            out += Reminder("mode_check:${r.windowId}", at + PhoneModeState.GRACE_MS, "", "", ACTION_MODE_OFF)
+        }
+        return out
     }
 
     /** Prayer time notifications, and phone mode on / off around each prayer. */
@@ -174,11 +198,6 @@ class ReminderScheduler @Inject constructor(
                         out += Reminder("iftar:$date", at, "🌙 " + context.getString(R.string.rem_iftar), t.toLocalTime().toString(), alert = c.atIftar)
                     }
                 }
-                if (c.mode != PhoneMode.OFF) {
-                    val end = at + c.modeMinutes * 60_000L
-                    if (at in (now + 1)..horizon) out += Reminder("mode_on:$p:$date", at, "", "", ACTION_MODE_ON, c.mode.name)
-                    if (end in (now + 1)..horizon) out += Reminder("mode_off:$p:$date", end, "", "", ACTION_MODE_OFF)
-                }
             }
         }
         return out
@@ -207,12 +226,15 @@ class ReminderScheduler @Inject constructor(
 
     private suspend fun reschedulePlan() = lock.withLock {
         val am = context.getSystemService(AlarmManager::class.java) ?: return@withLock
+        // The phone mode first: whatever was missed (app stopped, phone off, time changed) is put right now.
+        runCatching { PhoneModeRunner.run(context, prayers) }
+        // The new plan is made before the old alarms go: if planning fails, the alarms already set stay.
+        val plan = runCatching { plan(System.currentTimeMillis()) }.getOrElse { return@withLock }
         val old = prefs.getStringSet(KEYS, emptySet()).orEmpty()
         old.forEach { entry ->
             val (code, action) = entry.split('|').let { it[0].toInt() to (it.getOrNull(1) ?: ACTION) }
             am.cancel(PendingIntent.getBroadcast(context, code, Intent(context, ReminderReceiver::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
-        val plan = runCatching { plan(System.currentTimeMillis()) }.getOrDefault(emptyList())
         val codes = HashSet<String>()
         plan.forEach { r ->
             val code = r.key.hashCode()
@@ -419,36 +441,10 @@ class ReminderScheduler @Inject constructor(
             context.sendBroadcast(Intent(context, ReminderReceiver::class.java).setAction(ACTION_REPLAN))
         }
 
+        /** Phone-mode moments (start, end, check): each runs the same rules. */
         const val ACTION_MODE_ON = "com.lifora.MODE_ON"
         const val ACTION_MODE_OFF = "com.lifora.MODE_OFF"
 
-        /** Puts the phone in [mode] and remembers how it was, so [restore] can put it back. */
-        fun applyMode(context: Context, mode: String?) {
-            val am = context.getSystemService(android.media.AudioManager::class.java) ?: return
-            val nm = context.getSystemService(NotificationManager::class.java) ?: return
-            val prefs = context.getSharedPreferences("phone_mode", Context.MODE_PRIVATE)
-            if (!prefs.contains("ringer")) prefs.edit().putInt("ringer", am.ringerMode).putInt("filter", nm.currentInterruptionFilter).apply()
-            val access = nm.isNotificationPolicyAccessGranted
-            runCatching {
-                when (mode) {
-                    PhoneMode.DND.name -> if (access) nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY) else am.ringerMode = android.media.AudioManager.RINGER_MODE_VIBRATE
-                    PhoneMode.SILENT.name -> am.ringerMode = if (access) android.media.AudioManager.RINGER_MODE_SILENT else android.media.AudioManager.RINGER_MODE_VIBRATE
-                    else -> am.ringerMode = android.media.AudioManager.RINGER_MODE_VIBRATE
-                }
-            }
-        }
-
-        fun restore(context: Context) {
-            val prefs = context.getSharedPreferences("phone_mode", Context.MODE_PRIVATE)
-            if (!prefs.contains("ringer")) return
-            val am = context.getSystemService(android.media.AudioManager::class.java)
-            val nm = context.getSystemService(NotificationManager::class.java)
-            runCatching {
-                if (nm?.isNotificationPolicyAccessGranted == true) nm.setInterruptionFilter(prefs.getInt("filter", NotificationManager.INTERRUPTION_FILTER_ALL))
-                am?.ringerMode = prefs.getInt("ringer", android.media.AudioManager.RINGER_MODE_NORMAL)
-            }
-            prefs.edit().clear().apply()
-        }
         private const val KEYS = "codes"
         const val CHANNEL = "reminders"
 
@@ -547,8 +543,8 @@ class ReminderReceiver : BroadcastReceiver() {
             AlarmService.ACTION_RERING -> { AlarmService.rering(context, intent.getIntExtra(ReminderScheduler.EXTRA_ID, 0)); return }
         }
         when (intent.action) {
-            ReminderScheduler.ACTION_MODE_ON -> ReminderScheduler.applyMode(context, intent.getStringExtra(ReminderScheduler.EXTRA_MODE))
-            ReminderScheduler.ACTION_MODE_OFF -> ReminderScheduler.restore(context)
+            ReminderScheduler.ACTION_MODE_ON, ReminderScheduler.ACTION_MODE_OFF -> runCatching { PhoneModeRunner.run(context, prayerSettings) }
+            PhoneModeRunner.ACTION_GENERAL -> { PhoneModeRunner.generalNow(context); return }
         }
         val id = intent.getIntExtra(ReminderScheduler.EXTRA_ID, 0)
         val key = intent.getStringExtra(ReminderScheduler.EXTRA_KEY).orEmpty()

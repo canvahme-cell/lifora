@@ -26,7 +26,11 @@ data class PrayerConfig(
     val hijriOffset: Int = 0,
     val notify: Set<Prayer> = setOf(Prayer.FAJR, Prayer.DHUHR, Prayer.ASR, Prayer.MAGHRIB, Prayer.ISHA),
     val mode: PhoneMode = PhoneMode.OFF,
+    /** Without a jamaat time: the phone stays quiet this long from the prayer's start. */
     val modeMinutes: Int = 20,
+    /** With a jamaat time: quiet from this many minutes before the jamaat to [modeAfter] minutes after it. */
+    val modeBefore: Int = 10,
+    val modeAfter: Int = 20,
     val enabled: Boolean = false,
     /** Azan and jamaat per prayer: "+15" minutes after start, "13:30", or "" (not set). */
     val azan: Map<Prayer, String> = com.lifora.core.model.prayer.PrayerEvents.DEFAULT_AZAN,
@@ -99,6 +103,8 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
             ?: PrayerConfig().notify,
         mode = PhoneMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: PhoneMode.OFF,
         modeMinutes = prefs.getInt("minutes", 20),
+        modeBefore = prefs.getInt("mode_before", 10),
+        modeAfter = prefs.getInt("mode_after", 20),
         enabled = prefs.getBoolean("enabled", false),
         azan = Prayer.entries.associateWith { p -> prefs.getString("azan_${p.name}", null) ?: com.lifora.core.model.prayer.PrayerEvents.DEFAULT_AZAN[p].orEmpty() },
         jamaat = Prayer.entries.associateWith { p -> prefs.getString("jamaat_${p.name}", null) ?: com.lifora.core.model.prayer.PrayerEvents.DEFAULT_JAMAAT[p].orEmpty() },
@@ -137,6 +143,7 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
             .putString("name", c.place.name).putFloat("lat", c.place.lat.toFloat()).putFloat("lng", c.place.lng.toFloat())
             .putString("method", c.method.name).putString("madhab", c.madhab.name).putInt("hijri", c.hijriOffset)
             .putStringSet("notify", c.notify.map { it.name }.toSet()).putString("mode", c.mode.name).putInt("minutes", c.modeMinutes)
+            .putInt("mode_before", c.modeBefore).putInt("mode_after", c.modeAfter)
             .putBoolean("enabled", c.enabled)
             .putString("at_start", c.atStart).putString("at_azan", c.atAzan).putString("before_jamaat", c.beforeJamaat).putInt("jamaat_before", c.jamaatBefore)
             .putBoolean("auto_loc", c.autoLocation).putLong("located_at", c.locatedAt).putFloat("accuracy", c.accuracyM)
@@ -198,18 +205,36 @@ class PrayerSettings @Inject constructor(@ApplicationContext private val context
         PrayerTimes.forDay(date, c.place, zone, c.method, c.madhab)
 
     /**
-     * When an alarm meant for [at] may ring: at once, or after the jamaat's quiet time if it falls inside one
-     * (yesterday to the day after, so windows around midnight count).
+     * When an alarm meant for [at] may ring: at once, or after the prayer's quiet time if it falls inside one
+     * (yesterday to the day after, so windows around midnight count). With the phone mode on, the quiet time is the
+     * phone mode's own window, so alarms and the phone's ringer follow one schedule.
      */
     fun heldUntil(at: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
         val c = _config.value
         if (!c.holdForJamaat) return at
         val t = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()
-        val jamaats = (-1..1).flatMap { d ->
-            times(t.toLocalDate().plusDays(d.toLong()), c, zone).filterKeys { it != Prayer.SUNRISE }
-                .mapNotNull { (p, start) -> com.lifora.core.model.prayer.PrayerEvents.at(start, c.jamaatSlot(p, start.toLocalDate())) }
+        val windows = if (c.enabled && c.mode != PhoneMode.OFF) {
+            modeWindows(t.toLocalDate().minusDays(1), t.toLocalDate().plusDays(1), c, zone).map { it.start..it.end }
+        } else {
+            val jamaats = (-1..1).flatMap { d ->
+                times(t.toLocalDate().plusDays(d.toLong()), c, zone).filterKeys { it != Prayer.SUNRISE }
+                    .mapNotNull { (p, start) -> com.lifora.core.model.prayer.PrayerEvents.at(start, c.jamaatSlot(p, start.toLocalDate())) }
+            }
+            com.lifora.core.model.prayer.PrayerEvents.quietWindows(jamaats, c.holdBefore, c.holdAfter)
         }
-        val held = com.lifora.core.model.prayer.PrayerEvents.heldUntil(t, com.lifora.core.model.prayer.PrayerEvents.quietWindows(jamaats, c.holdBefore, c.holdAfter))
+        val held = com.lifora.core.model.prayer.PrayerEvents.heldUntil(t, windows)
         return if (held == t) at else held.atZone(zone).toInstant().toEpochMilli()
+    }
+
+    /** The phone-mode windows of the days [from]..[to] (joined where they overlap, also across midnight). */
+    fun modeWindows(from: LocalDate, to: LocalDate, c: PrayerConfig = _config.value, zone: ZoneId = ZoneId.systemDefault()): List<com.lifora.core.model.prayer.ModeWindow> {
+        val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.toList()
+        return com.lifora.core.model.prayer.PhoneModeWindows.merge(
+            days.flatMap { d ->
+                val starts = times(d, c, zone)
+                val jamaats = starts.mapValues { (p, start) -> com.lifora.core.model.prayer.PrayerEvents.at(start, c.jamaatSlot(p, d)) }
+                com.lifora.core.model.prayer.PhoneModeWindows.forDay(d, starts, jamaats, c.modeBefore, c.modeAfter, c.modeMinutes)
+            },
+        )
     }
 }

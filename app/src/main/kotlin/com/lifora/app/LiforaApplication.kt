@@ -76,6 +76,7 @@ class LiforaApplication : Application(), Configuration.Provider {
         com.lifora.core.data.records.MissedDoseWorker.schedule(this)
         com.lifora.core.data.records.WatchLaterWorker.schedule(this)
         com.lifora.core.data.reminders.BriefingWorker.schedule(this)
+        com.lifora.core.data.reminders.PhoneModeWorker.schedule(this)
         com.lifora.core.data.smart.InboxTriageWorker.schedule(this)
         com.lifora.core.data.notify.NotificationCenter.ensureChannels(this)
         appScope.launch { financeRepository.ensureSeeded() }
