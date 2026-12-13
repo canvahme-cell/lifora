@@ -34,23 +34,21 @@ object ClipNotification {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.cb_channel), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         }
         val grab = PendingIntent.getActivity(context, ID, grabIntent(context, "notif"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val history = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { launch ->
-            PendingIntent.getActivity(
-                context, ID + 1,
-                launch.setAction("com.lifora.app.QUICK").setData(android.net.Uri.parse("lifora://quick/clipboard"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-        }
+        // "History" opens the clipboard as a sheet over whatever app is open (tap a clip to copy it).
+        val history = PendingIntent.getActivity(
+            context, ID + 1,
+            Intent().setClassName(context.packageName, "com.lifora.app.ClipSheetActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val style = NotificationCompat.InboxStyle()
         latest.forEach { style.addLine(it.text.replace('\n', ' ').take(60)) }
         val b = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_stat_lifora)
             .setContentTitle("📋 " + context.getString(R.string.cb_title)).setContentText(context.getString(R.string.cb_text))
             .setOngoing(true).setSilent(true).setPriority(NotificationCompat.PRIORITY_LOW).setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setContentIntent(history ?: grab)
+            .setContentIntent(history)
             .addAction(0, context.getString(R.string.cb_save_copied), grab)
-        history?.let { b.addAction(0, context.getString(R.string.cb_history), it) }
+        b.addAction(0, context.getString(R.string.cb_history), history)
         if (latest.isNotEmpty()) b.setStyle(style)
         runCatching { nmc.notify(ID, b.build()) }
     }

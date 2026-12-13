@@ -100,4 +100,9 @@
     <string name="w_clips_title">Pinned clips</string>
     <string name="w_clips_desc">Your pinned clips: tap one to copy</string>
     <string name="w_clips_empty">Pin a clip in Lifora\'s clipboard to see it here</string>
+    <string name="cs_sheet_title">Clipboard</string>
+    <string name="cs_sheet_open">Open in Lifora</string>
+    <string name="cs_sheet_search">Search clips</string>
+    <string name="cs_sheet_empty">Nothing copied yet</string>
+    <string name="cs_sheet_otp">One-time code: goes soon</string>
 </resources>

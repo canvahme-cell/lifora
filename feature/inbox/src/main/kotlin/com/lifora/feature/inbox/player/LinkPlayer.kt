@@ -239,7 +239,13 @@ object PlayerHost {
                 }
             }
             if (api) {
-                addJavascriptInterface(Bridge(app, id), "LiforaPlayer")
+                // Only Lifora's own page may talk to the app: YouTube's frame inside it gets no bridge.
+                val bridge = Bridge(app, id)
+                if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                    androidx.webkit.WebViewCompat.addWebMessageListener(this, "LiforaPlayer", setOf(origin)) { _, message, _, isMainFrame, _ ->
+                        if (isMainFrame) message.data?.let(bridge::postMessage)
+                    }
+                } else addJavascriptInterface(bridge, "LiforaPlayer")
                 loadDataWithBaseURL("$origin/", youTubePage(ytId, ytList, startAt), "text/html", "utf-8", null)
             } else loadUrl(player, mapOf("Referer" to "$origin/"))
         }
@@ -263,15 +269,25 @@ object PlayerHost {
         web?.let { w -> if (w.parent === parent) parent.removeView(w) }
     }
 
-    /** What the YouTube page tells Lifora. Only numbers come in; nothing is run on Lifora's side. */
+    /**
+     * What the YouTube page tells Lifora, as "kind|a|b" (ready, error, state, progress). Only these words and numbers
+     * are understood; nothing is run on Lifora's side.
+     */
     private class Bridge(val app: Context, val id: String) {
         private val main = android.os.Handler(android.os.Looper.getMainLooper())
-        @android.webkit.JavascriptInterface fun ready() { main.post { loading.value = false } }
-        @android.webkit.JavascriptInterface fun error(code: Int) { main.post { loading.value = false; failed.value = id } }
-        @android.webkit.JavascriptInterface fun state(s: Int) { main.post { playing.value = s == 1 } }
-        @android.webkit.JavascriptInterface fun progress(t: Double, d: Double) {
-            if (t.isNaN() || d.isNaN() || t < 0 || d < 0 || d > 24 * 3600) return
-            PlayerHost.access(app).scope().launch { runCatching { PlayerHost.access(app).links().played(id, t.toLong(), d.toLong()) } }
+        @android.webkit.JavascriptInterface fun postMessage(message: String) {
+            val p = message.take(100).split('|')
+            when (p.getOrNull(0)) {
+                "ready" -> main.post { loading.value = false }
+                "error" -> main.post { loading.value = false; failed.value = id }
+                "state" -> p.getOrNull(1)?.toIntOrNull()?.let { s -> main.post { playing.value = s == 1 } }
+                "progress" -> {
+                    val t = p.getOrNull(1)?.toDoubleOrNull() ?: return
+                    val d = p.getOrNull(2)?.toDoubleOrNull() ?: return
+                    if (t.isNaN() || d.isNaN() || t < 0 || d < 0 || d > 24 * 3600) return
+                    PlayerHost.access(app).scope().launch { runCatching { PlayerHost.access(app).links().played(id, t.toLong(), d.toLong()) } }
+                }
+            }
         }
     }
 }

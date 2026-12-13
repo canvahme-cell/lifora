@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.foundation.border
@@ -187,6 +188,16 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
             viewModel.importBookmarks(html) { n -> scope.launch { snackbar.showSnackbar(addedMsg.format(n)) } }
         }
     }
+    // Export: every link as a bookmarks file any browser can import, by folder.
+    val exportedMsg = stringResource(R.string.ln_exported)
+    val exportTo = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/html")) { uri ->
+        uri?.let { u ->
+            val names = folders.associate { it.id to it.title }
+            val html = LinkTools.toBookmarks(all.map { r -> Triple(r.title, runCatching { r.typed<LinkData>().url }.getOrDefault(""), r.parentId?.let { names[it] }.orEmpty()) }.filter { it.second.isNotBlank() })
+            val ok = runCatching { context.contentResolver.openOutputStream(u)?.use { it.write(html.toByteArray()) } != null }.getOrDefault(false)
+            if (ok) scope.launch { snackbar.showSnackbar(exportedMsg.format(all.size)) }
+        }
+    }
     fun delete(ids: Set<String>) {
         viewModel.delete(ids)
         selected = emptySet()
@@ -227,6 +238,7 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
             if (selected.isEmpty()) {
                 LiforaTopBar(stringResource(R.string.ln_title), onBack = onBack, backDescription = stringResource(R.string.ln_back), actions = {
                     ActionIcon(Icons.Outlined.UploadFile, stringResource(R.string.ln_import), { bookmarks.launch(arrayOf("text/html", "*/*")) })
+                    ActionIcon(Icons.Outlined.Download, stringResource(R.string.ln_export), { exportTo.launch("lifora-links.html") })
                     InfoTip(stringResource(R.string.ln_title), stringResource(R.string.ln_info))
                 })
             } else {
@@ -283,6 +295,7 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
                                 onLater = { viewModel.later(r.id, !d.later) },
                                 onDelete = { delete(setOf(r.id)) },
                                 onPin = { viewModel.pin(r.id, !d.pinned) },
+                                onPlay = if (d.video || LinkTools.isDirectMedia(d.url)) ({ com.lifora.feature.inbox.player.PlayerHost.play(context, r.id, r.title, d.url, d.positionSec) }) else null,
                                 onOpenApp = { viewModel.opened(r); runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
                                 onCopy = { ClipboardHub.copy(context, "link", d.url) },
                                 onShare = { ClipboardHub.share(context, r.title + "\n" + d.url + (r.body.takeIf { it.isNotBlank() }?.let { "\n\n" + it } ?: ""), r.title) },
@@ -392,6 +405,7 @@ private fun LinkRow(
     onTap: () -> Unit, onLong: () -> Unit, onLater: () -> Unit, onDelete: () -> Unit, onPin: () -> Unit,
     onOpenApp: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit, onRefresh: () -> Unit,
     onQueue: ((Int) -> Unit)? = null,
+    onPlay: (() -> Unit)? = null,
 ) {
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { v ->
@@ -449,6 +463,8 @@ private fun LinkRow(
                         ActionIcon(Icons.Outlined.ArrowUpward, stringResource(R.string.ln_queue_up), { q(-1) })
                         ActionIcon(Icons.Outlined.ArrowDownward, stringResource(R.string.ln_queue_down), { q(1) })
                     }
+                    // ▶ plays right here in the small player, without opening the link.
+                    onPlay?.let { ActionIcon(Icons.Outlined.PlayCircle, stringResource(R.string.ln_play), it, tint = MaterialTheme.colorScheme.primary) }
                     ActionIcon(Icons.Outlined.PushPin, stringResource(if (d.pinned) R.string.ln_unpin else R.string.ln_pin), onPin, tint = if (d.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     ActionIcon(
                         if (d.later && !d.watched) Icons.Outlined.WatchLater else Icons.Outlined.Schedule,

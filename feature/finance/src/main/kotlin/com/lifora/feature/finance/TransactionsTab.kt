@@ -61,6 +61,16 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
         state.catalog.businessUnits.filter { !it.archived }.map { ChipOption<String?>(it.id, it.label(), FinanceIcons.of(it.icon), it.color) }
 
     var showFilters by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    // Long-press entries to choose several, then delete them together (with the same three choices).
+    val tools: FinanceToolsViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+    var chosen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(setOf<String>()) }
+    var deleting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    val keptNote = stringResource(R.string.ft_kept_note)
+    val chosenLabel = stringResource(R.string.ft_n_entries, chosen.size)
+    androidx.compose.runtime.LaunchedEffect(deleting == -1) { if (deleting == -1) deleting = tools.related(chosen.toList()) }
+    deleting?.takeIf { it >= 0 }?.let { rel ->
+        DeleteTxnsDialog(chosen.size, rel, { way -> tools.delete(chosen.toList(), way, keptNote, chosenLabel); chosen = emptySet(); deleting = null }, { deleting = null })
+    }
     // Each day as a timeline rail (money in green, money out red) instead of cards.
     var railView by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (showFilters) FilterSheet(state, vm::setExtraFilters) { showFilters = false }
@@ -69,6 +79,15 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (chosen.isNotEmpty()) item(key = "chosen") {
+            GlassCard(Modifier.fillMaxWidth(), strong = true, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.ft_n_chosen, chosen.size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = { chosen = emptySet() }) { Text(stringResource(com.lifora.core.ui.R.string.action_cancel)) }
+                    androidx.compose.material3.TextButton(onClick = { deleting = -1 }) { Text(stringResource(R.string.fin_delete), color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        }
         item(key = "month") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GlassIconButton(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.fin_prev_month), vm::prevMonth)
@@ -173,7 +192,15 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
             list.forEach { t ->
                 val g = groups[t.id]
                 if (g == null) {
-                    item(key = t.id) { TxnRow(t, state.catalog, onClick = { actions.openTxn(t.id) }, modifier = Modifier.animateItem().reveal(index++)) }
+                    item(key = t.id) {
+                        TxnRow(
+                            t, state.catalog,
+                            onClick = { if (chosen.isNotEmpty()) chosen = if (t.id in chosen) chosen - t.id else chosen + t.id else actions.openTxn(t.id) },
+                            modifier = Modifier.animateItem().reveal(index++),
+                            onLongClick = { chosen = if (t.id in chosen) chosen - t.id else chosen + t.id },
+                            selected = t.id in chosen,
+                        )
+                    }
                 } else if (seen.add(g.groupId)) {
                     val members = list.filter { groups[it.id]?.groupId == g.groupId }
                     item(key = "bz" + g.groupId) { BazarStackCard(g, members, state.catalog, onOpenTxn = { actions.openTxn(it) }, modifier = Modifier.animateItem()) }

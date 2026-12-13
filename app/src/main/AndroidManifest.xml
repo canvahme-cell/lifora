@@ -105,6 +105,15 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ClipSheetActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Lifora.Floating"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".ClipTileService"
             android:exported="true"

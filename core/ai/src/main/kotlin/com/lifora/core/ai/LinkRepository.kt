@@ -208,6 +208,24 @@ class LinkRepository @Inject constructor(
         return reply
     }
 
+    /**
+     * Asks your AI which of your folders fits a link (from its title, site and description). Returns the folder's id,
+     * or null when none fits, there are no folders, or no AI is set up. Only names and the link's own details are sent.
+     */
+    suspend fun suggestFolder(id: String): String? {
+        val r = records.get(id) ?: return null
+        val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return null
+        val folders = folders.first()
+        if (folders.isEmpty()) return null
+        val list = folders.mapIndexed { i, f -> "${i + 1}. ${f.title}" }.joinToString("\n")
+        val system = """
+            You sort saved links into the user's folders. Reply with only the number of the best folder, or 0 if none fits.
+        """.trimIndent()
+        val reply = runCatching { assistant.complete(system, "Folders:\n$list\n\nLink: ${d.url}\nSite: ${d.site}\nTitle: ${r.title}\nAbout: ${r.body.take(300)}") }.getOrNull() ?: return null
+        val n = Regex("\\d+").find(reply)?.value?.toIntOrNull() ?: return null
+        return folders.getOrNull(n - 1)?.id
+    }
+
     suspend fun link(id: String): Record? = records.get(id)
 
     private fun get(url: String): String? {

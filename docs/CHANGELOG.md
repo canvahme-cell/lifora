@@ -1,5 +1,30 @@
 # Changelog
 
+## The last pieces of the plan: safer YouTube bridge, AI folders, clipboard over any app, delete several entries (version 0.34.0)
+
+### What was built
+- **Safer YouTube player:** the player page talks to Lifora through a channel only Lifora's own page can use;
+  YouTube's frame inside it gets nothing (on phones without that feature the old bridge stays, reading only numbers).
+- **Links:** "✨ Suggest a folder" on a link's page asks your AI which of your folders fits (only folder names and the
+  link's own details are sent); the link's folder can be changed right there. **▶ on a list row** plays a video
+  straight in the small player without opening it. **Export links** writes every link, by folder, as a bookmarks file
+  any browser can import (and Lifora's own import reads it back exactly).
+- **Clipboard over any app:** the clipboard notification's "History" opens your clips as a sheet over whatever app
+  you are in — search, tap one to copy it and you are back; "Open in Lifora" for the full screen.
+- **Check the books:** overpaid dues open the due, a missing rate opens Rates, cash below zero opens Match balances,
+  and "Export first" before closing old history now exports the CSV.
+- **Delete several entries at once:** long-press entries in Transactions to choose them, then Delete with the same
+  choices; and a third choice everywhere: **only remove, into the opening balance** — the balance stays and nothing
+  new is added to history. One Undo.
+- **Vault:** an App / Project item shows "Project at a glance" — its parts by Production / Staging / Dev, files kept
+  and dates running out.
+
+### How to test
+1. Links → ▶ on a YouTube link: the small player starts; open the link: it goes on in the page.
+2. Make folders "Cooking" and "Islamic", open a recipe video → ✨ Suggest a folder → "Move to Cooking?".
+3. Turn on the clipboard notification, open WhatsApp, pull down → History → tap a clip, paste in WhatsApp.
+4. Transactions → long-press two entries → Delete → "Only remove, into the opening balance": the balances stay.
+
 ## Health schedule tab and log book, medicine cards, prayer history on the timeline, pinned clips widget (version 0.33.1)
 
 ### What was built

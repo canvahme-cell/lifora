@@ -69,3 +69,11 @@ class LinkReaderTest {
         org.junit.Assert.assertEquals("Title\n\nFirst para & more.\n\nSecond", LinkTools.readable(html))
     }
 }
+
+class LinkExportTest {
+    @org.junit.Test fun exportedBookmarksReadBackTheSame() {
+        val html = LinkTools.toBookmarks(listOf(Triple("A & B", "https://a.com/x?y=1&z=2", "Cooking"), Triple("C", "https://c.org", "")))
+        org.junit.Assert.assertTrue(html.contains("<H3>Cooking</H3>"))
+        org.junit.Assert.assertEquals(listOf("https://c.org" to "C", "https://a.com/x?y=1&z=2" to "A & B"), LinkTools.bookmarks(html))
+    }
+}

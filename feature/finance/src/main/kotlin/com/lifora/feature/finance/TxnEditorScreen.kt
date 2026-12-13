@@ -228,31 +228,11 @@ fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: 
     if (confirmDelete) {
         val plan by viewModel.deletePlan.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { viewModel.loadDeletePlan() }
-        var keep by rememberSaveable { mutableStateOf(false) }
         val keptNote = stringResource(R.string.ft_kept_note)
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.fin_delete) + "?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // What goes with it, shown before deleting.
-                    plan?.let { p ->
-                        val extra = p.related(listOf(form.id))
-                        if (extra > 0) Text(stringResource(R.string.ft_goes_with, extra), style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(!keep, { keep = false })
-                        Column { Text(stringResource(R.string.ft_del_balance)); Text(stringResource(R.string.ft_del_balance_d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(keep, { keep = true })
-                        Column { Text(stringResource(R.string.ft_del_keep)); Text(stringResource(R.string.ft_del_keep_d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.delete(keep, keptNote) }) { Text(stringResource(R.string.fin_delete), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(com.lifora.core.ui.R.string.action_cancel)) } },
-        )
+        DeleteTxnsDialog(1, plan?.related(listOf(form.id)) ?: 0, { way ->
+            confirmDelete = false
+            viewModel.delete(way != DeleteWay.BALANCE_RETURNS, keptNote, intoOpening = way == DeleteWay.KEEP_IN_OPENING)
+        }, { confirmDelete = false })
     }
 }
 

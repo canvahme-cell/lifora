@@ -162,9 +162,23 @@ object LinkTools {
 
     private val BOOKMARK = Regex("<A\\s+[^>]*HREF=\"(https?://[^\"]+)\"[^>]*>(.*?)</A>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
+    /** A bookmarks file browsers can import (Netscape format): links grouped by folder (title, address, folder or ""). */
+    fun toBookmarks(links: List<Triple<String, String, String>>): String = buildString {
+        fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+        append("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n<TITLE>Lifora links</TITLE>\n<H1>Lifora links</H1>\n<DL><p>\n")
+        links.groupBy { it.third }.toSortedMap().forEach { (folder, l) ->
+            if (folder.isNotBlank()) append("<DT><H3>").append(esc(folder)).append("</H3>\n<DL><p>\n")
+            l.forEach { (title, url, _) -> append("<DT><A HREF=\"").append(esc(url)).append("\">").append(esc(title.ifBlank { url })).append("</A>\n") }
+            if (folder.isNotBlank()) append("</DL><p>\n")
+        }
+        append("</DL><p>\n")
+    }
+
     /** Links in a browser's bookmarks file (Chrome / Firefox "Export bookmarks" HTML): (address, title). */
     fun bookmarks(html: String): List<Pair<String, String>> =
-        BOOKMARK.findAll(html).map { it.groupValues[1] to clean(it.groupValues[2]).trim() }.distinctBy { normalize(it.first) }.toList()
+        BOOKMARK.findAll(html).map { unescape(it.groupValues[1]) to unescape(clean(it.groupValues[2])).trim() }.distinctBy { normalize(it.first) }.toList()
+
+    private fun unescape(s: String) = s.replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&#39;", "'").replace("&amp;", "&")
 
     /** Friendly site name: "YouTube", "Facebook", or the host. */
     fun siteName(url: String): String = when {

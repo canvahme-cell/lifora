@@ -120,4 +120,17 @@ class FinanceToolsRepoTest {
         assertTrue(balances().containsKey("cash"))
         assertEquals(bankNow, balances().getValue("bank"))
     }
+
+    @Test fun removeIntoOpeningBalanceKeepsTheBalanceWithoutNewEntries() = runBlocking {
+        account("cash"); account("bank", "BANK", 0)
+        txn("e", "EXPENSE", 30_00, "cash"); txn("t", "TRANSFER", 100_00, "cash", to = "bank")
+        val before = balances()
+        val countBefore = db.txnDao().allActive().size
+        val undo = tools.delete(listOf("e", "t"), keepBalance = true, note = "", intoOpening = true)
+        assertEquals(before, balances())
+        assertEquals(countBefore - 2, db.txnDao().allActive().size)
+        tools.undo(undo)
+        assertEquals(before, balances())
+        assertEquals(countBefore, db.txnDao().allActive().size)
+    }
 }

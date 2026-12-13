@@ -1,4 +1,8 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.lifora.feature.finance
+
+import androidx.compose.foundation.combinedClickable
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -50,7 +54,7 @@ internal fun txnTitle(t: Transaction, cat: FinanceCatalog): String = when (t.typ
 }
 
 @Composable
-internal fun TxnRow(t: Transaction, cat: FinanceCatalog, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TxnRow(t: Transaction, cat: FinanceCatalog, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null, selected: Boolean = false) {
     val category = t.categoryId?.let { cat.categoryById[it] }
     val (icon, colors) = when {
         t.type.isTransfer -> (if (t.type == TxnType.TRANSFER) Icons.Outlined.SwapHoriz else Icons.Outlined.CompareArrows) to
@@ -67,7 +71,9 @@ internal fun TxnRow(t: Transaction, cat: FinanceCatalog, onClick: () -> Unit, mo
         if (!t.type.isLedger) t.personId?.let { cat.personById[it]?.name }?.let { add(it) }
         if (t.description.isNotBlank()) add(t.description)
     }.joinToString(" · ")
-    GlassCard(modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+    // Long-press (when offered) chooses several entries, e.g. to delete them together.
+    val clickMod = if (onLongClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick) else Modifier
+    GlassCard(modifier.fillMaxWidth().then(clickMod), onClick = if (onLongClick != null) null else onClick, strong = selected, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GradientIcon(icon, colors, size = 42.dp, iconSize = 21.dp, shape = RoundedCornerShape(14.dp))
             Spacer(Modifier.width(12.dp))

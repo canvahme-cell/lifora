@@ -297,4 +297,8 @@
     <string name="ln_folder_color">Colour</string>
     <string name="ln_top_level">Top level</string>
     <string name="cb_drag">Drag to reorder</string>
+    <string name="ln_suggest_folder">Suggest a folder</string>
+    <string name="ln_move_to_suggested">Move to %1$s?</string>
+    <string name="ln_export">Export links</string>
+    <string name="ln_exported">%1$d links exported</string>
 </resources>

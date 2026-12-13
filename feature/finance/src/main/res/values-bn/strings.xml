@@ -664,4 +664,11 @@
     <string name="fi_negative_d">নগদ বা মোবাইল টাকা শূন্যের নিচে হতে পারে না: হিসাব মেলান।</string>
     <string name="fi_self_transfer">একই অ্যাকাউন্টে ট্রান্সফার</string>
     <string name="fi_self_transfer_d">কিছু বদলায় না; ট্রাশে পাঠালে কিছু হারায় না।</string>
+    <string name="ft_open_due">বাকিটা খুলুন</string>
+    <string name="ft_add_rate">রেট দিন</string>
+    <string name="ft_delete_n">%1$dটা এন্ট্রি মুছবেন?</string>
+    <string name="ft_del_opening">শুধু সরান, শুরুর ব্যালেন্সে যোগ করে</string>
+    <string name="ft_del_opening_d">ব্যালেন্স যেমন আছে থাকবে; প্রভাবটা শুরুর ব্যালেন্সে যাবে, ইতিহাসে নতুন কিছু যোগ হবে না।</string>
+    <string name="ft_n_entries">%1$dটা এন্ট্রি</string>
+    <string name="ft_n_chosen">%1$dটা বাছাই</string>
 </resources>

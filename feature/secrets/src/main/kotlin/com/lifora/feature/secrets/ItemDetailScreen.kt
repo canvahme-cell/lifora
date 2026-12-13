@@ -116,6 +116,28 @@ fun ItemDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onOpenItem: (
                         }
                     }
                 }
+                // A project at a glance: its parts by setup, files kept, keys and dates running out.
+                if (item.sections.isNotEmpty()) item(key = "summary") {
+                    val now = System.currentTimeMillis()
+                    val files = item.allFields().count { it.second.type == FieldType.FILE && it.second.value.isNotBlank() }
+                    val soon = item.allFields().count { (_, fl) -> com.lifora.core.data.secrets.VaultExpiry.isExpiryField(fl) && (fl.value.toLongOrNull()?.let { it - now <= 60 * 86_400_000L } == true) }
+                    val byEnv = item.sections.groupBy { it.env }
+                    GlassCard(Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.sec_summary), style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            listOfNotNull(
+                                stringResource(R.string.sec_summary_parts, item.sections.size),
+                                *listOf("prod", "staging", "dev").mapNotNull { e -> byEnv[e]?.let { envLabel(e) + " " + it.size } }.toTypedArray(),
+                                if (files > 0) stringResource(R.string.sec_summary_files, files) else null,
+                                if (soon > 0) "⏳ " + stringResource(R.string.sec_h_expiring, soon) else null,
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            item.sections.forEach { s -> androidx.compose.material3.AssistChip({}, { Text(s.title.ifBlank { s.templateEnum.label() } + if (s.env.isNotBlank()) " · " + envLabel(s.env) else "") }) }
+                        }
+                    }
+                }
                 items(item.fields.filter { it.value.isNotEmpty() }, key = { it.id }) { field ->
                     FieldView(field, onCopy = onCopy, onReveal = viewModel::revealed, onFile = onFile)
                 }

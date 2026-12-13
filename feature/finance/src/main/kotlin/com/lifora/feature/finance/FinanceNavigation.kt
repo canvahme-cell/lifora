@@ -138,7 +138,15 @@ fun NavGraphBuilder.financeGraph(nav: NavController) {
     }
     composable<MoneyToolsRoute> { MoneyToolsScreen(onBack = { nav.popBackStack() }) }
     composable<ReconcileRoute> { ReconcileScreen(onBack = { nav.popBackStack() }) }
-    composable<AuditRoute> { AuditScreen(onBack = { nav.popBackStack() }, onOpenTxn = { nav.navigate(TxnEditorRoute(id = it)) }) }
+    composable<AuditRoute> {
+        val home: FinanceHomeViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        AuditScreen(
+            onBack = { nav.popBackStack() }, onOpenTxn = { nav.navigate(TxnEditorRoute(id = it)) },
+            onExport = { home.exportCsv(ctx) },
+            onOpenRates = { nav.navigate(RatesRoute) }, onReconcile = { nav.navigate(ReconcileRoute) }, onOpenDue = { nav.navigate(DueDetailRoute(it)) },
+        )
+    }
     composable<FamilyBooksRoute> { FamilyBooksScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(FamilyBookRoute(it)) }) }
     composable<FamilyBookRoute> { FamilyBookScreen(it.toRoute<FamilyBookRoute>().id, onBack = { nav.popBackStack() }) }
     composable<ReceiptsRoute> { ReceiptsScreen(onBack = { nav.popBackStack() }, onOpenTxn = { nav.navigate(TxnEditorRoute(id = it)) }) }

@@ -664,4 +664,11 @@
     <string name="fi_negative_d">Cash or mobile money cannot be below zero: match its balance.</string>
     <string name="fi_self_transfer">Transfer to the same account</string>
     <string name="fi_self_transfer_d">Changes nothing; sending it to Trash loses nothing.</string>
+    <string name="ft_open_due">Open the due</string>
+    <string name="ft_add_rate">Add the rate</string>
+    <string name="ft_delete_n">Delete %1$d entries?</string>
+    <string name="ft_del_opening">Only remove, into the opening balance</string>
+    <string name="ft_del_opening_d">The balance stays; the effect moves into the opening balance and nothing new is added to history.</string>
+    <string name="ft_n_entries">%1$d entries</string>
+    <string name="ft_n_chosen">%1$d chosen</string>
 </resources>

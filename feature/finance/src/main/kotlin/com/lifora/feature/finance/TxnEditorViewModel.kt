@@ -267,10 +267,10 @@ class TxnEditorViewModel @Inject constructor(
      * Deletes the entry (and what goes with it) to Trash. With [keepBalance] the balances stay as they are: only the
      * history changes. One Undo puts everything back.
      */
-    fun delete(keepBalance: Boolean = false, note: String = "") {
+    fun delete(keepBalance: Boolean = false, note: String = "", intoOpening: Boolean = false) {
         val id = _form.value.id.ifEmpty { return }
         viewModelScope.launch {
-            val undo = tools.delete(listOf(id), keepBalance, note)
+            val undo = tools.delete(listOf(id), keepBalance, note, intoOpening)
             com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DELETED, com.lifora.core.ui.R.string.fb_trashed, _form.value.description.ifBlank { _form.value.amount }, actionRes = com.lifora.core.ui.R.string.fb_undo, action = com.lifora.core.common.Feedback.later { tools.undo(undo) })
             _form.update { it.copy(deleted = true) }
         }

@@ -97,6 +97,18 @@ class FinanceToolsViewModel @Inject constructor(
     }
 
     fun undo(u: FinanceUndo) = viewModelScope.launch { tools.undo(u); runAudit() }
+
+    /** What deleting [ids] takes with it (entries, dues, payments beyond those chosen). */
+    suspend fun related(ids: List<String>): Int = tools.deletePlan(ids).related(ids)
+
+    /** Deletes [ids] the chosen way; one Undo in the message brings them back. */
+    fun delete(ids: List<String>, way: DeleteWay, note: String, label: String) = viewModelScope.launch {
+        val undo = tools.delete(ids, way != DeleteWay.BALANCE_RETURNS, note, intoOpening = way == DeleteWay.KEEP_IN_OPENING)
+        com.lifora.core.common.Feedback.show(
+            com.lifora.core.common.FeedbackKind.DELETED, com.lifora.core.ui.R.string.fb_trashed, label,
+            actionRes = com.lifora.core.ui.R.string.fb_undo, action = com.lifora.core.common.Feedback.later { tools.undo(undo) },
+        )
+    }
 }
 
 /**
@@ -206,7 +218,11 @@ fun ReconcileScreen(onBack: () -> Unit, viewModel: FinanceToolsViewModel = hiltV
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun AuditScreen(onBack: () -> Unit, onOpenTxn: (String) -> Unit, onExport: () -> Unit = {}, viewModel: FinanceToolsViewModel = hiltViewModel()) {
+fun AuditScreen(
+    onBack: () -> Unit, onOpenTxn: (String) -> Unit, onExport: () -> Unit = {},
+    onOpenRates: () -> Unit = {}, onReconcile: () -> Unit = {}, onOpenDue: (String) -> Unit = {},
+    viewModel: FinanceToolsViewModel = hiltViewModel(),
+) {
     val cat by viewModel.catalog.collectAsStateWithLifecycle()
     val issues by viewModel.issues.collectAsStateWithLifecycle()
     val close by viewModel.closePlan.collectAsStateWithLifecycle()
@@ -263,6 +279,10 @@ fun AuditScreen(onBack: () -> Unit, onOpenTxn: (String) -> Unit, onExport: () ->
                                 IssueKind.TXN_TRASHED_DUE_ACTIVE -> AssistChip({ viewModel.act({ restoreTxns(i.txnIds) }, ::report) }, { Text(stringResource(R.string.ft_restore)) })
                                 IssueKind.PAYMENT_TXN_MISSING -> i.paymentId?.let { p -> AssistChip({ viewModel.act({ trashPayment(p) }, ::report) }, { Text(stringResource(R.string.ft_remove_payment)) }) }
                                 IssueKind.DUPLICATE -> AssistChip({ viewModel.act({ trashTxns(i.txnIds.drop(1)) }, ::report) }, { Text(stringResource(R.string.ft_keep_one)) })
+                                // Overpaid: open the due to fix a payment or note the extra as returned.
+                                IssueKind.OVERPAID -> i.dueId?.let { d -> AssistChip({ onOpenDue(d) }, { Text(stringResource(R.string.ft_open_due)) }) }
+                                IssueKind.NO_RATE -> AssistChip(onOpenRates, { Text(stringResource(R.string.ft_add_rate)) })
+                                IssueKind.NEGATIVE_CASH -> AssistChip(onReconcile, { Text(stringResource(R.string.ft_match_title)) })
                                 else -> Unit
                             }
                         }
@@ -343,3 +363,37 @@ private fun issueText(k: IssueKind): String = stringResource(
         IssueKind.SELF_TRANSFER -> R.string.fi_self_transfer_d
     },
 )
+
+/** How deleting entries treats the balance. */
+enum class DeleteWay { BALANCE_RETURNS, KEEP_WITH_CORRECTION, KEEP_IN_OPENING }
+
+/**
+ * The delete question for one or more entries: what goes with them, then delete with the balance coming back
+ * (default), only remove them from history with a correction entry, or only remove them and move their effect into
+ * the opening balance (nothing new in history).
+ */
+@Composable
+internal fun DeleteTxnsDialog(count: Int, related: Int, onDelete: (DeleteWay) -> Unit, onDismiss: () -> Unit) {
+    var way by remember { mutableStateOf(DeleteWay.BALANCE_RETURNS) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (count > 1) stringResource(R.string.ft_delete_n, count) else stringResource(R.string.fin_delete) + "?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (related > 0) Text(stringResource(R.string.ft_goes_with, related), style = MaterialTheme.typography.bodyMedium)
+                listOf(
+                    Triple(DeleteWay.BALANCE_RETURNS, R.string.ft_del_balance, R.string.ft_del_balance_d),
+                    Triple(DeleteWay.KEEP_WITH_CORRECTION, R.string.ft_del_keep, R.string.ft_del_keep_d),
+                    Triple(DeleteWay.KEEP_IN_OPENING, R.string.ft_del_opening, R.string.ft_del_opening_d),
+                ).forEach { (w, t, d) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(way == w, { way = w })
+                        Column { Text(stringResource(t)); Text(stringResource(d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDelete(way) }) { Text(stringResource(R.string.fin_delete), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.action_cancel)) } },
+    )
+}

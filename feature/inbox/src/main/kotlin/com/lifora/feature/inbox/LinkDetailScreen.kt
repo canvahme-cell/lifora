@@ -79,6 +79,7 @@ import com.lifora.core.ui.LiforaTextField
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
 import javax.inject.Inject
 
@@ -127,6 +128,17 @@ class LinkDetailViewModel @Inject constructor(savedState: SavedStateHandle, priv
         reading.value = runCatching { repo.reader(id) }.getOrNull()
         record.value = repo.link(id)
     }
+
+    /** Folders, and the one your AI suggests ("" while asking, null for none). */
+    val folders = repo.folders.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyList())
+    val suggested = MutableStateFlow<String?>(null)
+    val asking = MutableStateFlow(false)
+    fun suggestFolder() = viewModelScope.launch {
+        asking.value = true
+        suggested.value = runCatching { repo.suggestFolder(id) }.getOrNull()
+        asking.value = false
+    }
+    fun moveTo(folder: String?) = viewModelScope.launch { repo.move(listOf(id), folder); suggested.value = null; record.value = repo.link(id) }
 
     /** The next link in the watch-later queue. */
     fun next(go: (String) -> Unit) = viewModelScope.launch { repo.nextInQueue(id)?.let(go) }
@@ -185,6 +197,21 @@ fun LinkDetailScreen(onBack: () -> Unit, onOpenLink: (String) -> Unit = {}, view
                 }
                 Spacer(Modifier.weight(1f))
                 androidx.compose.material3.FilterChip(d.pinned, { viewModel.pin(!d.pinned) }, label = { Text("📌 " + stringResource(if (d.pinned) R.string.ln_unpin else R.string.ln_pin)) })
+            }
+            // Its folder; your AI can suggest one of your folders.
+            val folders by viewModel.folders.collectAsStateWithLifecycle()
+            val suggested by viewModel.suggested.collectAsStateWithLifecycle()
+            val asking by viewModel.asking.collectAsStateWithLifecycle()
+            if (folders.isNotEmpty()) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("📁", style = MaterialTheme.typography.titleMedium)
+                folders.sortedBy { it.title.lowercase() }.forEach { fr ->
+                    androidx.compose.material3.FilterChip(rec.parentId == fr.id, { viewModel.moveTo(if (rec.parentId == fr.id) null else fr.id) }, label = { Text(fr.title) })
+                }
+                if (asking) CircularProgressIndicator(Modifier.padding(4.dp))
+                else androidx.compose.material3.AssistChip(viewModel::suggestFolder, { Text("✨ " + stringResource(R.string.ln_suggest_folder)) })
+            }
+            suggested?.let { sid -> folders.firstOrNull { it.id == sid } }?.takeIf { it.id != rec.parentId }?.let { fr ->
+                androidx.compose.material3.AssistChip({ viewModel.moveTo(fr.id) }, { Text(stringResource(R.string.ln_move_to_suggested, fr.title)) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (!d.video) androidx.compose.material3.AssistChip(viewModel::openReader, { Text("📖 " + stringResource(R.string.ln_reader)) })
@@ -356,9 +383,10 @@ internal fun youTubePage(videoId: String?, list: String?, start: Long): String {
 <style>html,body{margin:0;background:#000;height:100%;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head>
 <body><div id="p"></div><script src="https://www.youtube.com/iframe_api"></script><script>
 var player;
-function report(){try{if(player&&player.getCurrentTime){LiforaPlayer.progress(player.getCurrentTime(),player.getDuration()||0)}}catch(e){}}
+function send(k,a,b){try{LiforaPlayer.postMessage(k+'|'+(a==null?'':a)+'|'+(b==null?'':b))}catch(e){}}
+function report(){try{if(player&&player.getCurrentTime){send('progress',player.getCurrentTime(),player.getDuration()||0)}}catch(e){}}
 function onYouTubeIframeAPIReady(){player=new YT.Player('p',{$target playerVars:{playsinline:1,rel:0,modestbranding:1,start:$start,$listVars},
-events:{onReady:function(){LiforaPlayer.ready()},onError:function(e){LiforaPlayer.error(e.data)},onStateChange:function(e){LiforaPlayer.state(e.data);if(e.data==2||e.data==0){report()}}}});
+events:{onReady:function(){send('ready')},onError:function(e){send('error',e.data)},onStateChange:function(e){send('state',e.data);if(e.data==2||e.data==0){report()}}}});
 setInterval(function(){if(player&&player.getPlayerState&&player.getPlayerState()==1){report()}},5000);}
 function lifora(cmd,v){if(!player)return;if(cmd=='rate')player.setPlaybackRate(v);if(cmd=='seek')player.seekTo(Math.max(0,player.getCurrentTime()+v),true);if(cmd=='next')player.nextVideo();if(cmd=='pause')player.pauseVideo();if(cmd=='play')player.playVideo();}
 </script></body></html>"""

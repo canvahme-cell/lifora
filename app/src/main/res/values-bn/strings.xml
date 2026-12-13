@@ -100,4 +100,9 @@
     <string name="w_clips_title">পিন করা ক্লিপ</string>
     <string name="w_clips_desc">পিন করা ক্লিপ: চাপলে কপি</string>
     <string name="w_clips_empty">Lifora ক্লিপবোর্ডে কোনো ক্লিপ পিন করুন, এখানে দেখাবে</string>
+    <string name="cs_sheet_title">ক্লিপবোর্ড</string>
+    <string name="cs_sheet_open">Lifora-তে খুলুন</string>
+    <string name="cs_sheet_search">ক্লিপ খুঁজুন</string>
+    <string name="cs_sheet_empty">এখনো কিছু কপি হয়নি</string>
+    <string name="cs_sheet_otp">এককালীন কোড: শীঘ্রই মুছবে</string>
 </resources>

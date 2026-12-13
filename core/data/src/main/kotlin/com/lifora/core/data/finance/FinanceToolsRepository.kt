@@ -151,7 +151,7 @@ class FinanceToolsRepository @Inject constructor(
      * Deletes [ids] and what goes with them (to Trash). With [keepBalance], corrections are added so every balance
      * stays as it is ("remove from history only").
      */
-    suspend fun delete(ids: List<String>, keepBalance: Boolean, note: String): FinanceUndo = db.withTransaction {
+    suspend fun delete(ids: List<String>, keepBalance: Boolean, note: String, intoOpening: Boolean = false): FinanceUndo = db.withTransaction {
         val now = clock.millis()
         val plan = deletePlan(ids)
         val txns = txnDao.getAll(plan.txnIds.toList())
@@ -160,10 +160,22 @@ class FinanceToolsRepository @Inject constructor(
         txnDao.setDeletedAll(plan.txnIds.toList(), now, now)
         plan.dueIds.forEach { dueDao.setDeleted(it, now, now) }
         plan.paymentIds.forEach { dueDao.setPaymentDeleted(it, now, now) }
-        val created = if (keepBalance) {
-            Deletion.keepBalance(txns.filter { it.deletedAt == null }.map { it.toModel() }, finance.allAccounts().map { it.toModel() }, now, note).map { insert(it, now) }
-        } else emptyList()
-        FinanceUndo(txns, emptyList(), dues, payments, created)
+        val removed = txns.filter { it.deletedAt == null }.map { it.toModel() }
+        val changedAccounts = ArrayList<AccountEntity>()
+        val created = when {
+            !keepBalance -> emptyList()
+            // Keep the balance by moving the removed entries' effect into each account's opening balance (no new entry).
+            intoOpening -> {
+                val delta = HashMap<String, Long>()
+                removed.forEach { t -> listOfNotNull(t.accountId, t.toAccountId).distinct().forEach { a -> delta[a] = (delta[a] ?: 0L) + FinanceMath.accountEffect(t, a) } }
+                delta.filterValues { it != 0L }.forEach { (a, d) ->
+                    finance.getAccount(a)?.let { acc -> changedAccounts += acc; finance.upsertAccount(acc.copy(openingBalanceMinor = acc.openingBalanceMinor + d, updatedAt = now, dirty = true)) }
+                }
+                emptyList()
+            }
+            else -> Deletion.keepBalance(removed, finance.allAccounts().map { it.toModel() }, now, note).map { insert(it, now) }
+        }
+        FinanceUndo(txns, changedAccounts, dues, payments, created)
     }
 
     /** What closing the books before [cutoff] would do (shown first). */
