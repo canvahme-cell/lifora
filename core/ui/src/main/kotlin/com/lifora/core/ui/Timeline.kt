@@ -39,7 +39,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -149,14 +148,14 @@ fun WeekStrip(selected: LocalDate, marks: Map<LocalDate, Int>, onSelect: (LocalD
     fun ms(d: LocalDate) = d.atStartOfDay(zone).toInstant().toEpochMilli()
     Column(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onSelect(selected.minusWeeks(1)) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.rail_prev_week)) }
+            com.lifora.core.designsystem.component.ActionIcon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.rail_prev_week), { onSelect(selected.minusWeeks(1)) })
             Text(
                 f.pattern(ms(selected), "MMMM yyyy"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.rail_pick_date)) { picking = true }.padding(vertical = 8.dp),
             )
             if (selected != today) TextButton(onClick = { onSelect(today) }) { Text(stringResource(R.string.rail_today)) }
-            IconButton(onClick = { onSelect(selected.plusWeeks(1)) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.rail_next_week)) }
+            com.lifora.core.designsystem.component.ActionIcon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, stringResource(R.string.rail_next_week), { onSelect(selected.plusWeeks(1)) })
         }
         var drag by remember { mutableStateOf(0f) }
         Row(

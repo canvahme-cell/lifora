@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -352,8 +351,8 @@ fun MiniPlayer(onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
                 Text(np.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.ln_mini_playing), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = PlayerHost::toggle) { Icon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, stringResource(if (playing) R.string.ln_pause else R.string.ln_play)) }
-            IconButton(onClick = { PlayerHost.close(context) }) { Icon(Icons.Outlined.Close, stringResource(R.string.ln_close_player)) }
+            com.lifora.core.designsystem.component.ActionIcon(if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, stringResource(if (playing) R.string.ln_pause else R.string.ln_play), PlayerHost::toggle)
+            com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.Close, stringResource(R.string.ln_close_player), { PlayerHost.close(context) })
         }
     }
 }
