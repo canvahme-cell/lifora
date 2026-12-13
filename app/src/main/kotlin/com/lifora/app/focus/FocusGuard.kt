@@ -63,7 +63,14 @@ internal object FocusPrefs {
         return if (p.getString("phase", "FOCUS") == "FOCUS") p.getLong("until", 0) else 0
     }
     fun active(c: Context): Boolean = prefs(c).let { it.getLong("until", 0) > System.currentTimeMillis() || it.getLong("paused", 0) > 0 }
-    fun blocked(c: Context): Set<String> = prefs(c).getStringSet("blocked", emptySet()).orEmpty()
+    /** The apps on the block list (the Focus screen's first ten suggestions until the user changes it). */
+    fun blocked(c: Context): Set<String> = prefs(c).getStringSet("blocked", null) ?: DEFAULT_BLOCKED
+    /** Whether "Block apps" is on in the Focus screen. */
+    fun blockOn(c: Context): Boolean = prefs(c).getBoolean("block_on", false)
+    private val DEFAULT_BLOCKED = setOf(
+        "com.facebook.katana", "com.facebook.orca", "com.instagram.android", "com.google.android.youtube", "com.zhiliaoapp.musically",
+        "com.whatsapp", "com.twitter.android", "com.snapchat.android", "org.telegram.messenger", "com.imo.android.imoim",
+    )
     fun what(c: Context): String = prefs(c).getString("what", "").orEmpty()
 }
 

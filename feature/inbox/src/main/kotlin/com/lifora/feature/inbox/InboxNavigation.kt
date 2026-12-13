@@ -19,12 +19,13 @@ fun NavGraphBuilder.inboxScreen(
     onOpenLinks: () -> Unit = {},
     onOpenLink: (String) -> Unit = {},
     onOpenClipboardSettings: () -> Unit = {},
+    onOpenAccessibility: () -> Unit = {},
     onClipMoney: (type: String, amount: String) -> Unit = { _, _ -> },
     onClipNote: (String) -> Unit = {},
     onClipTask: (String) -> Unit = {},
 ) {
     composable<ClipboardRoute> { ClipboardScreen(onBack = onBack, onOpenSettings = onOpenClipboardSettings, onMoney = onClipMoney, onNote = onClipNote, onTask = onClipTask) }
-    composable<ClipboardSettingsRoute> { ClipboardSettingsScreen(onBack = onBack) }
+    composable<ClipboardSettingsRoute> { ClipboardSettingsScreen(onBack = onBack, onOpenAccessibility = onOpenAccessibility) }
     composable<LinksRoute> { LinksScreen(onBack = onBack, onOpen = onOpenLink) }
     composable<LinkDetailRoute> { LinkDetailScreen(onBack = onBack, onOpenLink = onOpenLink) }
     composable<InboxRoute> { InboxScreen(onBack = onBack, onCapture = onCapture, onEditRecord = onEditRecord, onMoneyTxn = onMoneyTxn, onLoan = onLoan, onOpenLinks = onOpenLinks) }

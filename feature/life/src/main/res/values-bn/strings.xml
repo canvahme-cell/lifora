@@ -724,4 +724,5 @@
     <string name="hx_delete">ওষুধ সরান</string>
     <string name="hx_logbook">লগ বুক</string>
     <string name="hx_logbook_empty">গত দুই সপ্তাহে কোনো ডোজের উত্তর নেই</string>
+    <string name="fc_block_a11y">প্রস্তুত: Lifora-র Accessibility সহকারী ব্লক করা অ্যাপ খোলার সাথে সাথেই ঢেকে দেবে।</string>
 </resources>

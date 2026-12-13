@@ -42,7 +42,7 @@ import kotlinx.serialization.Serializable
 
 /** Settings → Clipboard: on/off, how copies are taken, how long they are kept, the notification and the tile. */
 @Composable
-fun ClipboardSettingsScreen(onBack: () -> Unit, viewModel: ClipboardViewModel = hiltViewModel()) {
+fun ClipboardSettingsScreen(onBack: () -> Unit, onOpenAccessibility: () -> Unit = {}, viewModel: ClipboardViewModel = hiltViewModel()) {
     val s by viewModel.repo.settings.collectAsStateWithLifecycle()
     val f = LocalAppFormatter.current
     val context = LocalContext.current
@@ -81,6 +81,11 @@ fun ClipboardSettingsScreen(onBack: () -> Unit, viewModel: ClipboardViewModel = 
                 }
                 GlassCard(Modifier.fillMaxWidth()) {
                     SwitchLine(stringResource(R.string.cs_passwords), stringResource(R.string.cs_passwords_desc), s.skipPasswords) { v -> set { it.copy(skipPasswords = v) } }
+                }
+                // Every copy saved by itself and a 📋 button by any field: Lifora's Accessibility helper (its own page).
+                GlassCard(Modifier.fillMaxWidth(), onClick = onOpenAccessibility) {
+                    Text("♿ " + stringResource(R.string.cs_a11y_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.cs_a11y_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // Paste anywhere: the clipboard keyboard puts a saved clip straight into any app's field.
                 GlassCard(Modifier.fillMaxWidth()) {

@@ -311,4 +311,6 @@
     <string name="cs_kb_return_desc">After a clip is pasted, your usual keyboard comes back by itself</string>
     <string name="cs_kb_select">Also: select text in any field → ⋮ → \"Paste from Lifora\" replaces it with a clip you choose.</string>
     <string name="cb_info_paste">To paste somewhere else: use the Lifora clipboard keyboard (Clipboard settings), or select text → \"Paste from Lifora\", or the notification\'s History → tap a clip, then Paste.</string>
+    <string name="cs_a11y_title">Save every copy &amp; 📋 paste button</string>
+    <string name="cs_a11y_desc">With Lifora\'s Accessibility helper, every copy goes into this history by itself and a 📋 button by any field pastes a clip — with any keyboard. Tap to set up.</string>
 </resources>

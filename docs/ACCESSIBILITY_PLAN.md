@@ -63,6 +63,11 @@ The user asked for every Accessibility feature (chat, 2026-12-13). Distribution 
    (`SecretsRepository.autofillMatches`) → fills username + password with `ACTION_SET_TEXT`; locked → opens the Vault.
 
 ## 3. Progress
-- [ ] Phase A
-- [ ] Phase B
-- [ ] Phase C
+- [x] Phase A
+- [x] Phase B
+- [x] Phase C
+All three phases shipped together as **0.36.0** (one release instead of three). Code: `app/.../access/`
+(`LiforaAccessibilityService`, `A11yShortcutActivity`, `PastePanel`, `ComposeOwner`, `A11yEntry`),
+`core/data/.../accessibility/` (`A11ySettings`, `A11yRules`, `AppTimeRules`, `AppTimeStore`, unit tested), and the page
+`feature/settings/.../AccessibilityScreen.kt`. bKash/Nagad screen reading turns on window-content events only while
+its switch is on.

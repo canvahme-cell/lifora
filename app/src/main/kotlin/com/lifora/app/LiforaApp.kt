@@ -364,6 +364,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
                     onOpenLink = { navController.navigate(com.lifora.feature.inbox.LinkDetailRoute(it)) },
                     onOpenClipboardSettings = { navController.navigate(com.lifora.feature.inbox.ClipboardSettingsRoute) },
+                    onOpenAccessibility = { navController.navigate(com.lifora.feature.settings.AccessibilityRoute) },
                     onClipMoney = { type, amount -> navController.navigate(TxnEditorRoute(type = type, amount = amount)) },
                     onClipNote = { t -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.NOTE.name, body = t.take(2000))) },
                     onClipTask = { t -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.TASK.name, title = t.lines().first().take(200), body = t.take(2000))) },
@@ -386,6 +387,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenSecrets = { navController.navigateToSecrets() },
                     onOpenAccount = { navController.navigate(com.lifora.feature.settings.AccountRoute) },
                     onOpenClipboard = { navController.navigate(com.lifora.feature.inbox.ClipboardSettingsRoute) },
+                    onOpenAccessibility = { navController.navigate(com.lifora.feature.settings.AccessibilityRoute) },
                 )
                 pinSetupScreen(
                     onDone = { navController.popBackStack() },

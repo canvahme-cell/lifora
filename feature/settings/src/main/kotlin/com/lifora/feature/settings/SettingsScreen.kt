@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.DateRange
@@ -92,6 +93,7 @@ class SettingsLinks(
     val account: () -> Unit = {},
     val notifications: () -> Unit = {},
     val clipboard: () -> Unit = {},
+    val accessibility: () -> Unit = {},
 )
 
 @Composable
@@ -187,6 +189,8 @@ fun SettingsScreen(
                 ValueRow(Icons.Outlined.NotificationsActive, G_AMBER, stringResource(R.string.nf_title), stringResource(R.string.nf_row), onClick = links.notifications)
                 // The clipboard history and how copies from other apps are taken (its own page).
                 ValueRow(Icons.Outlined.Sms, G_GREEN, stringResource(R.string.settings_clip), stringResource(R.string.settings_clip_desc), onClick = links.clipboard)
+                // Lifora's Accessibility helper: what it does, how to turn it on, a switch per feature.
+                ValueRow(Icons.Outlined.TouchApp, G_VIOLET, stringResource(R.string.settings_a11y), stringResource(R.string.settings_a11y_desc), onClick = links.accessibility)
             }
 
             VoiceSection(7)

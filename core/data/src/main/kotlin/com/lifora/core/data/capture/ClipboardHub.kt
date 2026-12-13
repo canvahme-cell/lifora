@@ -94,6 +94,25 @@ object ClipboardHub {
         save(context, text, source, then)
     }
 
+    /**
+     * A copy was just made in another app (seen by Lifora's Accessibility service): saved quietly when it is new, not
+     * Lifora's own and not sensitive. Call only while a window has focus. [then] gets null when nothing was saved.
+     */
+    fun grabNew(context: Context, then: (Grab?) -> Unit) {
+        val repo = runCatching { ClipHistoryRepository.from(context) }.getOrNull()
+        if (repo == null || !repo.settings.value.enabled) { then(null); return }
+        val cm = context.getSystemService(ClipboardManager::class.java)
+        val d = runCatching { cm?.primaryClipDescription }.getOrNull()
+        if (d == null || isOwn(d) || ClipOffer.isSensitive(d) || !d.hasMimeType("text/*")) { then(null); return }
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val stamp = ClipOffer.stamp(context, d)
+        if (stamp == p.getString("captured", null)) { then(null); return }
+        p.edit().putString("captured", stamp).apply()
+        val text = ClipOffer.read(context)
+        if (text.isNullOrBlank()) { then(null); return }
+        save(context, text, "auto", then)
+    }
+
     /** Text handed to Lifora (selected text, Share): kept without reading the clipboard. */
     fun save(context: Context, text: String, source: String, then: (Grab) -> Unit) {
         ClipHistoryRepository.from(context).addLater(text, source) { c -> then(if (c != null) Grab.SAVED else Grab.NOT_KEPT) }

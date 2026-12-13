@@ -724,4 +724,5 @@
     <string name="hx_delete">Remove medicine</string>
     <string name="hx_logbook">Log book</string>
     <string name="hx_logbook_empty">No doses answered in the last two weeks</string>
+    <string name="fc_block_a11y">Ready: Lifora\'s Accessibility helper covers blocked apps the moment they open.</string>
 </resources>

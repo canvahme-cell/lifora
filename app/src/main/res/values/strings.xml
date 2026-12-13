@@ -118,4 +118,37 @@
     <string name="kb_enter">Enter</string>
     <string name="clip_paste_label">Paste from Lifora</string>
     <string name="cs_sheet_paste">Paste a clip</string>
+    <!-- Accessibility -->
+    <string name="a11y_service_label">Lifora helper</string>
+    <string name="a11y_service_summary">Clipboard auto-save, 📋 paste button, shortcut and focus blocking — each only when you turn it on in Lifora.</string>
+    <string name="a11y_service_desc">Lifora uses Accessibility only for the features you turn on in Lifora → Settings → Accessibility: saving what you copy into Lifora\'s clipboard, a 📋 button by text fields to paste a saved clip, the Accessibility button shortcut, covering blocked apps during focus and prayer time, ticking habits by app time, bKash / Nagad success screens to the Inbox, summarizing the screen with your AI when you ask, and filling logins from your vault. It never reads password fields, keeps nothing it sees on screen, and sends nothing anywhere except the screen text you ask your own AI about.</string>
+    <string name="a11y_paste_button">Paste from Lifora</string>
+    <string name="a11y_paste_title">Lifora clipboard</string>
+    <string name="a11y_paste_empty">No clips yet. Copy something and it shows here.</string>
+    <string name="a11y_paste_failed">Couldn\'t put it in this field</string>
+    <string name="a11y_close">Close</string>
+    <string name="a11y_sheet_title">Lifora</string>
+    <string name="a11y_sheet_capture">Quick capture</string>
+    <string name="a11y_sheet_voice">Voice note</string>
+    <string name="a11y_sheet_link">Save this page to Links</string>
+    <string name="a11y_sheet_link_saved">Saved to Links</string>
+    <string name="a11y_sheet_link_failed">Couldn\'t save the page</string>
+    <string name="a11y_sheet_clips">Clipboard</string>
+    <string name="a11y_habit_done">✓ Habit done: time in %1$s</string>
+    <string name="a11y_prayer_closed">🕌 Prayer time — %1$s is closed until %2$s</string>
+    <string name="a11y_prayer_remind">🕌 It\'s prayer time — until %2$s. Put %1$s away?</string>
+    <string name="a11y_vault_button">Fill from Lifora vault</string>
+    <string name="a11y_vault_title">Lifora vault</string>
+    <string name="a11y_vault_none">No saved login for this app or site.</string>
+    <string name="a11y_vault_open">Open the vault</string>
+    <string name="a11y_vault_unlock">Unlock the vault in Lifora, then tap 🔐 again</string>
+    <string name="a11y_money_channel">bKash / Nagad payments</string>
+    <string name="a11y_money_out">💳 %1$s: ৳%2$s paid — add as expense?</string>
+    <string name="a11y_money_in">💳 %1$s: ৳%2$s received — add as income?</string>
+    <string name="a11y_money_text">Saved to your Inbox. Tap to add it to Finance.</string>
+    <string name="a11y_sheet_summary">Summarize this screen</string>
+    <string name="a11y_sheet_translate">Translate this screen</string>
+    <string name="a11y_ai_thinking">Asking your AI…</string>
+    <string name="a11y_ai_failed">Couldn\'t get an answer. Is AI set up in Lifora settings?</string>
+    <string name="a11y_ai_copy">Copy</string>
 </resources>

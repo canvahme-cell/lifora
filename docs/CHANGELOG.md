@@ -1,5 +1,55 @@
 # Changelog
 
+## Lifora helper: the Accessibility features (version 0.36.0)
+
+### What was built
+- **Settings → Accessibility helper** (also from Clipboard settings): whether Lifora's helper is on, a plain
+  explanation of what it reads and what it never reads, the button to Android's Accessibility settings, and — when
+  Android says **"Restricted setting"** (Lifora was installed from a file) — the exact steps (App info → ⋮ → Allow
+  restricted settings) with a button to App info. Nothing tries to get around Android's safety step.
+- **Each feature has its own switch, all off at first.** With every switch off the helper does nothing.
+  - **Save every copy:** what you copy in any app (a "Copy" button, the text-selection menu's Copy, Android's "Text
+    copied" message or an app's "Copied" toast) goes into Lifora's clipboard by itself. A see-through screen opens for
+    a blink to read it (Android lets only the app in front read the clipboard), so Android shows "Lifora pasted from
+    your clipboard" — that message cannot be hidden. Lifora's own copies, sensitive copies and the same copy twice are
+    skipped.
+  - **📋 paste button:** in any app, a small 📋 button shows just above the field you are typing in — with any
+    keyboard, Gboard too. Tap it, pick a clip (pinned first), and it goes in at the cursor (over selected text). Never
+    on password fields.
+  - **Accessibility button shortcut:** Android's Accessibility button (floating button, gesture or volume keys) opens
+    Lifora's quick sheet: quick capture, voice note, **save the page open in the browser to Links** (Chrome, Brave,
+    Edge, Opera, Kiwi, Firefox, Samsung Internet), **summarize / translate this screen** (with "AI on the screen"),
+    and the clipboard.
+  - **Instant focus blocking:** during a focus session with "Block apps" on, a blocked app is covered the moment it
+    opens — without Usage access or Display over other apps (the Focus screen says "Ready" when the helper does it).
+  - **Prayer time:** apps you choose are closed (or you only get a reminder, as you choose) during the prayer
+    (jamaat) windows of Prayer settings.
+  - **Habits done by app time:** link a habit to an app and minutes (e.g. Quran app, 10 min); time in that app today
+    ticks the habit by itself. Only linked apps are timed; the screen going off stops the count.
+  - **bKash / Nagad payments:** a successful payment screen goes to your Inbox once (by its transaction ID) with a
+    notification "Add as expense?" (or income); nothing goes into Finance without you.
+  - **AI on the screen:** in the shortcut sheet, summarize or translate the screen you are on. The screen's text is
+    read only when you press the button and goes only to the AI you set up.
+  - **🔐 Vault fill:** where autofill does not work, a 🔐 button by password fields lists the matching logins from your
+    unlocked vault (by app, or by site in a browser) and fills username and password. Locked vault → Lifora opens to
+    unlock it.
+- Privacy: password fields are never read, Lifora itself is ignored, nothing seen on screen is kept or logged, and
+  nothing is sent anywhere except the screen text you ask your own AI about.
+
+### How to test
+1. Settings → Accessibility helper → "Turn on in Android settings" → agree → turn on "Lifora helper". If Android says
+   "Restricted setting": follow the steps on the page, then turn it on.
+2. Turn on "Save every copy", copy a message in WhatsApp/Messenger/Chrome: it shows in Lifora's clipboard.
+3. Turn on "📋 paste button", tap a text field in any app: 📋 shows above it; tap it, pick a clip: it is typed in.
+4. Turn on the shortcut and, in Android's Accessibility settings, "Lifora helper shortcut". On a page in Chrome press the
+   Accessibility button → "Save this page to Links".
+5. Start a focus session with "Block apps" on, open Facebook: covered at once.
+6. Prayer time: choose apps and "Close them"; during a jamaat window opening one goes back home with a message.
+7. Habits: link a habit to an app for 5 min, use the app 5 min: the habit is ticked.
+8. bKash/Nagad: after a Send Money, the Inbox has the payment and a notification asks to add it.
+9. Vault fill: unlock the vault, open an app's login screen, tap 🔐 by the password field, pick the login.
+
+
 ## Fix: the clipboard keyboard crashed when Android closed it (version 0.35.1)
 
 ### What was fixed

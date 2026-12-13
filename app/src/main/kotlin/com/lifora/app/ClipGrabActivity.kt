@@ -34,10 +34,17 @@ class ClipGrabActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus || done) return
         done = true
-        ClipboardHub.grab(applicationContext, intent?.getStringExtra("source") ?: "tile") { r -> say(r) }
+        val source = intent?.getStringExtra("source") ?: "tile"
+        // A copy seen by the Accessibility service: saved without a word (Android already said "Copied").
+        if (source == AUTO) ClipboardHub.grabNew(applicationContext) {}
+        else ClipboardHub.grab(applicationContext, source) { r -> say(r) }
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
+    }
+
+    companion object {
+        const val AUTO = "auto"
     }
 
     private fun say(r: ClipboardHub.Grab) {

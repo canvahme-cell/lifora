@@ -152,6 +152,10 @@ class FocusViewModel @Inject constructor(
         mode == android.app.AppOpsManager.MODE_ALLOWED
     }.getOrDefault(false)
 
+    /** Lifora's Accessibility helper is on with instant focus blocking: blocked apps are covered without the guard. */
+    fun a11yBlocks(): Boolean = com.lifora.core.data.accessibility.A11ySettings.serviceOn(context) &&
+        com.lifora.core.data.accessibility.A11ySettings.on(context, com.lifora.core.data.accessibility.A11yFeature.FOCUS)
+
     /** Display over other apps: lets the focus screen cover a blocked app. */
     fun overlayOk(): Boolean = android.provider.Settings.canDrawOverlays(context)
 
@@ -390,14 +394,19 @@ fun FocusScreen(onBack: () -> Unit, viewModel: FocusViewModel = hiltViewModel())
                         }
                         val usage = remember(tick) { viewModel.usageOk() }
                         val overlay = remember(tick) { viewModel.overlayOk() }
-                        PermissionRow(stringResource(R.string.fc_perm_usage), usage) {
-                            runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        // Lifora's Accessibility helper blocks at once and needs neither of the two switches.
+                        val viaA11y = remember(tick) { viewModel.a11yBlocks() }
+                        if (!viaA11y) {
+                            PermissionRow(stringResource(R.string.fc_perm_usage), usage) {
+                                runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
+                            PermissionRow(stringResource(R.string.fc_perm_overlay), overlay) {
+                                runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
                         }
-                        PermissionRow(stringResource(R.string.fc_perm_overlay), overlay) {
-                            runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        }
-                        Text(stringResource(if (usage && overlay) R.string.fc_block_ready else R.string.fc_block_need), style = MaterialTheme.typography.bodySmall,
-                            color = if (usage && overlay) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                        val ready = viaA11y || (usage && overlay)
+                        Text(stringResource(if (viaA11y) R.string.fc_block_a11y else if (ready) R.string.fc_block_ready else R.string.fc_block_need), style = MaterialTheme.typography.bodySmall,
+                            color = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                     }
                 }
             }

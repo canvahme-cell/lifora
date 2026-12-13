@@ -118,4 +118,37 @@
     <string name="kb_enter">এন্টার</string>
     <string name="clip_paste_label">Lifora থেকে পেস্ট</string>
     <string name="cs_sheet_paste">ক্লিপ পেস্ট করুন</string>
+    <!-- Accessibility -->
+    <string name="a11y_service_label">Lifora সহকারী</string>
+    <string name="a11y_service_summary">ক্লিপবোর্ডে অটো-সেভ, 📋 পেস্ট বোতাম, শর্টকাট ও ফোকাস ব্লক — Lifora-তে যেটা চালু করবেন শুধু সেটাই।</string>
+    <string name="a11y_service_desc">Lifora Accessibility ব্যবহার করে শুধু Lifora → সেটিংস → Accessibility-তে আপনি যে ফিচার চালু করেন তার জন্য: যা কপি করেন তা Lifora-র ক্লিপবোর্ডে রাখা, লেখার ঘরের পাশে 📋 বোতাম দিয়ে ক্লিপ পেস্ট করা, Accessibility বোতামের শর্টকাট, ফোকাস ও নামাজের সময় ব্লক করা অ্যাপ ঢেকে দেওয়া, অ্যাপের সময়ে হ্যাবিট টিক, বিকাশ / নগদের সফল পেমেন্ট ইনবক্সে, চাইলে AI দিয়ে স্ক্রিনের সারাংশ, আর ভল্ট থেকে লগইন বসানো। পাসওয়ার্ডের ঘর কখনো পড়ে না, স্ক্রিনে যা দেখে তা রাখে না, আপনি AI-কে যে স্ক্রিনের কথা জিজ্ঞেস করেন তা ছাড়া কিছু কোথাও পাঠায় না।</string>
+    <string name="a11y_paste_button">Lifora থেকে পেস্ট</string>
+    <string name="a11y_paste_title">Lifora ক্লিপবোর্ড</string>
+    <string name="a11y_paste_empty">এখনো কোনো ক্লিপ নেই। কিছু কপি করলে এখানে দেখাবে।</string>
+    <string name="a11y_paste_failed">এই ঘরে বসানো গেল না</string>
+    <string name="a11y_close">বন্ধ</string>
+    <string name="a11y_sheet_title">Lifora</string>
+    <string name="a11y_sheet_capture">দ্রুত লিখে রাখুন</string>
+    <string name="a11y_sheet_voice">ভয়েস নোট</string>
+    <string name="a11y_sheet_link">এই পেজ লিংকে রাখুন</string>
+    <string name="a11y_sheet_link_saved">লিংকে রাখা হয়েছে</string>
+    <string name="a11y_sheet_link_failed">পেজটি রাখা গেল না</string>
+    <string name="a11y_sheet_clips">ক্লিপবোর্ড</string>
+    <string name="a11y_habit_done">✓ হ্যাবিট হয়ে গেছে: %1$s-এ সময়</string>
+    <string name="a11y_prayer_closed">🕌 নামাজের সময় — %2$s পর্যন্ত %1$s বন্ধ</string>
+    <string name="a11y_prayer_remind">🕌 নামাজের সময় — %2$s পর্যন্ত। %1$s একটু রেখে দেবেন?</string>
+    <string name="a11y_vault_button">Lifora ভল্ট থেকে বসান</string>
+    <string name="a11y_vault_title">Lifora ভল্ট</string>
+    <string name="a11y_vault_none">এই অ্যাপ বা সাইটের কোনো লগইন রাখা নেই।</string>
+    <string name="a11y_vault_open">ভল্ট খুলুন</string>
+    <string name="a11y_vault_unlock">Lifora-তে ভল্ট আনলক করুন, তারপর আবার 🔐 চাপুন</string>
+    <string name="a11y_money_channel">বিকাশ / নগদ পেমেন্ট</string>
+    <string name="a11y_money_out">💳 %1$s: ৳%2$s পাঠানো হয়েছে — খরচ হিসেবে যোগ করবেন?</string>
+    <string name="a11y_money_in">💳 %1$s: ৳%2$s এসেছে — আয় হিসেবে যোগ করবেন?</string>
+    <string name="a11y_money_text">ইনবক্সে রাখা হয়েছে। ফাইন্যান্সে যোগ করতে চাপুন।</string>
+    <string name="a11y_sheet_summary">এই স্ক্রিনের সারাংশ</string>
+    <string name="a11y_sheet_translate">এই স্ক্রিন অনুবাদ</string>
+    <string name="a11y_ai_thinking">আপনার AI-কে জিজ্ঞেস করছি…</string>
+    <string name="a11y_ai_failed">উত্তর পাওয়া গেল না। Lifora সেটিংসে AI সেট করা আছে?</string>
+    <string name="a11y_ai_copy">কপি</string>
 </resources>
