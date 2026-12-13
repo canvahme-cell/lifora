@@ -156,4 +156,6 @@
     <string name="rem_iftar">ইফতারের সময়</string>
     <string name="md_missed_title">আজ %1$dটি ডোজের উত্তর দেওয়া হয়নি</string>
     <string name="ln_weekly_title">দেখার জন্য %1$dটি ভিডিও অপেক্ষায়</string>
+    <string name="vx_title">%1$dটা ভল্ট আইটেমের মেয়াদ শেষ হচ্ছে</string>
+    <string name="vx_text">প্রথমটা %1$s-এ। নবায়নের জন্য Vault খুলুন।</string>
 </resources>

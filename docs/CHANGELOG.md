@@ -1,5 +1,31 @@
 # Changelog
 
+## Vault: expiry reminders, earlier values, sections from linked items, saved filters (version 0.32.0)
+
+### What was built
+- **Expiry reminders while the vault is locked:** 30 days before a renewal, API-key expiry or certificate end date,
+  "🔐 2 vault items expire soon — the first on 12 Jan". Only each item's id and date are kept outside the encrypted
+  vault (never a title or value), so the notification names no item; tapping it opens the Vault. Each date is
+  reminded once.
+- **Earlier values:** when a password, PIN, key or 2FA setup changes, its last five values are kept with the item
+  (encrypted like the rest); the detail page shows "Earlier values (n)" with dates and copy.
+- **Make a linked item a section:** in the editor, under a linked item, "Make it a section of this project"; its own
+  item goes to Trash when you save (and can be brought back).
+- **Dev / Staging / Production** on each section, shown beside its name; **duplicate** a section (e.g. staging from
+  production) and **duplicate a whole item** from its page.
+- **Swipe right on an item** in the vault list copies its main password / PIN / key (sensitive, cleared after 30 s)
+  without opening it.
+- **Saved filters:** choose chips, "Save filter", name it; it shows as 🔖 chip for one-tap use (✕ removes it).
+- **Vault files travel with vault backups:** the encrypted package now carries the vault's files (keystores…),
+  still encrypted; importing on another phone (another password) re-encrypts them there.
+- **Finance:** restoring an entry from Trash whose account was removed also brings the account back.
+
+### How to test
+1. Add an API key with an expiry date 20 days away, lock the Vault; the next daily check shows the reminder.
+2. Change a password twice, open the item: "Earlier values (2)".
+3. Vault list → choose "Passwords" + "Weak" → Save filter "Fix soon"; clear; tap 🔖 Fix soon.
+4. Export a vault backup with a keystore file, import it on another phone: Read keystore works there.
+
 ## One timeline everywhere: a week strip and a day rail in six places (version 0.31.1)
 
 ### What was built

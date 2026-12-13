@@ -46,6 +46,13 @@ class VaultViewModel @Inject constructor(private val repo: SecretsRepository) : 
 
     val items: StateFlow<List<SecretItem>> = repo.items.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val filterPrefs = repo.filterPrefs()
+    /** Named sets of filter chips the user saved (names and chip names only, nothing secret). */
+    val savedFilters = MutableStateFlow(loadFilters())
+    private fun loadFilters(): Map<String, Set<String>> = filterPrefs.all.mapNotNull { (k, v) -> (v as? Set<*>)?.filterIsInstance<String>()?.toSet()?.let { k to it } }.toMap()
+    fun saveFilter(name: String, chips: Set<String>) { filterPrefs.edit().putStringSet(name.trim().take(40), chips).apply(); savedFilters.value = loadFilters() }
+    fun deleteFilter(name: String) { filterPrefs.edit().remove(name).apply(); savedFilters.value = loadFilters() }
+
     /** When each item was last used (opened, copied, revealed…), for "recently used". */
     val recent: StateFlow<Map<String, Long>> = repo.log.map { l -> l.filter { it.itemId != null }.groupBy { it.itemId!! }.mapValues { e -> e.value.maxOf { it.at } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
@@ -116,6 +123,8 @@ data class EditorState(
     val templateSaved: Boolean = false,
     /** What reading a keystore found: "ok:<n>", "jks:<command>", "wrong", "none", "missing" or null. */
     val keystoreMsg: String? = null,
+    /** Linked items made into sections of this one: they go to Trash when this item is saved. */
+    val pulledIn: List<String> = emptyList(),
 )
 
 @HiltViewModel
@@ -254,6 +263,27 @@ class ItemEditorViewModel @Inject constructor(
         _state.update { it.copy(keystoreMsg = msg) }
     }
 
+    /** A copy of a section right below it (e.g. the staging setup made from production). */
+    fun duplicateSection(sid: String) = update { i ->
+        val at = i.sections.indexOfFirst { it.id == sid }
+        if (at < 0) return@update i
+        val s = i.sections[at]
+        val copy = s.copy(id = Ids.newId(), title = s.title, fields = s.fields.map { it.copy(id = Ids.newId(), history = emptyList()) })
+        i.copy(sections = i.sections.toMutableList().apply { add(at + 1, copy) })
+    }
+
+    /** Makes a linked item a section of this one (its own item goes to Trash on save; it can be brought back). */
+    fun pullIn(linked: SecretItem) {
+        val t = if (linked.templateEnum == com.lifora.core.model.secrets.SecretTemplate.SIGNING_KEY) com.lifora.core.model.secrets.SectionTemplate.UPLOAD_KEY else com.lifora.core.model.secrets.SectionTemplate.CUSTOM
+        update { i ->
+            i.copy(
+                sections = i.sections + com.lifora.core.model.secrets.SecretSection(Ids.newId(), linked.title, t.name, linked.fields + linked.sections.flatMap { it.fields }),
+                links = i.links - linked.id,
+            )
+        }
+        _state.update { it.copy(pulledIn = it.pulledIn + linked.id) }
+    }
+
     /** Makes a section its own item (linked from this one), e.g. when several projects share it. */
     fun splitSection(sid: String) = viewModelScope.launch {
         val s = _state.value.item.sections.firstOrNull { it.id == sid } ?: return@launch
@@ -270,6 +300,7 @@ class ItemEditorViewModel @Inject constructor(
         }
         viewModelScope.launch {
             repo.save(i.copy(title = i.title.trim(), fields = i.fields.filter { it.value.isNotEmpty() || it.labelKey != null || it.label.isNotBlank() }))
+            _state.value.pulledIn.forEach { repo.moveToTrash(it) }
             _state.update { it.copy(done = true) }
         }
     }
@@ -316,6 +347,16 @@ class ItemDetailViewModel @Inject constructor(
 
     fun revealed() = viewModelScope.launch { repo.log(VaultAction.REVEALED, id) }
     fun copy(label: String, text: String) = repo.copyToClipboard(label, text, id)
+
+    /** A copy of this item ("… (copy)") with new ids and no history; returns the new id. */
+    fun duplicate(item: SecretItem, suffix: String, done: (String) -> Unit) = viewModelScope.launch {
+        val copy = item.copy(
+            id = "", title = item.title + " " + suffix, createdAt = 0, updatedAt = 0,
+            fields = item.fields.map { it.copy(id = Ids.newId(), history = emptyList()) },
+            sections = item.sections.map { s -> s.copy(id = Ids.newId(), fields = s.fields.map { it.copy(id = Ids.newId(), history = emptyList()) }) },
+        )
+        done(repo.save(copy))
+    }
 
     /** Saves a vault file out (Save as…). */
     fun exportFile(ref: com.lifora.core.model.secrets.FileRef, to: android.net.Uri, done: (Boolean) -> Unit) = viewModelScope.launch { done(repo.exportFile(ref, id, to)) }

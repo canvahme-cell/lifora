@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -97,6 +98,8 @@ fun ItemDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onOpenItem: (
                 if (item != null) {
                     GlassIconButton(if (item.favorite) Icons.Filled.Star else Icons.Outlined.StarOutline, stringResource(R.string.sec_favorite), { viewModel.toggleFavorite(item) })
                     GlassIconButton(Icons.Outlined.Edit, stringResource(R.string.sec_edit), { onEdit(item.id) })
+                    val copySuffix = stringResource(R.string.sec_copy_suffix)
+                    GlassIconButton(Icons.Outlined.FileCopy, stringResource(R.string.sec_duplicate), { viewModel.duplicate(item, copySuffix) { onOpenItem(it) } })
                     GlassIconButton(Icons.Outlined.Delete, stringResource(R.string.sec_delete), { confirm = true })
                 }
             }
@@ -118,7 +121,7 @@ fun ItemDetailScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onOpenItem: (
                 }
                 // Sections: each with its own fields; a signing key also gets copy-ready snippets.
                 item.sections.forEach { s ->
-                    item(key = "sh" + s.id) { SectionTitle(s.title.ifBlank { s.templateEnum.label() }) }
+                    item(key = "sh" + s.id) { SectionTitle(s.title.ifBlank { s.templateEnum.label() } + if (s.env.isNotBlank()) " · " + envLabel(s.env) else "") }
                     items(s.fields.filter { it.value.isNotEmpty() }, key = { s.id + it.id }) { field ->
                         FieldView(field, onCopy = onCopy, onReveal = viewModel::revealed, onFile = onFile)
                     }
@@ -208,6 +211,20 @@ private fun FieldView(field: SecretField, onCopy: (String, String) -> Unit, onRe
             }
             if (field.type != FieldType.OTP && field.type != FieldType.FILE) {
                 ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.sec_copy), { onCopy(label, field.value) })
+            }
+        }
+        // Earlier values (the last five), hidden until shown.
+        if (field.history.isNotEmpty()) {
+            var open by rememberSaveable { mutableStateOf(false) }
+            androidx.compose.material3.TextButton(onClick = { if (!open) onReveal(); open = !open }) {
+                Text(stringResource(R.string.sec_history_values, field.history.size), style = MaterialTheme.typography.labelMedium)
+            }
+            if (open) field.history.forEach { h ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(f.date(h.changedAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(90.dp))
+                    Text(h.value, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), maxLines = 1, modifier = Modifier.weight(1f))
+                    ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.sec_copy), { onCopy(label, h.value) })
+                }
             }
         }
     }

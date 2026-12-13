@@ -143,6 +143,8 @@ fun ItemEditorScreen(onBack: () -> Unit, onSaved: () -> Unit, viewModel: ItemEdi
                     onRemove = { viewModel.removeSection(section.id) },
                     onSplit = { viewModel.splitSection(section.id) },
                     onAddField = { addFieldTo = section.id; addField = true },
+                    onEnv = { e -> viewModel.updateSection(section.id) { it.copy(env = if (it.env == e) "" else e) } },
+                    onDuplicate = { viewModel.duplicateSection(section.id) },
                 ) { index, field ->
                     FieldEditor(
                         field,
@@ -166,6 +168,8 @@ fun ItemEditorScreen(onBack: () -> Unit, onSaved: () -> Unit, viewModel: ItemEdi
             Text(stringResource(R.string.sec_links), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
             item.links.mapNotNull { id -> all.firstOrNull { it.id == id } }.forEach { linked ->
                 SecretRow(linked, all) { viewModel.toggleLink(linked.id) }
+                // Only this project uses it: make it a section here (its own item goes to Trash on save).
+                TextButton(onClick = { viewModel.pullIn(linked) }) { Text(stringResource(R.string.sec_pull_in)) }
             }
             GlassButton(stringResource(R.string.sec_link_add), { linkPicker = true }, modifier = Modifier.fillMaxWidth())
 
@@ -418,6 +422,8 @@ private fun SectionEditor(
     onRemove: () -> Unit,
     onSplit: () -> Unit,
     onAddField: () -> Unit,
+    onEnv: (String) -> Unit,
+    onDuplicate: () -> Unit,
     field: @Composable (Int, SecretField) -> Unit,
 ) {
     GlassCard(Modifier.fillMaxWidth(), strong = true) {
@@ -433,11 +439,18 @@ private fun SectionEditor(
         }
         if (!section.collapsed) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Which setup this part is for.
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("dev", "staging", "prod").forEach { e ->
+                        androidx.compose.material3.FilterChip(section.env == e, { onEnv(e) }, label = { Text(envLabel(e)) })
+                    }
+                }
                 section.fields.forEachIndexed { i, f -> field(i, f) }
                 keystoreMsg?.let { m -> if (section.templateEnum.isSigning || section.fields.any { it.type == FieldType.FILE }) KeystoreMessage(m) }
                 Row {
                     TextButton(onClick = onAddField) { Text(stringResource(R.string.sec_add_field)) }
                     TextButton(onClick = onSplit) { Text(stringResource(R.string.sec_split_section)) }
+                    TextButton(onClick = onDuplicate) { Text(stringResource(R.string.sec_duplicate)) }
                 }
             }
         }

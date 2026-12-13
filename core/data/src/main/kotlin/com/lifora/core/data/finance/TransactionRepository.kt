@@ -131,6 +131,12 @@ class TransactionRepository @Inject constructor(
     }
     override suspend fun restore(id: String) = db.withTransaction {
         val now = clock.millis()
+        // An entry of a removed account brings its account back too (otherwise it would have nowhere to belong).
+        dao.get(id)?.let { t ->
+            listOfNotNull(t.accountId, t.toAccountId).forEach { a ->
+                db.financeDao().getAccount(a)?.takeIf { it.deletedAt != null }?.let { db.financeDao().upsertAccount(it.copy(deletedAt = null, updatedAt = now, dirty = true)) }
+            }
+        }
         dao.get(id)?.refDueId?.let { dueId ->
             dueDao.setDeleted(dueId, null, now)
             dao.restoreForDue(dueId, now)

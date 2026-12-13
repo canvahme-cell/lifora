@@ -29,7 +29,28 @@ data class SecretField(
     val label: String = "",
     val type: FieldType = FieldType.TEXT,
     val value: String = "",
-)
+    /** Earlier values of a hidden field (newest first, at most [MAX_HISTORY]), kept encrypted with the item. */
+    val history: List<OldValue> = emptyList(),
+) {
+    companion object { const val MAX_HISTORY = 5 }
+}
+
+@Serializable
+data class OldValue(val value: String, val changedAt: Long)
+
+/** Keeps the old values of hidden fields that changed between [before] and [after]. Pure. */
+object FieldHistory {
+    fun carry(before: SecretItem?, after: SecretItem, now: Long): SecretItem {
+        if (before == null) return after
+        val old = before.allFields().associate { it.second.id to it.second }
+        fun f(x: SecretField): SecretField {
+            val prev = old[x.id] ?: return x
+            val kept = if (prev.type.hidden && prev.value.isNotEmpty() && prev.value != x.value) listOf(OldValue(prev.value, now)) + prev.history else prev.history
+            return x.copy(history = kept.take(SecretField.MAX_HISTORY))
+        }
+        return after.copy(fields = after.fields.map(::f), sections = after.sections.map { s -> s.copy(fields = s.fields.map(::f)) })
+    }
+}
 
 @Serializable
 enum class ItemKind { ITEM, TEMPLATE }
@@ -56,6 +77,8 @@ data class SecretSection(
     val template: String = SectionTemplate.CUSTOM.name,
     val fields: List<SecretField> = emptyList(),
     val collapsed: Boolean = false,
+    /** dev, staging, prod or "" — which setup of the project this part belongs to. */
+    val env: String = "",
 ) {
     val templateEnum: SectionTemplate get() = SectionTemplate.entries.firstOrNull { it.name == template } ?: SectionTemplate.CUSTOM
 }

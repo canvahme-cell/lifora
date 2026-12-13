@@ -104,3 +104,27 @@ class VaultToolsTest {
         assertEquals("keytool -importkeystore -srckeystore old.jks -destkeystore old.p12 -deststoretype pkcs12", SigningSnippets.jksToPkcs12("old.jks"))
     }
 }
+
+class FieldHistoryTest {
+    @org.junit.Test fun oldHiddenValuesAreKeptFiveAtMost() {
+        var item = com.lifora.core.model.secrets.SecretItem("i", fields = listOf(com.lifora.core.model.secrets.SecretField("p", type = com.lifora.core.model.secrets.FieldType.PASSWORD, value = "v0"), com.lifora.core.model.secrets.SecretField("u", type = com.lifora.core.model.secrets.FieldType.USERNAME, value = "a")))
+        (1..7).forEach { n ->
+            val next = item.copy(fields = item.fields.map { if (it.id == "p") it.copy(value = "v$n") else it.copy(value = "b$n") })
+            item = com.lifora.core.model.secrets.FieldHistory.carry(item, next, n.toLong())
+        }
+        val p = item.fields.first { it.id == "p" }
+        org.junit.Assert.assertEquals(listOf("v6", "v5", "v4", "v3", "v2"), p.history.map { it.value })
+        // Plain fields keep no history.
+        org.junit.Assert.assertTrue(item.fields.first { it.id == "u" }.history.isEmpty())
+    }
+}
+
+class VaultExpiryIndexTest {
+    @org.junit.Test fun remindsEachDateOnceWithin30Days() {
+        val now = 1_000_000_000_000L
+        val day = 86_400_000L
+        val dates = mapOf("a" to now + 10 * day, "b" to now + 40 * day, "c" to now - day)
+        org.junit.Assert.assertEquals(setOf("a", "c"), com.lifora.core.data.secrets.VaultExpiryIndex.due(dates, emptySet(), now).keys)
+        org.junit.Assert.assertEquals(setOf("c"), com.lifora.core.data.secrets.VaultExpiryIndex.due(dates, setOf("a@${now + 10 * day}"), now).keys)
+    }
+}

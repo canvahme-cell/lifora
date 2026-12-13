@@ -223,3 +223,12 @@ fun FieldType.icon(): ImageVector = when (this) {
     FieldType.FILE -> Icons.Outlined.AttachFile
     else -> Icons.AutoMirrored.Outlined.Notes
 }
+
+/** dev / staging / prod in the user's language. */
+@Composable
+fun envLabel(e: String): String = when (e) {
+    "dev" -> stringResource(R.string.env_dev)
+    "staging" -> stringResource(R.string.env_staging)
+    "prod" -> stringResource(R.string.env_prod)
+    else -> e
+}

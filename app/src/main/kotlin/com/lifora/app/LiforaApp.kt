@@ -246,6 +246,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     "inbox" -> navController.navigateToInbox()
                     "links" -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
                     "clipboard" -> navController.navigate(com.lifora.feature.inbox.ClipboardRoute)
+                    "secrets" -> navController.navigateToSecrets()
                     "review" -> navController.navigate(com.lifora.feature.home.WeeklyReviewRoute)
                     "agenda" -> navController.navigate(com.lifora.feature.home.AgendaRoute)
                     "bazar" -> navController.navigate(com.lifora.feature.kit.BazarRoute())

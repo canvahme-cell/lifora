@@ -91,7 +91,12 @@ data class VaultPackage(
     val exportedAt: Long,
     val items: List<PackedItem>,
     val vaultId: String? = null,
+    /** Files kept in the vault (keystores…), still encrypted with the vault key. */
+    val files: List<PackedFile> = emptyList(),
 )
+
+@Serializable
+data class PackedFile(val id: String, val ct: String)
 
 /** What happened when a package was merged in. */
 data class ImportResult(val added: Int, val updated: Int, val unchanged: Int)
@@ -145,6 +150,12 @@ class SecretsRepository @Inject constructor(
         if (key == null) emptyList() else rows.mapNotNull { decryptOrNull(key, it) }
     }.flowOn(io)
 
+    init {
+        // While unlocked: keep the list of expiry dates (item id and date only, never a title or value), so the
+        // daily check can remind about them while the vault is locked.
+        scope.launch { combine(items, vaultKey) { l, k -> l to k }.collect { (l, k) -> if (k != null) VaultExpiryIndex.update(context, l) } }
+    }
+
     val autoLock: Flow<VaultAutoLock> = context.vaultPrefs.data.map { p ->
         VaultAutoLock.entries.firstOrNull { it.name == p[AUTO_LOCK] } ?: VaultAutoLock.MINUTE_1
     }
@@ -168,6 +179,7 @@ class SecretsRepository @Inject constructor(
             iterations = meta.iterations, salt = meta.salt, wrappedByPassword = meta.wrappedByPassword,
             recoverySalt = meta.recoverySalt, wrappedByRecovery = meta.wrappedByRecovery, exportedAt = clock.millis(),
             items = dao.all().map { PackedItem(it.id, b64e.encodeToString(it.ciphertext), it.createdAt, it.updatedAt, it.deletedAt) },
+            files = filesDir.listFiles().orEmpty().filter { it.name.endsWith(".bin") }.map { PackedFile(it.name.removeSuffix(".bin"), b64e.encodeToString(it.readBytes())) },
         )
         log(VaultAction.EXPORTED, null)
         json.encodeToString(VaultPackage.serializer(), pkg)
@@ -209,6 +221,16 @@ class SecretsRepository @Inject constructor(
             }
             dao.upsert(SecretItemEntity(p.id, PERSONAL_SPACE_ID, ct, p.createdAt, p.updatedAt, p.deletedAt))
             if (local == null) added++ else updated++
+        }
+        // Files: copied as they are with the same key, otherwise opened with theirs and locked again with ours.
+        pkg.files.forEach { pf ->
+            val target = java.io.File(filesDir, "${pf.id}.bin")
+            if (target.exists()) return@forEach
+            val ct = if (theirKey.contentEquals(myKey)) b64d.decode(pf.ct) else {
+                val plain = runCatching { VaultCrypto.decrypt(theirKey, b64d.decode(pf.ct), pf.id.toByteArray()) }.getOrNull() ?: return@forEach
+                VaultCrypto.encrypt(myKey, plain, pf.id.toByteArray())
+            }
+            runCatching { target.writeBytes(ct) }
         }
         theirKey.takeIf { !it.contentEquals(myKey) }?.fill(0)
         ImportResult(added, updated, same)
@@ -502,7 +524,9 @@ class SecretsRepository @Inject constructor(
         val now = clock.millis()
         val id = item.id.ifEmpty { Ids.newId(now) }
         val created = if (item.createdAt == 0L) now else item.createdAt
-        val full = item.copy(id = id, createdAt = created, updatedAt = now)
+        // Hidden fields that changed keep their earlier values (the last five), encrypted with the item.
+        val before = if (item.id.isEmpty()) null else dao.all().firstOrNull { it.id == id }?.let { decryptOrNull(key, it) }
+        val full = com.lifora.core.model.secrets.FieldHistory.carry(before, item, now).copy(id = id, createdAt = created, updatedAt = now)
         val ct = VaultCrypto.encrypt(key, full.encode().toByteArray(), id.toByteArray())
         dao.upsert(SecretItemEntity(id, PERSONAL_SPACE_ID, ct, created, now))
         log(if (item.id.isEmpty()) VaultAction.CREATED else VaultAction.EDITED, id)
@@ -513,6 +537,9 @@ class SecretsRepository @Inject constructor(
         dao.setDeleted(id, clock.millis(), clock.millis())
         log(VaultAction.DELETED, id)
     }
+
+    /** Where saved vault filters (names and chip names only) are kept. */
+    fun filterPrefs(): android.content.SharedPreferences = context.getSharedPreferences("vault_filters", Context.MODE_PRIVATE)
 
     // ---------------------------------------------------------------- files (keystores…)
 

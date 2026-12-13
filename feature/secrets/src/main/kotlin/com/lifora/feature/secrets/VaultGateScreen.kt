@@ -22,6 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -337,6 +341,26 @@ private fun VaultList(
                                     androidx.compose.material3.FilterChip(sort == o, { sort = o }, label = { Text(sortLabel(o)) })
                                 }
                             }
+                            // Saved filters: one tap brings a set of chips back.
+                            val saved by vm.savedFilters.collectAsStateWithLifecycle()
+                            var naming by remember { mutableStateOf(false) }
+                            if (saved.isNotEmpty() || picked.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                saved.forEach { (name, set) ->
+                                    androidx.compose.material3.InputChip(picked == set, { picked = if (picked == set) emptySet() else set }, label = { Text("🔖 $name") },
+                                        trailingIcon = { Icon(Icons.Outlined.Close, stringResource(R.string.sec_filter_delete), Modifier.size(16.dp).clickable { vm.deleteFilter(name) }) })
+                                }
+                                if (picked.isNotEmpty() && picked !in saved.values) TextButton(onClick = { naming = true }) { Text(stringResource(R.string.sec_filter_save)) }
+                            }
+                            if (naming) {
+                                var name by remember { mutableStateOf("") }
+                                AlertDialog(
+                                    onDismissRequest = { naming = false },
+                                    title = { Text(stringResource(R.string.sec_filter_save)) },
+                                    text = { LiforaTextField(name, { name = it }, stringResource(R.string.sec_filter_name)) },
+                                    confirmButton = { TextButton(onClick = { vm.saveFilter(name, picked); naming = false }, enabled = name.isNotBlank()) { Text(stringResource(UiR.string.action_save)) } },
+                                    dismissButton = { TextButton(onClick = { naming = false }) { Text(stringResource(UiR.string.action_cancel)) } },
+                                )
+                            }
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 com.lifora.core.data.secrets.VaultChip.entries.forEach { c ->
                                     androidx.compose.material3.FilterChip(c.name in picked, { picked = if (c.name in picked) picked - c.name else picked + c.name }, label = { Text(chipLabel(c)) })
@@ -354,7 +378,23 @@ private fun VaultList(
                         FieldRowCard(r, onOpen = { onOpenItem(r.item.id) }, onCopy = { label, value -> vm.copy(label, value, r.item.id) })
                     }
                 } else itemsIndexed(shown, key = { _, i -> i.id }) { idx, item ->
-                    SecretRow(item, all, Modifier.animateItem().reveal(idx)) { onOpenItem(item.id) }
+                    // Swipe right: copy the item's main secret (its first password, PIN or key) without opening it.
+                    val main = item.allFields().map { it.second }.firstOrNull { (it.type == com.lifora.core.model.secrets.FieldType.PASSWORD || it.type == com.lifora.core.model.secrets.FieldType.PIN || it.type == com.lifora.core.model.secrets.FieldType.SECRET) && it.value.isNotEmpty() }
+                    if (main == null) SecretRow(item, all, Modifier.animateItem().reveal(idx)) { onOpenItem(item.id) }
+                    else {
+                        val st = androidx.compose.material3.rememberSwipeToDismissBoxState(confirmValueChange = { v ->
+                            if (v == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd) vm.copy(item.title, main.value, item.id)
+                            false
+                        })
+                        androidx.compose.material3.SwipeToDismissBox(
+                            st, modifier = Modifier.animateItem(), enableDismissFromEndToStart = false,
+                            backgroundContent = {
+                                Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Outlined.ContentCopy, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.sec_swipe_copy))
+                                }
+                            },
+                        ) { SecretRow(item, all, Modifier.reveal(idx)) { onOpenItem(item.id) } }
+                    }
                 }
             }
         }

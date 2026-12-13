@@ -156,4 +156,6 @@
     <string name="rem_iftar">Iftar time</string>
     <string name="md_missed_title">%1$d doses not answered today</string>
     <string name="ln_weekly_title">%1$d videos waiting to be watched</string>
+    <string name="vx_title">%1$d vault items expire soon</string>
+    <string name="vx_text">The first on %1$s. Open the Vault to renew.</string>
 </resources>
