@@ -1,5 +1,38 @@
 # Changelog
 
+## Habit reminders your way, Lifora's own chime, a much larger dua library you can check (version 0.26.0)
+
+### What was built
+- **A new way for reminders to ring: "Popup + short sound"** — the reminder card comes over the screen with
+  **Lifora's own short chime** (a soft two-note sound, so you know it is Lifora). It plays on the notification
+  volume, so silent and vibrate mode keep it quiet; not in quiet hours. The old choices stay: alarm (rings until
+  answered), notification, silent. When the card is turned on for ordinary reminders too, the chime replaces the
+  notification sound. Without "Display over other apps", Android shows the card as a full-screen notification.
+- **Each habit chooses how its reminders ring** (alarm, popup + chime, notification, silent, or the default) in the
+  habit editor; a dua habit's reminder shows how the dua begins.
+- **Making a habit from the dua library now asks** for its times (the dua's own suggested times ready to tap, or any
+  time with the smart clock) and how it should remind. Habits made from duas can be changed later like any habit,
+  with the dua's suggested times one tap away.
+- **The dua and zikr library grew from 28 to about 190**, in 17 groups: morning and evening, salah (opening, ruku and
+  sujud, tashahhud, durud, qunut, after salam and the adhan), sleep, daily zikr, **duas from the Quran**, distress
+  and worry (including istikhara), forgiveness, illness and death (visiting the sick, ruqyah, janazah, graves),
+  family and children, with others, wudu, food, clothing, home, mosque, travel, and rain, wind and the moon. Each has
+  the Arabic, how to say it in Bangla letters, its meaning in Bangla and English, its source and, where a hadith
+  states one, its **virtue (fadilah)**.
+- **Every reference opens inside Lifora**: each hadith on sunnah.com by collection and number, each ayah on
+  quran.com, in a page with a button to open it in the browser; plus **"find on sunnah.com by its Arabic"** for any
+  dua, so it can be checked by its text even where a numbering differs.
+- **"I read the reference and checked it"**: nothing is marked checked until you have read the reference and
+  confirmed it; the date is kept, it can be undone, and the library shows how many you have checked and can show
+  only those not checked yet. Search the library by name, meaning, source or words.
+
+### How to test
+1. Habits → a habit → edit → add a time → How it rings → Popup + short sound. At that time the card comes up with a
+   short chime (in normal ringer mode).
+2. Habits → Library → open "Ayatul Kursi after each salah" → Make it a habit: pick times and "Notification".
+3. Open any dua → tap a reference (e.g. "সহীহ বুখারী ৬৩০৬ ↗"): the hadith opens inside Lifora. Compare it, then tap
+   "I read the reference and checked it"; the card shows ✅, and the count at the top goes up.
+
 ## A premium document Vault with sharing, a smart 12-hour clock everywhere, your own medicine guide (version 0.25.0)
 
 ### What was built

@@ -44,7 +44,16 @@ object DuaGroups {
     const val FOOD = "FOOD"
     const val MOSQUE = "MOSQUE"
     const val TRAVEL = "TRAVEL"
-    val all = listOf(MORNING_EVENING, SALAH, SLEEP, DAILY, FOOD, HOME, MOSQUE, TRAVEL)
+    const val WUDU = "WUDU"
+    const val DRESS = "DRESS"
+    const val DISTRESS = "DISTRESS"
+    const val ILLNESS = "ILLNESS"
+    const val FORGIVENESS = "FORGIVENESS"
+    const val SOCIAL = "SOCIAL"
+    const val FAMILY = "FAMILY"
+    const val QURAN = "QURAN"
+    const val WEATHER = "WEATHER"
+    val all = listOf(MORNING_EVENING, SALAH, SLEEP, DAILY, QURAN, DISTRESS, FORGIVENESS, ILLNESS, FAMILY, SOCIAL, WUDU, FOOD, DRESS, HOME, MOSQUE, TRAVEL, WEATHER)
 }
 
 object DuaLibrary {
@@ -54,7 +63,7 @@ object DuaLibrary {
     private const val KURSI = "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ"
     private const val KURSI_SAY = "আল্লাহু লা ইলাহা ইল্লা হুয়াল হাইয়্যুল কাইয়্যুম, লা তা'খুযুহু সিনাতুঁও ওয়ালা নাউম, লাহু মা ফিস সামাওয়াতি ওয়ামা ফিল আরদ, মান যাল্লাযী ইয়াশফাউ ইনদাহু ইল্লা বিইযনিহ, ইয়া'লামু মা বাইনা আইদীহিম ওয়ামা খালফাহুম, ওয়ালা ইউহীতূনা বিশাইইম মিন ইলমিহী ইল্লা বিমা শা-আ, ওয়াসিআ কুরসিইয়্যুহুস সামাওয়াতি ওয়াল আরদ, ওয়ালা ইয়াউদুহু হিফযুহুমা, ওয়া হুয়াল আলিইয়্যুল আযীম"
 
-    val all: List<Dua> = listOf(
+    private val base: List<Dua> = listOf(
         Dua(
             "sayyidul_istighfar", DuaGroups.MORNING_EVENING, "সাইয়্যিদুল ইস্তিগফার", "Sayyidul Istighfar",
             listOf(DuaStep(
@@ -280,5 +289,11 @@ object DuaLibrary {
         ),
     )
 
-    fun byId(id: String): Dua? = all.firstOrNull { it.id == id }
+    /** Every dua: the first set, then the larger collection by group. */
+    val all: List<Dua> = base + MoreDuas.morning + MoreDuas.salah + MoreDuas.sleep + MoreDuas2.daily + MoreDuas3.quran + MoreDuas2.distress +
+        MoreDuas2.forgiveness + MoreDuas2.illness + MoreDuas3.family + MoreDuas2.social + MoreDuas3.wudu + MoreDuas3.food + MoreDuas3.dress +
+        MoreDuas3.home + MoreDuas3.mosque + MoreDuas3.travel + MoreDuas3.weather
+
+    private val byIds by lazy { all.associateBy { it.id } }
+    fun byId(id: String): Dua? = byIds[id]
 }

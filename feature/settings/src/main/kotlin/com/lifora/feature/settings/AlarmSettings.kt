@@ -75,7 +75,7 @@ internal fun AlarmSettingsSection(tick: Int, changed: () -> Unit) {
     @Suppress("UNUSED_EXPRESSION") tick
 
     @Composable
-    fun styleLabel(s: AlertStyle) = stringResource(when (s) { AlertStyle.ALARM -> R.string.al_alarm; AlertStyle.SOUND -> R.string.al_sound; AlertStyle.SILENT -> R.string.al_silent })
+    fun styleLabel(s: AlertStyle) = stringResource(when (s) { AlertStyle.ALARM -> R.string.al_alarm; AlertStyle.POPUP -> R.string.al_popup; AlertStyle.SOUND -> R.string.al_sound; AlertStyle.SILENT -> R.string.al_silent })
 
     @Composable
     fun StyleRow(t: NotifyType, icon: androidx.compose.ui.graphics.vector.ImageVector, title: Int) {

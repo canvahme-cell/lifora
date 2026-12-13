@@ -249,6 +249,7 @@ private fun alertText(a: AlertStyle?): String = stringResource(
     when (a) {
         null -> R.string.alert_default
         AlertStyle.ALARM -> R.string.alert_alarm
+        AlertStyle.POPUP -> R.string.alert_popup
         AlertStyle.SOUND -> R.string.alert_sound
         AlertStyle.SILENT -> R.string.alert_silent
     },

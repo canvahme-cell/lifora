@@ -19,7 +19,7 @@ internal fun AlertChoice(current: AlertStyle?, onChange: (AlertStyle?) -> Unit) 
     Column {
         Text(stringResource(R.string.alert_how), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(null to R.string.alert_default, AlertStyle.ALARM to R.string.alert_alarm, AlertStyle.SOUND to R.string.alert_sound, AlertStyle.SILENT to R.string.alert_silent)
+            listOf(null to R.string.alert_default, AlertStyle.ALARM to R.string.alert_alarm, AlertStyle.POPUP to R.string.alert_popup, AlertStyle.SOUND to R.string.alert_sound, AlertStyle.SILENT to R.string.alert_silent)
                 .forEach { (s, l) -> FilterChip(current == s, { onChange(s) }, label = { Text(stringResource(l)) }) }
         }
         // An alarm can only open over other apps with Android's "display over other apps"; offer it here.

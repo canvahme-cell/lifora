@@ -195,6 +195,7 @@
     <string name="al_title">Alarms and sounds</string>
     <string name="al_info">Alarm = a card on the screen and the sound keeps ringing (alarm volume) until you tap Done, Later or Stop. Sound = a notification with its sound. Silent = no sound. Tap a row to change the default; each task or medicine can choose its own in its editor. Pick any phone ringtone or your own audio file (for example an azan recording).</string>
     <string name="al_alarm">Alarm (rings until answered)</string>
+    <string name="al_popup">Card over the screen with Lifora\'s short chime</string>
     <string name="al_sound">Notification with sound</string>
     <string name="al_silent">Silent</string>
     <string name="al_tasks">Tasks with a time</string>

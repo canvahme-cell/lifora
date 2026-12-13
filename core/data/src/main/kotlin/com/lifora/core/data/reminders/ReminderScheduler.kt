@@ -98,7 +98,10 @@ class ReminderScheduler @Inject constructor(
                 nextTimes(time, now, horizon, zone).forEach { at ->
                     val day = Instant.ofEpochMilli(at).atZone(zone).toLocalDate().toEpochDay()
                     if (data.dueOn(day) && !data.dayLog(day).skipped && !habits.isDone(hb.id, day)) {
-                        out += Reminder("habit:${hb.id}:$day:$time", at, (data.icon.ifBlank { "🔥" }) + " " + hb.title, context.getString(R.string.rem_habit))
+                        // A dua habit says which dua; each habit rings the way it was set (alarm, card, notification…).
+                        val text = data.duaId.takeIf { it.isNotBlank() }?.let { com.lifora.core.model.records.DuaLibrary.byId(it) }
+                            ?.let { d -> d.steps.first().say.take(80) } ?: context.getString(R.string.rem_habit)
+                        out += Reminder("habit:${hb.id}:$day:$time", at, (data.icon.ifBlank { "🔥" }) + " " + hb.title, text, alert = data.alert)
                     }
                 }
             }
@@ -482,13 +485,21 @@ class ReminderScheduler @Inject constructor(
                 b.addAction(androidx.core.app.NotificationCompat.Action(0, context.getString(R.string.nt_other_time), card))
                 if (insisting && com.lifora.core.data.notify.NotificationCenter.canFullScreen(context)) b.setFullScreenIntent(card, true)
             }
-            if (style == com.lifora.core.model.records.AlertStyle.SILENT) b.setSilent(true)
+            // The reminder card over the screen: always for POPUP, for SOUND when the user turned the card on.
+            val canCard = key.isNotEmpty() && type != com.lifora.core.data.notify.NotifyType.PRAYER
+            val overlay = com.lifora.core.data.notify.NotificationCenter.canOverlay(context)
+            val card = canCard && (style == com.lifora.core.model.records.AlertStyle.POPUP || (style == com.lifora.core.model.records.AlertStyle.SOUND && p.popupOverApps)) &&
+                (overlay || style == com.lifora.core.model.records.AlertStyle.POPUP)
+            // With the card, Lifora's own chime replaces the notification sound (not in quiet hours).
+            if (style == com.lifora.core.model.records.AlertStyle.SILENT || card) b.setSilent(true)
+            if (card && !overlay && com.lifora.core.data.notify.NotificationCenter.canFullScreen(context)) {
+                // No "display over other apps": Android shows the card itself as a full-screen notification.
+                b.setFullScreenIntent(PendingIntent.getActivity(context, id * 4 + 3, popupIntent(context, id, key, title, shownText), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true)
+            }
             val shown = com.lifora.core.data.notify.NotificationCenter.post(context, type, id, b)
-            // Over other apps too, when the user turned it on and Android allows it.
-            if (shown && type != com.lifora.core.data.notify.NotifyType.PRAYER && key.isNotEmpty() && p.popupOverApps &&
-                com.lifora.core.data.notify.NotificationCenter.canOverlay(context)
-            ) {
-                runCatching { context.startActivity(popupIntent(context, id, key, title, shownText)) }
+            if (shown && card) {
+                if (!quiet) com.lifora.core.data.notify.ReminderChime.play(context)
+                if (overlay) runCatching { context.startActivity(popupIntent(context, id, key, title, shownText)) }
             }
         }
 

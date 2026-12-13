@@ -73,7 +73,11 @@ data class TaskData(
 )
 
 /** How a reminder rings: a full alarm (card on screen, sound until answered), a notification with sound, or silent. */
-enum class AlertStyle { ALARM, SOUND, SILENT }
+/**
+ * How a reminder rings: a full [ALARM] (rings until answered); [POPUP], a card over the screen with Lifora's own
+ * short chime; [SOUND], a notification with sound; or [SILENT], a quiet notification.
+ */
+enum class AlertStyle { ALARM, POPUP, SOUND, SILENT }
 
 @Serializable
 data class ProjectData(val businessUnitId: String? = null, val goal: String = "")
@@ -187,6 +191,8 @@ data class HabitData(
     val vibrate: Boolean = true,
     val duaId: String = "",
     val log: Map<String, HabitDay> = emptyMap(),
+    /** How its reminders ring: an [AlertStyle] name, or "" for the default set for habits. */
+    val alert: String = "",
 ) {
     /** Every reminder time (old single time included), without repeats. */
     fun times(): List<String> = (reminders + remindTime).map { it.trim() }.filter { it.isNotBlank() }.distinct()

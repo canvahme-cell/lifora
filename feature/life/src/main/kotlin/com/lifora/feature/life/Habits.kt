@@ -1,5 +1,7 @@
 package com.lifora.feature.life
 
+import com.lifora.core.model.records.AlertStyle
+import androidx.compose.material3.AssistChip
 import com.lifora.core.ui.time12
 import android.content.Context
 import android.os.VibrationEffect
@@ -193,10 +195,10 @@ class HabitsViewModel @Inject constructor(private val records: RecordRepository,
     }
 
     /** Makes a counting habit from a dua or zikr in the library. */
-    fun fromDua(d: Dua, bn: Boolean) = viewModelScope.launch {
+    fun fromDua(d: Dua, bn: Boolean, times: List<String> = d.times, alert: String = "") = viewModelScope.launch {
         val data = HabitData(
             type = if (d.total > 1) HabitType.COUNT else HabitType.CHECK, target = d.total.coerceAtLeast(1), duaId = d.id,
-            group = groupName(d.group, bn), icon = "📿", reminders = d.times, remindTime = d.times.firstOrNull().orEmpty(), color = 0xFF0EA5E9,
+            group = groupName(d.group, bn), icon = "📿", reminders = times, remindTime = times.firstOrNull().orEmpty(), color = 0xFF0EA5E9, alert = alert,
         )
         val title = if (bn) d.titleBn else d.titleEn
         records.save(Record(id = "", kind = RecordKind.HABIT, title = title, data = RecordJson.encodeToString(HabitData.serializer(), data)))
@@ -235,11 +237,20 @@ internal fun groupName(g: String, bn: Boolean): String = when (g) {
     DuaGroups.HOME -> if (bn) "ঘর ও দৈনন্দিন" else "Home & daily life"
     DuaGroups.MOSQUE -> if (bn) "মসজিদ" else "Mosque"
     DuaGroups.TRAVEL -> if (bn) "সফর" else "Travel"
+    DuaGroups.WUDU -> if (bn) "ওযু" else "Wudu"
+    DuaGroups.DRESS -> if (bn) "পোশাক" else "Clothing"
+    DuaGroups.DISTRESS -> if (bn) "বিপদ ও দুশ্চিন্তা" else "Distress & worry"
+    DuaGroups.ILLNESS -> if (bn) "অসুস্থতা ও মৃত্যু" else "Illness & death"
+    DuaGroups.FORGIVENESS -> if (bn) "ক্ষমা ও তাওবা" else "Forgiveness"
+    DuaGroups.SOCIAL -> if (bn) "সামাজিক" else "With others"
+    DuaGroups.FAMILY -> if (bn) "পরিবার ও সন্তান" else "Family & children"
+    DuaGroups.QURAN -> if (bn) "কুরআনের দোয়া" else "Duas from the Quran"
+    DuaGroups.WEATHER -> if (bn) "বৃষ্টি, বাতাস ও চাঁদ" else "Rain, wind & moon"
     else -> g
 }
 
 @Composable
-private fun isBangla(): Boolean = LocalConfiguration.current.locales[0].language == "bn"
+internal fun isBangla(): Boolean = LocalConfiguration.current.locales[0].language == "bn"
 
 private fun vibrate(context: Context, ms: Long) {
     runCatching {
@@ -345,7 +356,7 @@ fun HabitsScreen(onBack: () -> Unit, viewModel: HabitsViewModel = hiltViewModel(
     counting?.let { id ->
         rows.firstOrNull { it.habit.id == id }?.let { r -> HabitCounter(r, today, viewModel) { counting = null } } ?: run { counting = null }
     }
-    if (library) DuaLibraryDialog(onMake = { d, bn -> viewModel.fromDua(d, bn) }, onDismiss = { library = false })
+    if (library) DuaLibraryDialog(onMake = { d, bn, times, alert -> viewModel.fromDua(d, bn, times, alert) }, onDismiss = { library = false })
 }
 
 @Composable
@@ -533,7 +544,9 @@ private fun HabitEditor(row: HabitRow?, groups: List<String>, vm: HabitsViewMode
     var group by rememberSaveable(key) { mutableStateOf(d.group) }
     var color by rememberSaveable(key) { mutableLongStateOf(d.color) }
     var vibrate by rememberSaveable(key) { mutableStateOf(d.vibrate) }
+    var alert by rememberSaveable(key) { mutableStateOf(d.alert) }
     var addTime by remember { mutableStateOf(false) }
+    val duaTimes = d.duaId.takeIf { it.isNotBlank() }?.let { DuaLibrary.byId(it) }?.times.orEmpty()
     val f = LocalAppFormatter.current
     FormSheet(
         onDismissRequest = onDismiss,
@@ -576,7 +589,11 @@ private fun HabitEditor(row: HabitRow?, groups: List<String>, vm: HabitsViewMode
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     times.sorted().forEach { t -> FilterChip(true, { times.remove(t) }, label = { Text("⏰ " + with(f) { time12(t) } + "  ✕") }) }
                     FilterChip(false, { addTime = true }, label = { Text("＋ " + stringResource(R.string.hb_add_time)) })
+                    // A dua's own suggested times, one tap each.
+                    duaTimes.filter { it !in times }.forEach { t -> AssistChip(onClick = { times.add(t) }, label = { Text("📿 " + with(f) { time12(t) }) }) }
                 }
+                // How its reminders ring: alarm, card with a short sound, notification, or quiet.
+                if (times.isNotEmpty()) AlertChoice(AlertStyle.entries.firstOrNull { it.name == alert }) { alert = it?.name.orEmpty() }
                 LiforaTextField(group, { group = it }, stringResource(R.string.hb_group))
                 if (groups.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     groups.forEach { g -> FilterChip(group == g, { group = g }, label = { Text(g) }) }
@@ -603,7 +620,7 @@ private fun HabitEditor(row: HabitRow?, groups: List<String>, vm: HabitsViewMode
                     row?.habit, title.trim(),
                     d.copy(
                         type = type, target = if (type == HabitType.CHECK) 1 else t, unit = unit.trim(), schedule = schedule, days = days.sorted(), perWeek = if (schedule == HabitSchedule.WEEKLY) perWeek else 7,
-                        reminders = times.sorted(), group = group.trim(), color = color, icon = icon.trim(), vibrate = vibrate,
+                        reminders = times.sorted(), group = group.trim(), color = color, icon = icon.trim(), vibrate = vibrate, alert = alert,
                     ),
                 )
                 onDismiss()
@@ -707,73 +724,6 @@ private fun HabitCounter(r: HabitRow, today: Long, vm: HabitsViewModel, onDismis
     }
 }
 
-@Composable
-private fun DuaBody(d: Dua, bn: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        d.steps.forEach { s ->
-            Text(s.arabic, fontSize = 22.sp, lineHeight = 38.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.End, style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Rtl))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(s.say + if (s.count > 1) "  ×" + s.count else "", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                val ctx = LocalContext.current
-                TextButton(onClick = { ArabicVoice.speak(ctx, s.arabic) }) { Text("🔊") }
-            }
-        }
-        Text(if (bn) d.meaningBn else d.meaningEn, style = MaterialTheme.typography.bodyMedium)
-        val virtue = if (bn) d.virtueBn else d.virtueEn
-        if (virtue.isNotBlank()) Text("✨ $virtue", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("📚 " + d.source, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
-    }
-}
-
-/** The dua and zikr library: Arabic, how to say it, meaning, the source, and one tap to make it a daily habit with a counter. */
-@Composable
-private fun DuaLibraryDialog(onMake: (Dua, Boolean) -> Unit, onDismiss: () -> Unit) {
-    val bn = isBangla()
-    var group by rememberSaveable { mutableStateOf("") }
-    var open by rememberSaveable { mutableStateOf<String?>(null) }
-    var made by remember { mutableStateOf(setOf<String>()) }
-    var session by remember { mutableStateOf<List<Dua>?>(null) }
-    session?.let { list -> AdhkarSession(list, bn) { session = null } }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().navigationBarsPadding()) {
-            Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                ActionIcon(Icons.Outlined.Close, stringResource(UiR.string.action_back), onDismiss)
-                Text("📿 " + stringResource(R.string.hb_library), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            }
-            // Say the morning / evening adhkar one after another, with a counter for each.
-            GradientButton("🌅 " + stringResource(R.string.hb_adhkar_start), { session = DuaLibrary.all.filter { it.group == DuaGroups.MORNING_EVENING } },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(group.isEmpty(), { group = "" }, label = { Text(stringResource(R.string.hb_all)) })
-                DuaGroups.all.forEach { g -> FilterChip(group == g, { group = g }, label = { Text(groupName(g, bn)) }) }
-            }
-            LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    Text(stringResource(R.string.hb_library_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                items(DuaLibrary.all.filter { group.isEmpty() || it.group == group }, key = { it.id }) { d ->
-                    GlassCard(Modifier.fillMaxWidth(), onClick = { open = if (open == d.id) null else d.id }, contentPadding = PaddingValues(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(if (bn) d.titleBn else d.titleEn, style = MaterialTheme.typography.titleMedium)
-                                Text(groupName(d.group, bn) + " · " + d.source, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            }
-                            if (d.total > 1) Text("×" + d.total, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                        }
-                        if (open == d.id) {
-                            Spacer(Modifier.height(8.dp))
-                            DuaBody(d, bn)
-                            TextButton(onClick = { onMake(d, bn); made = made + d.id }, enabled = d.id !in made) {
-                                Text(if (d.id in made) "✓ " + stringResource(R.string.hb_made) else "📿 " + stringResource(R.string.hb_make_habit))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** This month so far, one line per habit: days done of days planned, streak. */
 internal fun monthReport(rows: List<HabitRow>, today: Long, title: String, f: com.lifora.core.ui.AppFormatter): String {
     val d = LocalDate.ofEpochDay(today)
@@ -819,7 +769,7 @@ internal object ArabicVoice {
  * tap anywhere to count; at the end of each dua it moves on by itself. Shows how far along the whole set is.
  */
 @Composable
-private fun AdhkarSession(list: List<Dua>, bn: Boolean, onDismiss: () -> Unit) {
+internal fun AdhkarSession(list: List<Dua>, bn: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val f = LocalAppFormatter.current
     var index by remember { mutableIntStateOf(0) }
