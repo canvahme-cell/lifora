@@ -27,8 +27,8 @@
 ### How to test
 1. Prayer → Phone mode: Silent, before 10, after 10. Set a jamaat a few minutes ahead. At (jamaat − 10) the phone
    goes silent and the "🕌 … silent until …" notification shows; at (jamaat + 10) it goes back to ringer on.
-2. Put the phone on vibrate before the window with the mode set to Vibrate... then Silent: at the start it becomes
-   silent; set it to Do not disturb yourself first: it stays DND and still ends general.
+2. With the mode on Silent, turn Do not disturb on yourself before the window: at the start it stays DND (already
+   quieter), and at the end the phone still goes general.
 3. During a window, tap **Make it general now**: ringer on at once, and nothing changes until the next prayer.
 4. After a window ends, silence the phone yourself: it stays silent until the next prayer's window.
 5. During a window, restart the phone and wait past the end: within minutes of starting up it is general again.
