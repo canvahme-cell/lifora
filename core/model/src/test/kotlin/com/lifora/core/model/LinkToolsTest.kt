@@ -1,61 +1,48 @@
 package com.lifora.core.model
 
+import com.lifora.core.model.records.LinkKind
+import com.lifora.core.model.records.LinkRule
 import com.lifora.core.model.records.LinkTools
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LinkToolsTest {
-    @Test
-    fun spotsALinkOnlyCopy() {
-        assertEquals("https://youtu.be/abc123" to "", LinkTools.onlyLink("https://youtu.be/abc123"))
-        assertEquals("https://www.facebook.com/share/v/xyz/", LinkTools.onlyLink("Watch this https://www.facebook.com/share/v/xyz/")!!.first)
-        assertNull(LinkTools.onlyLink("বাজার ৫০০ টাকা"))
-        assertNull(LinkTools.onlyLink("two https://a.com and https://b.com"))
-        assertTrue(LinkTools.isVideo("https://youtu.be/abc123"))
-        assertTrue(LinkTools.isVideo("https://www.facebook.com/watch/?v=1"))
-        assertFalse(LinkTools.isVideo("https://prothomalo.com/news/1"))
-        assertEquals("YouTube", LinkTools.siteName("https://m.youtube.com/watch?v=1"))
+    @Test fun sameYouTubeVideoIsOneKey() {
+        val k = "youtube.com/watch?v=dQw4w9WgXcQ"
+        assertEquals(k, LinkTools.normalize("https://youtu.be/dQw4w9WgXcQ?si=abc123"))
+        assertEquals(k, LinkTools.normalize("https://www.youtube.com/watch?v=dQw4w9WgXcQ&feature=share"))
+        assertEquals(k, LinkTools.normalize("https://m.youtube.com/shorts/dQw4w9WgXcQ"))
     }
 
-    @Test
-    fun readsPageTags() {
-        val html = """<html><head><title>Old</title><meta property="og:title" content="Rice price &amp; you"><meta name="description" content="A short &quot;guide&quot;"><meta property="og:site_name" content="Prothom Alo"></head></html>"""
-        val m = LinkTools.parse(html)
-        assertEquals("Rice price & you", m.title)
-        assertEquals("A short \"guide\"", m.description)
-        assertEquals("Prothom Alo", m.site)
-        assertEquals("Hello", LinkTools.parse("<title>\n Hello </title>").title)
-        assertTrue(LinkTools.meaningless("Log in or sign up to view"))
+    @Test fun trackingAndCaseAreDropped() {
+        assertEquals("example.com/a/b?id=7", LinkTools.normalize("https://WWW.Example.com/a/b/?utm_source=fb&id=7&fbclid=xyz#top"))
+        assertEquals(LinkTools.normalize("https://shop.com/x?b=2&a=1"), LinkTools.normalize("https://shop.com/x?a=1&b=2"))
     }
 
-    @Test
-    fun embedsAndText() {
-        assertEquals("https://www.youtube.com/embed/abc123", LinkTools.embedUrl("https://youtu.be/abc123?si=x"))
-        assertEquals("https://www.youtube.com/embed/abc123", LinkTools.embedUrl("https://m.youtube.com/watch?v=abc123&t=4"))
-        assertEquals("https://www.youtube.com/embed/xyz", LinkTools.embedUrl("https://www.youtube.com/shorts/xyz"))
-        assertEquals("https://player.vimeo.com/video/42", LinkTools.embedUrl("https://vimeo.com/42"))
-        assertTrue(LinkTools.embedUrl("https://www.facebook.com/user/videos/123")!!.startsWith("https://www.facebook.com/plugins/video.php"))
-        assertEquals(null, LinkTools.embedUrl("https://example.com/page"))
-        assertEquals("https://www.tiktok.com/embed/v2/7312345", LinkTools.embedUrl("https://www.tiktok.com/@me/video/7312345?lang=en"))
-        assertEquals("https://www.instagram.com/reel/AbC_1/embed", LinkTools.embedUrl("https://www.instagram.com/reels/AbC_1/"))
-        assertEquals("https://drive.google.com/file/d/F1x/preview", LinkTools.embedUrl("https://drive.google.com/file/d/F1x/view?usp=sharing"))
-        assertEquals("https://www.youtube.com/embed/videoseries?list=PL1", LinkTools.embedUrl("https://www.youtube.com/playlist?list=PL1"))
-        val p = LinkTools.playerUrl("https://m.youtube.com/watch?v=abc123&t=1m30s", "https://com.lifora.app")!!
-        assertTrue(p.startsWith("https://www.youtube.com/embed/abc123?playsinline=1"))
-        assertTrue(p.contains("origin=https%3A%2F%2Fcom.lifora.app") && p.endsWith("&start=90"))
-        assertEquals(3723L, LinkTools.startSeconds("1h2m3s"))
-        assertEquals("Hi there & you", LinkTools.pageText("<head><title>x</title></head><body><script>var a=1</script><p>Hi  there</p> &amp; you</body>"))
+    @Test fun kinds() {
+        assertEquals(LinkKind.YOUTUBE, LinkTools.kind("https://youtu.be/x"))
+        assertEquals(LinkKind.FACEBOOK, LinkTools.kind("https://www.facebook.com/groups/123/posts/456"))
+        assertEquals(LinkKind.VIDEO, LinkTools.kind("https://vimeo.com/12345"))
+        assertEquals(LinkKind.PDF, LinkTools.kind("https://site.org/files/report.pdf"))
+        assertEquals(LinkKind.SHOPPING, LinkTools.kind("https://www.daraz.com.bd/products/abc"))
+        assertEquals(LinkKind.CODE, LinkTools.kind("https://github.com/org/repo"))
+        assertEquals(LinkKind.DOCUMENT, LinkTools.kind("https://docs.google.com/document/d/abc/edit"))
+        assertEquals(LinkKind.NEWS, LinkTools.kind("https://www.prothomalo.com/bangladesh/abc"))
+        assertEquals(LinkKind.ARTICLE, LinkTools.kind("https://someblog.net/2026/my-post"))
+        assertEquals(LinkKind.OTHER, LinkTools.kind("https://example.com"))
     }
 
-    @Test
-    fun duration() {
-        assertEquals(754L, LinkTools.durationSeconds("""..."lengthSeconds":"754",..."""))
-        assertEquals(3725L, LinkTools.durationSeconds("""<meta itemprop="duration" content="PT1H2M5S">"""))
-        assertEquals(0L, LinkTools.durationSeconds("<html></html>"))
-        assertEquals("12:34", LinkTools.clock(754))
-        assertEquals("1:02:05", LinkTools.clock(3725))
+    @Test fun rulesPutASiteInItsFolder() {
+        val rules = listOf(LinkRule("github.com", "code"), LinkRule("daraz.com.bd", "shop"))
+        assertEquals("code", LinkTools.folderFor("https://gist.github.com/x", rules))
+        assertEquals("shop", LinkTools.folderFor("https://www.daraz.com.bd/p", rules))
+        assertNull(LinkTools.folderFor("https://example.com", rules))
+    }
+
+    @Test fun pastedLinksAndBookmarks() {
+        assertEquals(2, LinkTools.allLinks("one https://a.com/x and https://youtu.be/v1 then https://www.youtube.com/watch?v=v1").size)
+        val html = """<DL><DT><A HREF="https://a.com/x" ADD_DATE="1">A page</A><DT><A HREF="https://b.org">B</A></DL>"""
+        assertEquals(listOf("https://a.com/x" to "A page", "https://b.org" to "B"), LinkTools.bookmarks(html))
     }
 }

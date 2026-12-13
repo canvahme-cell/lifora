@@ -97,7 +97,7 @@ sealed interface CapturePhase {
     /** Several messages pasted at once were saved as [added] items; [skipped] were already in Lifora. */
     data class Many(val added: Int, val skipped: Int) : CapturePhase
     /** Just a link: kept in the Links section with its title (not the Inbox). */
-    data class LinkSaved(val title: String) : CapturePhase
+    data class LinkSaved(val title: String, val again: Boolean = false) : CapturePhase
 }
 
 /** One capture: live suggestion while typing, save to Inbox, or add it straight away. Used by every way in. */
@@ -230,8 +230,8 @@ class CaptureFlowViewModel @Inject constructor(
         viewModelScope.launch {
             // Only a link (copied, shared or typed): it goes to Links at once; its title is read in the background.
             com.lifora.core.model.records.LinkTools.onlyLink(t)?.let { (url, hint) ->
-                val id = links.save(url, hint)
-                show(gen, CapturePhase.LinkSaved(records2.get(id)?.title ?: url))
+                val (id, again) = links.saveWithStatus(url, hint)
+                show(gen, CapturePhase.LinkSaved(records2.get(id)?.title ?: url, again))
                 return@launch
             }
             if (com.lifora.core.model.smart.Batch.split(t).size > 1 || com.lifora.core.model.smart.Batch.trxId(t) != null) {
@@ -420,7 +420,7 @@ internal fun CaptureResult(
         when (phase) {
             is CapturePhase.Added -> Text(stringResource(R.string.inbox_saved_as, kindLabel(phase.kind)), style = MaterialTheme.typography.titleMedium)
             is CapturePhase.LinkSaved -> {
-                Text(stringResource(R.string.cap_link_saved), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(if (phase.again) R.string.ln_saved_again else R.string.cap_link_saved), style = MaterialTheme.typography.titleMedium)
                 Text(phase.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (onOpenLinks != null) GlassButton(stringResource(R.string.cap_view_links), { touched = true; onOpenLinks() })
             }

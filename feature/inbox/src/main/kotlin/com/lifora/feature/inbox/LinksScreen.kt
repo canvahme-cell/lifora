@@ -1,48 +1,77 @@
 package com.lifora.feature.inbox
 
-import androidx.compose.foundation.horizontalScroll
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.WatchLater
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -50,6 +79,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.lifora.core.ai.LinkRepository
+import com.lifora.core.ai.LinkThumbs
+import com.lifora.core.data.capture.ClipboardHub
 import com.lifora.core.designsystem.component.ActionIcon
 import com.lifora.core.designsystem.component.EmptyState
 import com.lifora.core.designsystem.component.GlassCard
@@ -58,9 +89,10 @@ import com.lifora.core.designsystem.component.GradientIcon
 import com.lifora.core.designsystem.component.InfoTip
 import com.lifora.core.designsystem.component.LiforaTopBar
 import com.lifora.core.model.records.LinkData
+import com.lifora.core.model.records.LinkFolderData
+import com.lifora.core.model.records.LinkKind
 import com.lifora.core.model.records.LinkTools
 import com.lifora.core.model.records.Record
-import com.lifora.core.ui.ConfirmDialog
 import com.lifora.core.ui.LocalAppFormatter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -73,116 +105,362 @@ import javax.inject.Inject
 @Serializable data object LinksRoute
 
 @HiltViewModel
-class LinksViewModel @Inject constructor(val repo: LinkRepository) : ViewModel() {
+class LinksViewModel @Inject constructor(val repo: LinkRepository, private val records: com.lifora.core.data.records.RecordRepository) : ViewModel() {
     val links: StateFlow<List<Record>> = repo.links.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val folders: StateFlow<List<Record>> = repo.folders.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val busy = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
+
+    init { viewModelScope.launch { runCatching { repo.ensureKeys() } } }
 
     fun refresh(id: String) = viewModelScope.launch {
         busy.value = busy.value + id
         try { runCatching { repo.fill(id) } } finally { busy.value = busy.value - id }
     }
 
-    fun add(text: String) = viewModelScope.launch { LinkTools.onlyLink(text)?.let { (u, h) -> repo.save(u, h) } }
+    /** One link or many pasted together: each is saved once. Returns how many were new through [done]. */
+    fun add(text: String, done: (Int) -> Unit = {}) = viewModelScope.launch {
+        val all = LinkTools.allLinks(text)
+        val n = if (all.size == 1) { LinkTools.onlyLink(text)?.let { (u, h) -> if (repo.saveWithStatus(u, h).second) 0 else 1 } ?: repo.saveAll(all.map { it to "" }) } else repo.saveAll(all.map { it to "" })
+        done(n)
+    }
+    fun importBookmarks(html: String, done: (Int) -> Unit) = viewModelScope.launch { done(repo.saveAll(LinkTools.bookmarks(html))) }
     fun opened(r: Record) = viewModelScope.launch { repo.markOpened(r) }
-    fun delete(id: String) = viewModelScope.launch { repo.delete(id) }
+    fun delete(ids: Collection<String>) = viewModelScope.launch { ids.forEach { repo.delete(it) } }
+    fun restore(ids: Collection<String>) = viewModelScope.launch { ids.forEach { records.restore(it) } }
     fun later(id: String, on: Boolean) = viewModelScope.launch { repo.setLater(id, on) }
+    fun pin(id: String, on: Boolean) = viewModelScope.launch { repo.setPinned(id, on) }
+    fun move(ids: Collection<String>, folder: String?, always: String?) = viewModelScope.launch {
+        repo.move(ids, folder)
+        if (always != null && folder != null) repo.alwaysTo(always, folder)
+    }
+    fun saveFolder(id: String, title: String, icon: String, color: Long) = viewModelScope.launch { repo.saveFolder(id, title, icon, color) }
+    fun deleteFolder(id: String) = viewModelScope.launch { repo.deleteFolder(id) }
 }
 
+/** How the list is ordered. */
+private enum class LinkSort { NEW, OLD, TITLE, SITE, UNWATCHED }
+
 /**
- * Saved links and videos (copied or shared from WhatsApp, YouTube, Facebook…): title, site and a short description.
- * Tap to open; copy, share, read the details again, or delete.
+ * Saved links and videos (copied or shared from WhatsApp, YouTube, Facebook…): folders on top (with rules: "this
+ * site always here"), kinds worked out from the address (YouTube, Facebook, articles, PDF, shops, code, documents,
+ * news), order, pictures, how much of a video was watched. Swipe right = watch later, left = delete (Undo);
+ * long-press to choose several and move, share or delete them.
  */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: LinksViewModel = hiltViewModel()) {
     val all by viewModel.links.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val f = LocalAppFormatter.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(0) } // 0 all, 1 videos, 2 web, 3 watch later
+    var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    var kind by rememberSaveable { mutableStateOf<String?>(null) }
+    var sort by rememberSaveable { mutableStateOf(LinkSort.NEW) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<Record?>(null) }
-    var tag by rememberSaveable { mutableStateOf("") }
-    val tags = all.flatMap { it.tags }.distinct().sorted()
-    val rows = all.filter { tag.isEmpty() || tag in it.tags }.map { it to (runCatching { it.typed<LinkData>() }.getOrNull() ?: LinkData("")) }
-        .filter { (_, d) -> when (filter) { 0 -> true; 1 -> d.video; 2 -> !d.video; else -> d.later && !d.watched } }
-        .filter { (r, d) -> query.isBlank() || listOf(r.title, r.body, d.url, d.site).any { it.contains(query, ignoreCase = true) } }
-        .sortedByDescending { it.first.createdAt }
-    Column(Modifier.fillMaxSize()) {
-        LiforaTopBar(stringResource(R.string.ln_title), onBack = onBack, backDescription = stringResource(R.string.ln_back), actions = {
-            InfoTip(stringResource(R.string.ln_title), stringResource(R.string.ln_info))
-        })
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.ln_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(R.string.ln_all, R.string.ln_videos, R.string.ln_sites, R.string.ln_later).forEachIndexed { i, l -> FilterChip(filter == i, { filter = i }, label = { Text(stringResource(l)) }) }
-            }
-            // Folders: the tags given to links.
-            if (tags.isNotEmpty()) Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                tags.forEach { t -> FilterChip(tag == t, { tag = if (tag == t) "" else t }, label = { Text("📁 $t") }) }
+    var editingFolder by remember { mutableStateOf<Record?>(null) }
+    var newFolder by rememberSaveable { mutableStateOf(false) }
+    var moving by remember { mutableStateOf<Set<String>?>(null) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    val deletedMsg = stringResource(R.string.ln_deleted)
+    val undo = stringResource(R.string.cb_undo)
+    val addedMsg = stringResource(R.string.ln_added_n)
+    val bookmarks = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { u ->
+            val html = runCatching { context.contentResolver.openInputStream(u)?.use { it.readBytes().decodeToString() } }.getOrNull().orEmpty()
+            viewModel.importBookmarks(html) { n -> scope.launch { snackbar.showSnackbar(addedMsg.format(n)) } }
+        }
+    }
+    fun delete(ids: Set<String>) {
+        viewModel.delete(ids)
+        selected = emptySet()
+        scope.launch { if (snackbar.showSnackbar(deletedMsg.format(ids.size), actionLabel = undo, withDismissAction = true) == SnackbarResult.ActionPerformed) viewModel.restore(ids) }
+    }
+
+    val data = all.associate { it.id to (runCatching { it.typed<LinkData>() }.getOrNull() ?: LinkData("")) }
+    val kinds = all.groupBy { LinkTools.kind(data[it.id]?.url.orEmpty()) }
+    val rows = all.filter { folder == null || it.parentId == folder }
+        .filter { r ->
+            val d = data.getValue(r.id)
+            when (kind) {
+                null -> true
+                "LATER" -> d.later && !d.watched
+                "VIDEO_ANY" -> d.video
+                else -> LinkTools.kind(d.url).name == kind
             }
         }
-        Box(Modifier.weight(1f)) {
-            if (rows.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { EmptyState(Icons.Outlined.Link, stringResource(R.string.ln_empty_title), stringResource(R.string.ln_empty_msg)) }
+        .filter { r -> val d = data.getValue(r.id); query.isBlank() || listOf(r.title, r.body, d.url, d.site).any { it.contains(query, ignoreCase = true) } || r.tags.any { it.contains(query, ignoreCase = true) } }
+        .let { l ->
+            val added = { r: Record -> maxOf(r.createdAt, data.getValue(r.id).addedAt) }
+            val sorted = when (sort) {
+                LinkSort.NEW -> l.sortedByDescending(added)
+                LinkSort.OLD -> l.sortedBy(added)
+                LinkSort.TITLE -> l.sortedBy { it.title.lowercase() }
+                LinkSort.SITE -> l.sortedBy { data.getValue(it.id).site.lowercase() }
+                LinkSort.UNWATCHED -> l.sortedWith(compareBy<Record> { data.getValue(it.id).watched || data.getValue(it.id).opened }.thenByDescending(added))
+            }
+            sorted.sortedByDescending { data.getValue(it.id).pinned }
+        }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            if (selected.isEmpty()) {
+                LiforaTopBar(stringResource(R.string.ln_title), onBack = onBack, backDescription = stringResource(R.string.ln_back), actions = {
+                    ActionIcon(Icons.Outlined.UploadFile, stringResource(R.string.ln_import), { bookmarks.launch(arrayOf("text/html", "*/*")) })
+                    InfoTip(stringResource(R.string.ln_title), stringResource(R.string.ln_info))
+                })
             } else {
-                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(rows, key = { it.first.id }) { (r, d) ->
-                        GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(r.id) }) {
-                            Row(verticalAlignment = Alignment.Top) {
-                                GradientIcon(
-                                    if (d.video) Icons.Outlined.PlayCircle else Icons.Outlined.Language,
-                                    if (d.video) listOf(Color(0xFFEF4444), Color(0xFFF97316)) else listOf(Color(0xFF0EA5E9), Color(0xFF6366F1)),
-                                    size = 40.dp, iconSize = 22.dp, shape = RoundedCornerShape(12.dp),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    if (r.body.isNotBlank()) Text(r.body, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        listOfNotNull(d.site.ifBlank { null }, f.date(r.createdAt), if (d.parts > 0) "📚 " + f.number(d.partsDone.toLong()) + "/" + f.number(d.parts.toLong()) else null, if (d.source == "ai") stringResource(R.string.ln_by_ai) else null, if (d.seconds > 0) "⏱ " + LinkTools.clock(d.seconds) else null, if (d.watched) "✓ " + stringResource(R.string.ln_watched) else null, if (!d.opened) stringResource(R.string.ln_new) else null).joinToString(" · "),
-                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                ActionIcon(
-                                    if (d.later && !d.watched) Icons.Outlined.WatchLater else Icons.Outlined.Schedule,
-                                    stringResource(if (d.later) R.string.ln_later_off else R.string.ln_later_on),
-                                    { viewModel.later(r.id, !d.later) },
-                                    tint = if (d.later && !d.watched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                ActionIcon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.ln_open_app), {
-                                    viewModel.opened(r)
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                })
-                                ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.ln_copy), {
-                                    com.lifora.core.data.capture.ClipboardHub.copy(context, "link", d.url)
-                                })
-                                ActionIcon(Icons.Outlined.Share, stringResource(R.string.ln_share), {
-                                    com.lifora.core.data.capture.ClipboardHub.share(context, r.title + "\n" + d.url + (r.body.takeIf { it.isNotBlank() }?.let { "\n\n" + it } ?: ""), r.title)
-                                })
-                                ActionIcon(Icons.Outlined.Refresh, stringResource(R.string.ln_refresh), { viewModel.refresh(r.id) }, enabled = r.id !in busy)
-                                ActionIcon(Icons.Outlined.Delete, stringResource(R.string.ln_delete), { deleting = r })
-                            }
+                val chosen = all.filter { it.id in selected }
+                LiforaTopBar(stringResource(R.string.cb_selected, selected.size), onBack = { selected = emptySet() }, backDescription = stringResource(R.string.cb_clear_selection), actions = {
+                    ActionIcon(Icons.Outlined.DriveFileMove, stringResource(R.string.ln_move), { moving = selected })
+                    ActionIcon(Icons.Outlined.Share, stringResource(R.string.ln_share), { ClipboardHub.share(context, chosen.joinToString("\n\n") { it.title + "\n" + data.getValue(it.id).url }); selected = emptySet() })
+                    ActionIcon(Icons.Outlined.Delete, stringResource(R.string.ln_delete), { delete(selected) })
+                })
+            }
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.ln_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
+                // Folders, then kinds and order.
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(folder == null, { folder = null }, label = { Text(stringResource(R.string.ln_all_folders)) })
+                    folders.sortedBy { it.title.lowercase() }.forEach { fr ->
+                        val fd = runCatching { fr.typed<LinkFolderData>() }.getOrNull() ?: LinkFolderData()
+                        Box(Modifier.combinedClickable(onClick = { folder = if (folder == fr.id) null else fr.id }, onLongClick = { editingFolder = fr }, onLongClickLabel = stringResource(R.string.ln_edit_folder))) {
+                            FilterChip(folder == fr.id, { folder = if (folder == fr.id) null else fr.id }, label = { Text(fd.icon + " " + fr.title + " · " + f.number(all.count { it.parentId == fr.id }.toLong())) })
+                        }
+                    }
+                    ActionIcon(Icons.Outlined.CreateNewFolder, stringResource(R.string.ln_new_folder), { newFolder = true })
+                    folder?.let { id -> folders.firstOrNull { it.id == id }?.let { fr -> TextButton(onClick = { editingFolder = fr }) { Text(stringResource(R.string.ln_edit_folder)) } } }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(kind == null, { kind = null }, label = { Text(stringResource(R.string.ln_all)) })
+                    FilterChip(kind == "LATER", { kind = if (kind == "LATER") null else "LATER" }, label = { Text(stringResource(R.string.ln_later)) })
+                    FilterChip(kind == "VIDEO_ANY", { kind = if (kind == "VIDEO_ANY") null else "VIDEO_ANY" }, label = { Text(stringResource(R.string.ln_videos)) })
+                    LinkKind.entries.filter { it != LinkKind.OTHER && kinds.containsKey(it) }.forEach { k ->
+                        FilterChip(kind == k.name, { kind = if (kind == k.name) null else k.name }, label = { Text(kindName(k)) })
+                    }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LinkSort.entries.forEach { s -> FilterChip(sort == s, { sort = s }, label = { Text(sortName(s)) }) }
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                if (rows.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { EmptyState(Icons.Outlined.Link, stringResource(R.string.ln_empty_title), stringResource(R.string.ln_empty_msg)) }
+                } else {
+                    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(rows, key = { it.id }) { r ->
+                            val d = data.getValue(r.id)
+                            LinkRow(
+                                r, d, f, chosen = r.id in selected, selecting = selected.isNotEmpty(), busy = r.id in busy,
+                                onTap = { if (selected.isNotEmpty()) selected = if (r.id in selected) selected - r.id else selected + r.id else onOpen(r.id) },
+                                onLong = { selected = if (r.id in selected) selected - r.id else selected + r.id },
+                                onLater = { viewModel.later(r.id, !d.later) },
+                                onDelete = { delete(setOf(r.id)) },
+                                onPin = { viewModel.pin(r.id, !d.pinned) },
+                                onOpenApp = { viewModel.opened(r); runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                                onCopy = { ClipboardHub.copy(context, "link", d.url) },
+                                onShare = { ClipboardHub.share(context, r.title + "\n" + d.url + (r.body.takeIf { it.isNotBlank() }?.let { "\n\n" + it } ?: ""), r.title) },
+                                onRefresh = { viewModel.refresh(r.id) },
+                            )
                         }
                     }
                 }
             }
+            Box(Modifier.fillMaxWidth().padding(16.dp)) { GradientButton(stringResource(R.string.ln_add), { adding = true }, icon = Icons.Outlined.Link, modifier = Modifier.fillMaxWidth()) }
         }
-        Box(Modifier.fillMaxWidth().padding(16.dp)) { GradientButton(stringResource(R.string.ln_add), { adding = true }, icon = Icons.Outlined.Link, modifier = Modifier.fillMaxWidth()) }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp))
     }
     if (adding) {
         var text by remember {
-            mutableStateOf(context.getSystemService(ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.takeIf { LinkTools.onlyLink(it) != null }.orEmpty())
+            mutableStateOf(context.getSystemService(ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.takeIf { LinkTools.allLinks(it).isNotEmpty() }.orEmpty())
         }
-        androidx.compose.material3.AlertDialog(
+        val n = LinkTools.allLinks(text).size
+        AlertDialog(
             onDismissRequest = { adding = false },
             title = { Text(stringResource(R.string.ln_add)) },
-            text = { OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.ln_paste)) }) },
-            confirmButton = { androidx.compose.material3.TextButton(enabled = LinkTools.onlyLink(text) != null, onClick = { viewModel.add(text); adding = false }) { Text(stringResource(R.string.ln_save)) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { adding = false }) { Text(stringResource(R.string.place_cancel)) } },
+            text = {
+                Column {
+                    OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.ln_paste)) }, maxLines = 8)
+                    if (n > 1) Text(stringResource(R.string.ln_many, n), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(enabled = n > 0, onClick = { viewModel.add(text) { k -> if (n > 1) scope.launch { snackbar.showSnackbar(addedMsg.format(k)) } }; adding = false }) { Text(stringResource(R.string.ln_save)) } },
+            dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(R.string.place_cancel)) } },
         )
     }
-    deleting?.let { r -> ConfirmDialog(stringResource(R.string.ln_delete_q), r.title, stringResource(R.string.ln_delete), { viewModel.delete(r.id) }, { deleting = null }) }
+    if (newFolder || editingFolder != null) {
+        val fr = editingFolder
+        val fd = fr?.let { runCatching { it.typed<LinkFolderData>() }.getOrNull() } ?: LinkFolderData()
+        var name by remember(fr?.id) { mutableStateOf(fr?.title.orEmpty()) }
+        var icon by remember(fr?.id) { mutableStateOf(fd.icon) }
+        AlertDialog(
+            onDismissRequest = { newFolder = false; editingFolder = null },
+            title = { Text(stringResource(if (fr == null) R.string.ln_new_folder else R.string.ln_edit_folder)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.ln_folder_name)) }, singleLine = true)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("📁", "🎬", "📚", "🍳", "🕌", "💻", "🛒", "🎓", "💼", "⭐", "🎵", "🏥").forEach { e ->
+                            FilterChip(icon == e, { icon = e }, label = { Text(e) })
+                        }
+                    }
+                    if (fr != null) TextButton(onClick = { viewModel.deleteFolder(fr.id); if (folder == fr.id) folder = null; editingFolder = null }) {
+                        Text(stringResource(R.string.ln_delete_folder), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { viewModel.saveFolder(fr?.id.orEmpty(), name, icon, fd.color); newFolder = false; editingFolder = null }) { Text(stringResource(R.string.ln_save)) } },
+            dismissButton = { TextButton(onClick = { newFolder = false; editingFolder = null }) { Text(stringResource(R.string.place_cancel)) } },
+        )
+    }
+    moving?.let { ids ->
+        // One site among the chosen links: offer "always put this site's links here".
+        val hosts = ids.mapNotNull { data[it]?.url }.map { LinkTools.host(it) }.distinct()
+        var always by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { moving = null },
+            title = { Text(stringResource(R.string.ln_move)) },
+            text = {
+                Column {
+                    TextButton(onClick = { viewModel.move(ids, null, null); moving = null; selected = emptySet() }) { Text(stringResource(R.string.ln_no_folder)) }
+                    folders.sortedBy { it.title.lowercase() }.forEach { fr ->
+                        val fd = runCatching { fr.typed<LinkFolderData>() }.getOrNull() ?: LinkFolderData()
+                        TextButton(onClick = { viewModel.move(ids, fr.id, if (always) hosts.singleOrNull() else null); moving = null; selected = emptySet() }) { Text(fd.icon + " " + fr.title) }
+                    }
+                    if (hosts.size == 1 && hosts.single().isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(always, { always = it })
+                        Text(stringResource(R.string.ln_always_site, hosts.single()), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { moving = null }) { Text(stringResource(R.string.place_cancel)) } },
+        )
+    }
 }
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun LinkRow(
+    r: Record, d: LinkData, f: com.lifora.core.ui.AppFormatter, chosen: Boolean, selecting: Boolean, busy: Boolean,
+    onTap: () -> Unit, onLong: () -> Unit, onLater: () -> Unit, onDelete: () -> Unit, onPin: () -> Unit,
+    onOpenApp: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit, onRefresh: () -> Unit,
+) {
+    val state = rememberSwipeToDismissBoxState(
+        confirmValueChange = { v ->
+            when (v) {
+                SwipeToDismissBoxValue.EndToStart -> { onDelete(); true }
+                SwipeToDismissBoxValue.StartToEnd -> { onLater(); false }
+                SwipeToDismissBoxValue.Settled -> false
+            }
+        },
+    )
+    SwipeToDismissBox(
+        state, enableDismissFromStartToEnd = !selecting, enableDismissFromEndToStart = !selecting,
+        backgroundContent = {
+            val left = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
+            Row(
+                Modifier.fillMaxSize().background(if (left) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp)).padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (left) Arrangement.End else Arrangement.Start,
+            ) {
+                Icon(if (left) Icons.Outlined.Delete else Icons.Outlined.WatchLater, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(if (left) R.string.ln_delete else if (d.later) R.string.ln_later_off else R.string.ln_later_on))
+            }
+        },
+    ) {
+        GlassCard(
+            Modifier.fillMaxWidth().combinedClickable(onClick = onTap, onLongClick = onLong, role = Role.Button, onLongClickLabel = stringResource(R.string.cb_choose)),
+            strong = chosen,
+        ) {
+            Row(verticalAlignment = Alignment.Top) {
+                Thumb(d)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text((if (d.pinned) "📌 " else "") + r.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (r.body.isNotBlank()) Text(r.body, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOfNotNull(
+                            d.site.ifBlank { null }, f.date(maxOf(r.createdAt, d.addedAt)),
+                            if (d.parts > 0) "📚 " + f.number(d.partsDone.toLong()) + "/" + f.number(d.parts.toLong()) else null,
+                            if (d.seconds > 0) "⏱ " + LinkTools.clock(d.seconds) else null,
+                            if (d.rating > 0) "⭐".repeat(d.rating) else null,
+                            if (d.watched) "✓ " + stringResource(R.string.ln_watched) else null,
+                            if (!d.opened) stringResource(R.string.ln_new) else null,
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    // How much of the video was watched.
+                    if (d.video && d.seconds > 0 && d.positionSec > 0) {
+                        LinearProgressIndicator(progress = { (d.positionSec.toFloat() / d.seconds).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp))
+                    }
+                }
+            }
+            if (!selecting) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    ActionIcon(Icons.Outlined.PushPin, stringResource(if (d.pinned) R.string.ln_unpin else R.string.ln_pin), onPin, tint = if (d.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    ActionIcon(
+                        if (d.later && !d.watched) Icons.Outlined.WatchLater else Icons.Outlined.Schedule,
+                        stringResource(if (d.later) R.string.ln_later_off else R.string.ln_later_on), onLater,
+                        tint = if (d.later && !d.watched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ActionIcon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.ln_open_app), onOpenApp)
+                    ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.ln_copy), onCopy)
+                    ActionIcon(Icons.Outlined.Share, stringResource(R.string.ln_share), onShare)
+                    ActionIcon(Icons.Outlined.Refresh, stringResource(R.string.ln_refresh), onRefresh, enabled = !busy)
+                }
+            }
+        }
+    }
+}
+
+/** The link's picture (page image or a video's thumbnail), or its kind's icon. */
+@Composable
+private fun Thumb(d: LinkData) {
+    val context = LocalContext.current
+    val src = d.image.ifBlank { LinkThumbs.fallback(d.url).orEmpty() }
+    val bmp by produceState<android.graphics.Bitmap?>(null, src) { value = if (src.isBlank()) null else LinkThumbs.load(context, src) }
+    val b = bmp
+    if (b != null) {
+        Box(contentAlignment = Alignment.Center) {
+            Image(b.asImageBitmap(), null, Modifier.size(width = 72.dp, height = 48.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+            if (d.video) Icon(Icons.Outlined.PlayCircle, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+    } else {
+        GradientIcon(
+            if (d.video) Icons.Outlined.PlayCircle else Icons.Outlined.Language,
+            if (d.video) listOf(Color(0xFFEF4444), Color(0xFFF97316)) else listOf(Color(0xFF0EA5E9), Color(0xFF6366F1)),
+            size = 40.dp, iconSize = 22.dp, shape = RoundedCornerShape(12.dp),
+        )
+    }
+}
+
+@Composable
+private fun kindName(k: LinkKind): String = stringResource(
+    when (k) {
+        LinkKind.YOUTUBE -> R.string.lk_youtube
+        LinkKind.FACEBOOK -> R.string.lk_facebook
+        LinkKind.VIDEO -> R.string.lk_video
+        LinkKind.ARTICLE -> R.string.lk_article
+        LinkKind.PDF -> R.string.lk_pdf
+        LinkKind.SHOPPING -> R.string.lk_shopping
+        LinkKind.CODE -> R.string.lk_code
+        LinkKind.DOCUMENT -> R.string.lk_document
+        LinkKind.NEWS -> R.string.lk_news
+        LinkKind.OTHER -> R.string.lk_other
+    },
+)
+
+@Composable
+private fun sortName(s: LinkSort): String = stringResource(
+    when (s) {
+        LinkSort.NEW -> R.string.ls_new
+        LinkSort.OLD -> R.string.ls_old
+        LinkSort.TITLE -> R.string.ls_title
+        LinkSort.SITE -> R.string.ls_site
+        LinkSort.UNWATCHED -> R.string.ls_unwatched
+    },
+)

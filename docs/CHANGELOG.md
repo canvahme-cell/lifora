@@ -1,5 +1,36 @@
 # Changelog
 
+## Links: folders and rules, one copy of each link, pictures, a YouTube player that remembers where you were (version 0.31.0)
+
+### What was built
+- **Folders:** make folders (name and emoji), tap one to see its links, long-press or "Edit folder" to rename or
+  delete it (its links stay). Long-press links to choose several → **Move to folder**, share or delete. When the
+  chosen links are from one site: **"Always put links from this site here"** — later links from it go there by
+  themselves, and the ones already saved move too. Tags stay as labels.
+- **Kinds worked out from the address:** YouTube, Facebook, other videos, articles, PDF, shopping, code, documents
+  and news, as chips (only those you have), plus Watch later and Videos. Order by newest, oldest, title, site or
+  not seen first; pinned links stay on top.
+- **Each link once:** links are compared without tracking bits (utm_…, fbclid, si…), without www. / m. and with
+  every form of a YouTube video the same (youtu.be, watch?v=, shorts). Sharing a link again brings the saved one
+  back to the top and says "Already saved". Links saved before this get their key the first time Links opens.
+- **Pictures:** the page's picture (or a YouTube thumbnail) beside each link, kept on the phone after the first
+  time; a bar shows how much of a video was watched.
+- **Swipe:** right = watch later, left = delete with Undo. Pin, open, copy, share and read again stay as buttons.
+- **The YouTube player** now uses YouTube's player API: a video that may not play inside apps is recognised at once
+  with **Open in YouTube**; it **goes on from where you left it**, the place is kept every 5 seconds, and at 90% it
+  counts as watched (a course's part +1). Speed 0.5×–2×, 10 seconds back / forward, next in a playlist. Other
+  sites' players that have not loaded after 15 seconds offer the site's own app.
+- **Add several links at once** (pasted together, each saved once) and **import bookmarks** from a browser's
+  exported bookmarks file (Chrome / Firefox HTML).
+
+### How to test
+1. Share the same YouTube video twice (once as youtu.be, once as youtube.com/watch?v=…): one link, "Already saved".
+2. Links → 📁+ → "Cooking". Long-press two links → Move to folder → Cooking, tick "Always put links from … here".
+   Share another link from that site: it lands in Cooking.
+3. Play a YouTube video for a minute, go back, open it again: it goes on from there; the list shows the bar.
+4. Open a video whose owner blocks embedding: "This video does not play inside other apps" + Open in YouTube.
+5. Swipe a link left, then Undo.
+
 ## Secure Vault: sections inside an app, keystores read for you, instant filters, all 2FA codes in one place (version 0.30.0)
 
 ### What was built

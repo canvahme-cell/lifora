@@ -24,7 +24,28 @@ data class LinkData(
     /** A course or series: how many parts it has and how many are watched (0 = not a series). */
     val parts: Int = 0,
     val partsDone: Int = 0,
+    /** The link made comparable ([LinkTools.normalize]): the same link shared twice is kept once. */
+    val key: String = "",
+    /** Where the video was left (seconds) and when it was last played. */
+    val positionSec: Long = 0,
+    val lastPlayedAt: Long = 0,
+    val pinned: Boolean = false,
+    /** 0 = not rated, 1–5 stars. */
+    val rating: Int = 0,
+    /** When it was last saved (again): a link shared again comes back to the top. */
+    val addedAt: Long = 0,
 )
+
+/** A folder of links (a LINK_FOLDER record: its title is the name; [Record.parentId] = the folder above). */
+@Serializable
+data class LinkFolderData(val icon: String = "📁", val color: Long = 0xFF6366F1, val sort: Int = 0)
+
+/** What kind of link it is, worked out from the address (a filter only; nothing is stored). */
+enum class LinkKind { YOUTUBE, FACEBOOK, VIDEO, ARTICLE, PDF, SHOPPING, CODE, DOCUMENT, NEWS, OTHER }
+
+/** "Links from this site always go to this folder." */
+@Serializable
+data class LinkRule(val host: String, val folderId: String)
 
 /** What a page says about itself. */
 data class LinkMeta(val title: String = "", val description: String = "", val site: String = "", val image: String = "", val seconds: Long = 0)
@@ -55,6 +76,66 @@ object LinkTools {
     }
 
     fun isYouTube(url: String): Boolean = host(url).let { it == "youtu.be" || it.endsWith("youtube.com") }
+
+    private val TRACKING = Regex("^(utm_.*|fbclid|gclid|dclid|msclkid|igshid|igsh|si|feature|mibextid|ref|ref_src|_ga|mc_cid|mc_eid|share_source)$", RegexOption.IGNORE_CASE)
+    private val YT_PATH = Regex("/(?:shorts|embed|live|v)/([A-Za-z0-9_-]+)")
+
+    /**
+     * The link made comparable: host in small letters without www./m., tracking bits (utm_…, fbclid, si…) and the
+     * #fragment removed, a trailing slash dropped, and every form of a YouTube video (youtu.be/ID, watch?v=ID,
+     * shorts/ID) the same.
+     */
+    fun normalize(url: String): String {
+        val u = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return url.trim().lowercase()
+        val h = u.host.orEmpty().lowercase().removePrefix("www.").removePrefix("m.")
+        val q = query(u)
+        if (h == "youtu.be" || h.endsWith("youtube.com")) {
+            val id = if (h == "youtu.be") u.path.orEmpty().trim('/').substringBefore('/') else q["v"] ?: YT_PATH.find(u.path.orEmpty())?.groupValues?.get(1)
+            if (!id.isNullOrBlank()) return "youtube.com/watch?v=$id"
+        }
+        val kept = q.filterKeys { !TRACKING.matches(it) }.toSortedMap().entries.joinToString("&") { (k, v) -> if (v.isEmpty()) k else "$k=$v" }
+        val path = u.rawPath.orEmpty().trimEnd('/')
+        return h + path + if (kept.isNotEmpty()) "?$kept" else ""
+    }
+
+    private val SHOPS = listOf("daraz.com.bd", "amazon.", "aliexpress.", "ebay.", "chaldal.com", "pickaboo.com", "rokomari.com", "othoba.com", "evaly.com.bd", "shajgoj.com", "startech.com.bd", "ryanscomputers.com")
+    private val CODE = listOf("github.com", "gitlab.com", "bitbucket.org", "stackoverflow.com", "stackexchange.com", "npmjs.com", "pypi.org", "developer.android.com", "kotlinlang.org", "pub.dev")
+    private val DOCS = listOf("docs.google.com", "drive.google.com", "notion.so", "notion.site", "dropbox.com", "onedrive.live.com", "1drv.ms")
+    private val NEWS = listOf("prothomalo.com", "bdnews24.com", "thedailystar.net", "jugantor.com", "kalerkantho.com", "bbc.com", "bbc.co.uk", "cnn.com", "aljazeera.com", "dhakatribune.com", "tbsnews.net", "samakal.com", "ittefaq.com.bd", "reuters.com", "nytimes.com", "theguardian.com")
+
+    /** What kind of link [url] is (YouTube, Facebook, other video, PDF, shop, code, document, news, article). */
+    fun kind(url: String): LinkKind {
+        val h = host(url).lowercase()
+        val path = runCatching { java.net.URI(url.trim()).path.orEmpty().lowercase() }.getOrDefault("")
+        fun on(list: List<String>) = list.any { d -> if (d.endsWith(".")) h.startsWith(d) || h.contains(".$d") else h == d || h.endsWith(".$d") }
+        return when {
+            isYouTube(url) -> LinkKind.YOUTUBE
+            h.endsWith("facebook.com") || h == "fb.watch" || h == "fb.com" -> LinkKind.FACEBOOK
+            isVideo(url) -> LinkKind.VIDEO
+            path.endsWith(".pdf") -> LinkKind.PDF
+            on(DOCS) -> LinkKind.DOCUMENT
+            on(CODE) -> LinkKind.CODE
+            on(SHOPS) -> LinkKind.SHOPPING
+            on(NEWS) -> LinkKind.NEWS
+            path.trim('/').count { it == '/' } >= 1 || listOf("blog", "article", "medium.com", "substack.com", "wikipedia.org").any { it in h || it in path } -> LinkKind.ARTICLE
+            else -> LinkKind.OTHER
+        }
+    }
+
+    /** The folder a rule puts links from [url]'s site into, or null. */
+    fun folderFor(url: String, rules: List<LinkRule>): String? {
+        val h = host(url).lowercase()
+        return rules.firstOrNull { r -> h == r.host || h.endsWith("." + r.host) }?.folderId
+    }
+
+    /** Several links pasted at once (one per line, or among other words): each address once. */
+    fun allLinks(text: String): List<String> = URL.findAll(text).map { it.value.trimEnd('.', ',', ')', ']') }.distinctBy { normalize(it) }.toList()
+
+    private val BOOKMARK = Regex("<A\\s+[^>]*HREF=\"(https?://[^\"]+)\"[^>]*>(.*?)</A>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
+    /** Links in a browser's bookmarks file (Chrome / Firefox "Export bookmarks" HTML): (address, title). */
+    fun bookmarks(html: String): List<Pair<String, String>> =
+        BOOKMARK.findAll(html).map { it.groupValues[1] to clean(it.groupValues[2]).trim() }.distinctBy { normalize(it.first) }.toList()
 
     /** Friendly site name: "YouTube", "Facebook", or the host. */
     fun siteName(url: String): String = when {

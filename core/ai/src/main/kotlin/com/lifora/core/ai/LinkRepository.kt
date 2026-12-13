@@ -28,6 +28,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class LinkRepository @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val records: RecordRepository,
     private val assistant: AssistantRepository,
     @com.lifora.core.common.ApplicationScope private val appScope: kotlinx.coroutines.CoroutineScope,
@@ -40,16 +41,93 @@ class LinkRepository @Inject constructor(
     /**
      * Saves the link at once (title = what came with it, or the site) and returns its id straight away; the page's
      * details are read afterwards in the app's own scope, so a slow network never holds up the share sheet and closing
-     * the sheet does not stop it.
+     * the sheet does not stop it. The same link again (any form of it: youtu.be or watch?v=, with or without utm_…)
+     * is not kept twice: the one already saved comes back to the top. A site rule puts it in its folder.
      */
-    suspend fun save(url: String, hint: String = ""): String {
-        // The same link again: keep the one already saved.
-        records.observeKind(RecordKind.LINK).first().firstOrNull { runCatching { it.typed<LinkData>().url }.getOrNull() == url }?.let { return it.id }
-        val data = LinkData(url, LinkTools.siteName(url), LinkTools.isVideo(url))
-        val id = records.save(Record("", RecordKind.LINK, title = hint.ifBlank { LinkTools.siteName(url) }.take(200)).withData(LinkData.serializer(), data))
+    suspend fun save(url: String, hint: String = ""): String = saveWithStatus(url, hint).first
+
+    /** [save], also saying whether the link was already there (true = "saved again"). */
+    suspend fun saveWithStatus(url: String, hint: String = ""): Pair<String, Boolean> {
+        val key = LinkTools.normalize(url)
+        val now = System.currentTimeMillis()
+        records.observeKind(RecordKind.LINK).first().firstOrNull { r ->
+            runCatching { r.typed<LinkData>() }.getOrNull()?.let { it.key == key || it.url == url || LinkTools.normalize(it.url) == key } == true
+        }?.let { r ->
+            val d = r.typed<LinkData>()
+            records.save(r.withData(LinkData.serializer(), d.copy(key = key, addedAt = now)))
+            return r.id to true
+        }
+        val data = LinkData(url, LinkTools.siteName(url), LinkTools.isVideo(url), key = key, addedAt = now)
+        val folder = LinkTools.folderFor(url, rules())
+        val id = records.save(Record("", RecordKind.LINK, title = hint.ifBlank { LinkTools.siteName(url) }.take(200), parentId = folder).withData(LinkData.serializer(), data))
         appScope.launch { runCatching { fill(id) } }
-        return id
+        return id to false
     }
+
+    /** Every link in [text] (pasted together, or a bookmarks file's), each saved once. Returns how many were new. */
+    suspend fun saveAll(links: List<Pair<String, String>>): Int = links.count { (u, t) -> !saveWithStatus(u, t).second }
+
+    /** Links saved before keys existed get theirs (once, when Links opens). */
+    suspend fun ensureKeys() {
+        records.observeKind(RecordKind.LINK).first().forEach { r ->
+            val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return@forEach
+            if (d.key.isEmpty()) records.save(r.withData(LinkData.serializer(), d.copy(key = LinkTools.normalize(d.url))))
+        }
+    }
+
+    // ---------------------------------------------------------------- folders and rules
+
+    val folders: Flow<List<Record>> = records.observeKind(RecordKind.LINK_FOLDER)
+
+    suspend fun saveFolder(id: String, title: String, icon: String, color: Long, parentId: String? = null): String {
+        val base = id.takeIf { it.isNotEmpty() }?.let { records.get(it) } ?: Record("", RecordKind.LINK_FOLDER)
+        return records.save(base.copy(title = title.trim().take(60), parentId = parentId).withData(com.lifora.core.model.records.LinkFolderData.serializer(), com.lifora.core.model.records.LinkFolderData(icon.ifBlank { "📁" }, color)))
+    }
+
+    /** Removes a folder: its links stay (outside any folder), its rules go. */
+    suspend fun deleteFolder(id: String) {
+        records.observeKind(RecordKind.LINK).first().filter { it.parentId == id }.forEach { records.save(it.copy(parentId = null)) }
+        setRules(rules().filter { it.folderId != id })
+        records.moveToTrash(id)
+    }
+
+    suspend fun move(ids: Collection<String>, folderId: String?) = ids.forEach { id -> records.get(id)?.let { records.save(it.copy(parentId = folderId)) } }
+
+    private val rulePrefs = context.getSharedPreferences("link_rules", android.content.Context.MODE_PRIVATE)
+
+    fun rules(): List<com.lifora.core.model.records.LinkRule> = runCatching {
+        json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(com.lifora.core.model.records.LinkRule.serializer()), rulePrefs.getString("rules", "[]") ?: "[]")
+    }.getOrDefault(emptyList())
+
+    private fun setRules(l: List<com.lifora.core.model.records.LinkRule>) =
+        rulePrefs.edit().putString("rules", json.encodeToString(kotlinx.serialization.builtins.ListSerializer(com.lifora.core.model.records.LinkRule.serializer()), l)).apply()
+
+    /** "Links from this site always go to this folder" (and the links of that site already saved move there). */
+    suspend fun alwaysTo(host: String, folderId: String) {
+        val h = host.lowercase().removePrefix("www.")
+        setRules(rules().filter { it.host != h } + com.lifora.core.model.records.LinkRule(h, folderId))
+        records.observeKind(RecordKind.LINK).first().filter { LinkTools.host(runCatching { it.typed<LinkData>().url }.getOrDefault("")).lowercase().let { x -> x == h || x.endsWith(".$h") } }
+            .forEach { records.save(it.copy(parentId = folderId)) }
+    }
+
+    // ---------------------------------------------------------------- playing
+
+    /** Where the video is now: kept, so it goes on from there next time. At 90% it counts as watched (+1 part). */
+    suspend fun played(id: String, positionSec: Long, durationSec: Long) {
+        val r = records.get(id) ?: return
+        val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return
+        val done = durationSec > 0 && positionSec >= durationSec * 9 / 10
+        val next = d.copy(
+            positionSec = if (done) 0 else positionSec, lastPlayedAt = System.currentTimeMillis(),
+            seconds = if (durationSec > 0) durationSec else d.seconds, opened = true,
+            watched = d.watched || (done && d.parts == 0),
+            partsDone = if (done && d.parts > 0 && !d.watched) (d.partsDone + 1).coerceAtMost(d.parts) else d.partsDone,
+        )
+        if (next != d) records.save(r.withData(LinkData.serializer(), next))
+    }
+
+    suspend fun setPinned(id: String, on: Boolean) = update(id) { it.copy(pinned = on) }
+    suspend fun setRating(id: String, stars: Int) = update(id) { it.copy(rating = stars.coerceIn(0, 5)) }
 
     /**
      * Reads the page's own title and description and updates the saved link. Nothing is guessed: when the page says

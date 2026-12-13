@@ -22,6 +22,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -107,6 +108,9 @@ class LinkDetailViewModel @Inject constructor(savedState: SavedStateHandle, priv
         record.value = repo.link(id)
     }
 
+    /** The player's position: kept so the video goes on from there next time. */
+    fun played(positionSec: Long, durationSec: Long) = viewModelScope.launch { repo.played(id, positionSec, durationSec) }
+
     fun reread() = viewModelScope.launch { state.value = "read"; runCatching { repo.fill(id) }; record.value = repo.link(id); state.value = "" }
 
     fun delete() = viewModelScope.launch { repo.delete(id); closed.value = true }
@@ -147,10 +151,14 @@ fun LinkDetailScreen(onBack: () -> Unit, viewModel: LinkDetailViewModel = hiltVi
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             var failed by rememberSaveable(d.url) { mutableStateOf(false) }
             if (LinkTools.embedUrl(d.url) != null && !failed) {
-                VideoPlayer(d.url) { failed = true }
+                // Goes on from where it was left; the place is kept as it plays, and 90% counts as watched.
+                VideoPlayer(d.url, startAt = d.positionSec, onProgress = viewModel::played) { failed = true }
                 Text(stringResource(R.string.ln_player_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (failed) {
-                Text(stringResource(R.string.ln_player_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(if (LinkTools.isYouTube(d.url)) R.string.ln_player_yt_failed else R.string.ln_player_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                androidx.compose.material3.TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) {
+                    Text(stringResource(R.string.ln_open_in_site, d.site.ifBlank { LinkTools.siteName(d.url) }))
+                }
             }
             Text(d.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -235,10 +243,16 @@ fun LinkDetailScreen(onBack: () -> Unit, viewModel: LinkDetailViewModel = hiltVi
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun VideoPlayer(url: String, onFail: () -> Unit) {
+private fun VideoPlayer(url: String, startAt: Long = 0, onProgress: (Long, Long) -> Unit = { _, _ -> }, onFail: () -> Unit) {
     val context = LocalContext.current
     val origin = "https://" + context.packageName
     val player = remember(url) { LinkTools.playerUrl(url, origin) } ?: return
+    // YouTube: our own page with YouTube's player API (errors, position, speed); other sites: their embed.
+    val ytKey = remember(url) { LinkTools.normalize(url) }
+    val ytId = ytKey.takeIf { LinkTools.isYouTube(url) && it.startsWith("youtube.com/watch?v=") }?.substringAfter("v=")
+    val ytList = remember(url) { if (LinkTools.isYouTube(url)) Regex("[?&]list=([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1) else null }
+    val useApi = ytId != null || ytList != null
+    var speed by remember { mutableStateOf(1f) }
     var full by remember { mutableStateOf<Pair<View, WebChromeClient.CustomViewCallback>?>(null) }
     var loading by remember { mutableStateOf(true) }
     var web by remember { mutableStateOf<WebView?>(null) }
@@ -272,12 +286,13 @@ private fun VideoPlayer(url: String, onFail: () -> Unit) {
                         override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
                         override fun onProgressChanged(view: WebView, p: Int) { if (p >= 80) loading = false }
                     }
+                    if (useApi) addJavascriptInterface(PlayerBridge(onReady = { loading = false }, onError = { loading = false; onFail() }, onProgress = onProgress), "LiforaPlayer")
                     webViewClient = object : WebViewClient() {
                         // Taps on the site's logo or "Watch on …" leave the player: open those in the site's app.
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                             if (!request.isForMainFrame) return false
                             val to = request.url.toString()
-                            if (to.startsWith(player.substringBefore('?')) || to.contains("/embed") || to.contains("/plugins/") || to.contains("/preview")) return false
+                            if (to.startsWith(player.substringBefore('?')) || to.startsWith(origin) || to.contains("/embed") || to.contains("/plugins/") || to.contains("/preview")) return false
                             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             return true
                         }
@@ -285,7 +300,8 @@ private fun VideoPlayer(url: String, onFail: () -> Unit) {
                             if (request.isForMainFrame) { loading = false; onFail() }
                         }
                     }
-                    loadUrl(player, mapOf("Referer" to "$origin/"))
+                    if (useApi) loadDataWithBaseURL("$origin/", youTubePage(ytId, ytList, startAt), "text/html", "utf-8", null)
+                    else loadUrl(player, mapOf("Referer" to "$origin/"))
                     web = this
                 }
             },
@@ -293,6 +309,22 @@ private fun VideoPlayer(url: String, onFail: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
         )
         if (loading) CircularProgressIndicator(color = Color.White)
+    }
+    // A page that has not loaded after 15 seconds will not: offer the site's own app instead.
+    LaunchedEffect(player) {
+        kotlinx.coroutines.delay(15_000)
+        if (loading) { loading = false; onFail() }
+    }
+    if (useApi) {
+        // Speed, 10 seconds back / forward, next in a playlist.
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.TextButton(onClick = { web?.evaluateJavascript("lifora('seek',-10)", null) }) { Text("⏪ 10s") }
+            androidx.compose.material3.TextButton(onClick = { web?.evaluateJavascript("lifora('seek',10)", null) }) { Text("10s ⏩") }
+            listOf(0.5f, 1f, 1.25f, 1.5f, 2f).forEach { r ->
+                androidx.compose.material3.FilterChip(speed == r, { speed = r; web?.evaluateJavascript("lifora('rate',$r)", null) }, label = { Text("${r}x".replace(".0x", "x")) })
+            }
+            if (ytList != null) androidx.compose.material3.TextButton(onClick = { web?.evaluateJavascript("lifora('next',0)", null) }) { Text(stringResource(R.string.ln_next_video)) }
+        }
     }
     full?.let { (view, callback) ->
         val activity = context.findActivity()
@@ -310,6 +342,40 @@ private fun VideoPlayer(url: String, onFail: () -> Unit) {
                 modifier = Modifier.fillMaxSize().background(Color.Black),
             )
         }
+    }
+}
+
+/**
+ * The page the YouTube player runs in: YouTube's IFrame Player API, so Lifora knows when a video cannot play here
+ * (errors 2, 5, 100, 101, 150, 153), where it is (kept every 5 seconds and on pause) and can change speed and skip.
+ */
+internal fun youTubePage(videoId: String?, list: String?, start: Long): String {
+    val target = when {
+        videoId != null -> "videoId:'$videoId',"
+        list != null -> ""
+        else -> ""
+    }
+    val listVars = if (videoId == null && list != null) "listType:'playlist',list:'$list'," else ""
+    return """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head>
+<body><div id="p"></div><script src="https://www.youtube.com/iframe_api"></script><script>
+var player;
+function report(){try{if(player&&player.getCurrentTime){LiforaPlayer.progress(player.getCurrentTime(),player.getDuration()||0)}}catch(e){}}
+function onYouTubeIframeAPIReady(){player=new YT.Player('p',{$target playerVars:{playsinline:1,rel:0,modestbranding:1,start:$start,$listVars},
+events:{onReady:function(){LiforaPlayer.ready()},onError:function(e){LiforaPlayer.error(e.data)},onStateChange:function(e){if(e.data==2||e.data==0){report()}}}});
+setInterval(function(){if(player&&player.getPlayerState&&player.getPlayerState()==1){report()}},5000);}
+function lifora(cmd,v){if(!player)return;if(cmd=='rate')player.setPlaybackRate(v);if(cmd=='seek')player.seekTo(Math.max(0,player.getCurrentTime()+v),true);if(cmd=='next')player.nextVideo();}
+</script></body></html>"""
+}
+
+/** What the YouTube page tells Lifora. Only numbers come in; nothing is run on Lifora's side. */
+private class PlayerBridge(val onReady: () -> Unit, val onError: (Int) -> Unit, val onProgress: (Long, Long) -> Unit) {
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    @android.webkit.JavascriptInterface fun ready() { main.post(onReady) }
+    @android.webkit.JavascriptInterface fun error(code: Int) { main.post { onError(code) } }
+    @android.webkit.JavascriptInterface fun progress(t: Double, d: Double) {
+        if (t.isNaN() || d.isNaN() || t < 0 || d < 0 || d > 24 * 3600) return
+        main.post { onProgress(t.toLong(), d.toLong()) }
     }
 }
 

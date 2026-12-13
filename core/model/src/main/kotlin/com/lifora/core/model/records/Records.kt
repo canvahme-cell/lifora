@@ -17,6 +17,8 @@ enum class RecordKind {
     ASSET,
     /** A saved web or video link (Links section). */
     LINK,
+    /** A folder of links ([LinkFolderData]); a link's parentId is its folder. */
+    LINK_FOLDER,
     /** One of the everyday tools (festival budget, tenants, vehicle, study, sleep & water, lent items, food). */
     KIT,
     /** The user's own entry in the medicine guide: a health tip or a medicine ([GuideEntryData]). */
