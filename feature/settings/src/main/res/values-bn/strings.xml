@@ -208,6 +208,7 @@
     <string name="al_snd_azan">শব্দ: আযান</string>
     <string name="al_snd_jamaat">শব্দ: জামাতের রিমাইন্ডার</string>
     <string name="al_ring_for">অ্যালার্ম বাজবে</string>
+    <string name="al_repeat_gap">উত্তর না দিলে আবার বাজবে</string>
     <string name="al_vibrate">অ্যালার্মে কম্পন</string>
     <string name="al_test">অ্যালার্ম পরীক্ষা</string>
     <string name="al_test_desc">কাজের শব্দে এখনই বাজবে</string>

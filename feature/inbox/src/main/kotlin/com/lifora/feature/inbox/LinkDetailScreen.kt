@@ -1,8 +1,6 @@
 package com.lifora.feature.inbox
 
 import android.annotation.SuppressLint
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.webkit.WebChromeClient
@@ -157,10 +155,10 @@ fun LinkDetailScreen(onBack: () -> Unit, viewModel: LinkDetailViewModel = hiltVi
             Text(d.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.ln_copy), {
-                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("link", d.url))
+                    com.lifora.core.data.capture.ClipboardHub.copy(context, "link", d.url)
                 })
                 ActionIcon(Icons.Outlined.Share, stringResource(R.string.ln_share), {
-                    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, rec.title + "\n" + d.url), null)) }
+                    com.lifora.core.data.capture.ClipboardHub.share(context, rec.title + "\n" + d.url + (rec.body.takeIf { it.isNotBlank() }?.let { "\n\n" + it } ?: ""), rec.title)
                 })
                 ActionIcon(Icons.Outlined.Refresh, stringResource(R.string.ln_refresh), viewModel::reread, enabled = state.isEmpty())
             }

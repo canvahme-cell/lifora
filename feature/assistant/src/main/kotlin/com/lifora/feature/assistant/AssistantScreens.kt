@@ -2,8 +2,6 @@ package com.lifora.feature.assistant
 
 import com.lifora.core.designsystem.component.ActionIcon
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -308,7 +306,7 @@ private fun Bubble(m: ChatMessage, vm: AssistantViewModel, onSave: () -> Unit) {
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                 )
                 ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.as_copy), {
-                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("", AssistantRepository.CITATION.replace(m.text, "")))
+                    com.lifora.core.data.capture.ClipboardHub.copy(context, "", AssistantRepository.CITATION.replace(m.text, ""))
                 }, iconModifier = Modifier.size(18.dp))
                 ActionIcon(Icons.Outlined.EditNote, stringResource(R.string.as_save_note), onSave, iconModifier = Modifier.size(20.dp))
             }

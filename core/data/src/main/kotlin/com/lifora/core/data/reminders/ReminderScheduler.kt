@@ -304,7 +304,8 @@ class ReminderScheduler @Inject constructor(
         val s = insist.get(key) ?: return false
         val next = s.copy(count = s.count + 1)
         insist.put(next)
-        show(context, key.hashCode(), s.title, s.text, key, insisting = true, repeat = next.count, alert = s.alert)
+        // A ringing alarm rings again by itself until answered; only a plain reminder is shown again.
+        if (!RingingStore.hasKey(context, key)) show(context, key.hashCode(), s.title, s.text, key, insisting = true, repeat = next.count, alert = s.alert)
         nagNext(next)
         return true
     }
@@ -316,6 +317,8 @@ class ReminderScheduler @Inject constructor(
             is com.lifora.core.model.records.Insist.Next.RemindAt -> setAlarm(am, n.at, nagIntent(s.key))
             com.lifora.core.model.records.Insist.Next.Missed -> {
                 insist.remove(s.key)
+                // An alarm still waiting for an answer is not missed: it keeps ringing in rounds.
+                if (RingingStore.hasKey(context, s.key)) return
                 val type = typeOf(s.key) ?: com.lifora.core.data.notify.NotifyType.TASKS
                 com.lifora.core.data.notify.NotificationCenter.post(
                     context, type, s.key.hashCode(),
@@ -398,7 +401,7 @@ class ReminderScheduler @Inject constructor(
         fun popupIntent(context: Context, id: Int, key: String, title: String, text: String): Intent =
             Intent().setClassName(context.packageName, POPUP_CLASS)
                 .putExtra(EXTRA_ID, id).putExtra(EXTRA_KEY, key).putExtra(EXTRA_TITLE, title).putExtra(EXTRA_TEXT, text)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_HISTORY or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
 
         /** "task:<id>", "med:…", "habit:<id>:<day>", "prayer:…", "snooze:<key>" → the kind of notification. */
         fun typeOf(key: String): com.lifora.core.data.notify.NotifyType? = when (key.removePrefix("snooze:").substringBefore(':')) {
@@ -536,6 +539,12 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             runCatching { com.lifora.core.data.notify.EmergencyCard.refresh(context) }
+            // Alarms nobody answered before the restart ring again soon.
+            runCatching { AlarmService.resume(context) }
+        }
+        when (intent.action) {
+            AlarmService.ACTION_REPOST -> { AlarmService.repost(context, intent.getIntExtra(ReminderScheduler.EXTRA_ID, 0)); return }
+            AlarmService.ACTION_RERING -> { AlarmService.rering(context, intent.getIntExtra(ReminderScheduler.EXTRA_ID, 0)); return }
         }
         when (intent.action) {
             ReminderScheduler.ACTION_MODE_ON -> ReminderScheduler.applyMode(context, intent.getStringExtra(ReminderScheduler.EXTRA_MODE))
@@ -563,9 +572,9 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderScheduler.show(context, id, title, text, key, insisting = insisting, alert = alert)
             if (insisting) scheduler.startInsist(key, title, text, alert)
         }
-        // Any answer stops a ringing alarm.
+        // An answer stops that alarm only; others keep ringing.
         if (intent.action in setOf(ReminderScheduler.ACTION_DONE, ReminderScheduler.ACTION_SNOOZE, ReminderScheduler.ACTION_STOP_SOUND)) {
-            AlarmService.stop(context)
+            AlarmService.stop(context, id)
             androidx.core.app.NotificationManagerCompat.from(context).cancel(id)
         }
         if (intent.action == ReminderScheduler.ACTION_STOP_SOUND) return

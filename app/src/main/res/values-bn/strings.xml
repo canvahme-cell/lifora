@@ -53,6 +53,12 @@
     <string name="shared_link_open">খুলুন</string>
     <string name="pop_call">এখনই কল করুন</string>
     <string name="pop_prayed">পড়েছি</string>
+    <string name="pop_stop">বন্ধ করুন</string>
+    <string name="pop_more_ringing">আরও %1$dটা বাজছে</string>
+    <string name="ring_banner">%1$s বাজছে</string>
+    <string name="ring_later">পরে</string>
+    <string name="ring_stop">বন্ধ</string>
+    <string name="ring_open">রিমাইন্ডার কার্ড খুলুন</string>
     <string name="w_voice">🎤 বলুন</string>
     <string name="w_voice_name">Lifora ভয়েস</string>
     <string name="w_voice_desc">চাপ দিয়ে বলুন: খরচ, কাজ বা নোট নিজে থেকেই জায়গামতো যাবে।</string>

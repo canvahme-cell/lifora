@@ -9,6 +9,7 @@ import com.lifora.core.model.records.RecordKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -29,19 +30,24 @@ import javax.inject.Singleton
 class LinkRepository @Inject constructor(
     private val records: RecordRepository,
     private val assistant: AssistantRepository,
+    @com.lifora.core.common.ApplicationScope private val appScope: kotlinx.coroutines.CoroutineScope,
 ) {
     private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).followRedirects(true).build()
     private val json = Json { ignoreUnknownKeys = true }
 
     val links: Flow<List<Record>> = records.observeKind(RecordKind.LINK)
 
-    /** Saves the link at once (title = what came with it, or the site) and fills in the details. Returns the record id. */
+    /**
+     * Saves the link at once (title = what came with it, or the site) and returns its id straight away; the page's
+     * details are read afterwards in the app's own scope, so a slow network never holds up the share sheet and closing
+     * the sheet does not stop it.
+     */
     suspend fun save(url: String, hint: String = ""): String {
         // The same link again: keep the one already saved.
         records.observeKind(RecordKind.LINK).first().firstOrNull { runCatching { it.typed<LinkData>().url }.getOrNull() == url }?.let { return it.id }
         val data = LinkData(url, LinkTools.siteName(url), LinkTools.isVideo(url))
         val id = records.save(Record("", RecordKind.LINK, title = hint.ifBlank { LinkTools.siteName(url) }.take(200)).withData(LinkData.serializer(), data))
-        runCatching { fill(id) }
+        appScope.launch { runCatching { fill(id) } }
         return id
     }
 

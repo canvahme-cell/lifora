@@ -106,6 +106,11 @@ internal fun AlarmSettingsSection(tick: Int, changed: () -> Unit) {
         ValueRow(Icons.Outlined.Timer, G_IND, stringResource(R.string.al_ring_for), stringResource(R.string.nf_minutes, m)) {
             NotificationCenter.setRingMinutes(context, listOf(1, 3, 5, 10).let { l -> l[(l.indexOf(m) + 1) % l.size] }); changed()
         }
+        // Not answered: it rests for this long, then rings again, until it is answered.
+        val gap = NotificationCenter.repeatGapMinutes(context)
+        ValueRow(Icons.Outlined.Timer, G_IND, stringResource(R.string.al_repeat_gap), stringResource(R.string.nf_minutes, gap)) {
+            NotificationCenter.setRepeatGapMinutes(context, listOf(3, 5, 10).let { l -> l[(l.indexOf(gap) + 1) % l.size] }); changed()
+        }
         SwitchRow(Icons.Outlined.Vibration, G_IND, stringResource(R.string.al_vibrate), null, NotificationCenter.vibrate(context), { NotificationCenter.setVibrate(context, it); changed() })
         ValueRow(Icons.Outlined.Alarm, G_RED, stringResource(R.string.al_test), stringResource(R.string.al_test_desc)) {
             com.lifora.core.data.reminders.ReminderScheduler.show(context, 7998, "⏰ " + context.getString(R.string.al_test), context.getString(R.string.al_test_desc), "task:test", alert = AlertStyle.ALARM.name)

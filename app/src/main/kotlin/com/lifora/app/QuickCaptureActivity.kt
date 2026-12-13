@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -45,6 +46,11 @@ class QuickCaptureActivity : ComponentActivity() {
     }
     private var openedEmpty = false
     private var checkedClip = false
+    /** The text the sheet was opened with; replaced when new text is shared while the sheet waits in the background. */
+    private val incoming = kotlinx.coroutines.flow.MutableStateFlow("")
+    /** Counts the times new text arrived, so the sheet starts fresh each time. */
+    private val arrivals = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private val captureVm: com.lifora.feature.inbox.CaptureFlowViewModel by viewModels()
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -59,6 +65,7 @@ class QuickCaptureActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         val initial = textFrom(intent)
+        incoming.value = initial
         openedEmpty = initial.isEmpty()
         if (intent?.action == VOICE_ACTION && savedInstanceState == null) {
             // Voice widget: listen at once in Lifora's voice sheet (Bangla by default, English on the switch).
@@ -69,6 +76,8 @@ class QuickCaptureActivity : ComponentActivity() {
             val clip by pasted.collectAsStateWithLifecycle()
             val voice by voiceOpen.collectAsStateWithLifecycle()
             val spoken by heard.collectAsStateWithLifecycle()
+            val text by incoming.collectAsStateWithLifecycle()
+            val arrival by arrivals.collectAsStateWithLifecycle()
             val s by settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val lockState by lock.state.collectAsStateWithLifecycle()
             val userSettings = s ?: return@setContent
@@ -87,8 +96,8 @@ class QuickCaptureActivity : ComponentActivity() {
                             preview = { com.lifora.feature.inbox.VoiceCommandPreview(it) },
                         )
                     }
-                    if (!voice) androidx.compose.runtime.key(spoken) { FloatingCapture(
-                        initialText = spoken ?: initial,
+                    if (!voice) androidx.compose.runtime.key(spoken, arrival) { FloatingCapture(
+                        initialText = spoken ?: text,
                         pastedText = clip,
                         // Filing straight into money or tasks needs the app unlocked; the Inbox does not.
                         canAddNow = lockState == LockState.UNLOCKED,
@@ -112,6 +121,30 @@ class QuickCaptureActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * The sheet is "singleTask": when it still waits in the background (Home was pressed instead of Done) and new text
+     * is shared or selected, Android brings the same sheet back. It starts fresh with the new text, not the old result.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val text = textFrom(intent)
+        openedEmpty = text.isEmpty()
+        checkedClip = intent.action == VOICE_ACTION
+        pasted.value = null
+        heard.value = null
+        incoming.value = text
+        captureVm.reset(text)
+        arrivals.value++
+        if (intent.action == VOICE_ACTION) voiceOpen.value = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Copies made after this moment come from other apps; earlier ones were made here.
+        com.lifora.core.data.capture.ClipOffer.leftApp(this)
     }
 
     /** Google's own voice window (when the phone can't listen inside apps), in the chosen language. */

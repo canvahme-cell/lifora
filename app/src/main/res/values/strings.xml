@@ -53,6 +53,12 @@
     <string name="shared_link_open">Open</string>
     <string name="pop_call">Call now</string>
     <string name="pop_prayed">Prayed</string>
+    <string name="pop_stop">Stop</string>
+    <string name="pop_more_ringing">%1$d more ringing</string>
+    <string name="ring_banner">%1$s is ringing</string>
+    <string name="ring_later">Later</string>
+    <string name="ring_stop">Stop</string>
+    <string name="ring_open">Open the reminder card</string>
     <string name="w_voice">🎤 Speak</string>
     <string name="w_voice_name">Lifora voice</string>
     <string name="w_voice_desc">Tap and speak: an expense, a task or a note is filed for you.</string>

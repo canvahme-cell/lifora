@@ -400,14 +400,19 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
 
         // "Copied text found: add it to the Inbox?" The text is read only after "Add".
         val ctx = androidx.compose.ui.platform.LocalContext.current
+        // The copy counts as offered only once the question is really on screen.
+        LaunchedEffect(clipOffer, locked) { if (clipOffer && !locked) com.lifora.core.data.capture.ClipOffer.markOffered(ctx) }
         ClipOfferBanner(
             visible = clipOffer && !locked,
-            onNo = { clipOffer = false },
+            onNo = { clipOffer = false; com.lifora.core.data.capture.ClipOffer.markOffered(ctx) },
             onYes = {
                 clipOffer = false
+                com.lifora.core.data.capture.ClipOffer.markOffered(ctx)
                 clipText = com.lifora.core.data.capture.ClipOffer.read(ctx)
             },
         )
+        // An alarm that rings or waits to ring again: answer it from here too.
+        if (!locked) RingingBanner()
         clipText?.let { t ->
             com.lifora.feature.inbox.CaptureReviewSheet(
                 t, onDismiss = { clipText = null }, onOpenInbox = { navController.navigateToInbox() },

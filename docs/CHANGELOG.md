@@ -1,5 +1,45 @@
 # Changelog
 
+## Alarms that can always be stopped and never get lost, a share sheet that always takes the new text (version 0.27.0)
+
+### What was built
+- **Every alarm can be stopped from three places:** its card, its notification and a banner at the top of Lifora.
+  The azan, jamaat, leave, Sehri and Iftar cards now have **Stop**; prayer and jamaat cards also have **Prayed**.
+  Force Stop is never needed.
+- **Putting the card away does not answer it.** Back, Home or touching outside only hide the card; the alarm goes on.
+  "Open Lifora" opens the app with the alarm still ringing, and the banner there can answer it (Done / Taken /
+  Prayed, Later, Stop); tapping the banner brings the card back.
+- **A swiped-away alarm notification comes straight back** until the alarm is answered (Android 14+ lets ongoing
+  notifications be swiped).
+- **An alarm nobody answers is not lost:** after its ring time it goes quiet, the notification says when it rings
+  again, and it rings again after the gap — **3, 5 (default) or 10 minutes** (Settings → Alarms → "Not answered:
+  rings again after") — until it is answered. After a restart, alarms still waiting ring again within a minute.
+- **Several alarms at once:** the newest one makes sound, each keeps its own notification, and answering one stops
+  only that one. The card says "2 more ringing" and shows the next one after each answer.
+- **Share / "Add to Lifora" always takes the new text:** when the floating sheet was left in the background (Home
+  instead of Done), a new share or text selection used to show the old sheet with the old result; now it starts
+  fresh with the new text.
+- **Saving a link is instant:** the link is kept at once and "Saved to Links" shows straight away; the page's title
+  and details are read in the background, and closing the sheet no longer cuts that short.
+- **"Copied text found" is not lost:** a copy counts as offered only once the question is really on screen (or
+  answered), so a question that never appeared (locked, another sheet open) is asked next time. Phones that give a
+  copy no time are recognised by a fingerprint of the copy. Text copied inside Lifora (also from the floating sheet)
+  is never offered back.
+- **Copy and Share say what happened:** "Copied" on Android 12 and older (newer versions show their own notice), and
+  a message when sharing cannot open. Links' Copy and Share, the assistant's Copy, ideas and document numbers use
+  one shared helper; sharing a link also sends its description when it has one.
+
+### How to test
+1. Settings → Alarms → Test alarm. Press Back: the sound goes on and Lifora's banner/notification can stop it.
+   Swipe the notification away: it comes back. Tap Stop: it stops.
+2. Set a prayer's "At the azan" to Alarm (or wait for one): the card has **Stop**. Do not answer: after the ring
+   time it goes quiet, the notification says "Rings again at …", and it rings again after the gap.
+3. Make two task alarms a minute apart. When both ring, the card says "1 more ringing"; tap Done on one — the other
+   keeps ringing.
+4. Share text to Lifora, press Home instead of Done, then share different text: the sheet shows the new text.
+5. With mobile data slow or off, share a link: "Saved to Links" shows at once; the title fills in later.
+6. Android 12 or older: Links → Copy shows "Copied".
+
 ## Habit reminders your way, Lifora's own chime, a much larger dua library you can check (version 0.26.0)
 
 ### What was built

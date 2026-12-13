@@ -226,31 +226,32 @@ class CaptureFlowViewModel @Inject constructor(
         val t = text.value.trim()
         if (t.isEmpty() || phase.value != CapturePhase.Editing) return
         phase.value = CapturePhase.Saving
+        val gen = generation
         viewModelScope.launch {
-            // Only a link (copied, shared or typed): it goes to Links with its title, not the Inbox.
+            // Only a link (copied, shared or typed): it goes to Links at once; its title is read in the background.
             com.lifora.core.model.records.LinkTools.onlyLink(t)?.let { (url, hint) ->
                 val id = links.save(url, hint)
-                phase.value = CapturePhase.LinkSaved(records2.get(id)?.title ?: url)
+                show(gen, CapturePhase.LinkSaved(records2.get(id)?.title ?: url))
                 return@launch
             }
             if (com.lifora.core.model.smart.Batch.split(t).size > 1 || com.lifora.core.model.smart.Batch.trxId(t) != null) {
                 val r = inbox.captureMany(t)
                 if (r.ids.size != 1 || r.skipped > 0) {
-                    phase.value = CapturePhase.Many(r.ids.size, r.skipped)
+                    show(gen, CapturePhase.Many(r.ids.size, r.skipped))
                     return@launch
                 }
                 val id = r.ids.single()
                 val now = System.currentTimeMillis()
-                phase.value = CapturePhase.Saved(InboxItem(id, t, now, now), proposalFor(t))
+                show(gen, CapturePhase.Saved(InboxItem(id, t, now, now), proposalFor(t)))
                 return@launch
             }
             val id = inbox.capture(t)
             if (id == null) {
-                phase.value = CapturePhase.Editing
+                show(gen, CapturePhase.Editing)
                 return@launch
             }
             val now = System.currentTimeMillis()
-            phase.value = CapturePhase.Saved(InboxItem(id, t, now, now), proposalFor(t))
+            show(gen, CapturePhase.Saved(InboxItem(id, t, now, now), proposalFor(t)))
         }
     }
 
@@ -274,13 +275,25 @@ class CaptureFlowViewModel @Inject constructor(
         }
     }
 
-    /** "Write more": a fresh, empty capture. */
-    fun reset() {
+    /**
+     * "Write more", or new text shared while the sheet was still open in the background: a fresh capture with [initial].
+     * A save still running for the earlier text finishes, but its result is no longer shown.
+     */
+    fun reset(initial: String = "") {
+        generation++
         chosen.value = null
         ai.value = null
         aiError.value = null
-        text.value = ""
+        fromVoice = false
+        text.value = initial
         phase.value = CapturePhase.Editing
+    }
+
+    /** Bumped by [reset]: a save started before it does not show its result over the new capture. */
+    private var generation = 0
+
+    private fun show(gen: Int, p: CapturePhase) {
+        if (gen == generation) phase.value = p
     }
 }
 

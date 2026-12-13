@@ -208,6 +208,7 @@
     <string name="al_snd_azan">Sound: azan</string>
     <string name="al_snd_jamaat">Sound: jamaat reminder</string>
     <string name="al_ring_for">An alarm rings for</string>
+    <string name="al_repeat_gap">Not answered: rings again after</string>
     <string name="al_vibrate">Vibrate with alarms</string>
     <string name="al_test">Test an alarm</string>
     <string name="al_test_desc">Rings now with the tasks sound</string>

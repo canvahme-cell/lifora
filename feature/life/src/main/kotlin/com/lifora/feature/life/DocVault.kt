@@ -533,10 +533,7 @@ private fun DocDate(label: String, value: String) {
 
 /** Copies a document number; Android 13+ is told it is sensitive (not shown in the clipboard preview). */
 private fun copySecret(context: Context, text: String) {
-    val cm = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
-    val clip = ClipData.newPlainText("number", text)
-    if (Build.VERSION.SDK_INT >= 33) clip.description.extras = android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true) }
-    cm.setPrimaryClip(clip)
+    com.lifora.core.data.capture.ClipboardHub.copy(context, "number", text, sensitive = true)
 }
 
 /** Pictures full screen, to swipe; each can be shared on its own. */

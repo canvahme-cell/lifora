@@ -33,4 +33,24 @@ class ClipOfferTest {
         assertFalse(ClipOffer.shouldFill(now - 60_000, lastUsed = now - 60_000, leftAt = 0, now = now, isText = true, sensitive = false))
         assertFalse(ClipOffer.shouldFill(now - 60_000, 0, 0, now, isText = true, sensitive = true))
     }
+
+    @Test
+    fun neverOffersLiforasOwnCopy() {
+        // Copied by Lifora (e.g. a link's Copy button) just after it went to the background.
+        assertFalse(ClipOffer.shouldOffer(now - 5_000, 0, leftAt = now - 6_000, now = now, isText = true, sensitive = false, ownAt = now - 5_300))
+        assertTrue(ClipOffer.shouldOffer(now - 5_000, 0, leftAt = now - 6_000, now = now, isText = true, sensitive = false, ownAt = now - 60_000))
+    }
+
+    @Test
+    fun copyWithoutATimeIsRecognisedByItsFingerprint() {
+        val a = ClipOffer.hash("hello")
+        assertTrue(ClipOffer.shouldOfferByPrint(a, lastOffered = null, own = null, isText = true, sensitive = false))
+        // Offered before, Lifora's own, sensitive or not text: not offered.
+        assertFalse(ClipOffer.shouldOfferByPrint(a, lastOffered = a, own = null, isText = true, sensitive = false))
+        assertFalse(ClipOffer.shouldOfferByPrint(a, lastOffered = null, own = a, isText = true, sensitive = false))
+        assertFalse(ClipOffer.shouldOfferByPrint(a, null, null, isText = true, sensitive = true))
+        assertFalse(ClipOffer.shouldOfferByPrint("", null, null, isText = true, sensitive = false))
+        // The same text with other spacing is the same copy.
+        assertTrue(ClipOffer.hash(" hello\n") == a)
+    }
 }

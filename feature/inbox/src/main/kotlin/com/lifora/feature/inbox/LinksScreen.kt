@@ -1,7 +1,6 @@
 package com.lifora.feature.inbox
 
 import androidx.compose.foundation.horizontalScroll
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
@@ -158,10 +157,10 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
                                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                 })
                                 ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.ln_copy), {
-                                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("link", d.url))
+                                    com.lifora.core.data.capture.ClipboardHub.copy(context, "link", d.url)
                                 })
                                 ActionIcon(Icons.Outlined.Share, stringResource(R.string.ln_share), {
-                                    runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, r.title + "\n" + d.url), null)) }
+                                    com.lifora.core.data.capture.ClipboardHub.share(context, r.title + "\n" + d.url + (r.body.takeIf { it.isNotBlank() }?.let { "\n\n" + it } ?: ""), r.title)
                                 })
                                 ActionIcon(Icons.Outlined.Refresh, stringResource(R.string.ln_refresh), { viewModel.refresh(r.id) }, enabled = r.id !in busy)
                                 ActionIcon(Icons.Outlined.Delete, stringResource(R.string.ln_delete), { deleting = r })

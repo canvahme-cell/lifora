@@ -1,7 +1,5 @@
 package com.lifora.feature.life
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -158,7 +156,7 @@ fun IdeaScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: IdeaView
             stringResource(R.string.idea_title), onBack = onBack, backDescription = stringResource(R.string.idea_back),
             actions = {
                 ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.idea_copy), {
-                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("idea", text))
+                    com.lifora.core.data.capture.ClipboardHub.copy(context, "idea", text, confirm = false)
                     copied = true
                 })
                 ActionIcon(Icons.Outlined.Share, stringResource(R.string.idea_share), {

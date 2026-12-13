@@ -115,7 +115,10 @@ object NotificationCenter {
     /** How long an alarm rings before it stops by itself (minutes), and whether it vibrates. */
     fun ringMinutes(c: Context): Int = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("ring_minutes", 3)
     fun setRingMinutes(c: Context, m: Int) = edit(c) { putInt("ring_minutes", m.coerceIn(1, 15)) }
-    fun vibrate(c: Context): Boolean = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("vibrate", true)
+    /** An alarm nobody answered rings again after this many minutes (and again, until it is answered). */
+    fun repeatGapMinutes(c: Context): Int = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("repeat_gap", 5)
+    fun setRepeatGapMinutes(c: Context, m: Int) = edit(c) { putInt("repeat_gap", m.coerceIn(1, 60)) }
+    fun vibrate(c: Context): Boolean =c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("vibrate", true)
     fun setVibrate(c: Context, on: Boolean) = edit(c) { putBoolean("vibrate", on) }
 
     /** Until when a focus session keeps Lifora's notifications silent (0 = none). */
