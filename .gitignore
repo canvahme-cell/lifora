@@ -12,4 +12,6 @@ build/
 *.jks
 *.keystore
 *.p12
+# The one exception: a throw-away keystore (password "testpass123") the vault's keystore-reading test opens.
+!core/data/src/test/resources/test-upload.p12
 keystore.properties
