@@ -422,6 +422,11 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
         )
         // An alarm that rings or waits to ring again: answer it from here too.
         if (!locked) RingingBanner()
+        // A video still playing from Links: the small player above the bottom bar; in picture-in-picture only it.
+        if (!locked) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (showBottomBar) 92.dp else 12.dp)) {
+            com.lifora.feature.inbox.player.MiniPlayer(onOpen = { navController.navigate(com.lifora.feature.inbox.LinkDetailRoute(it)) })
+        }
+        com.lifora.feature.inbox.player.PipPlayer()
         clipText?.let { t ->
             com.lifora.feature.inbox.CaptureReviewSheet(
                 t, onDismiss = { clipText = null }, onOpenInbox = { navController.navigateToInbox() },

@@ -127,6 +127,35 @@ class LinkRepository @Inject constructor(
     }
 
     suspend fun setPinned(id: String, on: Boolean) = update(id) { it.copy(pinned = on) }
+
+    // ---------------------------------------------------------------- watch queue
+
+    /** The watch-later list in queue order (set order first, then when added). */
+    suspend fun queue(): List<Record> = records.observeKind(RecordKind.LINK).first().mapNotNull { r ->
+        runCatching { r.typed<LinkData>() }.getOrNull()?.takeIf { it.later && !it.watched }?.let { r to it }
+    }.sortedWith(compareBy<Pair<Record, LinkData>> { if (it.second.queue > 0) it.second.queue else Int.MAX_VALUE }.thenBy { maxOf(it.first.createdAt, it.second.addedAt) }).map { it.first }
+
+    /** Puts the queue in [ids]' order. */
+    suspend fun setQueue(ids: List<String>) = ids.forEachIndexed { i, id -> update(id) { it.copy(queue = i + 1) } }
+
+    /** The link after [id] in the queue (or the first one), or null. */
+    suspend fun nextInQueue(id: String): String? {
+        val q = queue().map { it.id }
+        val i = q.indexOf(id)
+        return if (i < 0) q.firstOrNull() else q.getOrNull(i + 1)
+    }
+
+    // ---------------------------------------------------------------- reading
+
+    /** The page's readable text, read once and kept (at most 20 KB) so it can be read offline. */
+    suspend fun reader(id: String): String? {
+        val r = records.get(id) ?: return null
+        val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return null
+        if (d.readerText.isNotBlank()) return d.readerText
+        val text = withContext(Dispatchers.IO) { runCatching { get(d.url) }.getOrNull()?.let { LinkTools.readable(it) } }?.takeIf { it.length > 40 } ?: return null
+        records.save(r.withData(LinkData.serializer(), d.copy(readerText = text.take(20_000))))
+        return text
+    }
     suspend fun setRating(id: String, stars: Int) = update(id) { it.copy(rating = stars.coerceIn(0, 5)) }
 
     /**

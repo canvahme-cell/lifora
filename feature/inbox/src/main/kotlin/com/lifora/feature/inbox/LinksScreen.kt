@@ -27,6 +27,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileMove
@@ -133,7 +137,16 @@ class LinksViewModel @Inject constructor(val repo: LinkRepository, private val r
         repo.move(ids, folder)
         if (always != null && folder != null) repo.alwaysTo(always, folder)
     }
-    fun saveFolder(id: String, title: String, icon: String, color: Long) = viewModelScope.launch { repo.saveFolder(id, title, icon, color) }
+    fun saveFolder(id: String, title: String, icon: String, color: Long, parent: String?) = viewModelScope.launch { repo.saveFolder(id, title, icon, color, parent) }
+    /** Moves a link one place up or down in the watch-later queue ([order] is the queue as shown). */
+    fun moveInQueue(order: List<String>, id: String, delta: Int) = viewModelScope.launch {
+        val l = order.toMutableList()
+        val i = l.indexOf(id)
+        val j = i + delta
+        if (i < 0 || j !in l.indices) return@launch
+        l.add(j, l.removeAt(i))
+        repo.setQueue(l)
+    }
     fun deleteFolder(id: String) = viewModelScope.launch { repo.deleteFolder(id) }
 }
 
@@ -182,7 +195,9 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
 
     val data = all.associate { it.id to (runCatching { it.typed<LinkData>() }.getOrNull() ?: LinkData("")) }
     val kinds = all.groupBy { LinkTools.kind(data[it.id]?.url.orEmpty()) }
-    val rows = all.filter { folder == null || it.parentId == folder }
+    val parentOf = folders.associate { it.id to it.parentId?.takeIf { p -> folders.any { f -> f.id == p } } }
+    val inFolder = folder?.let { com.lifora.core.model.records.LinkFolders.withChildren(it, parentOf) }
+    val rows = all.filter { inFolder == null || it.parentId in inFolder }
         .filter { r ->
             val d = data.getValue(r.id)
             when (kind) {
@@ -202,7 +217,9 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
                 LinkSort.SITE -> l.sortedBy { data.getValue(it.id).site.lowercase() }
                 LinkSort.UNWATCHED -> l.sortedWith(compareBy<Record> { data.getValue(it.id).watched || data.getValue(it.id).opened }.thenByDescending(added))
             }
-            sorted.sortedByDescending { data.getValue(it.id).pinned }
+            // The watch-later list follows the queue's own order.
+            if (kind == "LATER") l.sortedWith(compareBy<Record> { data.getValue(it.id).queue.takeIf { q -> q > 0 } ?: Int.MAX_VALUE }.thenBy(added))
+            else sorted.sortedByDescending { data.getValue(it.id).pinned }
         }
 
     Box(Modifier.fillMaxSize()) {
@@ -225,14 +242,20 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
                 // Folders, then kinds and order.
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(folder == null, { folder = null }, label = { Text(stringResource(R.string.ln_all_folders)) })
-                    folders.sortedBy { it.title.lowercase() }.forEach { fr ->
-                        val fd = runCatching { fr.typed<LinkFolderData>() }.getOrNull() ?: LinkFolderData()
-                        Box(Modifier.combinedClickable(onClick = { folder = if (folder == fr.id) null else fr.id }, onLongClick = { editingFolder = fr }, onLongClickLabel = stringResource(R.string.ln_edit_folder))) {
-                            FilterChip(folder == fr.id, { folder = if (folder == fr.id) null else fr.id }, label = { Text(fd.icon + " " + fr.title + " · " + f.number(all.count { it.parentId == fr.id }.toLong())) })
-                        }
+                    // Top-level folders; a chosen folder's own folders show in the row below.
+                    folders.filter { parentOf[it.id] == null }.sortedBy { it.title.lowercase() }.forEach { fr ->
+                        FolderChip(fr, folder, all.count { l -> l.parentId in com.lifora.core.model.records.LinkFolders.withChildren(fr.id, parentOf) }, f) { folder = if (folder == fr.id) null else fr.id }
                     }
                     ActionIcon(Icons.Outlined.CreateNewFolder, stringResource(R.string.ln_new_folder), { newFolder = true })
                     folder?.let { id -> folders.firstOrNull { it.id == id }?.let { fr -> TextButton(onClick = { editingFolder = fr }) { Text(stringResource(R.string.ln_edit_folder)) } } }
+                }
+                val chosen = folders.firstOrNull { it.id == folder }
+                val subs = chosen?.let { c -> folders.filter { parentOf[it.id] == c.id || (parentOf[c.id] != null && parentOf[it.id] == parentOf[c.id]) } }.orEmpty()
+                if (subs.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    chosen?.let { c -> parentOf[c.id]?.let { p -> TextButton(onClick = { folder = p }) { Text("↑ " + folders.firstOrNull { it.id == p }?.title.orEmpty()) } } }
+                    subs.sortedBy { it.title.lowercase() }.forEach { fr ->
+                        FolderChip(fr, folder, all.count { l -> l.parentId in com.lifora.core.model.records.LinkFolders.withChildren(fr.id, parentOf) }, f) { folder = fr.id }
+                    }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(kind == null, { kind = null }, label = { Text(stringResource(R.string.ln_all)) })
@@ -264,6 +287,7 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
                                 onCopy = { ClipboardHub.copy(context, "link", d.url) },
                                 onShare = { ClipboardHub.share(context, r.title + "\n" + d.url + (r.body.takeIf { it.isNotBlank() }?.let { "\n\n" + it } ?: ""), r.title) },
                                 onRefresh = { viewModel.refresh(r.id) },
+                                onQueue = if (kind == "LATER") ({ delta -> viewModel.moveInQueue(rows.map { it.id }, r.id, delta) }) else null,
                             )
                         }
                     }
@@ -296,6 +320,10 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
         val fd = fr?.let { runCatching { it.typed<LinkFolderData>() }.getOrNull() } ?: LinkFolderData()
         var name by remember(fr?.id) { mutableStateOf(fr?.title.orEmpty()) }
         var icon by remember(fr?.id) { mutableStateOf(fd.icon) }
+        var color by remember(fr?.id) { mutableStateOf(fd.color) }
+        var parent by remember(fr?.id) { mutableStateOf(fr?.parentId ?: folder.takeIf { fr == null }) }
+        // A folder cannot go inside itself or one of its own folders.
+        val notInside = fr?.let { com.lifora.core.model.records.LinkFolders.withChildren(it.id, parentOf) }.orEmpty()
         AlertDialog(
             onDismissRequest = { newFolder = false; editingFolder = null },
             title = { Text(stringResource(if (fr == null) R.string.ln_new_folder else R.string.ln_edit_folder)) },
@@ -307,12 +335,27 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
                             FilterChip(icon == e, { icon = e }, label = { Text(e) })
                         }
                     }
+                    Text(stringResource(R.string.ln_folder_color), style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0xFF6366F1, 0xFF0EA5E9, 0xFF10B981, 0xFFF59E0B, 0xFFEF4444, 0xFFEC4899, 0xFF8B5CF6, 0xFF64748B).forEach { c ->
+                            Box(
+                                Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(c))
+                                    .then(if (color == c) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, androidx.compose.foundation.shape.CircleShape) else Modifier)
+                                    .clickable(onClickLabel = stringResource(R.string.ln_folder_color)) { color = c },
+                            )
+                        }
+                    }
+                    Text(stringResource(R.string.ln_parent_folder), style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(parent == null, { parent = null }, label = { Text(stringResource(R.string.ln_top_level)) })
+                        folders.filter { it.id !in notInside }.forEach { p -> FilterChip(parent == p.id, { parent = p.id }, label = { Text(p.title) }) }
+                    }
                     if (fr != null) TextButton(onClick = { viewModel.deleteFolder(fr.id); if (folder == fr.id) folder = null; editingFolder = null }) {
                         Text(stringResource(R.string.ln_delete_folder), color = MaterialTheme.colorScheme.error)
                     }
                 }
             },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { viewModel.saveFolder(fr?.id.orEmpty(), name, icon, fd.color); newFolder = false; editingFolder = null }) { Text(stringResource(R.string.ln_save)) } },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { viewModel.saveFolder(fr?.id.orEmpty(), name, icon, color, parent); newFolder = false; editingFolder = null }) { Text(stringResource(R.string.ln_save)) } },
             dismissButton = { TextButton(onClick = { newFolder = false; editingFolder = null }) { Text(stringResource(R.string.place_cancel)) } },
         )
     }
@@ -348,6 +391,7 @@ private fun LinkRow(
     r: Record, d: LinkData, f: com.lifora.core.ui.AppFormatter, chosen: Boolean, selecting: Boolean, busy: Boolean,
     onTap: () -> Unit, onLong: () -> Unit, onLater: () -> Unit, onDelete: () -> Unit, onPin: () -> Unit,
     onOpenApp: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit, onRefresh: () -> Unit,
+    onQueue: ((Int) -> Unit)? = null,
 ) {
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { v ->
@@ -401,6 +445,10 @@ private fun LinkRow(
             }
             if (!selecting) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    onQueue?.let { q ->
+                        ActionIcon(Icons.Outlined.ArrowUpward, stringResource(R.string.ln_queue_up), { q(-1) })
+                        ActionIcon(Icons.Outlined.ArrowDownward, stringResource(R.string.ln_queue_down), { q(1) })
+                    }
                     ActionIcon(Icons.Outlined.PushPin, stringResource(if (d.pinned) R.string.ln_unpin else R.string.ln_pin), onPin, tint = if (d.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     ActionIcon(
                         if (d.later && !d.watched) Icons.Outlined.WatchLater else Icons.Outlined.Schedule,
@@ -464,3 +512,14 @@ private fun sortName(s: LinkSort): String = stringResource(
         LinkSort.UNWATCHED -> R.string.ls_unwatched
     },
 )
+
+/** A folder as a chip: its colour, emoji, name and how many links it holds (with its own folders). */
+@Composable
+private fun FolderChip(fr: Record, selected: String?, count: Int, f: com.lifora.core.ui.AppFormatter, onClick: () -> Unit) {
+    val fd = runCatching { fr.typed<LinkFolderData>() }.getOrNull() ?: LinkFolderData()
+    FilterChip(
+        selected == fr.id, onClick,
+        label = { Text(fd.icon + " " + fr.title + " · " + f.number(count.toLong())) },
+        leadingIcon = { Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(fd.color))) },
+    )
+}

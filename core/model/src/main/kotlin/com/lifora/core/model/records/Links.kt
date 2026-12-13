@@ -34,11 +34,28 @@ data class LinkData(
     val rating: Int = 0,
     /** When it was last saved (again): a link shared again comes back to the top. */
     val addedAt: Long = 0,
+    /** Place in the watch-later queue (smaller first; 0 = by when it was added). */
+    val queue: Int = 0,
+    /** The page's readable text, kept for reading offline (at most 20 KB). */
+    val readerText: String = "",
 )
 
 /** A folder of links (a LINK_FOLDER record: its title is the name; [Record.parentId] = the folder above). */
 @Serializable
 data class LinkFolderData(val icon: String = "📁", val color: Long = 0xFF6366F1, val sort: Int = 0)
+
+/** The folder and the folders inside it (any depth), for "show this folder's links" (pure). */
+object LinkFolders {
+    fun withChildren(id: String, parentOf: Map<String, String?>): Set<String> {
+        val out = linkedSetOf(id)
+        var grew = true
+        while (grew) {
+            grew = false
+            parentOf.forEach { (child, parent) -> if (parent in out && out.add(child)) grew = true }
+        }
+        return out
+    }
+}
 
 /** What kind of link it is, worked out from the address (a filter only; nothing is stored). */
 enum class LinkKind { YOUTUBE, FACEBOOK, VIDEO, ARTICLE, PDF, SHOPPING, CODE, DOCUMENT, NEWS, OTHER }
@@ -121,6 +138,18 @@ object LinkTools {
             else -> LinkKind.OTHER
         }
     }
+
+    private val MEDIA_EXT = Regex("""\.(mp4|m4v|webm|mkv|mov|m3u8|mp3|m4a|aac|ogg|oga|opus|wav|flac)$""", RegexOption.IGNORE_CASE)
+
+    /** A link straight to a media file (mp4, mp3, m3u8…) or a Drive direct download: played by Lifora's own player. */
+    fun isDirectMedia(url: String): Boolean {
+        val u = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return false
+        val path = u.path.orEmpty()
+        return MEDIA_EXT.containsMatchIn(path) || (host(url) == "drive.google.com" && (u.rawQuery.orEmpty().contains("export=download")))
+    }
+
+    /** Only sound (mp3, m4a…): no picture to show. */
+    fun isAudio(url: String): Boolean = Regex("""\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$""", RegexOption.IGNORE_CASE).containsMatchIn(runCatching { java.net.URI(url.trim()).path.orEmpty() }.getOrDefault(""))
 
     /** The folder a rule puts links from [url]'s site into, or null. */
     fun folderFor(url: String, rules: List<LinkRule>): String? {
@@ -248,6 +277,20 @@ object LinkTools {
             .replace(Regex("""<[^>]+>"""), " ")
         return body.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ")
             .replace(Regex("\\s+"), " ").trim().take(max)
+    }
+
+    /** A page's text for reading: the article (when the page marks one) with its paragraphs and headings kept. */
+    fun readable(html: String, max: Int = 20_000): String {
+        val page = html.take(1_500_000)
+        val article = Regex("<article[^>]*>(.*?)</article>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(page)?.groupValues?.get(1)
+            ?: Regex("<main[^>]*>(.*?)</main>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(page)?.groupValues?.get(1) ?: page
+        return article
+            .replace(Regex("<(script|style|noscript|svg|head|nav|footer|aside|form)[^>]*>.*?</\\1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), " ")
+            .replace(Regex("<br\\s*/?>|</(p|h[1-6]|li|div|blockquote|tr)>", RegexOption.IGNORE_CASE), "\n\n")
+            .replace(Regex("<[^>]+>"), " ")
+            .replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")
+            .lines().map { it.replace(Regex("[ \t]+"), " ").trim() }.joinToString("\n")
+            .replace(Regex("\n{3,}"), "\n\n").trim().take(max)
     }
 
     fun clean(s: String): String = s.replace(Regex("<[^>]+>"), "")

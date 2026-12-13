@@ -46,3 +46,26 @@ class LinkToolsTest {
         assertEquals(listOf("https://a.com/x" to "A page", "https://b.org" to "B"), LinkTools.bookmarks(html))
     }
 }
+
+class LinkMediaAndFoldersTest {
+    @org.junit.Test fun directMedia() {
+        org.junit.Assert.assertTrue(LinkTools.isDirectMedia("https://cdn.site.com/v/talk.mp4?sig=1"))
+        org.junit.Assert.assertTrue(LinkTools.isDirectMedia("https://x.org/live/index.m3u8"))
+        org.junit.Assert.assertTrue(LinkTools.isAudio("https://x.org/a/quran.mp3"))
+        org.junit.Assert.assertTrue(LinkTools.isDirectMedia("https://drive.google.com/uc?export=download&id=abc"))
+        org.junit.Assert.assertFalse(LinkTools.isDirectMedia("https://youtu.be/abc"))
+    }
+
+    @org.junit.Test fun subfoldersAreIncluded() {
+        val parents = mapOf("a" to null, "b" to "a", "c" to "b", "d" to null)
+        org.junit.Assert.assertEquals(setOf("a", "b", "c"), com.lifora.core.model.records.LinkFolders.withChildren("a", parents))
+        org.junit.Assert.assertEquals(setOf("d"), com.lifora.core.model.records.LinkFolders.withChildren("d", parents))
+    }
+}
+
+class LinkReaderTest {
+    @org.junit.Test fun keepsParagraphsAndDropsNavigation() {
+        val html = "<html><head><title>x</title></head><body><nav>Menu Home</nav><article><h1>Title</h1><p>First   para &amp; more.</p><p>Second</p><script>var a=1</script></article></body></html>"
+        org.junit.Assert.assertEquals("Title\n\nFirst para & more.\n\nSecond", LinkTools.readable(html))
+    }
+}

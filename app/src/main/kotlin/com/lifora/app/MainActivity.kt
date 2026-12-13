@@ -108,8 +108,30 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Leaving Lifora while a video plays: it goes on in a small picture-in-picture window. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (com.lifora.feature.inbox.player.PlayerHost.wantsPip()) {
+            runCatching { enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).build()) }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        com.lifora.feature.inbox.player.PlayerHost.inPip.value = isInPictureInPictureMode
+        // Closing the picture-in-picture window stops a site's player too.
+        if (!isInPictureInPictureMode && lifecycle.currentState < Lifecycle.State.STARTED) com.lifora.feature.inbox.player.PlayerHost.onHidden()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        com.lifora.feature.inbox.player.PlayerHost.onShown()
+    }
+
     override fun onStop() {
         super.onStop()
+        // A site's player (YouTube…) does not play with Lifora hidden; picture-in-picture keeps it.
+        if (!isInPictureInPictureMode) com.lifora.feature.inbox.player.PlayerHost.onHidden()
         // Copies made after this moment come from other apps (offer them); earlier ones were made in Lifora.
         com.lifora.core.data.capture.ClipOffer.leftApp(this)
         // Keep the home-screen "Today" widget in step with what was just added.

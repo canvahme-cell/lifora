@@ -26,6 +26,6 @@ fun NavGraphBuilder.inboxScreen(
     composable<ClipboardRoute> { ClipboardScreen(onBack = onBack, onOpenSettings = onOpenClipboardSettings, onMoney = onClipMoney, onNote = onClipNote, onTask = onClipTask) }
     composable<ClipboardSettingsRoute> { ClipboardSettingsScreen(onBack = onBack) }
     composable<LinksRoute> { LinksScreen(onBack = onBack, onOpen = onOpenLink) }
-    composable<LinkDetailRoute> { LinkDetailScreen(onBack = onBack) }
+    composable<LinkDetailRoute> { LinkDetailScreen(onBack = onBack, onOpenLink = onOpenLink) }
     composable<InboxRoute> { InboxScreen(onBack = onBack, onCapture = onCapture, onEditRecord = onEditRecord, onMoneyTxn = onMoneyTxn, onLoan = onLoan, onOpenLinks = onOpenLinks) }
 }

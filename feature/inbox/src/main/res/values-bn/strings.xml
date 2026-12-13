@@ -282,4 +282,18 @@
     <string name="ls_title">শিরোনাম</string>
     <string name="ls_site">সাইট</string>
     <string name="ls_unwatched">না-দেখা আগে</string>
+    <string name="ln_mini_playing">চলছে — খুলতে চাপুন</string>
+    <string name="ln_pause">থামান</string>
+    <string name="ln_play">চালান</string>
+    <string name="ln_close_player">প্লেয়ার বন্ধ</string>
+    <string name="ln_rate">%1$d তারা</string>
+    <string name="ln_reader">পড়ুন</string>
+    <string name="ln_play_next">সারির পরেরটা</string>
+    <string name="ln_reader_close">বন্ধ</string>
+    <string name="ln_reader_none">এই পেজে এখানে পড়ার মতো লেখা নেই।</string>
+    <string name="ln_queue_up">সারিতে আগে</string>
+    <string name="ln_queue_down">সারিতে পরে</string>
+    <string name="ln_parent_folder">কোন ফোল্ডারের ভেতরে</string>
+    <string name="ln_folder_color">রং</string>
+    <string name="ln_top_level">সবার উপরে</string>
 </resources>

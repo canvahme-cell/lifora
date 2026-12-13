@@ -43,6 +43,8 @@
 
         <activity
             android:name=".MainActivity"
+            android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
             android:exported="true"
             android:theme="@style/Theme.Lifora.Splash"
             android:launchMode="singleTask"

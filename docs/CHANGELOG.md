@@ -1,5 +1,31 @@
 # Changelog
 
+## Links: keep watching anywhere, play media files, read pages offline, a watch queue, folders in folders (version 0.33.0)
+
+### What was built
+- **Keep watching while you move around:** a video keeps playing when you leave its page — it moves to a **small
+  player** above the bottom bar (picture, title, pause / play, close; tap to go back). Leaving Lifora while it plays
+  opens **picture-in-picture**. YouTube still stops when Lifora is hidden without picture-in-picture (YouTube's
+  terms do not allow playing with the screen off).
+- **Media files play in Lifora's own player** (ExoPlayer): links straight to mp4, webm, m3u8 (live), mp3, m4a and
+  similar, and Google Drive direct downloads. They keep playing in the background with **notification and
+  lock-screen controls**, and remember where they were like YouTube does. Speed and ±10 seconds work for both.
+- **Watch queue:** with "Watch later" chosen, the list is in queue order with ↑ ↓ to arrange it; a watch-later
+  link's page has **Next in queue**.
+- **Reader mode:** "📖 Read" shows a page's article with its paragraphs, read once and kept, so it can be read
+  offline.
+- **Stars and pin** on a link's page (★ 1–5, tap again to clear).
+- **Folders in folders and colours:** choose a folder's colour and the folder it sits in; a folder shows the links of
+  its own folders too, and its sub-folders appear in a row under it (↑ goes back up).
+
+### How to test
+1. Open a YouTube link, start it, go back: the small player keeps playing above the bottom bar. Press Home: it goes
+   on in picture-in-picture.
+2. Save a link to an .mp3 file, play it, lock the phone: it plays on with controls in the notification.
+3. Watch later → move a link up with ↑; open the first and tap "Next in queue".
+4. Open an article link → 📖 Read; turn on airplane mode and open it again: it still reads.
+5. New folder "Islamic" inside "Learning" with a green colour: choosing "Learning" shows both folders' links.
+
 ## Vault: expiry reminders, earlier values, sections from linked items, saved filters (version 0.32.0)
 
 ### What was built

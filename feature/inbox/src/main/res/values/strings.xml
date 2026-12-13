@@ -282,4 +282,18 @@
     <string name="ls_title">Title</string>
     <string name="ls_site">Site</string>
     <string name="ls_unwatched">Not seen first</string>
+    <string name="ln_mini_playing">Playing — tap to open</string>
+    <string name="ln_pause">Pause</string>
+    <string name="ln_play">Play</string>
+    <string name="ln_close_player">Close player</string>
+    <string name="ln_rate">%1$d stars</string>
+    <string name="ln_reader">Read</string>
+    <string name="ln_play_next">Next in queue</string>
+    <string name="ln_reader_close">Close</string>
+    <string name="ln_reader_none">This page has no text to read here.</string>
+    <string name="ln_queue_up">Earlier in queue</string>
+    <string name="ln_queue_down">Later in queue</string>
+    <string name="ln_parent_folder">Inside folder</string>
+    <string name="ln_folder_color">Colour</string>
+    <string name="ln_top_level">Top level</string>
 </resources>

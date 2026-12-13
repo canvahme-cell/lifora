@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -114,6 +115,21 @@ class LinkDetailViewModel @Inject constructor(savedState: SavedStateHandle, priv
     fun reread() = viewModelScope.launch { state.value = "read"; runCatching { repo.fill(id) }; record.value = repo.link(id); state.value = "" }
 
     fun delete() = viewModelScope.launch { repo.delete(id); closed.value = true }
+    fun rate(stars: Int) = viewModelScope.launch { repo.setRating(id, stars); record.value = repo.link(id) }
+    fun pin(on: Boolean) = viewModelScope.launch { repo.setPinned(id, on); record.value = repo.link(id) }
+
+    /** Reader mode: the page's text ("" while reading it, null when it has none). */
+    val reading = MutableStateFlow<String?>(null)
+    val readerOpen = MutableStateFlow(false)
+    fun openReader() = viewModelScope.launch {
+        readerOpen.value = true
+        reading.value = ""
+        reading.value = runCatching { repo.reader(id) }.getOrNull()
+        record.value = repo.link(id)
+    }
+
+    /** The next link in the watch-later queue. */
+    fun next(go: (String) -> Unit) = viewModelScope.launch { repo.nextInQueue(id)?.let(go) }
     fun later(on: Boolean) = viewModelScope.launch { repo.setLater(id, on); record.value = repo.link(id) }
     fun parts(total: Int, done: Int) = viewModelScope.launch { repo.setParts(id, total, done); record.value = repo.link(id) }
     fun tags(text: String) = viewModelScope.launch { repo.setTags(id, text.split(',', ' ')); record.value = repo.link(id) }
@@ -127,7 +143,7 @@ class LinkDetailViewModel @Inject constructor(savedState: SavedStateHandle, priv
  * or ask the AI for a very short summary of the page's real text.
  */
 @Composable
-fun LinkDetailScreen(onBack: () -> Unit, viewModel: LinkDetailViewModel = hiltViewModel()) {
+fun LinkDetailScreen(onBack: () -> Unit, onOpenLink: (String) -> Unit = {}, viewModel: LinkDetailViewModel = hiltViewModel()) {
     val r by viewModel.record.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val closed by viewModel.closed.collectAsStateWithLifecycle()
@@ -150,9 +166,9 @@ fun LinkDetailScreen(onBack: () -> Unit, viewModel: LinkDetailViewModel = hiltVi
         if (rec == null || d == null) return@Column
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             var failed by rememberSaveable(d.url) { mutableStateOf(false) }
-            if (LinkTools.embedUrl(d.url) != null && !failed) {
+            if ((LinkTools.embedUrl(d.url) != null || LinkTools.isDirectMedia(d.url)) && !failed) {
                 // Goes on from where it was left; the place is kept as it plays, and 90% counts as watched.
-                VideoPlayer(d.url, startAt = d.positionSec, onProgress = viewModel::played) { failed = true }
+                VideoPlayer(rec.id, rec.title, d.url, startAt = d.positionSec) { failed = true }
                 Text(stringResource(R.string.ln_player_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (failed) {
                 Text(stringResource(if (LinkTools.isYouTube(d.url)) R.string.ln_player_yt_failed else R.string.ln_player_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -161,6 +177,19 @@ fun LinkDetailScreen(onBack: () -> Unit, viewModel: LinkDetailViewModel = hiltVi
                 }
             }
             Text(d.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 2)
+            // Stars, pin, reading the page offline, and the next one in the watch-later queue.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                (1..5).forEach { n ->
+                    Text(if (n <= d.rating) "★" else "☆", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.ln_rate, n)) { viewModel.rate(if (d.rating == n) 0 else n) }.padding(horizontal = 2.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                androidx.compose.material3.FilterChip(d.pinned, { viewModel.pin(!d.pinned) }, label = { Text("📌 " + stringResource(if (d.pinned) R.string.ln_unpin else R.string.ln_pin)) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!d.video) androidx.compose.material3.AssistChip(viewModel::openReader, { Text("📖 " + stringResource(R.string.ln_reader)) })
+                if (d.later) androidx.compose.material3.AssistChip({ viewModel.next(onOpenLink) }, { Text("⏭ " + stringResource(R.string.ln_play_next)) })
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 ActionIcon(Icons.Outlined.ContentCopy, stringResource(R.string.ln_copy), {
                     com.lifora.core.data.capture.ClipboardHub.copy(context, "link", d.url)
@@ -234,99 +263,66 @@ fun LinkDetailScreen(onBack: () -> Unit, viewModel: LinkDetailViewModel = hiltVi
         }
     }
     if (deleting) ConfirmDialog(stringResource(R.string.ln_delete_q), rec?.title.orEmpty(), stringResource(R.string.ln_delete), viewModel::delete, { deleting = false })
+    // Reader mode: the page's own words, kept for reading offline.
+    val readerOpen by viewModel.readerOpen.collectAsStateWithLifecycle()
+    val reading by viewModel.reading.collectAsStateWithLifecycle()
+    if (readerOpen) {
+        Dialog(onDismissRequest = { viewModel.readerOpen.value = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(rec?.title.orEmpty(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = { viewModel.readerOpen.value = false }) { Text(stringResource(R.string.ln_reader_close)) }
+                    }
+                    when (val t = reading) {
+                        "" -> CircularProgressIndicator(Modifier.padding(24.dp))
+                        null -> Text(stringResource(R.string.ln_reader_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                        else -> Text(t, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.3f), modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp))
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**
- * The site's own player in a web view (needs the internet; nothing is downloaded). YouTube only plays embeds that say
- * which app they are in, so the page is loaded with the app as its referrer and origin. The player's full-screen
- * button opens the video full screen (turned sideways); playback pauses when the app goes to the background.
+ * The link's player on its page. Playback belongs to [com.lifora.feature.inbox.player.PlayerHost], so it keeps going
+ * in the small player when you leave the page and in picture-in-picture when you leave Lifora. YouTube runs through
+ * its player API (speed, skip, next in a playlist, where you were); a media file plays in Lifora's own player.
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun VideoPlayer(url: String, startAt: Long = 0, onProgress: (Long, Long) -> Unit = { _, _ -> }, onFail: () -> Unit) {
+private fun VideoPlayer(id: String, title: String, url: String, startAt: Long, onFail: () -> Unit) {
     val context = LocalContext.current
-    val origin = "https://" + context.packageName
-    val player = remember(url) { LinkTools.playerUrl(url, origin) } ?: return
-    // YouTube: our own page with YouTube's player API (errors, position, speed); other sites: their embed.
-    val ytKey = remember(url) { LinkTools.normalize(url) }
-    val ytId = ytKey.takeIf { LinkTools.isYouTube(url) && it.startsWith("youtube.com/watch?v=") }?.substringAfter("v=")
-    val ytList = remember(url) { if (LinkTools.isYouTube(url)) Regex("[?&]list=([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1) else null }
-    val useApi = ytId != null || ytList != null
-    var speed by remember { mutableStateOf(1f) }
-    var full by remember { mutableStateOf<Pair<View, WebChromeClient.CustomViewCallback>?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var web by remember { mutableStateOf<WebView?>(null) }
-    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(owner, web) {
-        val obs = LifecycleEventObserver { _, e ->
-            when (e) {
-                Lifecycle.Event.ON_PAUSE -> web?.onPause()
-                Lifecycle.Event.ON_RESUME -> web?.onResume()
-                else -> Unit
-            }
-        }
-        owner.lifecycle.addObserver(obs)
-        onDispose { owner.lifecycle.removeObserver(obs) }
+    val host = com.lifora.feature.inbox.player.PlayerHost
+    LaunchedEffect(id) { host.play(context, id, title, url, startAt) }
+    DisposableEffect(id) {
+        host.onDetail.value = id
+        onDispose { if (host.onDetail.value == id) host.onDetail.value = null }
     }
-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
-        AndroidView(
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    setBackgroundColor(android.graphics.Color.BLACK)
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    settings.loadWithOverviewMode = true
-                    settings.useWideViewPort = true
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onShowCustomView(view: View, callback: CustomViewCallback) { full = view to callback }
-                        override fun onHideCustomView() { full = null }
-                        // No grey play-button poster before the video starts.
-                        override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
-                        override fun onProgressChanged(view: WebView, p: Int) { if (p >= 80) loading = false }
-                    }
-                    if (useApi) addJavascriptInterface(PlayerBridge(onReady = { loading = false }, onError = { loading = false; onFail() }, onProgress = onProgress), "LiforaPlayer")
-                    webViewClient = object : WebViewClient() {
-                        // Taps on the site's logo or "Watch on …" leave the player: open those in the site's app.
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            if (!request.isForMainFrame) return false
-                            val to = request.url.toString()
-                            if (to.startsWith(player.substringBefore('?')) || to.startsWith(origin) || to.contains("/embed") || to.contains("/plugins/") || to.contains("/preview")) return false
-                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            return true
-                        }
-                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                            if (request.isForMainFrame) { loading = false; onFail() }
-                        }
-                    }
-                    if (useApi) loadDataWithBaseURL("$origin/", youTubePage(ytId, ytList, startAt), "text/html", "utf-8", null)
-                    else loadUrl(player, mapOf("Referer" to "$origin/"))
-                    web = this
-                }
-            },
-            onRelease = { it.stopLoading(); it.destroy(); web = null },
-            modifier = Modifier.fillMaxSize(),
-        )
+    val failed by host.failed.collectAsStateWithLifecycle()
+    val loading by host.loading.collectAsStateWithLifecycle()
+    LaunchedEffect(failed) { if (failed == id) onFail() }
+    val audio = LinkTools.isAudio(url)
+    Box(Modifier.fillMaxWidth().aspectRatio(if (audio) 4f else 16f / 9f).clip(RoundedCornerShape(16.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+        com.lifora.feature.inbox.player.PlayerSlot("detail", Modifier.fillMaxSize())
         if (loading) CircularProgressIndicator(color = Color.White)
     }
-    // A page that has not loaded after 15 seconds will not: offer the site's own app instead.
-    LaunchedEffect(player) {
-        kotlinx.coroutines.delay(15_000)
-        if (loading) { loading = false; onFail() }
-    }
-    if (useApi) {
+    var speed by remember { mutableStateOf(1f) }
+    val ytList = remember(url) { if (LinkTools.isYouTube(url)) Regex("[?&]list=([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1) else null }
+    if (LinkTools.isYouTube(url) || LinkTools.isDirectMedia(url)) {
         // Speed, 10 seconds back / forward, next in a playlist.
         Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.TextButton(onClick = { web?.evaluateJavascript("lifora('seek',-10)", null) }) { Text("⏪ 10s") }
-            androidx.compose.material3.TextButton(onClick = { web?.evaluateJavascript("lifora('seek',10)", null) }) { Text("10s ⏩") }
+            androidx.compose.material3.TextButton(onClick = { host.seekBy(-10) }) { Text("⏪ 10s") }
+            androidx.compose.material3.TextButton(onClick = { host.seekBy(10) }) { Text("10s ⏩") }
             listOf(0.5f, 1f, 1.25f, 1.5f, 2f).forEach { r ->
-                androidx.compose.material3.FilterChip(speed == r, { speed = r; web?.evaluateJavascript("lifora('rate',$r)", null) }, label = { Text("${r}x".replace(".0x", "x")) })
+                androidx.compose.material3.FilterChip(speed == r, { speed = r; host.speed(r) }, label = { Text("${r}x".replace(".0x", "x")) })
             }
-            if (ytList != null) androidx.compose.material3.TextButton(onClick = { web?.evaluateJavascript("lifora('next',0)", null) }) { Text(stringResource(R.string.ln_next_video)) }
+            if (ytList != null) androidx.compose.material3.TextButton(onClick = { host.command("lifora('next',0)") }) { Text(stringResource(R.string.ln_next_video)) }
         }
     }
-    full?.let { (view, callback) ->
+    // The site's ⛶ button: full screen, turned sideways.
+    val fullView by host.full.collectAsStateWithLifecycle()
+    fullView?.let { (view, callback) ->
         val activity = context.findActivity()
         DisposableEffect(view) {
             val before = activity?.requestedOrientation
@@ -334,7 +330,7 @@ private fun VideoPlayer(url: String, startAt: Long = 0, onProgress: (Long, Long)
             onDispose { activity?.requestedOrientation = before ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
         }
         Dialog(
-            onDismissRequest = { callback.onCustomViewHidden(); full = null },
+            onDismissRequest = { callback.onCustomViewHidden(); host.full.value = null },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
             AndroidView(
@@ -362,21 +358,10 @@ internal fun youTubePage(videoId: String?, list: String?, start: Long): String {
 var player;
 function report(){try{if(player&&player.getCurrentTime){LiforaPlayer.progress(player.getCurrentTime(),player.getDuration()||0)}}catch(e){}}
 function onYouTubeIframeAPIReady(){player=new YT.Player('p',{$target playerVars:{playsinline:1,rel:0,modestbranding:1,start:$start,$listVars},
-events:{onReady:function(){LiforaPlayer.ready()},onError:function(e){LiforaPlayer.error(e.data)},onStateChange:function(e){if(e.data==2||e.data==0){report()}}}});
+events:{onReady:function(){LiforaPlayer.ready()},onError:function(e){LiforaPlayer.error(e.data)},onStateChange:function(e){LiforaPlayer.state(e.data);if(e.data==2||e.data==0){report()}}}});
 setInterval(function(){if(player&&player.getPlayerState&&player.getPlayerState()==1){report()}},5000);}
-function lifora(cmd,v){if(!player)return;if(cmd=='rate')player.setPlaybackRate(v);if(cmd=='seek')player.seekTo(Math.max(0,player.getCurrentTime()+v),true);if(cmd=='next')player.nextVideo();}
+function lifora(cmd,v){if(!player)return;if(cmd=='rate')player.setPlaybackRate(v);if(cmd=='seek')player.seekTo(Math.max(0,player.getCurrentTime()+v),true);if(cmd=='next')player.nextVideo();if(cmd=='pause')player.pauseVideo();if(cmd=='play')player.playVideo();}
 </script></body></html>"""
-}
-
-/** What the YouTube page tells Lifora. Only numbers come in; nothing is run on Lifora's side. */
-private class PlayerBridge(val onReady: () -> Unit, val onError: (Int) -> Unit, val onProgress: (Long, Long) -> Unit) {
-    private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    @android.webkit.JavascriptInterface fun ready() { main.post(onReady) }
-    @android.webkit.JavascriptInterface fun error(code: Int) { main.post { onError(code) } }
-    @android.webkit.JavascriptInterface fun progress(t: Double, d: Double) {
-        if (t.isNaN() || d.isNaN() || t < 0 || d < 0 || d > 24 * 3600) return
-        main.post { onProgress(t.toLong(), d.toLong()) }
-    }
 }
 
 private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
