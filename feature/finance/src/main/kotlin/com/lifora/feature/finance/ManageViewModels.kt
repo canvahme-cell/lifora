@@ -55,7 +55,24 @@ class AccountEditorViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val finance: FinanceRepository,
     txns: TransactionRepository,
+    private val tools: com.lifora.core.data.finance.FinanceToolsRepository,
 ) : ViewModel() {
+    /**
+     * Removes this account: to Trash with its transactions, or after moving them to [target] (same currency). One
+     * Undo brings it all back. Returns false (nothing done) when the target does not fit.
+     */
+    fun deleteAccount(mode: com.lifora.core.data.finance.AccountDeleteMode, target: String?, note: String, name: String) {
+        val id = editId ?: return
+        viewModelScope.launch {
+            val undo = tools.deleteAccount(id, mode, target, note) ?: return@launch
+            com.lifora.core.common.Feedback.show(
+                com.lifora.core.common.FeedbackKind.DELETED, com.lifora.core.ui.R.string.fb_trashed, name,
+                actionRes = com.lifora.core.ui.R.string.fb_undo, action = com.lifora.core.common.Feedback.later { tools.undo(undo) },
+            )
+            _form.update { it.copy(done = true) }
+        }
+    }
+
     private val editId: String? = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
     private val startBusiness: String? = savedState.get<String>("businessId")?.takeIf { it.isNotEmpty() }
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())

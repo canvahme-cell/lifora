@@ -90,6 +90,8 @@ fun AccountEditorScreen(onBack: () -> Unit, onOpenTxn: (String) -> Unit, viewMod
     val cat by viewModel.catalog.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     var pickCurrency by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    var moveTo by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(form.done) { if (form.done) onBack() }
     Column(Modifier.fillMaxSize().imePadding()) {
         LiforaTopBar(
@@ -153,11 +155,50 @@ fun AccountEditorScreen(onBack: () -> Unit, onOpenTxn: (String) -> Unit, viewMod
                 Label(stringResource(R.string.fin_tab_txns))
                 recent.forEach { t -> TxnRow(t, cat, onClick = { onOpenTxn(t.id) }) }
             }
+            if (form.id.isNotEmpty()) {
+                androidx.compose.material3.OutlinedButton(onClick = { removing = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.ft_remove_account), color = MaterialTheme.colorScheme.error)
+                }
+            }
             Spacer(Modifier.height(8.dp))
         }
         Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
             GradientButton(stringResource(R.string.fin_save), onClick = viewModel::save, modifier = Modifier.fillMaxWidth())
         }
+    }
+    val keptNote = stringResource(R.string.ft_kept_note)
+    val accName = form.name.ifBlank { cat.accountById[form.id]?.label().orEmpty() }
+    if (removing) {
+        // Archive (as before), to Trash with its transactions, or move its transactions to another account first.
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { removing = false },
+            title = { Text(stringResource(R.string.ft_remove_account) + "?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.TextButton(onClick = { removing = false; viewModel.update { it.copy(archived = true) }; viewModel.save() }) {
+                        Text(stringResource(R.string.ft_rm_archive))
+                    }
+                    Text(stringResource(R.string.ft_rm_archive_d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.TextButton(onClick = { removing = false; viewModel.deleteAccount(com.lifora.core.data.finance.AccountDeleteMode.TRASH_WITH_TXNS, null, keptNote, accName) }) {
+                        Text(stringResource(R.string.ft_rm_trash), color = MaterialTheme.colorScheme.error)
+                    }
+                    Text(stringResource(R.string.ft_rm_trash_d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.TextButton(onClick = { removing = false; moveTo = true }) { Text(stringResource(R.string.ft_rm_move)) }
+                    Text(stringResource(R.string.ft_rm_move_d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {},
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { removing = false }) { Text(stringResource(UiR.string.action_cancel)) } },
+        )
+    }
+    if (moveTo) {
+        PickerSheet(
+            stringResource(R.string.ft_rm_move),
+            cat.accounts.filter { it.account.id != form.id && !it.account.archived && it.account.currency == form.currency }.map { PickItem(it.account.id, it.account.label()) },
+            null,
+            { to -> viewModel.deleteAccount(com.lifora.core.data.finance.AccountDeleteMode.MOVE_TXNS, to, keptNote, accName) },
+            { moveTo = false },
+        )
     }
     if (pickCurrency) {
         PickerSheet(

@@ -38,6 +38,21 @@ interface FinanceDao {
     // ---- accounts
     @Upsert suspend fun upsertAccount(e: AccountEntity)
 
+    @Query("SELECT * FROM account")
+    suspend fun allAccounts(): List<AccountEntity>
+
+    @Query("SELECT * FROM account WHERE id = :id")
+    suspend fun getAccount(id: String): AccountEntity?
+
+    @Query("SELECT * FROM account WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC")
+    fun observeTrashedAccounts(): Flow<List<AccountEntity>>
+
+    @Query("DELETE FROM account WHERE id = :id AND deleted_at IS NOT NULL")
+    suspend fun deleteAccountForever(id: String)
+
+    @Query("DELETE FROM account WHERE deleted_at IS NOT NULL AND deleted_at < :cutoff")
+    suspend fun purgeAccounts(cutoff: Long): Int
+
     @Query("SELECT * FROM account WHERE deleted_at IS NULL ORDER BY archived, sort, created_at")
     fun observeAccounts(): Flow<List<AccountEntity>>
 
@@ -162,6 +177,22 @@ interface TxnDao {
     @Query("SELECT * FROM txn WHERE deleted_at IS NULL")
     suspend fun allActive(): List<TxnEntity>
 
+    /** Every row, in Trash or not (the health check and Undo). */
+    @Query("SELECT * FROM txn")
+    suspend fun everything(): List<TxnEntity>
+
+    @Query("SELECT * FROM txn WHERE id IN (:ids)")
+    suspend fun getAll(ids: List<String>): List<TxnEntity>
+
+    @Upsert suspend fun upsertAll(list: List<TxnEntity>)
+
+    @Query("UPDATE txn SET deleted_at = :at, updated_at = :now, dirty = 1 WHERE id IN (:ids)")
+    suspend fun setDeletedAll(ids: List<String>, at: Long?, now: Long)
+
+    /** Transactions of an account (from or to), in Trash or not. */
+    @Query("SELECT * FROM txn WHERE account_id = :accountId OR to_account_id = :accountId")
+    suspend fun forAccount(accountId: String): List<TxnEntity>
+
     @Query("SELECT MIN(occurred_at) FROM txn WHERE deleted_at IS NULL")
     suspend fun firstDate(): Long?
 }
@@ -186,6 +217,16 @@ interface DueDao {
 
     @Query("SELECT * FROM due WHERE deleted_at IS NULL")
     suspend fun allActive(): List<DueEntity>
+
+    @Query("SELECT * FROM due")
+    suspend fun everything(): List<DueEntity>
+
+    @Query("SELECT * FROM due_payment")
+    suspend fun allPayments(): List<DuePaymentEntity>
+
+    @Upsert suspend fun upsertAll(list: List<DueEntity>)
+
+    @Upsert suspend fun upsertPayments(list: List<DuePaymentEntity>)
 
     @Query("SELECT * FROM due_payment WHERE due_id = :dueId AND deleted_at IS NULL ORDER BY paid_at DESC")
     fun observePayments(dueId: String): Flow<List<DuePaymentEntity>>

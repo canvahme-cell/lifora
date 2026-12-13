@@ -2,6 +2,7 @@ package com.lifora.core.data.finance
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.room.withTransaction
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -39,6 +40,7 @@ internal fun Transaction.toEntity(now: Long, createdAt: Long = now) = TxnEntity(
 
 @Singleton
 class TransactionRepository @Inject constructor(
+    private val db: com.lifora.core.database.LiforaDatabase,
     private val dao: TxnDao,
     private val dueDao: com.lifora.core.database.dao.DueDao,
     @ApplicationContext private val context: Context,
@@ -94,8 +96,11 @@ class TransactionRepository @Inject constructor(
         return id
     }
 
-    /** A sale / purchase on credit takes its due (and the due's transactions) to Trash with it. */
-    suspend fun moveToTrash(id: String) {
+    /**
+     * A sale / purchase on credit takes its due (and the due's transactions) to Trash with it, all in one database
+     * transaction, so the due and the sale never end up half in Trash.
+     */
+    suspend fun moveToTrash(id: String) = db.withTransaction {
         val now = clock.millis()
         dao.get(id)?.refDueId?.let { dueId ->
             dueDao.setDeleted(dueId, now, now)
@@ -124,7 +129,7 @@ class TransactionRepository @Inject constructor(
     override fun observeTrashed(): Flow<List<TrashedItem>> = dao.observeTrashed().map { l ->
         l.map { TrashedItem(entityType, it.id, "${it.type}|${it.amountMinor}|${it.currency}|${it.description}", it.deletedAt ?: it.updatedAt) }
     }
-    override suspend fun restore(id: String) {
+    override suspend fun restore(id: String) = db.withTransaction {
         val now = clock.millis()
         dao.get(id)?.refDueId?.let { dueId ->
             dueDao.setDeleted(dueId, null, now)

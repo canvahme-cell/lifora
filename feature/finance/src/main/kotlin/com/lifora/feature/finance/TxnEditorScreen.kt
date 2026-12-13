@@ -24,6 +24,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -224,12 +226,32 @@ fun TxnEditorScreen(onBack: () -> Unit, onOpenDue: (String) -> Unit, viewModel: 
     }
     if (addPerson) AddPersonDialog(onSave = viewModel::addPerson, onDismiss = { addPerson = false })
     if (confirmDelete) {
-        ConfirmDialog(
-            title = stringResource(R.string.fin_delete) + "?",
-            message = stringResource(if (form.refDueId != null) R.string.fin_delete_sale_msg else com.lifora.core.ui.R.string.section_trash_desc),
-            confirmLabel = stringResource(R.string.fin_delete),
-            onConfirm = viewModel::delete,
-            onDismiss = { confirmDelete = false },
+        val plan by viewModel.deletePlan.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { viewModel.loadDeletePlan() }
+        var keep by rememberSaveable { mutableStateOf(false) }
+        val keptNote = stringResource(R.string.ft_kept_note)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.fin_delete) + "?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // What goes with it, shown before deleting.
+                    plan?.let { p ->
+                        val extra = p.related(listOf(form.id))
+                        if (extra > 0) Text(stringResource(R.string.ft_goes_with, extra), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(!keep, { keep = false })
+                        Column { Text(stringResource(R.string.ft_del_balance)); Text(stringResource(R.string.ft_del_balance_d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(keep, { keep = true })
+                        Column { Text(stringResource(R.string.ft_del_keep)); Text(stringResource(R.string.ft_del_keep_d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.delete(keep, keptNote) }) { Text(stringResource(R.string.fin_delete), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(com.lifora.core.ui.R.string.action_cancel)) } },
         )
     }
 }

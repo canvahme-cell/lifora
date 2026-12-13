@@ -33,6 +33,10 @@ abstract class DataModule {
 
     @Binds
     @IntoSet
+    abstract fun accountTrashSource(repo: com.lifora.core.data.finance.FinanceToolsRepository): TrashSource
+
+    @Binds
+    @IntoSet
     abstract fun secretTrashSource(repo: SecretsRepository): TrashSource
 
     @Binds

@@ -56,7 +56,7 @@ class FinanceV2Test {
     private val searchRepo = com.lifora.core.data.records.SearchRepository(db.searchDao(), indexer, recordRepo, db.recordDao(), db.financeDao(), db.txnDao(), db.dueDao(), db.inboxDao())
     private val searchProvider = javax.inject.Provider { searchRepo }
     private val finance = FinanceRepository(db.financeDao(), settings, clock, searchProvider)
-    private val txns = TransactionRepository(db.txnDao(), db.dueDao(), context, clock, searchProvider)
+    private val txns = TransactionRepository(db, db.txnDao(), db.dueDao(), context, clock, searchProvider)
     private val ledger = LedgerRepository(db, db.dueDao(), db.txnDao(), clock, searchProvider)
 
     private val sales = SalesRepository(db, db.salesDao(), txns, ledger, clock)

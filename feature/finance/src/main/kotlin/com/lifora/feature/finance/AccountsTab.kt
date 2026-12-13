@@ -65,6 +65,17 @@ internal fun AccountsTab(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 110.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // ⚖️ Match every balance at once; 🩺 check the books for what does not add up.
+        item(key = "tools") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassCard(Modifier.weight(1f), onClick = actions::reconcile, contentPadding = PaddingValues(12.dp)) {
+                    Text("⚖️ " + stringResource(R.string.ft_match_title), style = MaterialTheme.typography.titleSmall)
+                }
+                GlassCard(Modifier.weight(1f), onClick = actions::audit, contentPadding = PaddingValues(12.dp)) {
+                    Text("🩺 " + stringResource(R.string.ft_audit_title), style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
         if (cat.accountsMissingRate.isNotEmpty()) {
             item(key = "rate_warn") {
                 GlassCard(Modifier.fillMaxWidth(), onClick = actions::rates) {

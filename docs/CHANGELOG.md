@@ -1,5 +1,40 @@
 # Changelog
 
+## Finance: match every balance in one tap, check the books, delete the way you mean (version 0.29.0)
+
+### What was built
+- **⚖️ Match balances** (Finance → Accounts): every account's balance in Lifora next to the **real balance** you
+  type, with the difference in colour and a summary ("3 accounts differ by ৳1,250 in all"). Each difference is
+  fixed your way: **a correction** (default; kept in history, never income or expense), **a new opening balance**
+  (for a wrong start; past reports change) or **a forgotten income / expense** (counted in profit and loss).
+  **Match all** does them together in one step, with **one Undo**.
+- **🩺 Check the books** (Finance → Accounts): finds an entry whose account is gone, a sale or loan entry whose due
+  is in Trash (or the other way round), a due payment without its money entry, a repayment without its payment,
+  dues paid more than their amount, possible duplicates (same type, account and amount within two minutes), an
+  entry in a currency without a rate, cash or mobile money below zero, and transfers to the same account. Each has
+  its fix (move to an account, to Trash, bring back, remove the payment, keep one); **Fix the safe ones** does
+  those that lose nothing in one tap, with Undo.
+- **Delete the way you mean** (transaction editor): the dialog shows what goes with the entry (a sale's due and its
+  payments), then **Delete, balance returns** (as before; 30 days in Trash) or **Only remove from history** — the
+  balance stays as it is, kept by a correction (both accounts for a transfer). One Undo brings everything back.
+- **Close old history** (Check the books): entries before 1 January of a year go to Trash and their effect moves
+  into each account's opening balance, so today's balances stay the same; entries of dues still open stay. It
+  offers an export first and can be undone right after.
+- **Remove an account** (account editor): archive (as before), **to Trash with its entries** (can be brought back
+  from Trash; transfers keep the other account's balance), or **move its entries** (and opening balance) to another
+  account of the same currency first.
+- **Safer deleting:** a transaction and its due now go to Trash and come back together in one database transaction,
+  so they can never end up half deleted.
+
+### How to test
+1. Finance → Accounts → ⚖️ Match balances: type a different real balance for Cash and bKash, choose "Opening
+   balance" for one, tap Match all: both show the real balance; Undo puts them back.
+2. Add the same expense twice within a minute → 🩺 Check the books: "Possible duplicate" → Keep one.
+3. Open a sale made on credit → Delete: it says the due goes with it; choose "Only remove from history": the cash
+   balance does not change.
+4. Account editor → Remove account → To Trash with its entries; open More → Trash: the account is there; restore
+   it and its entries come back.
+
 ## Clipboard history: everything you copy, kept and one tap away (version 0.28.0)
 
 ### What was built

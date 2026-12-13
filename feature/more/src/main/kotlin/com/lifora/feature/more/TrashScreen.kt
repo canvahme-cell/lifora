@@ -148,7 +148,7 @@ private fun TrashRow(item: TrashedItem, onRestore: () -> Unit, onDelete: () -> U
 private fun entityLabel(item: TrashedItem): String = when (val type = item.entityType) {
     "record" -> stringResource(com.lifora.core.ui.kindStyle(type, item.title.substringBefore('|')).label)
     "inbox_item" -> stringResource(UiR.string.section_inbox)
-    "txn" -> stringResource(UiR.string.section_finance)
+    "txn", "account" -> stringResource(UiR.string.section_finance)
     "due" -> stringResource(UiR.string.section_ledger)
     "person" -> stringResource(UiR.string.section_people)
     "secret" -> stringResource(UiR.string.section_secrets)

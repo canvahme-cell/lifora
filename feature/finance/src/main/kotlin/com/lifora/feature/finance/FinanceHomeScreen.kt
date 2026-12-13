@@ -59,6 +59,8 @@ interface FinanceActions {
     fun legacy() {}
     fun importStatement() {}
     fun moneyTools() {}
+    fun reconcile() {}
+    fun audit() {}
     fun scanReceipt() {}
     fun openPerson(id: String) {}
 }

@@ -37,7 +37,7 @@ class SmartInboxTest {
     private val searchRepo = com.lifora.core.data.records.SearchRepository(db.searchDao(), indexer, recordRepo, db.recordDao(), db.financeDao(), db.txnDao(), db.dueDao(), db.inboxDao())
     private val searchProvider = javax.inject.Provider { searchRepo }
     private val finance = FinanceRepository(db.financeDao(), settings, clock, searchProvider)
-    private val txns = TransactionRepository(db.txnDao(), db.dueDao(), context, clock, searchProvider)
+    private val txns = TransactionRepository(db, db.txnDao(), db.dueDao(), context, clock, searchProvider)
     private val inbox = InboxRepository(db.inboxDao(), clock, searchProvider)
     private var saved: String? = null
     private val storage = object : BrainStorage {

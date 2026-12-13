@@ -55,6 +55,7 @@ class TxnEditorViewModel @Inject constructor(
     private val txns: TransactionRepository,
     sales: com.lifora.core.data.finance.SalesRepository,
     private val smart: com.lifora.core.data.smart.SmartInboxRepository,
+    private val tools: com.lifora.core.data.finance.FinanceToolsRepository,
 ) : ViewModel() {
     private val inboxId: String? = savedState.get<String>("inboxId")?.takeIf { it.isNotEmpty() }
     private val editId: String? = savedState.get<String>("id")?.takeIf { it.isNotEmpty() }
@@ -254,11 +255,23 @@ class TxnEditorViewModel @Inject constructor(
         }
     }
 
-    fun delete() {
+    /** What deleting this entry takes with it (a sale's due and its payments…), for the delete dialog. */
+    val deletePlan = kotlinx.coroutines.flow.MutableStateFlow<com.lifora.core.model.finance.DeletePlan?>(null)
+
+    fun loadDeletePlan() {
+        val id = _form.value.id.ifEmpty { return }
+        viewModelScope.launch { deletePlan.value = tools.deletePlan(listOf(id)) }
+    }
+
+    /**
+     * Deletes the entry (and what goes with it) to Trash. With [keepBalance] the balances stay as they are: only the
+     * history changes. One Undo puts everything back.
+     */
+    fun delete(keepBalance: Boolean = false, note: String = "") {
         val id = _form.value.id.ifEmpty { return }
         viewModelScope.launch {
-            txns.moveToTrash(id)
-            com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DELETED, com.lifora.core.ui.R.string.fb_trashed, _form.value.description.ifBlank { _form.value.amount }, actionRes = com.lifora.core.ui.R.string.fb_undo, action = com.lifora.core.common.Feedback.later { txns.restore(id) })
+            val undo = tools.delete(listOf(id), keepBalance, note)
+            com.lifora.core.common.Feedback.show(com.lifora.core.common.FeedbackKind.DELETED, com.lifora.core.ui.R.string.fb_trashed, _form.value.description.ifBlank { _form.value.amount }, actionRes = com.lifora.core.ui.R.string.fb_undo, action = com.lifora.core.common.Feedback.later { tools.undo(undo) })
             _form.update { it.copy(deleted = true) }
         }
     }
