@@ -1,5 +1,26 @@
 # Changelog
 
+## Paste your clips anywhere: the Lifora clipboard keyboard (version 0.35.0)
+
+### What was built
+- **Lifora clipboard keyboard:** in any app's text field, switch keyboards (the keyboard button in the bottom
+  corner, or the globe key) to **Lifora clipboard**: your saved clips show where the keys were — pinned, links,
+  numbers, text — and **tapping one types it into the field**. Your usual keyboard comes back by itself (can be
+  turned off). It also has ⌫, space and ↵ (the field's own Search / Send when it has one).
+  - It only puts your saved clips in. It never reads the phone's clipboard and has no letter keys, so it cannot see
+    anything you type.
+  - Turn it on once: Clipboard settings → "Paste anywhere: clipboard keyboard" → Turn it on (Android's keyboard
+    settings open); it shows ✓ when it is on, and "Switch keyboard now".
+- **"Paste from Lifora" in the text-selection menu:** select text in any field → ⋮ → Paste from Lifora → choose a
+  clip: the selection is replaced by it, without opening Lifora.
+- The clipboard screen's ⓘ explains the three ways to paste elsewhere (keyboard, selection menu, notification).
+
+### How to test
+1. Clipboard settings → Turn it on → enable "Lifora clipboard" in Android's list, go back: "✓ Turned on".
+2. Open WhatsApp, tap the message box, tap the keyboard button → Lifora clipboard → tap a clip: it is typed in and
+   your keyboard comes back.
+3. In any note, select a word → ⋮ → Paste from Lifora → tap a clip: the word is replaced.
+
 ## The last pieces of the plan: safer YouTube bridge, AI folders, clipboard over any app, delete several entries (version 0.34.0)
 
 ### What was built

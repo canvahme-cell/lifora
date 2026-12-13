@@ -193,7 +193,7 @@ fun ClipboardScreen(
         Column(Modifier.fillMaxSize()) {
             if (selected.isEmpty()) {
                 LiforaTopBar(stringResource(R.string.cb_screen), onBack = onBack, backDescription = stringResource(R.string.cb_back), actions = {
-                    InfoTip(stringResource(R.string.cb_screen), stringResource(R.string.cb_info))
+                    InfoTip(stringResource(R.string.cb_screen), stringResource(R.string.cb_info) + "\n\n" + stringResource(R.string.cb_info_paste))
                     ActionIcon(Icons.Outlined.Settings, stringResource(R.string.cb_settings), onOpenSettings)
                 })
             } else {

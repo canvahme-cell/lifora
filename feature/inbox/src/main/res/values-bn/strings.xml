@@ -301,4 +301,14 @@
     <string name="ln_move_to_suggested">%1$s-এ সরাবেন?</string>
     <string name="ln_export">লিংক এক্সপোর্ট</string>
     <string name="ln_exported">%1$dটা লিংক এক্সপোর্ট হয়েছে</string>
+    <string name="cs_kb_title">যেকোনো জায়গায় পেস্ট: ক্লিপবোর্ড কীবোর্ড</string>
+    <string name="cs_kb_desc">যেকোনো অ্যাপে কীবোর্ডের বোতাম চাপুন (নিচের কোণে, বা গ্লোব কি) আর \"Lifora ক্লিপবোর্ড\" বাছুন: কি-এর জায়গায় আপনার ক্লিপ দেখাবে; একটায় চাপ দিলে সেটা ফিল্ডে বসে যাবে। এটা শুধু সেভ করা ক্লিপ বসায় — ক্লিপবোর্ড পড়ে না, অক্ষরের কি নেই, তাই আপনি কী টাইপ করছেন দেখতে পায় না।</string>
+    <string name="cs_kb_on">✓ চালু আছে</string>
+    <string name="cs_kb_off">এখনো চালু হয়নি</string>
+    <string name="cs_kb_enable">চালু করুন</string>
+    <string name="cs_kb_choose">এখনই কীবোর্ড বদলান</string>
+    <string name="cs_kb_return">পেস্টের পরে আমার কীবোর্ডে ফিরুন</string>
+    <string name="cs_kb_return_desc">ক্লিপ বসানোর পরে আপনার সাধারণ কীবোর্ড নিজে থেকে ফিরে আসবে</string>
+    <string name="cs_kb_select">আরও: যেকোনো ফিল্ডে লেখা সিলেক্ট করে ⋮ → \"Lifora থেকে পেস্ট\" চাপলে বাছাই করা ক্লিপ দিয়ে সেটা বদলে যাবে।</string>
+    <string name="cb_info_paste">অন্য জায়গায় পেস্ট করতে: Lifora ক্লিপবোর্ড কীবোর্ড (ক্লিপবোর্ড সেটিংস), বা লেখা সিলেক্ট করে \"Lifora থেকে পেস্ট\", বা নোটিফিকেশনের ইতিহাস → ক্লিপে চাপ, তারপর Paste।</string>
 </resources>

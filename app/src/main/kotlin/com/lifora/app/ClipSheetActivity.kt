@@ -52,6 +52,8 @@ class ClipSheetActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         val repo = ClipHistoryRepository.from(this)
+        // From the text-selection menu of a field you can type in: the chosen clip replaces the selected text.
+        val replacing = intent?.action == Intent.ACTION_PROCESS_TEXT && !intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
         setContent {
             LiforaTheme(darkTheme = isSystemInDarkTheme()) {
                 val clips by repo.clips.collectAsState(initial = emptyList())
@@ -70,7 +72,7 @@ class ClipSheetActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("📋 " + stringResource(R.string.cs_sheet_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                            Text("📋 " + stringResource(if (replacing) R.string.cs_sheet_paste else R.string.cs_sheet_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                             TextButton(onClick = {
                                 startActivity(Intent(this@ClipSheetActivity, MainActivity::class.java).setAction(com.lifora.app.widget.QUICK_ACTION)
                                     .setData(android.net.Uri.parse("lifora://quick/clipboard")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -82,7 +84,10 @@ class ClipSheetActivity : ComponentActivity() {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(shown, key = { it.id }) { c ->
                                 GlassCard(Modifier.fillMaxWidth(), onClick = {
-                                    ClipboardHub.copy(applicationContext, "clip", c.text)
+                                    if (replacing) {
+                                        setResult(RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, c.text))
+                                        repo.addLater(c.text, "paste")
+                                    } else ClipboardHub.copy(applicationContext, "clip", c.text)
                                     finish()
                                 }) {
                                     Text((if (c.pinned) "📌 " else "") + c.label.ifBlank { c.text }, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)

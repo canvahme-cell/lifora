@@ -82,6 +82,29 @@ fun ClipboardSettingsScreen(onBack: () -> Unit, viewModel: ClipboardViewModel = 
                 GlassCard(Modifier.fillMaxWidth()) {
                     SwitchLine(stringResource(R.string.cs_passwords), stringResource(R.string.cs_passwords_desc), s.skipPasswords) { v -> set { it.copy(skipPasswords = v) } }
                 }
+                // Paste anywhere: the clipboard keyboard puts a saved clip straight into any app's field.
+                GlassCard(Modifier.fillMaxWidth()) {
+                    val imm = context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                    var on by remember { mutableStateOf(false) }
+                    androidx.compose.runtime.LaunchedEffect(Unit) {
+                        while (true) {
+                            on = imm?.enabledInputMethodList?.any { it.packageName == context.packageName } == true
+                            kotlinx.coroutines.delay(1_500)
+                        }
+                    }
+                    Text("⌨️ " + stringResource(R.string.cs_kb_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.cs_kb_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(if (on) R.string.cs_kb_on else R.string.cs_kb_off), style = MaterialTheme.typography.labelLarge,
+                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                    Row {
+                        if (!on) TextButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }) {
+                            Text(stringResource(R.string.cs_kb_enable))
+                        }
+                        if (on) TextButton(onClick = { imm?.showInputMethodPicker() }) { Text(stringResource(R.string.cs_kb_choose)) }
+                    }
+                    SwitchLine(stringResource(R.string.cs_kb_return), stringResource(R.string.cs_kb_return_desc), s.keyboardReturns) { v -> set { it.copy(keyboardReturns = v) } }
+                    Text(stringResource(R.string.cs_kb_select), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 GlassCard(Modifier.fillMaxWidth()) {
                     SwitchLine(stringResource(R.string.cs_notification), stringResource(R.string.cs_notification_desc), s.notification) { v -> set { it.copy(notification = v) } }
                     Text(stringResource(R.string.cs_tile_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

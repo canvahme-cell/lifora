@@ -105,14 +105,35 @@
             </intent-filter>
         </activity>
 
+        <!-- The clipboard as a sheet over any app; also "Paste from Lifora" in the text-selection menu. -->
         <activity
             android:name=".ClipSheetActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
             android:taskAffinity=""
-            android:launchMode="singleTask"
             android:theme="@style/Theme.Lifora.Floating"
-            android:windowSoftInputMode="adjustResize" />
+            android:label="@string/clip_paste_label"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter android:label="@string/clip_paste_label">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- The clipboard keyboard: puts saved clips into any field (reads nothing, has no letter keys). -->
+        <service
+            android:name=".ClipKeyboardService"
+            android:exported="true"
+            android:label="@string/kb_name"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/clip_keyboard" />
+        </service>
 
         <service
             android:name=".ClipTileService"

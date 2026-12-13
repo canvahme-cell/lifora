@@ -105,4 +105,17 @@
     <string name="cs_sheet_search">ক্লিপ খুঁজুন</string>
     <string name="cs_sheet_empty">এখনো কিছু কপি হয়নি</string>
     <string name="cs_sheet_otp">এককালীন কোড: শীঘ্রই মুছবে</string>
+    <string name="kb_name">Lifora ক্লিপবোর্ড</string>
+    <string name="kb_all">সব</string>
+    <string name="kb_pinned">📌 পিন</string>
+    <string name="kb_links">লিংক</string>
+    <string name="kb_numbers">নম্বর</string>
+    <string name="kb_text">লেখা</string>
+    <string name="kb_empty">এখনো কিছু সেভ হয়নি। কিছু কপি করুন, বা Lifora-তে ক্লিপ পিন করুন।</string>
+    <string name="kb_switch">আমার কীবোর্ডে ফিরুন</string>
+    <string name="kb_space">স্পেস</string>
+    <string name="kb_backspace">মুছুন</string>
+    <string name="kb_enter">এন্টার</string>
+    <string name="clip_paste_label">Lifora থেকে পেস্ট</string>
+    <string name="cs_sheet_paste">ক্লিপ পেস্ট করুন</string>
 </resources>

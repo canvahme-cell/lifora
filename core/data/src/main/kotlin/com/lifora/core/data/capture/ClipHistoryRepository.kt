@@ -35,6 +35,8 @@ data class ClipSettings(
     val skipPasswords: Boolean = true,
     /** The "📋 Lifora clipboard" bar in the notifications. */
     val notification: Boolean = false,
+    /** The clipboard keyboard goes back to your own keyboard after a clip is pasted. */
+    val keyboardReturns: Boolean = true,
 )
 
 /**
@@ -68,13 +70,14 @@ class ClipHistoryRepository @Inject constructor(
             otpMinutes = prefs.getInt("otp_minutes", 10),
             skipPasswords = prefs.getBoolean("skip_passwords", true),
             notification = prefs.getBoolean("notification", false),
+            keyboardReturns = prefs.getBoolean("keyboard_returns", true),
         )
     }
 
     fun update(block: (ClipSettings) -> ClipSettings) {
         val s = block(_settings.value)
         prefs.edit().putBoolean("enabled", s.enabled).putString("capture", s.capture).putInt("keep_days", s.keepDays).putInt("max", s.max)
-            .putInt("otp_minutes", s.otpMinutes).putBoolean("skip_passwords", s.skipPasswords).putBoolean("notification", s.notification).apply()
+            .putInt("otp_minutes", s.otpMinutes).putBoolean("skip_passwords", s.skipPasswords).putBoolean("notification", s.notification).putBoolean("keyboard_returns", s.keyboardReturns).apply()
         _settings.value = s
         refreshNote()
         scope.launch { purge() }

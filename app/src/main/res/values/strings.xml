@@ -105,4 +105,17 @@
     <string name="cs_sheet_search">Search clips</string>
     <string name="cs_sheet_empty">Nothing copied yet</string>
     <string name="cs_sheet_otp">One-time code: goes soon</string>
+    <string name="kb_name">Lifora clipboard</string>
+    <string name="kb_all">All</string>
+    <string name="kb_pinned">📌 Pinned</string>
+    <string name="kb_links">Links</string>
+    <string name="kb_numbers">Numbers</string>
+    <string name="kb_text">Text</string>
+    <string name="kb_empty">Nothing saved yet. Copy something, or pin a clip in Lifora.</string>
+    <string name="kb_switch">Back to my keyboard</string>
+    <string name="kb_space">Space</string>
+    <string name="kb_backspace">Delete</string>
+    <string name="kb_enter">Enter</string>
+    <string name="clip_paste_label">Paste from Lifora</string>
+    <string name="cs_sheet_paste">Paste a clip</string>
 </resources>

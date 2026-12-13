@@ -301,4 +301,14 @@
     <string name="ln_move_to_suggested">Move to %1$s?</string>
     <string name="ln_export">Export links</string>
     <string name="ln_exported">%1$d links exported</string>
+    <string name="cs_kb_title">Paste anywhere: clipboard keyboard</string>
+    <string name="cs_kb_desc">In any app, tap the keyboard button (bottom corner, or the globe key) and choose \"Lifora clipboard\": your clips show where the keys were; tap one and it is typed into the field. It only puts your saved clips in — it does not read the clipboard and has no letter keys, so it cannot see what you type.</string>
+    <string name="cs_kb_on">✓ Turned on</string>
+    <string name="cs_kb_off">Not turned on yet</string>
+    <string name="cs_kb_enable">Turn it on</string>
+    <string name="cs_kb_choose">Switch keyboard now</string>
+    <string name="cs_kb_return">Back to my keyboard after pasting</string>
+    <string name="cs_kb_return_desc">After a clip is pasted, your usual keyboard comes back by itself</string>
+    <string name="cs_kb_select">Also: select text in any field → ⋮ → \"Paste from Lifora\" replaces it with a clip you choose.</string>
+    <string name="cb_info_paste">To paste somewhere else: use the Lifora clipboard keyboard (Clipboard settings), or select text → \"Paste from Lifora\", or the notification\'s History → tap a clip, then Paste.</string>
 </resources>
