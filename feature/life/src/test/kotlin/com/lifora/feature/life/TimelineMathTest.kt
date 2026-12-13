@@ -28,4 +28,35 @@ class TimelineMathTest {
         assertEquals(listOf("x", "t", "n"), m.byDay[day]!!.map { it.id })
         assertEquals(1, m.byDay.size)
     }
+
+    @Test
+    fun nextIsTheFirstFutureEntryNotDone() {
+        val now = 1_000_000L
+        val items = listOf(
+            com.lifora.core.model.agenda.RailInput(now - 3_000, done = true),
+            com.lifora.core.model.agenda.RailInput(now - 2_000),
+            com.lifora.core.model.agenda.RailInput(now - 1_000, skipped = true),
+            com.lifora.core.model.agenda.RailInput(now + 1_000, done = true),
+            com.lifora.core.model.agenda.RailInput(now + 2_000),
+            com.lifora.core.model.agenda.RailInput(now + 3_000),
+            com.lifora.core.model.agenda.RailInput(now + 500, info = true),
+        )
+        val s = com.lifora.core.model.agenda.RailMath.statuses(items, now)
+        assertEquals(
+            listOf(
+                com.lifora.core.model.agenda.RailStatus.DONE, com.lifora.core.model.agenda.RailStatus.MISSED, com.lifora.core.model.agenda.RailStatus.SKIPPED,
+                com.lifora.core.model.agenda.RailStatus.DONE, com.lifora.core.model.agenda.RailStatus.NEXT, com.lifora.core.model.agenda.RailStatus.UPCOMING,
+                com.lifora.core.model.agenda.RailStatus.INFO,
+            ),
+            s,
+        )
+        assertEquals(4, com.lifora.core.model.agenda.RailMath.focusIndex(s, items.map { it.at }, now))
+    }
+
+    @Test
+    fun graceKeepsAJustPassedDoseAsNext() {
+        val now = 1_000_000L
+        val s = com.lifora.core.model.agenda.RailMath.statuses(listOf(com.lifora.core.model.agenda.RailInput(now - 60_000), com.lifora.core.model.agenda.RailInput(now + 60_000)), now, graceMs = 120_000)
+        assertEquals(listOf(com.lifora.core.model.agenda.RailStatus.NEXT, com.lifora.core.model.agenda.RailStatus.UPCOMING), s)
+    }
 }

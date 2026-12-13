@@ -715,4 +715,6 @@
     <string name="hb_adhkar">Adhkar</string>
     <string name="hb_adhkar_done">All done — may Allah accept it</string>
     <string name="hb_next">Next</string>
+    <string name="hx_schedule">Schedule</string>
+    <string name="hx_no_doses">No doses on this day</string>
 </resources>

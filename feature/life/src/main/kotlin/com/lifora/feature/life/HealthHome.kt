@@ -239,6 +239,7 @@ fun HealthScreen(
                     HealthTab.MEDICINES -> {
                         // Today's doses for the whole family, and medicines running out this week.
                         item(key = "today") { TodayDosesCard(all, doseLogs, cat) { r, m, slot, skip, at -> viewModel.dose(r.id, m, slot, skip, at) } }
+                        item(key = "schedule") { DoseScheduleCard(all, doseLogs, cat) { r, m, slot, skip, at -> viewModel.dose(r.id, m, slot, skip, at) } }
                         item(key = "refill") { RefillCard(all) { viewModel.refillAll(it) } }
                         // Medicines of this member that need care together.
                         item(key = "together") {

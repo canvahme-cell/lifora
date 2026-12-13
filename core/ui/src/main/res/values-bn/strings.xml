@@ -231,4 +231,19 @@
         <item>রহিমকে পাঁচশো টাকা ধার দিলাম</item>
         <item>আইডিয়া: পরিবারের সাপ্তাহিক বাজেট</item>
     </string-array>
+    <string name="rail_next">পরের</string>
+    <string name="rail_upcoming">আসছে</string>
+    <string name="rail_done">হয়েছে</string>
+    <string name="rail_missed">মিস</string>
+    <string name="rail_skipped">বাদ</string>
+    <string name="rail_info">তথ্য</string>
+    <string name="rail_now">এখন</string>
+    <string name="rail_today">আজ</string>
+    <string name="rail_prev_week">আগের সপ্তাহ</string>
+    <string name="rail_next_week">পরের সপ্তাহ</string>
+    <string name="rail_pick_date">তারিখ বাছুন</string>
+    <string name="rail_ok">ঠিক আছে</string>
+    <string name="rail_day">দিন</string>
+    <string name="rail_list">তালিকা</string>
+    <string name="rail_anytime">যেকোনো সময়</string>
 </resources>

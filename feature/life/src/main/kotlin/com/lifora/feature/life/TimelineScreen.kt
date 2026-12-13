@@ -57,6 +57,7 @@ import com.lifora.core.model.records.Record
 import com.lifora.core.model.records.RecordKind
 import com.lifora.core.ui.EntityRef
 import com.lifora.core.ui.LocalAppFormatter
+import com.lifora.core.ui.labelRes
 import com.lifora.core.ui.LocalEntityOpener
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -149,22 +150,38 @@ fun TimelineScreen(onBack: () -> Unit, viewModel: TimelineViewModel = hiltViewMo
             if (spent > 0 || earned > 0) item {
                 Text(stringResource(R.string.tl_money, f.money(spent), f.money(earned)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            items(list, key = { it.type + it.id }) { e ->
-                val (icon, colors) = style(e)
-                GlassCard(Modifier.fillMaxWidth(), onClick = { open(EntityRef(e.type, e.id, e.kind)) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(f.pattern(e.at, "h:mm a"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(64.dp))
-                        GradientIcon(icon, colors, size = 32.dp, iconSize = 16.dp, shape = RoundedCornerShape(10.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(e.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        e.amount?.let { Text(f.money(it, e.currency ?: "BDT"), style = MaterialTheme.typography.titleSmall) }
-                    }
-                }
+            // The day's entries on the same rail as everywhere else: income green, spending red, the rest as information.
+            if (list.isNotEmpty()) item(key = "rail") {
+                val green = com.lifora.core.designsystem.theme.LiforaThemeExtras.colors.income
+                val red = MaterialTheme.colorScheme.error
+                com.lifora.core.ui.TimelineRail(
+                    list.map { e ->
+                        com.lifora.core.ui.RailEntry(
+                            e.type + e.id, e.at, f.pattern(e.at, "h:mm a"), e.title,
+                            subtitle = e.amount?.let { f.money(it, e.currency ?: "BDT") }.orEmpty(),
+                            status = if (e.kind == RecordKind.TASK.name) com.lifora.core.model.agenda.RailStatus.DONE else com.lifora.core.model.agenda.RailStatus.INFO,
+                            emoji = emojiOf(e),
+                            accent = when (e.money) { TxnType.INCOME -> green; TxnType.EXPENSE -> red; else -> null },
+                            chip = kindWord(e),
+                            onClick = { open(EntityRef(e.type, e.id, e.kind)) },
+                        )
+                    },
+                    showNow = day == LocalDate.now(),
+                )
             }
         }
     }
 }
 
+private fun emojiOf(e: TimelineEntry): String = when (e.kind) {
+    "EXPENSE" -> "💸"; "INCOME" -> "💰"; RecordKind.TASK.name -> "✅"; RecordKind.IDEA.name -> "💡"; RecordKind.JOURNAL.name -> "📖"
+    RecordKind.HEALTH.name -> "❤️"; RecordKind.NOTE.name -> "📝"; RecordKind.GOAL.name -> "🎯"; else -> if (e.money != null) "💱" else "•"
+}
+
+@androidx.compose.runtime.Composable
+private fun kindWord(e: TimelineEntry): String? = e.money?.let { androidx.compose.ui.res.stringResource(it.labelRes()) }
+
+@Suppress("unused")
 private fun style(e: TimelineEntry): Pair<ImageVector, List<Color>> = when (e.kind) {
     "EXPENSE" -> Icons.Outlined.Payments to listOf(Color(0xFFF43F5E), Color(0xFFF97316))
     "INCOME" -> Icons.Outlined.Savings to listOf(Color(0xFF10B981), Color(0xFF06B6D4))

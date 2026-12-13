@@ -1,5 +1,37 @@
 # Changelog
 
+## One timeline everywhere: a week strip and a day rail in six places (version 0.31.1)
+
+### What was built
+- **A shared timeline** (`core/ui/Timeline.kt`), used the same way everywhere:
+  - **Week strip:** seven rounded day pills (day letter and date) from Saturday; the chosen day filled, a dot under
+    days with something on them, Friday tinted, today outlined. Swipe sideways or use the arrows for another week,
+    tap the month for any date, "Today" to come back. Day names and digits follow the app's language.
+  - **Day rail:** a node per entry — next (blue clock, gently pulsing unless motion is reduced), coming (grey),
+    done (green tick), missed (red), skipped (grey dash) — joined by a line, with a red **Now** line. Cards show the
+    time big, the name bold, details small and a status chip in words (not only colour); the next one has a blue
+    border and is scrolled into view. Cards can carry quick buttons and swipe actions.
+  - The status rule (`RailMath`): done and skipped stay so; the first entry still to come and not done is **next**;
+    later ones are coming; past ones not done are missed (doses get their grace time).
+- **Where it is used:**
+  1. **Health → Schedule:** the family's doses for any day, with who each is for; **Taken / Skip** by button or swipe;
+     past days show missed doses in red.
+  2. **Agenda → Day:** a new Day view beside the list, everything on that day (tasks, doses, habits, prayers,
+     money) with Done right on the card.
+  3. **Habits:** the day's habits on the rail at their times, the rest under "Any time"; tick by button or swipe.
+  4. **Prayer:** each prayer's start, azan, time to leave and jamaat, and the quiet-phone window, for any day; today's
+     prayers you ticked show as done.
+  5. **Life Timeline:** the chosen day's entries under the month heatmap on the same rail (income green, spending
+     red).
+  6. **Finance → Transactions:** a 🕒 Day switch shows each day's entries as a rail (money in green, out red).
+
+### How to test
+1. Health → Schedule: pick yesterday on the week strip; a dose you did not answer shows "Missed". Swipe today's next
+   dose right: it becomes "Done".
+2. Agenda → 📅 Day: today's items with the Now line; tap Done on a task.
+3. Prayer: the day rail shows azan and jamaat; swipe the week strip to next week.
+4. Switch the app to Bangla and dark theme: day names, digits and chips stay readable.
+
 ## Links: folders and rules, one copy of each link, pictures, a YouTube player that remembers where you were (version 0.31.0)
 
 ### What was built

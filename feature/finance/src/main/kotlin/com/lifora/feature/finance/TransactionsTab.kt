@@ -61,6 +61,8 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
         state.catalog.businessUnits.filter { !it.archived }.map { ChipOption<String?>(it.id, it.label(), FinanceIcons.of(it.icon), it.color) }
 
     var showFilters by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    // Each day as a timeline rail (money in green, money out red) instead of cards.
+    var railView by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (showFilters) FilterSheet(state, vm::setExtraFilters) { showFilters = false }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -113,6 +115,8 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
                     label = { Text(stringResource(R.string.fin_show_dues)) },
                 )
                 com.lifora.core.designsystem.component.InfoTip(stringResource(R.string.fin_show_dues), stringResource(R.string.fin_show_dues_info))
+                Spacer(Modifier.width(6.dp))
+                androidx.compose.material3.FilterChip(railView, { railView = !railView }, label = { Text("🕒 " + stringResource(com.lifora.core.ui.R.string.rail_day)) })
             }
             if (!state.filter.showDues && (state.dueOutMonth > 0 || state.dueInMonth > 0)) {
                 Text(
@@ -143,6 +147,26 @@ internal fun TransactionsTab(state: FinanceHomeState, vm: FinanceHomeViewModel, 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 6.dp, top = 8.dp),
                 )
+            }
+            if (railView) {
+                item(key = "rail$day") {
+                    com.lifora.core.ui.TimelineRail(
+                        list.sortedBy { it.occurredAt }.map { t ->
+                            val inflow = t.type.isInflow
+                            val acc = state.catalog.accountById[t.accountId]
+                            com.lifora.core.ui.RailEntry(
+                                t.id, t.occurredAt, f.pattern(t.occurredAt, "h:mm a"),
+                                (if (t.type.isTransfer) "" else if (inflow) "+" else "−") + f.money(t.amountMinor, t.currency),
+                                subtitle = listOfNotNull(t.categoryId?.let { state.catalog.categoryById[it]?.label() }, acc?.label(), t.description.ifBlank { null }).joinToString(" · "),
+                                accent = when { t.type.isTransfer -> null; inflow -> ext.income; else -> ext.expense },
+                                chip = stringResource(t.type.labelRes()),
+                                onClick = { actions.openTxn(t.id) },
+                            )
+                        },
+                        showNow = false,
+                    )
+                }
+                return@forEach
             }
             // A bazar receipt (one expense per account and category) shows as one stacked card.
             val seen = HashSet<String>()

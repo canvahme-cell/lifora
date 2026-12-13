@@ -231,4 +231,19 @@
         <item>Lent Rahim 500 taka</item>
         <item>Idea: a weekly family budget</item>
     </string-array>
+    <string name="rail_next">Next</string>
+    <string name="rail_upcoming">Upcoming</string>
+    <string name="rail_done">Done</string>
+    <string name="rail_missed">Missed</string>
+    <string name="rail_skipped">Skipped</string>
+    <string name="rail_info">Info</string>
+    <string name="rail_now">Now</string>
+    <string name="rail_today">Today</string>
+    <string name="rail_prev_week">Previous week</string>
+    <string name="rail_next_week">Next week</string>
+    <string name="rail_pick_date">Pick a date</string>
+    <string name="rail_ok">OK</string>
+    <string name="rail_day">Day</string>
+    <string name="rail_list">List</string>
+    <string name="rail_anytime">Any time</string>
 </resources>

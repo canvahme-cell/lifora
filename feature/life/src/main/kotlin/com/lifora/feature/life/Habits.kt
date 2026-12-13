@@ -304,6 +304,8 @@ fun HabitsScreen(onBack: () -> Unit, viewModel: HabitsViewModel = hiltViewModel(
                     }
                 }
             }
+            // The day on a timeline: habits with a time at their time, the rest under "any time" at the end of the day.
+            if (rows.isNotEmpty()) item(key = "rail") { HabitDayRail(rows, today) { id, day -> viewModel.toggle(id, day) } }
             if (groups.isNotEmpty()) item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(group.isEmpty(), { group = "" }, label = { Text(stringResource(R.string.hb_all)) })
@@ -830,5 +832,44 @@ internal fun AdhkarSession(list: List<Dua>, bn: Boolean, onDismiss: () -> Unit) 
                 }
             }
         }
+    }
+}
+
+/** A week strip and the chosen day's habits on the timeline rail; tap Done (or swipe right) to tick one. */
+@Composable
+private fun HabitDayRail(rows: List<HabitRow>, today: Long, onToggle: (String, Long) -> Unit) {
+    val f = LocalAppFormatter.current
+    val zone = java.time.ZoneId.systemDefault()
+    val dayState = rememberSaveable { androidx.compose.runtime.mutableLongStateOf(today) }
+    val day = dayState.longValue
+    val date = java.time.LocalDate.ofEpochDay(day)
+    val now = System.currentTimeMillis()
+    val endOfDay = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 60_000
+    val anytime = stringResource(com.lifora.core.ui.R.string.rail_anytime)
+    data class H(val row: HabitRow, val at: Long, val time: String)
+    val items = rows.filter { it.data.dueOn(day) }.flatMap { r ->
+        val times = r.data.times().mapNotNull { t -> runCatching { java.time.LocalTime.parse(t.padStart(5, '0')) }.getOrNull() }
+        if (times.isEmpty()) listOf(H(r, endOfDay, anytime))
+        else times.map { t -> val ms = date.atTime(t).atZone(zone).toInstant().toEpochMilli(); H(r, ms, f.pattern(ms, "h:mm a")) }
+    }.sortedBy { it.at }
+    val statuses = com.lifora.core.model.agenda.RailMath.statuses(
+        items.map { h -> com.lifora.core.model.agenda.RailInput(h.at, done = day in h.row.days, skipped = h.row.data.dayLog(day).skipped) }, now,
+    )
+    val marks = (-7L..7L).map { date.plusDays(it) }.associateWith { d -> rows.count { it.data.dueOn(d.toEpochDay()) } }
+    val doneWord = stringResource(com.lifora.core.ui.R.string.rail_done)
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+        com.lifora.core.ui.WeekStrip(date, marks, { dayState.longValue = it.toEpochDay() })
+        com.lifora.core.ui.TimelineRail(
+            items.mapIndexed { i, h ->
+                val open = day <= today && statuses[i] != com.lifora.core.model.agenda.RailStatus.DONE && statuses[i] != com.lifora.core.model.agenda.RailStatus.SKIPPED
+                val tick = com.lifora.core.ui.RailAction(doneWord) { onToggle(h.row.habit.id, day) }
+                com.lifora.core.ui.RailEntry(
+                    h.row.habit.id + h.at, h.at, h.time, h.row.habit.title, subtitle = h.row.data.group,
+                    status = statuses[i], emoji = h.row.data.icon.ifBlank { "🔥" },
+                    actions = if (open) listOf(tick) else emptyList(), swipeRight = tick.takeIf { open },
+                )
+            },
+            Modifier.padding(top = 8.dp), now = now, showNow = day == today, empty = stringResource(R.string.habits_empty),
+        )
     }
 }

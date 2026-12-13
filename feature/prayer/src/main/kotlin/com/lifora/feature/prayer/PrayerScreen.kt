@@ -128,6 +128,8 @@ class PrayerViewModel @Inject constructor(
         if (changed) runCatching { reminders.reschedule() }
     }
     fun times(date: LocalDate) = settings.times(date)
+    /** The phone-mode windows of [date] (for the day's timeline). */
+    fun modeWindows(date: LocalDate) = settings.modeWindows(date, date)
 
     /** Prayers ticked per day and make-up prayers logged: for the qaza count and the month's figures. */
     val ticks = log.prayerTicks.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyMap())
@@ -246,6 +248,13 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                         )
                     }
                 }
+            }
+            // The day on a timeline: each prayer's start, azan, time to leave and jamaat, and the quiet-phone window.
+            var railDay by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+            val day = LocalDate.ofEpochDay(railDay)
+            GlassCard(Modifier.fillMaxWidth()) {
+                com.lifora.core.ui.WeekStrip(day, emptyMap(), { railDay = it.toEpochDay() })
+                com.lifora.core.ui.TimelineRail(prayerRail(day, c, viewModel, logged.keys, today, now, ::time), Modifier.padding(top = 8.dp), now = now)
             }
             // One compact table: when each prayer time starts, its azan and jamaat (tap a cell to set your mosque's times).
             GlassCard(Modifier.fillMaxWidth()) {
@@ -489,5 +498,42 @@ private fun RamadanCard(vm: PrayerViewModel, today: LocalDate, ramadanDay: Int) 
                 ) { Text(f.number((i + 1).toLong()), style = MaterialTheme.typography.labelSmall, color = if (d in nights) Color.White else MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
+    }
+}
+
+/** A day's prayer moments for the timeline rail; today's prayers you ticked show as done. */
+@Composable
+private fun prayerRail(
+    day: LocalDate, c: com.lifora.core.data.reminders.PrayerConfig, vm: PrayerViewModel, logged: Set<String>, today: LocalDate, now: Long,
+    time: (LocalDateTime) -> String,
+): List<com.lifora.core.ui.RailEntry> {
+    val zone = ZoneId.systemDefault()
+    fun ms(t: LocalDateTime) = t.atZone(zone).toInstant().toEpochMilli()
+    data class M(val at: LocalDateTime, val title: String, val emoji: String, val prayer: Prayer?, val main: Boolean, val sub: String = "")
+    val list = ArrayList<M>()
+    val azanWord = stringResource(R.string.pr_col_azan)
+    val jamaatWord = stringResource(R.string.pr_col_jamaat)
+    val leaveWord = stringResource(R.string.pr_rail_leave)
+    val quietWord = stringResource(R.string.pr_phone_mode)
+    remember(c, day) { vm.times(day) }.forEach { (p, t) ->
+        val name = p.label()
+        list += M(t, name, if (p == Prayer.SUNRISE) "🌅" else "🕌", p.takeIf { it != Prayer.SUNRISE }, p != Prayer.SUNRISE)
+        if (p == Prayer.SUNRISE) return@forEach
+        com.lifora.core.model.prayer.PrayerEvents.at(t, c.azan[p].orEmpty())?.let { list += M(it, "$name · $azanWord", "📢", null, false) }
+        com.lifora.core.model.prayer.PrayerEvents.at(t, c.jamaatSlot(p, day))?.let { j ->
+            if (c.walk > 0) list += M(j.minusMinutes(c.walk + 5L), "$name · $leaveWord", "🚶", null, false)
+            list += M(j, "$name · $jamaatWord", "🤲", null, false, c.activeMosque?.name.orEmpty())
+        }
+    }
+    if (c.enabled && c.mode != com.lifora.core.data.reminders.PhoneMode.OFF) remember(c, day) { vm.modeWindows(day) }.forEach { w ->
+        list += M(w.start, quietWord, "🔕", null, false, time(w.start) + " – " + time(w.end))
+    }
+    val sorted = list.sortedBy { it.at }
+    val isToday = day == today
+    val statuses = if (isToday) {
+        com.lifora.core.model.agenda.RailMath.statuses(sorted.map { m -> com.lifora.core.model.agenda.RailInput(ms(m.at), done = m.prayer?.name in logged, info = !m.main) }, now)
+    } else sorted.map { m -> if (!m.main) com.lifora.core.model.agenda.RailStatus.INFO else if (day.isAfter(today)) com.lifora.core.model.agenda.RailStatus.UPCOMING else com.lifora.core.model.agenda.RailStatus.INFO }
+    return sorted.mapIndexed { i, m ->
+        com.lifora.core.ui.RailEntry("${m.title}${ms(m.at)}", ms(m.at), time(m.at), m.title, m.sub, statuses[i], m.emoji)
     }
 }

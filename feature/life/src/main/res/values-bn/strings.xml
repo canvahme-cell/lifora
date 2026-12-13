@@ -715,4 +715,6 @@
     <string name="hb_adhkar">আযকার</string>
     <string name="hb_adhkar_done">সব শেষ — আল্লাহ কবুল করুন</string>
     <string name="hb_next">পরেরটি</string>
+    <string name="hx_schedule">সময়সূচি</string>
+    <string name="hx_no_doses">এই দিনে কোনো ডোজ নেই</string>
 </resources>

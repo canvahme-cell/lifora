@@ -132,6 +132,18 @@ class AgendaViewModel @Inject constructor(
 
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
 
+    /** The "Day" view: one day with everything on it, done, missed and coming. */
+    val railDay = MutableStateFlow(LocalDate.now())
+    val dayItems: StateFlow<List<AgendaItem>> = combine(railDay, minute, agenda.showPrayers, _query) { d, now, sp, q -> listOf(d, now, sp, q) }.flatMapLatest { (d, now, sp, q) ->
+        val zone = ZoneId.systemDefault()
+        val from = (d as LocalDate).atStartOfDay(zone).toInstant().toEpochMilli()
+        val to = d.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val groups = (q as AgendaQuery).groups
+        agenda.observe(from, to, now as Long).map { l ->
+            l.filter { it.at in from until to && (groups.isEmpty() || it.group in groups) && (sp as Boolean || it.group != AgendaGroup.PRAYER) }.sortedBy { it.at }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun setStatus(s: AgendaStatus) = _query.update { it.copy(status = s) }
     fun setRange(r: AgendaRange) = _query.update { it.copy(range = r) }
     fun setCustom(from: LocalDate, to: LocalDate) = _query.update { it.copy(range = AgendaRange.CUSTOM, customFrom = from, customTo = to) }
@@ -301,7 +313,43 @@ fun AgendaScreen(onBack: () -> Unit, onOpen: (AgendaItem) -> Unit, viewModel: Ag
             FilterChip(q.groups.isEmpty(), { viewModel.toggleGroup(null) }, label = { Text(stringResource(R.string.ag_g_all)) })
             AgendaGroup.entries.forEach { g -> FilterChip(g in q.groups, { viewModel.toggleGroup(g) }, label = { Text(groupLabel(g)) }) }
         }
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // List (by status) or Day (one day on the timeline rail).
+        var dayView by rememberSaveable { mutableStateOf(false) }
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(!dayView, { dayView = false }, label = { Text(stringResource(com.lifora.core.ui.R.string.rail_list)) })
+            FilterChip(dayView, { dayView = true }, label = { Text("📅 " + stringResource(com.lifora.core.ui.R.string.rail_day)) })
+        }
+        if (dayView) {
+            val railDay by viewModel.railDay.collectAsStateWithLifecycle()
+            val dayItems by viewModel.dayItems.collectAsStateWithLifecycle()
+            val now = System.currentTimeMillis()
+            val next = com.lifora.core.model.agenda.RailMath.statuses(
+                dayItems.map { com.lifora.core.model.agenda.RailInput(it.at, done = it.status == AgendaStatus.DONE, info = it.status == AgendaStatus.MISSED) }, now,
+            )
+            val doneWord = stringResource(com.lifora.core.ui.R.string.rail_done)
+            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp)) {
+                item(key = "week") { com.lifora.core.ui.WeekStrip(railDay, emptyMap(), { viewModel.railDay.value = it }) }
+                item(key = "rail") {
+                    com.lifora.core.ui.TimelineRail(
+                        dayItems.mapIndexed { idx, i ->
+                            val status = when (i.status) {
+                                AgendaStatus.DONE -> com.lifora.core.model.agenda.RailStatus.DONE
+                                AgendaStatus.MISSED -> com.lifora.core.model.agenda.RailStatus.MISSED
+                                AgendaStatus.UPCOMING -> if (next[idx] == com.lifora.core.model.agenda.RailStatus.NEXT) com.lifora.core.model.agenda.RailStatus.NEXT else com.lifora.core.model.agenda.RailStatus.UPCOMING
+                            }
+                            val answer = com.lifora.core.ui.RailAction(doneWord) { viewModel.done(i) }.takeIf { viewModel.canAnswer(i) && i.status != AgendaStatus.DONE }
+                            com.lifora.core.ui.RailEntry(
+                                i.key, i.at, if (i.allDay) stringResource(com.lifora.core.ui.R.string.rail_anytime) else f.pattern(i.at, "h:mm a"), i.title,
+                                subtitle = listOfNotNull(i.detail.ifBlank { null }, i.amountMinor?.let { f.money(it, i.currency ?: cat.baseCurrency) }).joinToString(" · "),
+                                status = status, chip = groupLabel(i.group), onClick = { onOpen(i) },
+                                actions = listOfNotNull(answer), swipeRight = answer,
+                            )
+                        },
+                        Modifier.padding(top = 8.dp), now = now, showNow = railDay == LocalDate.now(), empty = stringResource(R.string.ag_empty),
+                    )
+                }
+            }
+        } else LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "summary") {
                 val (inn, out) = Agenda.moneyTotals(items, cat.baseCurrency)
                 GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp), strong = true) {

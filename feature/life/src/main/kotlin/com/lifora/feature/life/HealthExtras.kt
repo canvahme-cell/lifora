@@ -84,6 +84,57 @@ internal fun TodayDosesCard(all: List<Record>, logs: List<Pair<Long, DoseLogData
     }
 }
 
+/**
+ * The family's doses on a timeline for any day: the week strip on top (a dot on days with doses), then each dose
+ * with its time, medicine and amount, who it is for, and its state — next, coming, taken, skipped or missed. Taken /
+ * Skip by button or by swiping the card.
+ */
+@Composable
+internal fun DoseScheduleCard(all: List<Record>, logs: List<Pair<Long, DoseLogData>>, cat: FinanceCatalog, onDose: (Record, Medicine, String, Boolean, Long) -> Unit) {
+    val f = LocalAppFormatter.current
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val dayState = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableLongStateOf(today.toEpochDay()) }
+    val day = LocalDate.ofEpochDay(dayState.longValue)
+    val now = System.currentTimeMillis()
+    val meds = all.flatMap { r ->
+        runCatching { r.typed<HealthData>() }.getOrNull()?.medicines.orEmpty().filter { it.name.isNotBlank() && (it.remind || it.amounts.any { a -> a > 0 }) }.map { r to it }
+    }
+    if (meds.isEmpty()) return
+    val weekStart = day.minusDays(7)
+    val marks = (0..14L).map { weekStart.plusDays(it) }.associateWith { d -> meds.sumOf { (r, m) -> MedCourse.planned(m, r.startAt, d, d, zone).size } }
+    val doses = meds.flatMap { (r, m) ->
+        val mine = MedCourse.logsFor(logs, r.id, m.name).filter { (at, l) -> Instant.ofEpochMilli(l.scheduledAt ?: at).atZone(zone).toLocalDate() == day }
+        MedCourse.planned(m, r.startAt, day, day, zone).map { pd -> Triple(r to m, pd, mine.firstOrNull { (_, l) -> l.slot == pd.slot }?.second) }
+    }.sortedBy { it.second.at(zone) }
+    val statuses = com.lifora.core.model.agenda.RailMath.statuses(
+        doses.map { (_, pd, ans) -> com.lifora.core.model.agenda.RailInput(pd.at(zone), done = ans != null && !ans.skipped, skipped = ans?.skipped == true) }, now, MedCourse.GRACE_MS,
+    )
+    val takeWord = stringResource(R.string.md_take)
+    val skipWord = stringResource(R.string.md_skip)
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+        Text("🗓 " + stringResource(R.string.hx_schedule), style = MaterialTheme.typography.titleMedium)
+        com.lifora.core.ui.WeekStrip(day, marks, { dayState.longValue = it.toEpochDay() })
+        com.lifora.core.ui.TimelineRail(
+            doses.mapIndexed { i, (rm, pd, ans) ->
+                val (r, m) = rm
+                val at = pd.at(zone)
+                val open = ans == null && day <= today
+                val take = com.lifora.core.ui.RailAction(takeWord) { onDose(r, m, pd.slot, false, at) }
+                val skip = com.lifora.core.ui.RailAction(skipWord) { onDose(r, m, pd.slot, true, at) }
+                com.lifora.core.ui.RailEntry(
+                    "${r.id}${m.name}${pd.slot}", at, f.pattern(at, "h:mm a"), m.name,
+                    subtitle = listOfNotNull(f.digits(Dose.amount(pd.amount)), r.personId?.let { cat.personById[it]?.name }).joinToString(" · "),
+                    status = statuses[i], emoji = "💊",
+                    actions = if (open) listOf(take, skip) else emptyList(),
+                    swipeRight = take.takeIf { open }, swipeLeft = skip.takeIf { open },
+                )
+            },
+            Modifier.padding(top = 8.dp), now = now, showNow = day == today, empty = stringResource(R.string.hx_no_doses),
+        )
+    }
+}
+
 /** Medicines that run out within a week (counted stock at the planned rate), with one tap to put them all on the bazar list. */
 @Composable
 internal fun RefillCard(all: List<Record>, onRefill: (List<Pair<Record, Medicine>>) -> Unit) {
