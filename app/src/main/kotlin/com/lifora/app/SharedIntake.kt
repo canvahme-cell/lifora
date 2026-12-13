@@ -21,6 +21,9 @@ object SharedIntake {
     /** When Lifora comes to the front: if something new was copied in another app, offer it (without reading it). */
     fun checkClipboard(context: android.content.Context) {
         if (pending.value != null) return
+        // Only in the clipboard's "ask first" mode; "save by itself" keeps copies without asking.
+        val clips = runCatching { com.lifora.core.data.capture.ClipHistoryRepository.from(context).settings.value }.getOrNull()
+        if (clips != null && clips.capture != "ASK") return
         if (com.lifora.core.data.capture.ClipOffer.check(context)) pending.value = Shared.ClipOffer
     }
 

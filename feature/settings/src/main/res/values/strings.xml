@@ -122,8 +122,8 @@
     <string name="g_restore_go">Restore</string>
     <string name="g_close">Close</string>
     <string name="g_disconnect">Disconnect</string>
-    <string name="settings_clip">Offer copied text</string>
-    <string name="settings_clip_desc">When you copy text in another app and open Lifora, it asks whether to add it to the Inbox. The text is read only if you tap Add; passwords and codes are never offered.</string>
+    <string name="settings_clip">Clipboard</string>
+    <string name="settings_clip_desc">History of what you copy, how copies from other apps are taken, the notification and the tile</string>
     <string name="nf_title">Notifications</string>
     <string name="nf_row">Reminders, alerts, quiet hours</string>
     <string name="nf_phone">On this phone</string>

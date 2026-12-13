@@ -91,6 +91,7 @@ class SettingsLinks(
     val secrets: () -> Unit = {},
     val account: () -> Unit = {},
     val notifications: () -> Unit = {},
+    val clipboard: () -> Unit = {},
 )
 
 @Composable
@@ -184,11 +185,8 @@ fun SettingsScreen(
             SectionHeader(stringResource(R.string.nf_title))
             Group(6) {
                 ValueRow(Icons.Outlined.NotificationsActive, G_AMBER, stringResource(R.string.nf_title), stringResource(R.string.nf_row), onClick = links.notifications)
-                var clip by remember { mutableStateOf(com.lifora.core.data.capture.ClipOffer.isEnabled(context)) }
-                SwitchRow(
-                    Icons.Outlined.Sms, G_GREEN, stringResource(R.string.settings_clip), stringResource(R.string.settings_clip_desc), clip,
-                    { v -> clip = v; com.lifora.core.data.capture.ClipOffer.setEnabled(context, v) },
-                )
+                // The clipboard history and how copies from other apps are taken (its own page).
+                ValueRow(Icons.Outlined.Sms, G_GREEN, stringResource(R.string.settings_clip), stringResource(R.string.settings_clip_desc), onClick = links.clipboard)
             }
 
             VoiceSection(7)

@@ -29,12 +29,13 @@ fun NavGraphBuilder.settingsScreen(
     onOpenSecrets: () -> Unit,
     onOpenAccount: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
+    onOpenClipboard: () -> Unit = {},
 ) {
     composable<SettingsRoute> {
         SettingsScreen(
             onBack = onBack,
             onPinSetup = onPinSetup,
-            links = SettingsLinks(onOpenAccounts, onOpenBusinessUnits, onOpenCategories, onOpenRates, onOpenSecrets, onOpenAccount, notifications = onOpenNotifications),
+            links = SettingsLinks(onOpenAccounts, onOpenBusinessUnits, onOpenCategories, onOpenRates, onOpenSecrets, onOpenAccount, notifications = onOpenNotifications, clipboard = onOpenClipboard),
         )
     }
     composable<AccountRoute> { AccountScreen(onBack = onBack) }

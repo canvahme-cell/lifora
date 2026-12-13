@@ -115,6 +115,15 @@
     <string name="pm_failed_title">The phone is still quiet after prayer</string>
     <string name="pm_failed_text">Android did not let Lifora turn the ringer back on. Allow Do Not Disturb access, or tap Make it general now.</string>
     <string name="pm_allow">Allow access</string>
+    <string name="cb_channel">Clipboard</string>
+    <string name="cb_title">Lifora clipboard</string>
+    <string name="cb_text">Copied something? Save it here.</string>
+    <string name="cb_save_copied">Save copied</string>
+    <string name="cb_history">History</string>
+    <string name="cb_saved">Saved to the clipboard history</string>
+    <string name="cb_nothing">Nothing is copied right now</string>
+    <string name="cb_private">Not saved: it is marked private</string>
+    <string name="cb_not_kept">Not saved (history off, or it looks like a password)</string>
     <string name="rem_call">Call %1$s</string>
     <string name="rem_azan">Azan: %1$s</string>
     <string name="rem_jamaat">%1$s jamaat in %2$d min</string>

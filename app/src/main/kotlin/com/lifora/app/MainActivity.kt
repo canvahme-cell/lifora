@@ -101,7 +101,11 @@ class MainActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // Android lets an app read the clipboard only while it has focus.
-        if (hasFocus) SharedIntake.checkClipboard(this)
+        if (hasFocus) {
+            // A new copy from another app goes into the clipboard history (or Lifora asks, in "ask first" mode).
+            com.lifora.core.data.capture.ClipboardHub.captureIfNew(this)
+            SharedIntake.checkClipboard(this)
+        }
     }
 
     override fun onStop() {

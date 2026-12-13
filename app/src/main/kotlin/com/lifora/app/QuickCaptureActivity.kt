@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lifora.core.data.lock.AppLockManager
 import com.lifora.core.data.lock.LockState
@@ -55,6 +56,7 @@ class QuickCaptureActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // Android lets an app read the clipboard only while it has focus, so this waits for it.
+        if (hasFocus) com.lifora.core.data.capture.ClipboardHub.captureIfNew(this)
         if (hasFocus && openedEmpty && !checkedClip) {
             checkedClip = true
             pasted.value = com.lifora.core.data.capture.ClipOffer.recentForSheet(this)
@@ -77,6 +79,7 @@ class QuickCaptureActivity : ComponentActivity() {
             val voice by voiceOpen.collectAsStateWithLifecycle()
             val spoken by heard.collectAsStateWithLifecycle()
             val text by incoming.collectAsStateWithLifecycle()
+            val recentClips by remember { com.lifora.core.data.capture.ClipHistoryRepository.from(this).recent(3) }.collectAsStateWithLifecycle(initialValue = emptyList())
             val arrival by arrivals.collectAsStateWithLifecycle()
             val s by settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val lockState by lock.state.collectAsStateWithLifecycle()
@@ -110,6 +113,7 @@ class QuickCaptureActivity : ComponentActivity() {
                         },
                         onDone = { finish() },
                         fromVoice = spoken != null,
+                        recentClips = recentClips.map { it.text },
                         onOpenLinks = {
                             startActivity(
                                 Intent(this, MainActivity::class.java).setAction(com.lifora.app.widget.QUICK_ACTION)

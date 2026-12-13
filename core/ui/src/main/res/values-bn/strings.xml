@@ -154,6 +154,8 @@
     <string name="section_prayer">নামাজের সময়</string>
     <string name="section_prayer_desc">আপনার জেলার নামাজের সময়, হিজরি তারিখ, সেহরি-ইফতার, রিমাইন্ডার আর সাইলেন্ট মোড।</string>
     <string name="section_links">লিংক</string>
+    <string name="section_clipboard">ক্লিপবোর্ড</string>
+    <string name="section_clipboard_desc">যা কপি করেছেন, পিন করা ক্লিপ, দ্রুত কাজ</string>
     <string name="section_links_desc">কপি বা শেয়ার করা ভিডিও আর ওয়েবসাইট, শিরোনামসহ</string>
     <string name="voice_speak">বলুন</string>
     <string name="voice_fab">ভয়েস কমান্ড (চাপ দিয়ে বলুন, ধরে রেখে বলুন, টেনে সরান)</string>

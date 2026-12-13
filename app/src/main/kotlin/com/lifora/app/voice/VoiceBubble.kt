@@ -142,6 +142,10 @@ class VoiceBubbleService : Service() {
                         lp.x = if (right) screenW - size else 0
                         runCatching { wm.updateViewLayout(v, lp) }
                         VoicePrefs.setMicSpot(this, if (right) 1f else 0f, lp.y.toFloat() / screenH)
+                    } else if (e.eventTime - e.downTime >= ViewConfiguration.getLongPressTimeout()) {
+                        // Long press: save what is copied into the clipboard history.
+                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        runCatching { startActivity(com.lifora.core.data.capture.ClipNotification.grabIntent(this, "bubble")) }
                     } else {
                         v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         runCatching { startActivity(voiceIntent(this)) }

@@ -50,6 +50,9 @@ object DatabaseModule {
     fun provideAiUsageDao(db: LiforaDatabase): com.lifora.core.database.dao.AiUsageDao = db.aiUsageDao()
 
     @Provides
+    fun provideClipDao(db: LiforaDatabase): com.lifora.core.database.dao.ClipDao = db.clipDao()
+
+    @Provides
     fun providePlanningDao(db: LiforaDatabase): com.lifora.core.database.dao.PlanningDao = db.planningDao()
 
     @Provides

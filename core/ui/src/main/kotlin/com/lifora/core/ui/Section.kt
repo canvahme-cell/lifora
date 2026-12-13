@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Diamond
@@ -65,6 +66,7 @@ enum class Section(
     SECRETS("secrets", Icons.Outlined.Key, R.string.section_secrets, R.string.section_secrets_desc, null, 0xFF7C3AED, 0xFFEC4899),
     INBOX("inbox", Icons.Outlined.Inbox, R.string.section_inbox, R.string.section_inbox_desc, null, 0xFF818CF8, 0xFFC084FC),
     LINKS("links", Icons.Outlined.Link, R.string.section_links, R.string.section_links_desc, null, 0xFFEF4444, 0xFF0EA5E9),
+    CLIPBOARD("clipboard", Icons.Outlined.ContentPaste, R.string.section_clipboard, R.string.section_clipboard_desc, null, 0xFF0EA5E9, 0xFF22C55E),
     TOOLS("tools", Icons.Outlined.Handyman, R.string.section_tools, R.string.section_tools_desc, null, 0xFFF97316, 0xFF8B5CF6),
     TRASH("trash", Icons.Outlined.Delete, R.string.section_trash, R.string.section_trash_desc, null, 0xFF64748B, 0xFF94A3B8),
     SETTINGS("settings", Icons.Outlined.Settings, R.string.section_settings, R.string.section_settings_desc, null, 0xFF475569, 0xFF6366F1),

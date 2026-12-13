@@ -115,6 +115,15 @@
     <string name="pm_failed_title">নামাজের পরেও ফোন চুপ আছে</string>
     <string name="pm_failed_text">Android রিংগার চালু করতে দেয়নি। \"বিরক্ত করবেন না\"-এর অনুমতি দিন, অথবা \"এখনই জেনারেল করো\" চাপুন।</string>
     <string name="pm_allow">অনুমতি দিন</string>
+    <string name="cb_channel">ক্লিপবোর্ড</string>
+    <string name="cb_title">Lifora ক্লিপবোর্ড</string>
+    <string name="cb_text">কিছু কপি করেছেন? এখানে সেভ করুন।</string>
+    <string name="cb_save_copied">কপি করা সেভ</string>
+    <string name="cb_history">ইতিহাস</string>
+    <string name="cb_saved">ক্লিপবোর্ড ইতিহাসে সেভ হয়েছে</string>
+    <string name="cb_nothing">এখন কিছু কপি করা নেই</string>
+    <string name="cb_private">সেভ হয়নি: এটা গোপন হিসেবে চিহ্নিত</string>
+    <string name="cb_not_kept">সেভ হয়নি (ইতিহাস বন্ধ, অথবা পাসওয়ার্ডের মতো দেখতে)</string>
     <string name="rem_call">কল করুন: %1$s</string>
     <string name="rem_azan">আযান: %1$s</string>
     <string name="rem_jamaat">%1$s জামাত %2$d মিনিট পরে</string>

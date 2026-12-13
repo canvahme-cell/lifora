@@ -29,6 +29,9 @@
     <string name="clip_money_add">যোগ করুন</string>
     <string name="process_text_label">Lifora</string>
     <string name="tile_capture">Lifora ক্যাপচার</string>
+    <string name="tile_clip">কপি সেভ</string>
+    <string name="clip_keep_label">Lifora ক্লিপবোর্ডে রাখুন</string>
+    <string name="clip_share_label">Lifora ক্লিপবোর্ড</string>
     <string name="tile_voice">Lifora ভয়েস</string>
     <string name="shortcut_voice">ভয়েস কমান্ড</string>
     <string name="shortcut_voice_long">ভয়েস কমান্ড বলুন</string>

@@ -1,5 +1,44 @@
 # Changelog
 
+## Clipboard history: everything you copy, kept and one tap away (version 0.28.0)
+
+### What was built
+- **More → Clipboard:** what you copied, newest first, with **📌 pinned** clips on top and the rest under Today /
+  Yesterday / This week / Earlier. Search, and chips by kind: links, phone numbers, OTPs, money, code, text.
+  - **Tap = copy** again (it moves to the top); **swipe left = delete** with Undo; **swipe right = pin / unpin**.
+  - **Long-press** to choose several: delete, pin, copy them together (one per line), share.
+  - **Quick buttons by kind:** a link → Save to Links / Open; a phone number → Call / WhatsApp / Add contact; money
+    → Expense / Income (the editor opens with the amount); text, addresses and code → Inbox / Note / Task; an e-mail
+    → write; an OTP → copy just the code, with how long it is kept.
+  - Edit a clip's text, give a pinned clip a name ("Home address"), move pinned clips up.
+- **How copies get in** (Android lets an app read the clipboard only while it is open):
+  - **Copies made in Lifora** (links, the assistant, ideas, numbers…) are kept straight away.
+  - **Copies from other apps are saved when Lifora comes to the front** (or the floating sheet opens) — or, in
+    "Ask first" mode, Lifora asks as before.
+  - **"📋 Lifora clipboard" in the notifications** (turn on in its settings): **Save copied** and **History**; the
+    expanded notification shows the last three clips (hidden on the lock screen).
+  - **Quick Settings tile "Save copied"**, **"Keep in Lifora clipboard"** in the text-selection menu, **"Lifora
+    clipboard"** in Share, and a **long-press on the voice bubble**.
+  - The floating capture sheet shows the newest clips as chips to drop in with one tap.
+- **Privacy:** sensitive copies (passwords, OTPs marked private, everything copied from the Vault) are never kept;
+  text that looks like a password is skipped (setting, on by default); OTPs go by themselves after 10 minutes; the
+  history stays on this phone (not synced) in the encrypted database; at most 10,000 characters a clip.
+- **Settings → Clipboard:** history on/off; copies from other apps: save by itself (default) / ask first / off;
+  delete by itself after 1 / 7 / **30** / 90 days / never (pinned never); keep at most 200 / **500** / 1000; OTPs go
+  after 5 / **10** / 30 minutes; skip passwords; the notification; add the tile; delete all not pinned. Old and
+  expired clips are removed once a day and when Lifora starts.
+- Database version 10 (new local-only `clip_item` table, added automatically).
+
+### How to test
+1. Copy a sentence in Chrome, open Lifora → More → Clipboard: it is there. Copy the same again: still one clip,
+   moved up.
+2. Swipe it left: deleted; tap Undo: back. Swipe right: pinned at the top.
+3. Copy "01712345678" somewhere, open Lifora: the clip shows Call / WhatsApp / Add contact.
+4. Vault → copy a password, then open the Clipboard screen: it is not there.
+5. Clipboard settings → turn on the notification. Copy text in another app, pull down the notifications and tap
+   **Save copied**: "Saved to the clipboard history".
+6. Select text in any app → ⋮ → "Keep in Lifora clipboard": saved without opening Lifora.
+
 ## Prayer phone mode: quiet once at the start, general once at the end, never stuck on silent (version 0.27.1)
 
 ### What was built

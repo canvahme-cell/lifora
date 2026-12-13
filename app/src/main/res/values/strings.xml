@@ -29,6 +29,9 @@
     <string name="clip_money_add">Add</string>
     <string name="process_text_label">Lifora</string>
     <string name="tile_capture">Lifora capture</string>
+    <string name="tile_clip">Save copied</string>
+    <string name="clip_keep_label">Keep in Lifora clipboard</string>
+    <string name="clip_share_label">Lifora clipboard</string>
     <string name="tile_voice">Lifora voice</string>
     <string name="shortcut_voice">Voice command</string>
     <string name="shortcut_voice_long">Speak a voice command</string>

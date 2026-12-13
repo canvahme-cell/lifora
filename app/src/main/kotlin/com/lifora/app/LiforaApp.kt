@@ -245,6 +245,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     "scan" -> navController.navigate(com.lifora.feature.finance.ReceiptRoute())
                     "inbox" -> navController.navigateToInbox()
                     "links" -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
+                    "clipboard" -> navController.navigate(com.lifora.feature.inbox.ClipboardRoute)
                     "review" -> navController.navigate(com.lifora.feature.home.WeeklyReviewRoute)
                     "agenda" -> navController.navigate(com.lifora.feature.home.AgendaRoute)
                     "bazar" -> navController.navigate(com.lifora.feature.kit.BazarRoute())
@@ -322,6 +323,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                         when (section) {
                             Section.INBOX -> navController.navigateToInbox()
                             Section.LINKS -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
+                            Section.CLIPBOARD -> navController.navigate(com.lifora.feature.inbox.ClipboardRoute)
                             Section.TOOLS -> navController.navigate(com.lifora.feature.kit.ToolsRoute)
                             Section.TRASH -> navController.navigateToTrash()
                             Section.SETTINGS -> navController.navigateToSettings()
@@ -360,6 +362,10 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     },
                     onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
                     onOpenLink = { navController.navigate(com.lifora.feature.inbox.LinkDetailRoute(it)) },
+                    onOpenClipboardSettings = { navController.navigate(com.lifora.feature.inbox.ClipboardSettingsRoute) },
+                    onClipMoney = { type, amount -> navController.navigate(TxnEditorRoute(type = type, amount = amount)) },
+                    onClipNote = { t -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.NOTE.name, body = t.take(2000))) },
+                    onClipTask = { t -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.TASK.name, title = t.lines().first().take(200), body = t.take(2000))) },
                     onLoan = { direction, amount, person, reason, dueAt, inboxId ->
                         navController.navigate(
                             com.lifora.feature.finance.DueEditorRoute(direction = direction, amount = amount, personName = person.take(80), reason = reason.take(200), dueAt = dueAt, inboxId = inboxId),
@@ -378,6 +384,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenNotifications = { navController.navigate(com.lifora.feature.settings.NotificationsRoute) },
                     onOpenSecrets = { navController.navigateToSecrets() },
                     onOpenAccount = { navController.navigate(com.lifora.feature.settings.AccountRoute) },
+                    onOpenClipboard = { navController.navigate(com.lifora.feature.inbox.ClipboardSettingsRoute) },
                 )
                 pinSetupScreen(
                     onDone = { navController.popBackStack() },
@@ -409,6 +416,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 clipOffer = false
                 com.lifora.core.data.capture.ClipOffer.markOffered(ctx)
                 clipText = com.lifora.core.data.capture.ClipOffer.read(ctx)
+                clipText?.let { com.lifora.core.data.capture.ClipHistoryRepository.from(ctx).addLater(it, "focus") }
             },
         )
         // An alarm that rings or waits to ring again: answer it from here too.

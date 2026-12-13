@@ -609,6 +609,8 @@ fun FloatingCapture(
     pastedText: String? = null,
     onOpenLinks: (() -> Unit)? = null,
     fromVoice: Boolean = false,
+    /** The newest clips of the clipboard history: one tap puts one in the empty sheet. */
+    recentClips: List<String> = emptyList(),
 ) {
     val vm: CaptureFlowViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
     LaunchedEffect(Unit) { vm.fromVoice = fromVoice; vm.start(initialText) }
@@ -650,6 +652,18 @@ fun FloatingCapture(
                         leadingIcon = { Icon(Icons.Outlined.ContentPasteGo, null, Modifier.size(18.dp)) },
                         trailingIcon = { Icon(Icons.Outlined.Close, stringResource(R.string.cap_pasted_remove), Modifier.size(18.dp)) },
                     )
+                    Spacer(Modifier.height(8.dp))
+                }
+                val phaseNow by vm.phase.collectAsStateWithLifecycle()
+                if (current.isEmpty() && recentClips.isNotEmpty() && phaseNow == CapturePhase.Editing) {
+                    Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                        recentClips.forEach { t ->
+                            androidx.compose.material3.AssistChip(
+                                onClick = { vm.setText(t) },
+                                label = { Text("📋 " + t.replace('\n', ' ').take(28), maxLines = 1) },
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                 }
                 CaptureReview(vm, canAddNow = canAddNow, lockedHint = !canAddNow, onOpenApp = onOpenApp, onDone = onDone, onOpenLinks = onOpenLinks)

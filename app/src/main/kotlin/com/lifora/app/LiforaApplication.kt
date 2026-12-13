@@ -77,6 +77,7 @@ class LiforaApplication : Application(), Configuration.Provider {
         com.lifora.core.data.records.WatchLaterWorker.schedule(this)
         com.lifora.core.data.reminders.BriefingWorker.schedule(this)
         com.lifora.core.data.reminders.PhoneModeWorker.schedule(this)
+        com.lifora.core.data.capture.ClipPurgeWorker.schedule(this)
         com.lifora.core.data.smart.InboxTriageWorker.schedule(this)
         com.lifora.core.data.notify.NotificationCenter.ensureChannels(this)
         appScope.launch { financeRepository.ensureSeeded() }
@@ -88,6 +89,9 @@ class LiforaApplication : Application(), Configuration.Provider {
             runCatching { attachments.clearOpenCache() }
             runCatching { search.rebuildIfEmpty() }
             runCatching { reminders.reschedule() }
+            // Old and expired clips go; the clipboard notification comes back if it is turned on.
+            runCatching { com.lifora.core.data.capture.ClipHistoryRepository.from(this@LiforaApplication).purge() }
+            com.lifora.core.data.capture.ClipHistoryRepository.from(this@LiforaApplication).refreshNote()
         }
         records.onTimedChange = { appScope.launch { runCatching { reminders.reschedule() } } }
         // Locking the app also locks the Secrets Vault.

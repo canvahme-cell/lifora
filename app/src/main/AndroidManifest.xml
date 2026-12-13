@@ -82,6 +82,38 @@
             </intent-filter>
         </activity>
 
+        <!-- Clipboard history: saves what is copied (open for a moment), selected text or shared text. -->
+        <activity
+            android:name=".ClipGrabActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Lifora.Floating"
+            android:label="@string/clip_keep_label">
+            <intent-filter android:label="@string/clip_keep_label">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter android:label="@string/clip_share_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".ClipTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_clipboard"
+            android:label="@string/tile_clip"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- Focus: keeps blocked apps closed during a focus session. -->
         <service
             android:name=".focus.FocusGuardService"

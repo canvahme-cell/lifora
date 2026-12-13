@@ -47,6 +47,7 @@ object ClipOffer {
         val cm = c.getSystemService(ClipboardManager::class.java) ?: return false
         val d = runCatching { cm.primaryClipDescription }.getOrNull() ?: return false
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (ClipboardHub.isOwn(d)) return false
         val sensitive = isSensitive(d)
         val isText = d.hasMimeType("text/*")
         val stamp: String
@@ -87,6 +88,7 @@ object ClipOffer {
         if (!isEnabled(c)) return null
         val cm = c.getSystemService(ClipboardManager::class.java) ?: return null
         val d = runCatching { cm.primaryClipDescription }.getOrNull() ?: return null
+        if (ClipboardHub.isOwn(d)) return null
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val used = maxOf(p.getLong("offered_at", 0), p.getLong("filled_at", 0))
         if (!shouldFill(d.timestamp, used, p.getLong("left_at", 0), System.currentTimeMillis(), d.hasMimeType("text/*"), isSensitive(d))) return null
@@ -108,7 +110,11 @@ object ClipOffer {
     fun hash(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.trim().toByteArray()).joinToString("") { "%02x".format(it) }
 
-    private fun isSensitive(d: ClipDescription) = Build.VERSION.SDK_INT >= 33 && d.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+    /** Marked sensitive (passwords, OTPs, the Vault); the same extra is used on every Android version. */
+    internal fun isSensitive(d: ClipDescription) = d.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true
+
+    /** What tells this copy apart from the last one: its time, or its fingerprint when the phone gives no time. */
+    internal fun stamp(c: Context, d: ClipDescription): String = if (d.timestamp > 0) "t:${d.timestamp}" else "p:" + fingerprint(c, d)
 
     /**
      * A copy without a time: on Android 11 and older the text's own hash (reading shows no notice there); on newer

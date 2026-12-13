@@ -536,7 +536,8 @@ class SecretsRepository @Inject constructor(
      */
     fun copyToClipboard(label: String, text: String, itemId: String?, clearAfterMs: Long = 30_000) {
         val cm = context.getSystemService(ClipboardManager::class.java) ?: return
-        val clip = ClipData.newPlainText(label, text)
+        // "lifora:" marks Lifora's own copy: the clipboard history and the copied-text question never take it.
+        val clip = ClipData.newPlainText(com.lifora.core.data.capture.ClipboardHub.OWN + "secret", text)
         clip.description.extras = PersistableBundle().apply {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
