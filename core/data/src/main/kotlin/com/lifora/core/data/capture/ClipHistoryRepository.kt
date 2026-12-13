@@ -110,11 +110,15 @@ class ClipHistoryRepository @Inject constructor(
     /** Copied again from the history: it moves to the top. */
     suspend fun used(id: String) = dao.touch(id, System.currentTimeMillis())
 
-    suspend fun pin(id: String, pinned: Boolean) = dao.setPinned(id, pinned, if (pinned) dao.maxPinnedOrder() + 1 else 0)
+    suspend fun pin(id: String, pinned: Boolean) {
+        dao.setPinned(id, pinned, if (pinned) dao.maxPinnedOrder() + 1 else 0)
+        refreshNote()
+    }
 
     /** The pinned clips in the order the user dragged them to. */
     suspend fun reorderPinned(ids: List<String>) {
         ids.forEachIndexed { i, id -> dao.get(id)?.let { dao.upsert(it.copy(sortOrder = i + 1)) } }
+        refreshNote()
     }
 
     suspend fun edit(id: String, text: String, label: String) {
@@ -124,6 +128,7 @@ class ClipHistoryRepository @Inject constructor(
         // Edited into a text that is already kept: the two become one.
         dao.byHash(hash)?.takeIf { it.id != id }?.let { other -> dao.delete(listOf(other.id)) }
         dao.upsert(e.copy(text = t, hash = hash, kind = ClipRules.detect(t).name, label = label.trim().take(60)))
+        refreshNote()
     }
 
     /** Removes [ids]; returns them so "Undo" can put them back. */
@@ -156,6 +161,8 @@ class ClipHistoryRepository @Inject constructor(
     /** Puts the clipboard notification in step with the setting and the newest clips. */
     fun refreshNote() {
         scope.launch { runCatching { ClipNotification.show(context, _settings.value, latest(3)) } }
+        // The pinned-clips widget too.
+        runCatching { com.lifora.core.data.reminders.refreshTodayWidget(context) }
     }
 
     /** Fire-and-forget [add] for places that are not coroutines (copy buttons, activities). */

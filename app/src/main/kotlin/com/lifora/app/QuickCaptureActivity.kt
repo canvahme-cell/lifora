@@ -164,9 +164,7 @@ class QuickCaptureActivity : ComponentActivity() {
         }.onFailure { finish() }
     }
 
-    private fun textFrom(i: Intent?): String = when (i?.action) {
-        Intent.ACTION_PROCESS_TEXT -> i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
-        Intent.ACTION_SEND -> listOfNotNull(i.getStringExtra(Intent.EXTRA_SUBJECT), i.getStringExtra(Intent.EXTRA_TEXT)).filter { it.isNotBlank() }.distinct().joinToString("\n")
-        else -> ""
-    }.trim().take(5000)
+    private fun textFrom(i: Intent?): String = com.lifora.feature.inbox.SharedText.from(
+        i?.action, i?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT), i?.getStringExtra(Intent.EXTRA_SUBJECT), i?.getStringExtra(Intent.EXTRA_TEXT),
+    )
 }

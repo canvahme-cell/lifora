@@ -96,4 +96,8 @@
     <string name="fg_blocked">%1$s stays closed until your focus ends.</string>
     <string name="fg_back">Back to Lifora</string>
     <string name="fg_home">Home screen</string>
+    <string name="w_clips_name">Lifora pinned clips</string>
+    <string name="w_clips_title">Pinned clips</string>
+    <string name="w_clips_desc">Your pinned clips: tap one to copy</string>
+    <string name="w_clips_empty">Pin a clip in Lifora\'s clipboard to see it here</string>
 </resources>

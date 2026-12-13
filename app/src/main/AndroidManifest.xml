@@ -209,6 +209,21 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_prayer_info" />
         </receiver>
+        <!-- Pinned clips on the home screen; a tap copies one. -->
+        <receiver
+            android:name=".widget.ClipsWidget"
+            android:exported="false"
+            android:label="@string/w_clips_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_clips_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.ClipCopyReceiver"
+            android:exported="false" />
         <receiver
             android:name=".widget.BazarWidget"
             android:exported="false"

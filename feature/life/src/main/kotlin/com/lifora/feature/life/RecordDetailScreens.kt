@@ -485,10 +485,16 @@ private fun MedicineContent(rec: Record, name: String, onBack: () -> Unit, onEdi
                 DoseCalendar(MedCourse.byDay(m, rec.startAt, logs, now, 28, zone))
                 if (logs.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    logs.take(6).forEach { (at, l) ->
-                        Text((if (l.skipped) "⏭ " else "✓ ") + f.dateTime(at) + (l.slot.takeIf { it.isNotBlank() }?.let { " · " + f.digits(it) } ?: ""),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    // The latest answers on the timeline rail (taken / skipped).
+                    com.lifora.core.ui.TimelineRail(
+                        logs.take(8).map { (at, l) ->
+                            com.lifora.core.ui.RailEntry(
+                                "$at${l.slot}", at, f.dateTime(at), m.name, subtitle = l.slot.takeIf { it.isNotBlank() }?.let { f.digits(it) }.orEmpty(),
+                                status = if (l.skipped) com.lifora.core.model.agenda.RailStatus.SKIPPED else com.lifora.core.model.agenda.RailStatus.DONE,
+                            )
+                        },
+                        showNow = false,
+                    )
                 }
             }
             // Stock at home.

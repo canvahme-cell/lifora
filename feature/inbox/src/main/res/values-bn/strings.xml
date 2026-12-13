@@ -296,4 +296,5 @@
     <string name="ln_parent_folder">কোন ফোল্ডারের ভেতরে</string>
     <string name="ln_folder_color">রং</string>
     <string name="ln_top_level">সবার উপরে</string>
+    <string name="cb_drag">টেনে ক্রম বদলান</string>
 </resources>

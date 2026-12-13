@@ -31,6 +31,9 @@ import com.lifora.core.model.records.MedCourse
 import com.lifora.core.model.records.Medicine
 import com.lifora.core.model.records.Record
 import com.lifora.core.ui.LocalAppFormatter
+import com.lifora.core.ui.time12
+import androidx.compose.material.icons.outlined.Create
+import androidx.compose.material.icons.outlined.DeleteOutline
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -241,5 +244,70 @@ internal fun DoctorReportCard(onShare: () -> Unit) {
                 Text(stringResource(R.string.hx_report_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+/**
+ * A medicine as a card: its name with a status chip (taking / finished), the amount, "⏰ 8:15 PM | twice a day",
+ * "📅 ongoing" or the last day, stock, and ✏️ open / 🗑 remove.
+ */
+@Composable
+internal fun MedicineCard(rec: Record, m: Medicine, own: Boolean, active: Boolean, onOpen: () -> Unit, onDelete: (() -> Unit)?) {
+    val f = LocalAppFormatter.current
+    val confirmState = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    GlassCard(Modifier.fillMaxWidth(), onClick = onOpen) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("💊", style = MaterialTheme.typography.titleLarge)
+            androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(m.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                    com.lifora.core.ui.StatusChip(
+                        if (active) com.lifora.core.model.agenda.RailStatus.NEXT else com.lifora.core.model.agenda.RailStatus.DONE,
+                        stringResource(if (active) R.string.hh_active else R.string.hh_done),
+                    )
+                }
+                val amount = m.amounts.withIndex().filter { it.value > 0 }.map { it.value }.firstOrNull()
+                if (m.dose.isNotBlank() || amount != null) Text(listOfNotNull(amount?.let { f.digits(Dose.amount(it)) }, m.dose.ifBlank { null }).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                val freq = m.amounts.takeIf { it.isNotEmpty() }?.let { Dose.frequency(it) } ?: m.frequency
+                val times = m.times.joinToString(", ") { t -> f.time12(t) }
+                if (times.isNotBlank() || freq.isNotBlank()) Text(listOfNotNull(times.ifBlank { null }?.let { "⏰ $it" }, freq.ifBlank { null }).joinToString(" | "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("📅 " + (m.until?.let { stringResource(R.string.hx_until, f.date(it)) } ?: stringResource(R.string.hx_ongoing)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!own) Text(rec.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                m.stock?.let { s ->
+                    Text(
+                        stringResource(R.string.med_stock_line, Dose.amount(s), m.daysLeft()?.let { stringResource(R.string.med_stock_days, it) }.orEmpty()),
+                        style = MaterialTheme.typography.labelMedium, color = if (com.lifora.core.model.records.MedStock.low(m)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            com.lifora.core.designsystem.component.ActionIcon(androidx.compose.material.icons.Icons.Outlined.Create, stringResource(R.string.hx_edit), onOpen)
+            onDelete?.let { com.lifora.core.designsystem.component.ActionIcon(androidx.compose.material.icons.Icons.Outlined.DeleteOutline, stringResource(R.string.hx_delete), { confirmState.value = true }) }
+        }
+    }
+    if (confirmState.value && onDelete != null) com.lifora.core.ui.ConfirmDialog(stringResource(R.string.hx_delete) + "?", m.name, stringResource(R.string.hx_delete), onDelete, { confirmState.value = false })
+}
+
+/** The log book: answered doses of the last two weeks on the timeline (taken green, skipped grey), newest first. */
+@Composable
+internal fun LogBookCard(all: List<Record>, logs: List<Pair<Long, DoseLogData>>, cat: FinanceCatalog) {
+    val f = LocalAppFormatter.current
+    val since = System.currentTimeMillis() - 14 * 86_400_000L
+    val byId = all.associateBy { it.id }
+    val recent = logs.filter { it.first >= since }.sortedByDescending { it.first }.take(40)
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+        Text("📒 " + stringResource(R.string.hx_logbook), style = MaterialTheme.typography.titleMedium)
+        com.lifora.core.ui.TimelineRail(
+            recent.map { (at, l) ->
+                val who = byId[l.recordId]?.personId?.let { cat.personById[it]?.name }
+                com.lifora.core.ui.RailEntry(
+                    "$at${l.recordId}${l.medicine}${l.slot}", at, f.pattern(at, "d MMM, h:mm a"), l.medicine,
+                    subtitle = listOfNotNull(l.slot.ifBlank { null }?.let { f.digits(it) }, who).joinToString(" · "),
+                    status = if (l.skipped) com.lifora.core.model.agenda.RailStatus.SKIPPED else com.lifora.core.model.agenda.RailStatus.DONE, emoji = "💊",
+                )
+            },
+            Modifier.padding(top = 8.dp), showNow = false, empty = stringResource(R.string.hx_logbook_empty),
+        )
     }
 }

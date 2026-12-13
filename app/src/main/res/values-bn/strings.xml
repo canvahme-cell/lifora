@@ -96,4 +96,8 @@
     <string name="fg_blocked">ফোকাস শেষ না হওয়া পর্যন্ত %1$s বন্ধ থাকবে।</string>
     <string name="fg_back">Lifora-তে ফিরুন</string>
     <string name="fg_home">হোম স্ক্রিন</string>
+    <string name="w_clips_name">Lifora পিন করা ক্লিপ</string>
+    <string name="w_clips_title">পিন করা ক্লিপ</string>
+    <string name="w_clips_desc">পিন করা ক্লিপ: চাপলে কপি</string>
+    <string name="w_clips_empty">Lifora ক্লিপবোর্ডে কোনো ক্লিপ পিন করুন, এখানে দেখাবে</string>
 </resources>

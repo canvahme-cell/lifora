@@ -128,6 +128,10 @@ class PrayerViewModel @Inject constructor(
         if (changed) runCatching { reminders.reschedule() }
     }
     fun times(date: LocalDate) = settings.times(date)
+    /** The prayers ticked on [date], and how many on each day. */
+    fun prayedOn(date: LocalDate) = log.prayersOn(date)
+    val prayedPerDay = log.prayedPerDay.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     /** The phone-mode windows of [date] (for the day's timeline). */
     fun modeWindows(date: LocalDate) = settings.modeWindows(date, date)
 
@@ -252,9 +256,12 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
             // The day on a timeline: each prayer's start, azan, time to leave and jamaat, and the quiet-phone window.
             var railDay by rememberSaveable { mutableStateOf(today.toEpochDay()) }
             val day = LocalDate.ofEpochDay(railDay)
+            val perDay by viewModel.prayedPerDay.collectAsStateWithLifecycle()
+            val dayLogged by remember(day) { viewModel.prayedOn(day) }.collectAsStateWithLifecycle(emptyMap())
             GlassCard(Modifier.fillMaxWidth()) {
-                com.lifora.core.ui.WeekStrip(day, emptyMap(), { railDay = it.toEpochDay() })
-                com.lifora.core.ui.TimelineRail(prayerRail(day, c, viewModel, logged.keys, today, now, ::time), Modifier.padding(top = 8.dp), now = now)
+                // A dot under days with prayers ticked.
+                com.lifora.core.ui.WeekStrip(day, perDay, { railDay = it.toEpochDay() })
+                com.lifora.core.ui.TimelineRail(prayerRail(day, c, viewModel, dayLogged.keys, today, now, ::time), Modifier.padding(top = 8.dp), now = now)
             }
             // One compact table: when each prayer time starts, its azan and jamaat (tap a cell to set your mosque's times).
             GlassCard(Modifier.fillMaxWidth()) {
@@ -530,9 +537,19 @@ private fun prayerRail(
     }
     val sorted = list.sortedBy { it.at }
     val isToday = day == today
-    val statuses = if (isToday) {
-        com.lifora.core.model.agenda.RailMath.statuses(sorted.map { m -> com.lifora.core.model.agenda.RailInput(ms(m.at), done = m.prayer?.name in logged, info = !m.main) }, now)
-    } else sorted.map { m -> if (!m.main) com.lifora.core.model.agenda.RailStatus.INFO else if (day.isAfter(today)) com.lifora.core.model.agenda.RailStatus.UPCOMING else com.lifora.core.model.agenda.RailStatus.INFO }
+    // Today: next / coming / prayed / missed; earlier days: prayed or missed from what was ticked; later days: coming.
+    val statuses = when {
+        isToday -> com.lifora.core.model.agenda.RailMath.statuses(sorted.map { m -> com.lifora.core.model.agenda.RailInput(ms(m.at), done = m.prayer?.name in logged, info = !m.main) }, now)
+        day.isBefore(today) -> sorted.map { m ->
+            when {
+                !m.main -> com.lifora.core.model.agenda.RailStatus.INFO
+                m.prayer?.name in logged -> com.lifora.core.model.agenda.RailStatus.DONE
+                m.prayer == null -> com.lifora.core.model.agenda.RailStatus.INFO
+                else -> com.lifora.core.model.agenda.RailStatus.MISSED
+            }
+        }
+        else -> sorted.map { m -> if (!m.main) com.lifora.core.model.agenda.RailStatus.INFO else com.lifora.core.model.agenda.RailStatus.UPCOMING }
+    }
     return sorted.mapIndexed { i, m ->
         com.lifora.core.ui.RailEntry("${m.title}${ms(m.at)}", ms(m.at), time(m.at), m.title, m.sub, statuses[i], m.emoji)
     }

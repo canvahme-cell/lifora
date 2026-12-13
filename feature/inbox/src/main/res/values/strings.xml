@@ -296,4 +296,5 @@
     <string name="ln_parent_folder">Inside folder</string>
     <string name="ln_folder_color">Colour</string>
     <string name="ln_top_level">Top level</string>
+    <string name="cb_drag">Drag to reorder</string>
 </resources>

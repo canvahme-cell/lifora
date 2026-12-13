@@ -83,15 +83,18 @@ import javax.inject.Inject
 
 @HiltViewModel
 class HealthViewModel @Inject constructor(
-    records: RecordRepository,
+    private val recordRepo: RecordRepository,
     finance: FinanceRepository,
     private val files: AttachmentRepository,
     private val log: com.lifora.core.data.records.DailyLogRepository,
 ) : ViewModel() {
     /** The user's own guide entries (tips and medicines). */
-    val guide: StateFlow<List<Record>> = records.observeKind(RecordKind.GUIDE).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val guide: StateFlow<List<Record>> = recordRepo.observeKind(RecordKind.GUIDE).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     /** Every dose answered (for today's card, the refill alert and the doctor's report). */
     val doseLogs: StateFlow<List<Pair<Long, com.lifora.core.model.records.DoseLogData>>> = log.doseLogs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Removes a medicine's own record (to Trash: it can be brought back). */
+    fun trash(id: String) = viewModelScope.launch { recordRepo.moveToTrash(id) }
 
     /** A dose answered from today's card. */
     fun dose(recordId: String, m: com.lifora.core.model.records.Medicine, slot: String, skipped: Boolean, at: Long) = viewModelScope.launch {
@@ -115,7 +118,7 @@ class HealthViewModel @Inject constructor(
             action = { com.lifora.core.common.BazarLink.open() })
     }
 
-    val records: StateFlow<List<Record>> = records.observeKind(RecordKind.HEALTH).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val records: StateFlow<List<Record>> = recordRepo.observeKind(RecordKind.HEALTH).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val catalog: StateFlow<FinanceCatalog> = finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, FinanceCatalog())
     /** Photos and files kept on any record (prescriptions, reports), to show on each visit. */
     val attachments: StateFlow<List<Attachment>> = files.observeAllOf(EntityTypes.RECORD).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -133,6 +136,8 @@ class HealthViewModel @Inject constructor(
 
 private enum class HealthTab(val label: Int, val type: com.lifora.core.model.records.HealthType, val newLabel: Int) {
     MEDICINES(R.string.hh_tab_meds, com.lifora.core.model.records.HealthType.MEDICINE, R.string.he_new_medicine),
+    /** Any day's doses on the timeline, and the log book of answered doses. */
+    SCHEDULE(R.string.hh_tab_schedule, com.lifora.core.model.records.HealthType.MEDICINE, R.string.he_new_medicine),
     VISITS(R.string.hh_tab_visits, com.lifora.core.model.records.HealthType.VISIT, R.string.he_new_visit),
     TESTS(R.string.hh_tab_tests, com.lifora.core.model.records.HealthType.TEST, R.string.he_new_test),
     VACCINES(R.string.hh_tab_vaccines, com.lifora.core.model.records.HealthType.VACCINE, R.string.he_new_vaccine),
@@ -236,10 +241,13 @@ fun HealthScreen(
             }
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (tab) {
+                    HealthTab.SCHEDULE -> {
+                        item(key = "schedule") { DoseScheduleCard(all, doseLogs, cat) { r, m, slot, skip, at -> viewModel.dose(r.id, m, slot, skip, at) } }
+                        item(key = "logbook") { LogBookCard(all, doseLogs, cat) }
+                    }
                     HealthTab.MEDICINES -> {
                         // Today's doses for the whole family, and medicines running out this week.
                         item(key = "today") { TodayDosesCard(all, doseLogs, cat) { r, m, slot, skip, at -> viewModel.dose(r.id, m, slot, skip, at) } }
-                        item(key = "schedule") { DoseScheduleCard(all, doseLogs, cat) { r, m, slot, skip, at -> viewModel.dose(r.id, m, slot, skip, at) } }
                         item(key = "refill") { RefillCard(all) { viewModel.refillAll(it) } }
                         // Medicines of this member that need care together.
                         item(key = "together") {
@@ -252,30 +260,11 @@ fun HealthScreen(
                         }.sortedByDescending { it.active }
                         if (meds.isEmpty()) item { EmptyState(Icons.Outlined.MonitorHeart, stringResource(R.string.hh_no_meds), stringResource(R.string.hh_no_meds_msg)) }
                         itemsIndexed(meds, key = { i, mr -> "m$i:" + mr.record.id + mr.med.name }) { _, mr ->
-                            val m = mr.med
-                            GlassCard(Modifier.fillMaxWidth(), onClick = { if (mr.own) onOpen(mr.record.id) else onOpenMedicine(mr.record.id, m.name) }) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("💊", style = MaterialTheme.typography.titleLarge)
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(m.name, style = MaterialTheme.typography.titleMedium)
-                                        val freq = m.amounts.takeIf { it.isNotEmpty() }?.let { com.lifora.core.model.records.Dose.frequency(it) } ?: m.frequency
-                                        val fmt = com.lifora.core.ui.LocalAppFormatter.current
-                                        Text(listOf(m.dose, freq, m.days, m.times.joinToString(", ") { with(fmt) { time12(it) } }.let { if (m.remind && it.isNotBlank()) "⏰ $it" else "" }).filter { it.isNotBlank() }.joinToString(" · "),
-                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        if (!mr.own) Text(mr.record.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        m.stock?.let { s ->
-                                            val low = com.lifora.core.model.records.MedStock.low(m)
-                                            Text(
-                                                stringResource(R.string.med_stock_line, com.lifora.core.model.records.Dose.amount(s), m.daysLeft()?.let { stringResource(R.string.med_stock_days, it) }.orEmpty()),
-                                                style = MaterialTheme.typography.labelMedium, color = if (low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                            )
-                                        }
-                                    }
-                                    Text(stringResource(if (mr.active) R.string.hh_active else R.string.hh_done), style = MaterialTheme.typography.labelMedium,
-                                        color = if (mr.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
+                            MedicineCard(
+                                mr.record, mr.med, mr.own, mr.active,
+                                onOpen = { if (mr.own) onOpen(mr.record.id) else onOpenMedicine(mr.record.id, mr.med.name) },
+                                onDelete = if (mr.own) ({ viewModel.trash(mr.record.id) }) else null,
+                            )
                         }
                         if (meds.isNotEmpty()) item(key = "report-m") { DoctorReportCard(report) }
                     }

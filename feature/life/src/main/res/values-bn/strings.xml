@@ -717,4 +717,11 @@
     <string name="hb_next">পরেরটি</string>
     <string name="hx_schedule">সময়সূচি</string>
     <string name="hx_no_doses">এই দিনে কোনো ডোজ নেই</string>
+    <string name="hh_tab_schedule">🗓 সময়সূচি</string>
+    <string name="hx_until">%1$s পর্যন্ত</string>
+    <string name="hx_ongoing">চলমান</string>
+    <string name="hx_edit">খুলুন</string>
+    <string name="hx_delete">ওষুধ সরান</string>
+    <string name="hx_logbook">লগ বুক</string>
+    <string name="hx_logbook_empty">গত দুই সপ্তাহে কোনো ডোজের উত্তর নেই</string>
 </resources>

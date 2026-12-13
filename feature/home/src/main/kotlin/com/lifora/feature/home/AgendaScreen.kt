@@ -144,6 +144,16 @@ class AgendaViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** How many things each day around the chosen one has (dots on the week strip). */
+    val weekCounts: StateFlow<Map<LocalDate, Int>> = combine(railDay, agenda.showPrayers) { d, sp -> d to sp }.flatMapLatest { (d, sp) ->
+        val zone = ZoneId.systemDefault()
+        val from = d.minusDays(7).atStartOfDay(zone).toInstant().toEpochMilli()
+        val to = d.plusDays(8).atStartOfDay(zone).toInstant().toEpochMilli()
+        agenda.observe(from, to, System.currentTimeMillis()).map { l ->
+            l.filter { it.at in from until to && (sp || it.group != AgendaGroup.PRAYER) }.groupBy { Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate() }.mapValues { it.value.size }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     fun setStatus(s: AgendaStatus) = _query.update { it.copy(status = s) }
     fun setRange(r: AgendaRange) = _query.update { it.copy(range = r) }
     fun setCustom(from: LocalDate, to: LocalDate) = _query.update { it.copy(range = AgendaRange.CUSTOM, customFrom = from, customTo = to) }
@@ -328,7 +338,10 @@ fun AgendaScreen(onBack: () -> Unit, onOpen: (AgendaItem) -> Unit, viewModel: Ag
             )
             val doneWord = stringResource(com.lifora.core.ui.R.string.rail_done)
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp)) {
-                item(key = "week") { com.lifora.core.ui.WeekStrip(railDay, emptyMap(), { viewModel.railDay.value = it }) }
+                item(key = "week") {
+                    val counts by viewModel.weekCounts.collectAsStateWithLifecycle()
+                    com.lifora.core.ui.WeekStrip(railDay, counts, { viewModel.railDay.value = it })
+                }
                 item(key = "rail") {
                     com.lifora.core.ui.TimelineRail(
                         dayItems.mapIndexed { idx, i ->

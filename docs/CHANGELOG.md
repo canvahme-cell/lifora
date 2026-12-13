@@ -1,5 +1,27 @@
 # Changelog
 
+## Health schedule tab and log book, medicine cards, prayer history on the timeline, pinned clips widget (version 0.33.1)
+
+### What was built
+- **Health → 🗓 Schedule tab:** the day's doses on the timeline (moved here from the medicines tab) and a **Log
+  book** — the last two weeks of answered doses on the same rail (taken green, skipped grey), newest first, with who
+  each was for. A medicine's own page shows its latest answers on the rail too.
+- **Medicine cards, redone:** name with a status chip (taking / finished), the amount, "⏰ 8:15 PM | twice a day",
+  "📅 ongoing" or the last day, stock, and ✏️ open / 🗑 remove (with a question first; it goes to Trash).
+- **Prayer history on the timeline:** earlier days show each prayer as prayed or missed from what you ticked, and
+  the week strip has a dot on days with prayers ticked.
+- **Agenda Day view:** dots on the week strip for days with something on them.
+- **Pinned clips widget:** up to five pinned clips on the home screen; tap one to copy it, tap the title for the
+  clipboard. It updates when you pin, reorder or edit clips.
+- **Pinned clips in your own order:** drag the ≡ handle on a pinned clip.
+- The share sheet's "start fresh with the new text" rule and how shared text is read now have unit tests.
+
+### How to test
+1. Health → 🗓 Schedule: yesterday on the strip shows missed doses; below, the log book lists today's answers.
+2. Prayer → pick yesterday on the strip: ticked prayers show "Done", the others "Missed".
+3. Add the "Lifora pinned clips" widget, pin two clips in More → Clipboard, drag one above the other; tap a clip on
+   the widget: "Copied".
+
 ## Links: keep watching anywhere, play media files, read pages offline, a watch queue, folders in folders (version 0.33.0)
 
 ### What was built

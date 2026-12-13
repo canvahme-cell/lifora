@@ -28,6 +28,12 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DragHandle
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
@@ -105,6 +111,14 @@ class ClipboardViewModel @Inject constructor(
     suspend fun delete(ids: Collection<String>): List<Clip> = repo.delete(ids.toList())
     fun restore(clips: List<Clip>) = viewModelScope.launch { repo.restore(clips) }
     fun edit(id: String, text: String, label: String) = viewModelScope.launch { repo.edit(id, text, label) }
+    /** Pinned clips in a new order (after dragging one [by] places). */
+    fun moveBy(pinned: List<Clip>, id: String, by: Int) = viewModelScope.launch {
+        val ids = pinned.map { it.id }.toMutableList()
+        val i = ids.indexOf(id)
+        if (i < 0 || by == 0) return@launch
+        ids.add((i + by).coerceIn(0, ids.lastIndex), ids.removeAt(i))
+        repo.reorderPinned(ids)
+    }
     fun moveUp(pinned: List<Clip>, id: String) = viewModelScope.launch {
         val ids = pinned.map { it.id }.toMutableList()
         val i = ids.indexOf(id)
@@ -141,6 +155,10 @@ fun ClipboardScreen(
     var editing by remember { mutableStateOf<Clip?>(null) }
     val deletedMsg = stringResource(R.string.cb_deleted)
     val undo = stringResource(R.string.cb_undo)
+    // Dragging a pinned clip: which one and how far (a row is about this tall).
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableStateOf(0f) }
+    val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 120.dp.toPx() }
     // OTPs count down while the screen is open.
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1_000); now = System.currentTimeMillis() } }
@@ -206,6 +224,9 @@ fun ClipboardScreen(
                     if (pinned.isNotEmpty()) {
                         item(key = "h-pinned") { Header("📌 " + stringResource(R.string.cb_pinned)) }
                         items(pinned, key = { it.id }) { c ->
+                            // Drag the ≡ handle to put pinned clips in your own order.
+                            val dy = if (dragging == c.id) dragOffset else 0f
+                            Box(Modifier.zIndex(if (dragging == c.id) 1f else 0f).graphicsLayer { translationY = dy }) {
                             ClipRow(
                                 c, now, f, c.id in selected, selecting = selected.isNotEmpty(),
                                 onTap = { if (selected.isNotEmpty()) selected = toggle(selected, c.id) else copy(c) },
@@ -213,7 +234,21 @@ fun ClipboardScreen(
                                 onDelete = { delete(listOf(c.id)) }, onPin = { viewModel.pin(c.id, false) },
                                 onEdit = { editing = c }, onMoveUp = if (pinned.firstOrNull()?.id != c.id) ({ viewModel.moveUp(pinned, c.id) }) else null,
                                 quick = { QuickButtons(c, viewModel, onMoney, onNote, onTask) },
+                                handle = if (pinned.size > 1) ({
+                                    Icon(
+                                        Icons.Outlined.DragHandle, stringResource(R.string.cb_drag),
+                                        Modifier.padding(8.dp).pointerInput(c.id) {
+                                            detectVerticalDragGestures(
+                                                onDragStart = { dragging = c.id; dragOffset = 0f },
+                                                onDragEnd = { viewModel.moveBy(pinned, c.id, (dragOffset / rowPx).roundToInt()); dragging = null; dragOffset = 0f },
+                                                onDragCancel = { dragging = null; dragOffset = 0f },
+                                                onVerticalDrag = { _, d -> dragOffset += d },
+                                            )
+                                        },
+                                    )
+                                }) else null,
                             )
+                            }
                         }
                     }
                     listOf(R.string.cb_today, R.string.cb_yesterday, R.string.cb_week, R.string.cb_earlier).forEach { g ->
@@ -287,6 +322,7 @@ private fun ClipRow(
     c: Clip, now: Long, f: com.lifora.core.ui.AppFormatter, chosen: Boolean, selecting: Boolean,
     onTap: () -> Unit, onLong: () -> Unit, onDelete: () -> Unit, onPin: () -> Unit, onEdit: () -> Unit, onMoveUp: (() -> Unit)?,
     quick: @Composable () -> Unit,
+    handle: (@Composable () -> Unit)? = null,
 ) {
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { v ->
@@ -344,6 +380,7 @@ private fun ClipRow(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { quick() }
                     onMoveUp?.let { ActionIcon(Icons.Outlined.ArrowUpward, stringResource(R.string.cb_move_up), it) }
+                    handle?.invoke()
                     ActionIcon(Icons.Outlined.Edit, stringResource(R.string.cb_edit), onEdit)
                 }
             }

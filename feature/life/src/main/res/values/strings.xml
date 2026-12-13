@@ -717,4 +717,11 @@
     <string name="hb_next">Next</string>
     <string name="hx_schedule">Schedule</string>
     <string name="hx_no_doses">No doses on this day</string>
+    <string name="hh_tab_schedule">🗓 Schedule</string>
+    <string name="hx_until">until %1$s</string>
+    <string name="hx_ongoing">ongoing</string>
+    <string name="hx_edit">Open</string>
+    <string name="hx_delete">Remove medicine</string>
+    <string name="hx_logbook">Log book</string>
+    <string name="hx_logbook_empty">No doses answered in the last two weeks</string>
 </resources>

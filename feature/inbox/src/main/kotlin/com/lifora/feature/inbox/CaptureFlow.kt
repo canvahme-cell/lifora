@@ -226,7 +226,7 @@ class CaptureFlowViewModel @Inject constructor(
         val t = text.value.trim()
         if (t.isEmpty() || phase.value != CapturePhase.Editing) return
         phase.value = CapturePhase.Saving
-        val gen = generation
+        val gen = gate.current
         viewModelScope.launch {
             // Only a link (copied, shared or typed): it goes to Links at once; its title is read in the background.
             com.lifora.core.model.records.LinkTools.onlyLink(t)?.let { (url, hint) ->
@@ -280,7 +280,7 @@ class CaptureFlowViewModel @Inject constructor(
      * A save still running for the earlier text finishes, but its result is no longer shown.
      */
     fun reset(initial: String = "") {
-        generation++
+        gate.next()
         chosen.value = null
         ai.value = null
         aiError.value = null
@@ -290,10 +290,10 @@ class CaptureFlowViewModel @Inject constructor(
     }
 
     /** Bumped by [reset]: a save started before it does not show its result over the new capture. */
-    private var generation = 0
+    private val gate = CaptureGate()
 
     private fun show(gen: Int, p: CapturePhase) {
-        if (gen == generation) phase.value = p
+        if (gate.owns(gen)) phase.value = p
     }
 }
 

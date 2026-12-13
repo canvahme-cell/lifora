@@ -30,6 +30,11 @@ class DailyLogRepository @Inject constructor(private val records: RecordReposito
             .associateBy { r -> r.tags.firstOrNull { it != DailyLog.PRAYER }.orEmpty() }
     }
 
+    /** How many prayers were ticked on each day (for the dots on the week strip). */
+    val prayedPerDay: Flow<Map<LocalDate, Int>> = entries.map { l ->
+        l.filter { DailyLog.PRAYER in it.tags }.groupBy { DailyLog.day(it.startAt ?: it.createdAt, zone) }.mapValues { (_, v) -> v.size }
+    }
+
     /** Days in a row with all five prayers ticked. */
     val prayerStreak: Flow<Int> = entries.map { l ->
         val byDay = l.filter { DailyLog.PRAYER in it.tags }.groupBy { DailyLog.day(it.startAt ?: it.createdAt, zone) }.mapValues { (_, v) -> v.map { it.tags }.distinct().size }
