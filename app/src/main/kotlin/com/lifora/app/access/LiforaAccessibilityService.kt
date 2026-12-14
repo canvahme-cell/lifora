@@ -13,7 +13,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.lifora.app.MainActivity
 import com.lifora.app.widget.QUICK_ACTION
-import com.lifora.core.data.capture.MoneyCapture
 import com.lifora.core.model.finance.MoneyMessage
 import com.lifora.core.model.finance.MoneyMessages
 import com.lifora.core.model.secrets.AutofillMatch
@@ -520,11 +519,11 @@ class LiforaAccessibilityService : AccessibilityService() {
         val text = A11yRules.screenText(screenTexts(root), 1_500)
         if (!A11yRules.isSuccess(text)) return
         val m = MoneyMessages.parse(moneyPkg, text) ?: return
-        if (!MoneyCapture.firstTime(this, m, text)) return
-        val item = MoneyCapture.header(m) + "\n" + text.take(400)
         scope.launch {
-            val id = withContext(Dispatchers.IO) { runCatching { entry.inbox().capture(item) }.getOrNull() } ?: return@launch
-            notifyMoney(m, id)
+            // The reconciler reconciles this with any SMS for the same transaction; notify only for a new entry.
+            val res = withContext(Dispatchers.IO) { runCatching { entry.moneyReconciler().ingest(m, text) }.getOrNull() } ?: return@launch
+            val id = res.inboxId
+            if (id != null && !res.merged) notifyMoney(m, id)
         }
     }
 

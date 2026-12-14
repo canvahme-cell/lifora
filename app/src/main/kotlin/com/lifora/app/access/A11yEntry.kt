@@ -1,5 +1,6 @@
 package com.lifora.app.access
 
+import com.lifora.core.data.capture.MoneyReconciler
 import com.lifora.core.data.inbox.InboxRepository
 import com.lifora.core.data.records.HabitRepository
 import com.lifora.core.data.secrets.SecretsRepository
@@ -16,4 +17,5 @@ interface A11yEntry {
     fun habits(): HabitRepository
     fun inbox(): InboxRepository
     fun secrets(): SecretsRepository
+    fun moneyReconciler(): MoneyReconciler
 }

@@ -1,6 +1,6 @@
 package com.lifora.app.money
 
-import com.lifora.core.data.inbox.InboxRepository
+import com.lifora.core.data.capture.MoneyReconciler
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -9,5 +9,5 @@ import dagger.hilt.components.SingletonComponent
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface MoneyCaptureEntry {
-    fun inbox(): InboxRepository
+    fun moneyReconciler(): MoneyReconciler
 }

@@ -41,16 +41,16 @@ class SmsMoneyReceiver : BroadcastReceiver() {
         val body = parts.joinToString("") { it.messageBody.orEmpty() }
 
         val m = MoneyMessages.parse(sender, body) ?: return
-        if (!MoneyCapture.firstTime(context, m, body)) return
-        val item = MoneyCapture.header(m) + "\n" + body.take(400)
 
         val appCtx = context.applicationContext
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val entry = EntryPointAccessors.fromApplication(appCtx, MoneyCaptureEntry::class.java)
-                val id = runCatching { entry.inbox().capture(item) }.getOrNull()
-                if (id != null) notify(appCtx, m, id)
+                val res = runCatching { entry.moneyReconciler().ingest(m, body) }.getOrNull()
+                // Notify only for a newly added entry; a merge into one already captured stays quiet.
+                val id = res?.inboxId
+                if (id != null && !res.merged) notify(appCtx, m, id)
             } finally {
                 pending.finish()
             }
