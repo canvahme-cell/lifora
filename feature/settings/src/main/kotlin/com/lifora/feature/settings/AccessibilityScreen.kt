@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Mosque
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.TaskAlt
@@ -190,6 +191,9 @@ private fun MoneySms() {
     var notifOn by rememberSaveable { mutableStateOf(MoneyCapture.isNotifEnabled(context)) }
     val notifListener = remember(tick) { notifGranted() }
 
+    var popupOn by rememberSaveable { mutableStateOf(MoneyCapture.isPopupEnabled(context)) }
+    val canOverlay = remember(tick) { Settings.canDrawOverlays(context) }
+
     SectionHeader("💳 " + stringResource(R.string.ax_sms_title))
     Group(2) {
         SwitchRow(
@@ -211,6 +215,15 @@ private fun MoneySms() {
                 MoneyCapture.setNotifEnabled(context, want)
                 notifOn = want
                 if (want && !notifListener) open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            },
+        )
+        SwitchRow(
+            Icons.Outlined.OpenInNew, G_VIOLET, stringResource(R.string.ax_popup), stringResource(R.string.ax_popup_desc),
+            checked = popupOn && canOverlay,
+            onChange = { want ->
+                MoneyCapture.setPopupEnabled(context, want)
+                popupOn = want
+                if (want && !canOverlay) open(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
             },
         )
     }

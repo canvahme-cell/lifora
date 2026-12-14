@@ -40,7 +40,9 @@ class MoneyNotificationListener : NotificationListenerService() {
         scope.launch {
             val entry = EntryPointAccessors.fromApplication(app, MoneyCaptureEntry::class.java)
             // The reconciler reconciles this with any SMS / screen capture of the same transaction.
-            runCatching { entry.moneyReconciler().ingest(m, body) }
+            val res = runCatching { entry.moneyReconciler().ingest(m, body) }.getOrNull()
+            val id = res?.inboxId
+            if (id != null && !res.merged) MoneyPopup.show(app, id)
         }
     }
 

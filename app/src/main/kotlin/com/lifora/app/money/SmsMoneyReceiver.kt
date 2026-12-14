@@ -48,9 +48,9 @@ class SmsMoneyReceiver : BroadcastReceiver() {
             try {
                 val entry = EntryPointAccessors.fromApplication(appCtx, MoneyCaptureEntry::class.java)
                 val res = runCatching { entry.moneyReconciler().ingest(m, body) }.getOrNull()
-                // Notify only for a newly added entry; a merge into one already captured stays quiet.
+                // A newly added entry: show the on-screen pop-up if allowed, else a heads-up notification.
                 val id = res?.inboxId
-                if (id != null && !res.merged) notify(appCtx, m, id)
+                if (id != null && !res.merged && !MoneyPopup.show(appCtx, id)) notify(appCtx, m, id)
             } finally {
                 pending.finish()
             }

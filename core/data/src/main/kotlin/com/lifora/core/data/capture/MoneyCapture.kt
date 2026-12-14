@@ -20,6 +20,10 @@ object MoneyCapture {
     fun isNotifEnabled(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("notif", true)
     fun setNotifEnabled(c: Context, on: Boolean) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("notif", on).apply()
 
+    /** The soft switch for the on-screen capture pop-up (the real gate is the "Display over other apps" grant). On by default. */
+    fun isPopupEnabled(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("popup", true)
+    fun setPopupEnabled(c: Context, on: Boolean) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("popup", on).apply()
+
     /** The same message (by transaction id, else by text) is only captured once. */
     fun firstTime(c: Context, m: MoneyMessage, text: String): Boolean {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

@@ -523,7 +523,7 @@ class LiforaAccessibilityService : AccessibilityService() {
             // The reconciler reconciles this with any SMS for the same transaction; notify only for a new entry.
             val res = withContext(Dispatchers.IO) { runCatching { entry.moneyReconciler().ingest(m, text) }.getOrNull() } ?: return@launch
             val id = res.inboxId
-            if (id != null && !res.merged) notifyMoney(m, id)
+            if (id != null && !res.merged && !com.lifora.app.money.MoneyPopup.show(this@LiforaAccessibilityService, id)) notifyMoney(m, id)
         }
     }
 

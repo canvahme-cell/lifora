@@ -308,6 +308,8 @@
     <string name="ax_notif">Read transaction notifications</string>
     <string name="ax_notif_desc">Reads transaction notifications from your bank / bKash / Nagad apps into your Inbox — so money that arrives while you are in another app (e.g. a bank transfer that lands in bKash) is caught too. Only those apps\' notifications are read. Needs notification access.</string>
     <string name="ax_notif_need">Lifora cannot read notifications yet. Tap to grant notification access (and tap \"Allow restricted settings\" if Android asks).</string>
+    <string name="ax_popup">On-screen pop-up</string>
+    <string name="ax_popup_desc">When money is captured, a card pops up over whatever you are doing, so you can add it as expense, income or move — in one tap, without opening the Inbox. Needs \"Display over other apps\". Off → a heads-up notification is used instead.</string>
     <string name="ax_ai">AI on the screen</string>
     <string name="ax_ai_desc">In the shortcut sheet: summarize or translate the screen you are on. Its text is read only when you press the button and is sent only to the AI you set up.</string>
     <string name="ax_vault">🔐 Vault fill</string>

@@ -293,6 +293,14 @@
                 <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>
         </receiver>
+        <!-- The on-screen capture pop-up (shown over other apps when "Display over other apps" is allowed). -->
+        <activity
+            android:name=".money.MoneyPopupActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:noHistory="true"
+            android:theme="@style/Theme.Lifora.Floating" />
         <!-- The Expense / Income quick-action buttons on a capture's heads-up notification. -->
         <receiver
             android:name=".money.MoneyActionReceiver"
