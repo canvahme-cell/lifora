@@ -113,6 +113,14 @@ class InboxViewModel @Inject constructor(
     private val _events = MutableSharedFlow<InboxEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<InboxEvent> = _events
 
+    /** Accounts and businesses for the quick pickers in the Add dialog. */
+    val accounts: StateFlow<List<com.lifora.core.model.finance.Account>> =
+        finance.catalog.map { c -> c.accounts.map { it.account }.filter { !it.archived } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val businesses: StateFlow<List<com.lifora.core.model.finance.BusinessUnit>> =
+        finance.catalog.map { c -> c.businessUnits }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val state: StateFlow<InboxUiState> = combine(repo.items, overrides, finance.catalog.map { it.categoryById }) { items, ov, cats -> Triple(items, ov, cats) }
         .mapLatest { (items, ov, cats) ->
             val cards = items.map { item ->

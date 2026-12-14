@@ -462,7 +462,7 @@ internal fun CaptureResult(
                     ConfirmDialog(
                         Confirm.Add(InboxCardState(phase.item, p)), categories,
                         onDismiss = { confirming = false },
-                        onConfirm = { confirming = false; onAddNow() },
+                        onConfirm = { _ -> confirming = false; onAddNow() },
                     )
                 }
             }
@@ -548,7 +548,7 @@ internal fun CaptureReview(
                     ConfirmDialog(
                         Confirm.Add(InboxCardState(InboxItem("", text, now, now), s.copy(kind = kind))), categories,
                         onDismiss = { confirming = false },
-                        onConfirm = { confirming = false; if (kind == s.kind) vm.addNow() else vm.saveTo(com.lifora.core.model.smart.Destination.of(kind), "") },
+                        onConfirm = { _ -> confirming = false; if (kind == s.kind) vm.addNow() else vm.saveTo(com.lifora.core.model.smart.Destination.of(kind), "") },
                     )
                 }
             }

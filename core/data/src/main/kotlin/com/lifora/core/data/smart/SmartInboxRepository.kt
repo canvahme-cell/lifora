@@ -309,7 +309,7 @@ class SmartInboxRepository @Inject constructor(
                 lastCreated = "txn" to txns.save(
                     Transaction(
                         id = "", type = type, amountMinor = amount, currency = account.currency, occurredAt = at, accountId = account.id,
-                        businessUnitId = account.defaultBusinessUnitId ?: last.businessUnitId, categoryId = categoryId,
+                        businessUnitId = p.businessUnitId ?: account.defaultBusinessUnitId ?: last.businessUnitId, categoryId = categoryId,
                         // A money capture is one clean line; take only that (not any flag line) so the note stays clean.
                         description = item.text.lineSequence().firstOrNull()?.take(180).orEmpty().ifBlank { item.text.take(180) },
                     ),

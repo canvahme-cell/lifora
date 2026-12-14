@@ -41,6 +41,8 @@ import com.lifora.core.model.finance.DueDirection
 
 @Serializable data class DueDetailRoute(val id: String)
 
+@Serializable data class TxnDetailRoute(val id: String)
+
 @Serializable data class AccountEditorRoute(val id: String = "", val businessId: String = "")
 
 @Serializable data class AccountRoute(val id: String)
@@ -98,7 +100,7 @@ fun NavController.navigateToAccounts() = navigate(FinanceTabRoute(FinanceTabs.AC
 
 private fun NavController.actions(onOpenInbox: () -> Unit = {}) = object : FinanceActions {
     override fun addTxn() = navigate(TxnEditorRoute())
-    override fun openTxn(id: String) = navigate(TxnEditorRoute(id = id))
+    override fun openTxn(id: String) = navigate(TxnDetailRoute(id = id))
     override fun addDue() = navigate(DueEditorRoute())
     override fun openDue(id: String) = navigate(DueDetailRoute(id))
     override fun addAccount() = navigate(AccountEditorRoute())
@@ -168,6 +170,9 @@ fun NavGraphBuilder.financeGraph(nav: NavController, onOpenInbox: () -> Unit = {
     }
     composable<DueDetailRoute> {
         DueDetailScreen(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate(DueEditorRoute(id = id)) })
+    }
+    composable<TxnDetailRoute> {
+        TxnDetailScreen(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate(TxnEditorRoute(id = id)) })
     }
     composable<AccountEditorRoute> { AccountEditorScreen(onBack = { nav.popBackStack() }, onOpenTxn = { id -> nav.navigate(TxnEditorRoute(id = id)) }) }
     composable<AccountRoute> {

@@ -72,6 +72,8 @@ data class SmartProposal(
     val categoryKey: String? = null,
     val categoryId: String? = null,
     val accountType: String? = null,
+    /** Business unit chosen in the confirm dialog (else the account's default). */
+    val businessUnitId: String? = null,
     val incoming: Boolean? = null,
     /** For loans: who (read from the text). */
     val person: String? = null,

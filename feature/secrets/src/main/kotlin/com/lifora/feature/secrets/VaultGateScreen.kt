@@ -389,8 +389,11 @@ private fun VaultList(
                         androidx.compose.material3.SwipeToDismissBox(
                             st, modifier = Modifier.animateItem(), enableDismissFromEndToStart = false,
                             backgroundContent = {
-                                Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.ContentCopy, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.sec_swipe_copy))
+                                // Only while actually swiping — otherwise the "copy" label would ghost through the translucent row.
+                                if (st.dismissDirection != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
+                                    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.ContentCopy, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.sec_swipe_copy))
+                                    }
                                 }
                             },
                         ) { SecretRow(item, all, Modifier.reveal(idx)) { onOpenItem(item.id) } }

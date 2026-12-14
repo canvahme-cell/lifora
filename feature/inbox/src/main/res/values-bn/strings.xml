@@ -58,6 +58,10 @@
     <string name="inbox_confirm_delete_title">Trash-এ সরাবেন?</string>
     <string name="inbox_confirm_delete_msg">৩০ দিন পর্যন্ত Trash থেকে ফেরত আনা যাবে।</string>
     <string name="inbox_confirm_money_note">আপনার সাধারণ অ্যাকাউন্টে সেভ হবে। এরপর লেখাটি Inbox থেকে সরে যাবে।</string>
+    <string name="inbox_pick_account">অ্যাকাউন্ট</string>
+    <string name="inbox_pick_business">ব্যবসা</string>
+    <string name="inbox_pick_category">ক্যাটাগরি</string>
+    <string name="inbox_pick_none">কোনোটি নয়</string>
     <string name="inbox_confirm_note">এরপর লেখাটি Inbox থেকে সরে যাবে।</string>
     <string name="cap_suggest">প্রস্তাব: %1$s</string>
     <string name="cap_more">আরও লিখুন</string>
@@ -187,6 +191,7 @@
     <string name="cb_empty_title">এখনো কিছু কপি হয়নি</string>
     <string name="cb_empty_msg">যেকোনো অ্যাপে কিছু কপি করে Lifora খুলুন: এখানে দেখাবে।</string>
     <string name="cb_pinned">পিন করা</string>
+    <string name="cb_select_all">সব নির্বাচন</string>
     <string name="cb_today">আজ</string>
     <string name="cb_yesterday">গতকাল</string>
     <string name="cb_week">এই সপ্তাহ</string>

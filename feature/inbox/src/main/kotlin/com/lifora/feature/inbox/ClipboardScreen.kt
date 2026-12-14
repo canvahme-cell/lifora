@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -151,6 +152,7 @@ fun ClipboardScreen(
     val snackbar = remember { SnackbarHostState() }
     var query by rememberSaveable { mutableStateOf("") }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
+    var pinnedOnly by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
     var editing by remember { mutableStateOf<Clip?>(null) }
     val deletedMsg = stringResource(R.string.cb_deleted)
@@ -174,6 +176,7 @@ fun ClipboardScreen(
     }
 
     val list = all.orEmpty()
+        .filter { !pinnedOnly || it.pinned }
         .filter { kind == null || it.kind.name == kind || (kind == ClipKind.TEXT.name && it.kind in setOf(ClipKind.TEXT, ClipKind.ADDRESS, ClipKind.EMAIL)) }
         .filter { query.isBlank() || it.text.contains(query, ignoreCase = true) || it.label.contains(query, ignoreCase = true) }
     val pinned = list.filter { it.pinned }
@@ -193,6 +196,7 @@ fun ClipboardScreen(
         Column(Modifier.fillMaxSize()) {
             if (selected.isEmpty()) {
                 LiforaTopBar(stringResource(R.string.cb_screen), onBack = onBack, backDescription = stringResource(R.string.cb_back), actions = {
+                    if (list.isNotEmpty()) ActionIcon(Icons.Outlined.DoneAll, stringResource(R.string.cb_select_all), { selected = list.map { it.id }.toSet() })
                     InfoTip(stringResource(R.string.cb_screen), stringResource(R.string.cb_info) + "\n\n" + stringResource(R.string.cb_info_paste))
                     ActionIcon(Icons.Outlined.Settings, stringResource(R.string.cb_settings), onOpenSettings)
                 })
@@ -209,7 +213,8 @@ fun ClipboardScreen(
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(query, { query = it }, placeholder = { Text(stringResource(R.string.cb_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(kind == null, { kind = null }, label = { Text(stringResource(R.string.cb_all)) })
+                    FilterChip(kind == null && !pinnedOnly, { kind = null; pinnedOnly = false }, label = { Text(stringResource(R.string.cb_all)) })
+                    FilterChip(pinnedOnly, { pinnedOnly = !pinnedOnly }, label = { Text("📌 " + stringResource(R.string.cb_pinned)) })
                     listOf(ClipKind.LINK, ClipKind.PHONE, ClipKind.OTP, ClipKind.AMOUNT, ClipKind.CODE, ClipKind.TEXT).forEach { k ->
                         FilterChip(kind == k.name, { kind = if (kind == k.name) null else k.name }, label = { Text(kindLabel(k)) })
                     }
@@ -338,17 +343,20 @@ private fun ClipRow(
         state,
         enableDismissFromStartToEnd = !selecting, enableDismissFromEndToStart = !selecting,
         backgroundContent = {
-            val toLeft = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
-            Row(
-                Modifier.fillMaxSize().background(
-                    if (toLeft) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp),
-                ).padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (toLeft) Arrangement.End else Arrangement.Start,
-            ) {
-                Icon(if (toLeft) Icons.Outlined.Delete else Icons.Outlined.PushPin, null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(if (toLeft) R.string.cb_delete else if (c.pinned) R.string.cb_unpin else R.string.cb_pin))
+            // Only while actually swiping — otherwise the pin/delete label would ghost through the translucent card.
+            if (state.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                val toLeft = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
+                Row(
+                    Modifier.fillMaxSize().background(
+                        if (toLeft) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp),
+                    ).padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (toLeft) Arrangement.End else Arrangement.Start,
+                ) {
+                    Icon(if (toLeft) Icons.Outlined.Delete else Icons.Outlined.PushPin, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(if (toLeft) R.string.cb_delete else if (c.pinned) R.string.cb_unpin else R.string.cb_pin))
+                }
             }
         },
     ) {

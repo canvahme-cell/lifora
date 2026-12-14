@@ -260,11 +260,13 @@ fun InboxScreen(
     confirm?.let { c ->
         ConfirmDialog(
             c, ready?.categories.orEmpty(),
+            accounts = viewModel.accounts.collectAsStateWithLifecycle().value,
+            businesses = viewModel.businesses.collectAsStateWithLifecycle().value,
             onDismiss = { confirm = null },
-            onConfirm = {
+            onConfirm = { editedCard ->
                 confirm = null
                 when (c) {
-                    is Confirm.Add -> { openId = null; viewModel.accept(c.card) }
+                    is Confirm.Add -> { openId = null; viewModel.accept(editedCard ?: c.card) }
                     is Confirm.AddAll -> viewModel.acceptAllConfident()
                     is Confirm.Delete -> {
                         openId = null
@@ -517,12 +519,27 @@ private fun DetailSheet(
 }
 
 @Composable
-internal fun ConfirmDialog(c: Confirm, categories: Map<String, com.lifora.core.model.finance.Category>, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun ConfirmDialog(
+    c: Confirm,
+    categories: Map<String, com.lifora.core.model.finance.Category>,
+    accounts: List<com.lifora.core.model.finance.Account> = emptyList(),
+    businesses: List<com.lifora.core.model.finance.BusinessUnit> = emptyList(),
+    onDismiss: () -> Unit,
+    onConfirm: (InboxCardState?) -> Unit,
+) {
     val (title, confirmLabel) = when (c) {
         is Confirm.Add -> stringResource(R.string.inbox_confirm_add_title, kindLabel(c.card.proposal.kind)) to stringResource(R.string.inbox_act_add)
         is Confirm.AddAll -> stringResource(R.string.inbox_confirm_all_title, c.cards.size) to stringResource(R.string.inbox_confirm_all_go)
         is Confirm.Delete -> stringResource(R.string.inbox_confirm_delete_title) to stringResource(UiR.string.action_delete)
     }
+    // Expense / income can pick the account, business and category right here.
+    val addP = (c as? Confirm.Add)?.card?.proposal
+    val pickable = addP != null && accounts.isNotEmpty() && (addP.kind == SmartKind.EXPENSE || addP.kind == SmartKind.INCOME)
+    val catKind = if (addP?.kind == SmartKind.INCOME) com.lifora.core.model.finance.CategoryKind.INCOME else com.lifora.core.model.finance.CategoryKind.EXPENSE
+    var accountId by remember(c) { mutableStateOf(addP?.accountId ?: accounts.firstOrNull { it.type.name == addP?.accountType }?.id ?: accounts.firstOrNull()?.id) }
+    var businessId by remember(c) { mutableStateOf(addP?.businessUnitId) }
+    var categoryId by remember(c) { mutableStateOf(addP?.categoryId) }
+
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -534,16 +551,30 @@ internal fun ConfirmDialog(c: Confirm, categories: Map<String, com.lifora.core.m
         },
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (c) {
                     is Confirm.Add -> {
                         val p = c.card.proposal
                         Text(p.title, style = MaterialTheme.typography.bodyLarge, maxLines = 3)
-                        detailsOf(p, p.categoryId?.let { categories[it] }?.label()).forEach { (k, v) ->
+                        detailsOf(p, categoryId?.let { categories[it] }?.label()).forEach { (k, v) ->
                             Row(Modifier.fillMaxWidth()) {
                                 Text(k, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                                 Text(v, style = MaterialTheme.typography.bodyMedium)
                             }
+                        }
+                        if (pickable) {
+                            Picker(stringResource(R.string.inbox_pick_account), accounts.map { it.id as String? to (it.name ?: it.systemKey ?: "—") }, accountId) { accountId = it }
+                            Picker(
+                                stringResource(R.string.inbox_pick_business),
+                                listOf<Pair<String?, String>>(null to stringResource(R.string.inbox_pick_none)) + businesses.map { it.id as String? to (it.name ?: it.systemKey ?: "—") },
+                                businessId,
+                            ) { businessId = it }
+                            val cats = categories.values.filter { it.kind == catKind && !it.archived }.sortedBy { it.name ?: it.systemKey }
+                            Picker(
+                                stringResource(R.string.inbox_pick_category),
+                                listOf<Pair<String?, String>>(null to stringResource(R.string.inbox_pick_none)) + cats.map { it.id as String? to (it.name ?: it.systemKey ?: "—") },
+                                categoryId,
+                            ) { categoryId = it }
                         }
                         Text(stringResource(if (p.isMoney) R.string.inbox_confirm_money_note else R.string.inbox_confirm_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                     }
@@ -554,9 +585,31 @@ internal fun ConfirmDialog(c: Confirm, categories: Map<String, com.lifora.core.m
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
+        confirmButton = {
+            TextButton(onClick = {
+                val edited = if (c is Confirm.Add && pickable) c.card.copy(proposal = c.card.proposal.copy(accountId = accountId, businessUnitId = businessId, categoryId = categoryId)) else null
+                onConfirm(edited)
+            }) { Text(confirmLabel) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.action_cancel)) } },
     )
+}
+
+/** A compact dropdown for the Add dialog's account / business / category choice. */
+@Composable
+private fun Picker(label: String, options: List<Pair<String?, String>>, selectedId: String?, onSelect: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val selected = options.firstOrNull { it.first == selectedId }?.second ?: options.firstOrNull()?.second.orEmpty()
+    Box(Modifier.fillMaxWidth()) {
+        androidx.compose.material3.OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("$label: $selected", maxLines = 1, modifier = Modifier.fillMaxWidth())
+        }
+        androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
+            options.forEach { (id, name) ->
+                androidx.compose.material3.DropdownMenuItem(text = { Text(name) }, onClick = { onSelect(id); open = false })
+            }
+        }
+    }
 }
 
 @Composable

@@ -58,6 +58,10 @@
     <string name="inbox_confirm_delete_title">Move to Trash?</string>
     <string name="inbox_confirm_delete_msg">You can restore it from Trash for 30 days.</string>
     <string name="inbox_confirm_money_note">Saved with your usual account. The note then leaves the Inbox.</string>
+    <string name="inbox_pick_account">Account</string>
+    <string name="inbox_pick_business">Business</string>
+    <string name="inbox_pick_category">Category</string>
+    <string name="inbox_pick_none">None</string>
     <string name="inbox_confirm_note">The note then leaves the Inbox.</string>
     <string name="cap_suggest">Suggestion: %1$s</string>
     <string name="cap_more">Write more</string>
@@ -187,6 +191,7 @@
     <string name="cb_empty_title">Nothing copied yet</string>
     <string name="cb_empty_msg">Copy something in any app, then open Lifora: it appears here.</string>
     <string name="cb_pinned">Pinned</string>
+    <string name="cb_select_all">Select all</string>
     <string name="cb_today">Today</string>
     <string name="cb_yesterday">Yesterday</string>
     <string name="cb_week">This week</string>
