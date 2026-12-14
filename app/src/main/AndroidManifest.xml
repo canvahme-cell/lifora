@@ -126,7 +126,7 @@
             </intent-filter>
         </activity>
 
-        <!-- The clipboard keyboard: puts saved clips into any field (reads nothing, has no letter keys). -->
+        <!-- Lifora helper (Accessibility): off until turned on; each feature has its own switch in Settings. -->
         <service
             android:name=".access.LiforaAccessibilityService"
             android:exported="true"
@@ -148,6 +148,7 @@
             android:launchMode="singleTask"
             android:theme="@style/Theme.Lifora.Floating" />
 
+        <!-- The clipboard keyboard: puts saved clips into any field (reads nothing, has no letter keys). -->
         <service
             android:name=".ClipKeyboardService"
             android:exported="true"
