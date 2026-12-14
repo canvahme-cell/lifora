@@ -528,24 +528,10 @@ class LiforaAccessibilityService : AccessibilityService() {
     }
 
     private fun notifyMoney(m: MoneyMessage, id: String) {
-        val nm = getSystemService(NotificationManager::class.java) ?: return
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(MONEY_CHANNEL, getString(R.string.a11y_money_channel), NotificationManager.IMPORTANCE_HIGH))
         val amount = java.math.BigDecimal.valueOf(m.amountMinor).movePointLeft(2).stripTrailingZeros().toPlainString()
-        val open = PendingIntent.getActivity(
-            this, id.hashCode(),
-            Intent(this, MainActivity::class.java).setAction(QUICK_ACTION).setData(Uri.parse("lifora://quick/inbox")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = NotificationCompat.Builder(this, MONEY_CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(getString(if (m.incoming) R.string.a11y_money_in else R.string.a11y_money_out, m.provider.name.lowercase().replaceFirstChar { it.uppercase() }, amount))
-            .setContentText(getString(R.string.a11y_money_text))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .addAction(com.lifora.app.money.MoneyNotify.action(this, id, "EXPENSE", getString(R.string.money_act_expense)))
-            .addAction(com.lifora.app.money.MoneyNotify.action(this, id, "INCOME", getString(R.string.money_act_income)))
-            .setContentIntent(open).setAutoCancel(true).build()
-        runCatching { NotificationManagerCompat.from(this).notify(id.hashCode(), n) }
+        val provider = m.provider.name.lowercase().replaceFirstChar { it.uppercase() }
+        val title = getString(if (m.incoming) R.string.a11y_money_in else R.string.a11y_money_out, provider, amount)
+        com.lifora.app.money.MoneyNotify.post(this, id, title, getString(R.string.a11y_money_text))
     }
 
     // ---------- the screen's text ----------

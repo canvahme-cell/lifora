@@ -49,6 +49,17 @@ object VoiceBubble {
             runCatching { c.stopService(i) }
         }
     }
+
+    /**
+     * Hides the over-other-apps bubble while Lifora itself is in front (its own in-app microphone is shown there, so the
+     * two would otherwise clash), and shows it again when Lifora goes to the background. Sent only to the running service.
+     */
+    fun setHidden(c: Context, hidden: Boolean) {
+        VoiceBubbleService.appForeground = hidden
+        if (!VoicePrefs.bubble(c) || !canShow(c)) return
+        val i = Intent(c, VoiceBubbleService::class.java).setAction(if (hidden) VoiceBubbleService.ACTION_HIDE else VoiceBubbleService.ACTION_SHOW)
+        runCatching { c.startService(i) }
+    }
 }
 
 /**
@@ -63,10 +74,18 @@ class VoiceBubbleService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_OFF) {
-            VoicePrefs.setBubble(this, false)
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_OFF -> {
+                VoicePrefs.setBubble(this, false)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_HIDE -> { appForeground = true; bubble?.visibility = View.GONE; return START_STICKY }
+            ACTION_SHOW -> {
+                appForeground = false
+                if (bubble == null && Settings.canDrawOverlays(this)) show() else bubble?.visibility = View.VISIBLE
+                return START_STICKY
+            }
         }
         startInForeground()
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return START_NOT_STICKY }
@@ -156,6 +175,8 @@ class VoiceBubbleService : Service() {
                 else -> false
             }
         }
+        // Start hidden if Lifora is in front (its own in-app microphone is shown there).
+        view.visibility = if (appForeground) View.GONE else View.VISIBLE
         runCatching { wm.addView(view, lp) }.onSuccess { windows = wm; bubble = view }.onFailure { stopSelf() }
     }
 
@@ -169,6 +190,11 @@ class VoiceBubbleService : Service() {
         private const val CHANNEL = "voice_bubble"
         private const val NOTIFICATION_ID = 4302
         private const val ACTION_OFF = "com.lifora.app.voice.BUBBLE_OFF"
+        const val ACTION_HIDE = "com.lifora.app.voice.BUBBLE_HIDE"
+        const val ACTION_SHOW = "com.lifora.app.voice.BUBBLE_SHOW"
+
+        /** True while Lifora is in front: a freshly shown bubble starts hidden. */
+        @Volatile var appForeground = false
     }
 }
 

@@ -59,8 +59,12 @@ class LiforaApplication : Application(), Configuration.Provider {
                     com.lifora.core.ui.AppAway.back()
                     lockManager.onAppForegrounded()
                     secretsRepository.onAppForegrounded()
-                    // The voice bubble comes back when Lifora is opened (Android allows starting it only from the front).
-                    if (com.lifora.core.ui.VoicePrefs.bubble(this@LiforaApplication)) com.lifora.app.voice.VoiceBubble.apply(this@LiforaApplication, true)
+                    // Ensure the bubble service runs (Android allows starting it only from the front), but keep its icon
+                    // hidden while Lifora is open — the in-app microphone is shown there, so only one is ever visible.
+                    if (com.lifora.core.ui.VoicePrefs.bubble(this@LiforaApplication)) {
+                        com.lifora.app.voice.VoiceBubble.apply(this@LiforaApplication, true)
+                        com.lifora.app.voice.VoiceBubble.setHidden(this@LiforaApplication, true)
+                    }
                 }
 
                 override fun onStop(owner: LifecycleOwner) {
@@ -68,6 +72,8 @@ class LiforaApplication : Application(), Configuration.Provider {
                     com.lifora.core.ui.AppAway.left()
                     lockManager.onAppBackgrounded()
                     secretsRepository.onAppBackgrounded()
+                    // Lifora went to the background: bring the over-other-apps bubble back.
+                    com.lifora.app.voice.VoiceBubble.setHidden(this@LiforaApplication, false)
                 }
             },
         )

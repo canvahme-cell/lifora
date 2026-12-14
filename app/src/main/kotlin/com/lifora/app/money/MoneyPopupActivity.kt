@@ -3,6 +3,7 @@ package com.lifora.app.money
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -75,6 +76,10 @@ class MoneyPopupActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val inboxId = intent.getStringExtra("inboxId")
         if (inboxId.isNullOrBlank()) { finish(); return }
+        // Show over the lock screen and wake the screen when money arrives while locked.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) { setShowWhenLocked(true); setTurnScreenOn(true) }
+        // Never dismiss on an outside tap — it stays until the person takes an action or chooses "Later".
+        setFinishOnTouchOutside(false)
         val entry = EntryPointAccessors.fromApplication(applicationContext, MoneyCaptureEntry::class.java)
         setContent {
             LiforaTheme {
@@ -82,6 +87,7 @@ class MoneyPopupActivity : ComponentActivity() {
                     inboxId = inboxId,
                     entry = entry,
                     onOpenInbox = {
+                        MoneyNotify.cancel(this, inboxId)
                         runCatching {
                             startActivity(
                                 Intent(this, MainActivity::class.java).setAction(QUICK_ACTION)
@@ -90,7 +96,8 @@ class MoneyPopupActivity : ComponentActivity() {
                         }
                         finish()
                     },
-                    onClose = { finish() },
+                    onDone = { MoneyNotify.cancel(this, inboxId); finish() },
+                    onLater = { title, text -> MoneyNotify.post(this, inboxId, title, text); finish() },
                 )
             }
         }
@@ -99,7 +106,13 @@ class MoneyPopupActivity : ComponentActivity() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MoneyPopupContent(inboxId: String, entry: MoneyCaptureEntry, onOpenInbox: () -> Unit, onClose: () -> Unit) {
+private fun MoneyPopupContent(
+    inboxId: String,
+    entry: MoneyCaptureEntry,
+    onOpenInbox: () -> Unit,
+    onDone: () -> Unit,
+    onLater: (title: String, text: String) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var item by remember { mutableStateOf<InboxItem?>(null) }
     var record by remember { mutableStateOf<MoneyCaptureRecord?>(null) }
@@ -125,7 +138,7 @@ private fun MoneyPopupContent(inboxId: String, entry: MoneyCaptureEntry, onOpenI
                     entry.smart().accept(it0, base.copy(kind = kind), corrected = true)
                 }
             }
-            onClose()
+            onDone()
         }
     }
 
@@ -135,24 +148,20 @@ private fun MoneyPopupContent(inboxId: String, entry: MoneyCaptureEntry, onOpenI
         r.transferTo != null -> "🔁 " + amount(r.amountMinor) + " · " + brand(r.provider) + " → " + brand(r.transferTo!!)
         else -> "💳 " + brand(r.provider) + " · " + (if (r.incoming) "IN" else "OUT") + " · " + amount(r.amountMinor)
     }
+    val text = stringResource(com.lifora.app.R.string.a11y_money_text)
     val isTransfer = r?.transferTo != null
+    // Back goes to the notification (Later), it does not silently drop the capture.
+    androidx.activity.compose.BackHandler { onLater(title, text) }
 
     Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        // No click here: an outside tap must not dismiss the modal.
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)),
         contentAlignment = Alignment.Center,
     ) {
-        GlassCard(
-            Modifier.padding(24.dp).fillMaxWidth()
-                // Taps on the card must not fall through to the dismiss scrim.
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
-        ) {
+        GlassCard(Modifier.padding(24.dp).fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(com.lifora.app.R.string.money_popup_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                item?.text?.lineSequence()?.firstOrNull()?.let {
-                    if (r != null) Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!isTransfer) {
                         GradientButton(stringResource(com.lifora.app.R.string.money_act_expense), { add(SmartKind.EXPENSE) })
@@ -160,7 +169,7 @@ private fun MoneyPopupContent(inboxId: String, entry: MoneyCaptureEntry, onOpenI
                     }
                     TextButton(onClick = onOpenInbox) { Text(stringResource(com.lifora.app.R.string.money_popup_move)) }
                     TextButton(onClick = onOpenInbox) { Text(stringResource(com.lifora.app.R.string.money_popup_edit)) }
-                    TextButton(onClick = onClose) { Text(stringResource(com.lifora.app.R.string.money_popup_dismiss)) }
+                    TextButton(onClick = { onLater(title, text) }) { Text(stringResource(com.lifora.app.R.string.money_popup_later)) }
                 }
             }
         }

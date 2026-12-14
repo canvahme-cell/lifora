@@ -152,6 +152,7 @@
     <string name="money_popup_move">মুভ মানি</string>
     <string name="money_popup_edit">এডিট</string>
     <string name="money_popup_dismiss">বাতিল</string>
+    <string name="money_popup_later">পরে</string>
     <string name="a11y_sheet_summary">এই স্ক্রিনের সারাংশ</string>
     <string name="a11y_sheet_translate">এই স্ক্রিন অনুবাদ</string>
     <string name="a11y_ai_thinking">আপনার AI-কে জিজ্ঞেস করছি…</string>

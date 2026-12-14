@@ -57,37 +57,11 @@ class SmsMoneyReceiver : BroadcastReceiver() {
         }
     }
 
-    /** A notification matching the one the Accessibility helper posts, so both capture paths feel the same. */
+    /** The heads-up notification (its tap re-opens the pop-up; Expense / Income add in one tap). */
     private fun notify(context: Context, m: MoneyMessage, id: String) {
-        val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        if (Build.VERSION.SDK_INT >= 26) {
-            // IMPORTANCE_HIGH → a heads-up pop-up with sound the moment money is captured.
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, context.getString(R.string.a11y_money_channel), NotificationManager.IMPORTANCE_HIGH),
-            )
-        }
         val amount = BigDecimal.valueOf(m.amountMinor).movePointLeft(2).stripTrailingZeros().toPlainString()
         val provider = m.provider.name.lowercase().replaceFirstChar { it.uppercase() }
-        val open = PendingIntent.getActivity(
-            context, id.hashCode(),
-            Intent(context, MainActivity::class.java).setAction(QUICK_ACTION)
-                .setData(Uri.parse("lifora://quick/inbox")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(context.getString(if (m.incoming) R.string.a11y_money_in else R.string.a11y_money_out, provider, amount))
-            .setContentText(context.getString(R.string.a11y_money_text))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .addAction(MoneyNotify.action(context, id, "EXPENSE", context.getString(R.string.money_act_expense)))
-            .addAction(MoneyNotify.action(context, id, "INCOME", context.getString(R.string.money_act_income)))
-            .setContentIntent(open).setAutoCancel(true).build()
-        runCatching { NotificationManagerCompat.from(context).notify(id.hashCode(), n) }
-    }
-
-    private companion object {
-        // Heads-up channel shared with the Accessibility helper (LiforaAccessibilityService.MONEY_CHANNEL).
-        const val CHANNEL = "money_heads_up"
+        val title = context.getString(if (m.incoming) R.string.a11y_money_in else R.string.a11y_money_out, provider, amount)
+        MoneyNotify.post(context, id, title, context.getString(R.string.a11y_money_text))
     }
 }
