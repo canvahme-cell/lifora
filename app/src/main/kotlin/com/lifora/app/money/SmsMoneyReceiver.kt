@@ -80,6 +80,8 @@ class SmsMoneyReceiver : BroadcastReceiver() {
             .setContentText(context.getString(R.string.a11y_money_text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .addAction(MoneyNotify.action(context, id, "EXPENSE", context.getString(R.string.money_act_expense)))
+            .addAction(MoneyNotify.action(context, id, "INCOME", context.getString(R.string.money_act_income)))
             .setContentIntent(open).setAutoCancel(true).build()
         runCatching { NotificationManagerCompat.from(context).notify(id.hashCode(), n) }
     }

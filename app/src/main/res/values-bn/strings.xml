@@ -146,6 +146,8 @@
     <string name="a11y_money_out">💳 %1$s: ৳%2$s পাঠানো হয়েছে — খরচ হিসেবে যোগ করবেন?</string>
     <string name="a11y_money_in">💳 %1$s: ৳%2$s এসেছে — আয় হিসেবে যোগ করবেন?</string>
     <string name="a11y_money_text">ইনবক্সে রাখা হয়েছে। ফাইন্যান্সে যোগ করতে চাপুন।</string>
+    <string name="money_act_expense">খরচ</string>
+    <string name="money_act_income">আয়</string>
     <string name="a11y_sheet_summary">এই স্ক্রিনের সারাংশ</string>
     <string name="a11y_sheet_translate">এই স্ক্রিন অনুবাদ</string>
     <string name="a11y_ai_thinking">আপনার AI-কে জিজ্ঞেস করছি…</string>

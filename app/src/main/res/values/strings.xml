@@ -146,6 +146,8 @@
     <string name="a11y_money_out">💳 %1$s: ৳%2$s paid — add as expense?</string>
     <string name="a11y_money_in">💳 %1$s: ৳%2$s received — add as income?</string>
     <string name="a11y_money_text">Saved to your Inbox. Tap to add it to Finance.</string>
+    <string name="money_act_expense">Expense</string>
+    <string name="money_act_income">Income</string>
     <string name="a11y_sheet_summary">Summarize this screen</string>
     <string name="a11y_sheet_translate">Translate this screen</string>
     <string name="a11y_ai_thinking">Asking your AI…</string>

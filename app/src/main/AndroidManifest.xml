@@ -293,6 +293,10 @@
                 <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>
         </receiver>
+        <!-- The Expense / Income quick-action buttons on a capture's heads-up notification. -->
+        <receiver
+            android:name=".money.MoneyActionReceiver"
+            android:exported="false" />
         <!-- Reads transaction notifications from the bank / mobile-money apps in MoneyApps, after the user grants
              notification access. It reads only those apps' notifications. -->
         <service
