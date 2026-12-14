@@ -6,6 +6,9 @@
     <string name="fin_tab_reports">Reports</string>
     <string name="fin_tab_accounts">Accounts</string>
     <string name="fin_total_cash">Total cash</string>
+    <string name="fin_captured_title">Captured transactions</string>
+    <string name="fin_captured_sub">%1$d read from SMS / bKash / Nagad, waiting for you</string>
+    <string name="fin_captured_action">Review</string>
     <string name="fin_net_worth">Net worth</string>
     <string name="fin_income">Income</string>
     <string name="fin_expense">Expense</string>

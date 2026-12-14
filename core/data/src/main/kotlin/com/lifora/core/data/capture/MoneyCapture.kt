@@ -5,10 +5,11 @@ import com.lifora.core.model.finance.MoneyMessage
 import com.lifora.core.model.finance.MoneyMessages
 import java.math.BigDecimal
 
-// Lifora does not read notifications: Google Play Protect blocks apps installed outside the Play Store that ask for
-// notification access. bKash / Nagad / bank SMS reach the Inbox by sharing or pasting them instead.
+// Money messages reach the Inbox three ways: the Accessibility helper reads a bKash / Nagad success screen; the SMS
+// receiver reads a transaction SMS (when the user turns "Read transaction SMS" on — this switch gates it); or the user
+// shares or pastes a message in. All of them run the text through MoneyMessages.parse and land here.
 
-/** The on/off switch, duplicate check, and the first line of the Inbox item that the app reads back. */
+/** The on/off switch (used by the SMS receiver), duplicate check, and the first line of the Inbox item read back. */
 object MoneyCapture {
     private const val PREFS = "money_capture"
 

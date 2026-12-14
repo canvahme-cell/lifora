@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lifora.core.designsystem.component.GlassCard
 import com.lifora.core.designsystem.component.GradientButton
 import com.lifora.core.designsystem.component.GradientCard
 import com.lifora.core.designsystem.component.LiforaTopBar
@@ -63,6 +66,24 @@ interface FinanceActions {
     fun audit() {}
     fun scanReceipt() {}
     fun openPerson(id: String) {}
+    /** Open the Inbox, where money read from SMS / a bKash-Nagad screen waits to be added to Finance. */
+    fun openInbox() {}
+}
+
+/** A tappable banner: bKash / Nagad / bank money read into the Inbox that is waiting to be added to Finance. */
+@Composable
+private fun PendingCaptures(count: Int, onOpen: () -> Unit) {
+    GlassCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clickable(onClick = onOpen)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("💳", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.fin_captured_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.fin_captured_sub, count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(stringResource(R.string.fin_captured_action), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+    }
 }
 
 @Composable
@@ -90,6 +111,11 @@ fun FinanceHomeScreen(actions: FinanceActions, initialTab: Int = 0, viewModel: F
                         Text(f.money(animatedLong(state.netWorthBase)), style = MaterialTheme.typography.titleLarge, color = Color.White)
                     }
                 }
+            }
+            val pendingMoney by viewModel.pendingMoney.collectAsStateWithLifecycle()
+            if (pendingMoney > 0) {
+                Spacer(Modifier.height(12.dp))
+                PendingCaptures(pendingMoney, actions::openInbox)
             }
             Spacer(Modifier.height(12.dp))
             SegmentedTabs(

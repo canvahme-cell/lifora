@@ -22,4 +22,17 @@ class MoneyCaptureTest {
     fun otpIsIgnored() {
         assertNull(MoneyCapture.read("Your bKash verification code is 123456. Do not share your PIN or OTP."))
     }
+
+    @Test
+    fun bankSmsIsCaptured() {
+        val sms = "Dear Customer, your A/C ****1234 is debited by BDT 3,500.00 on 05-12-2026. Avbl Bal BDT 12,000.00."
+        assertEquals(Triple("BANK", "EXPENSE", "3500.00"), MoneyCapture.read(sms))
+    }
+
+    // Finance Home counts pending money captures by this header marker, so it must not drift from header().
+    @Test
+    fun headerStartsWithTheMoneyMarker() {
+        val m = com.lifora.core.model.finance.MoneyMessages.parse("", "Received Tk 100.00 from 01712345678. TrxID BK1X2Y3Z")!!
+        assertEquals(true, MoneyCapture.header(m).startsWith("💳 "))
+    }
 }

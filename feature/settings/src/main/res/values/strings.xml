@@ -301,6 +301,10 @@
     <string name="ax_search_apps">Search apps</string>
     <string name="ax_money">bKash / Nagad payments to the Inbox</string>
     <string name="ax_money_desc">When bKash or Nagad shows a successful payment, it goes to your Inbox once with a notification \"Add as expense?\". Nothing is added to Finance without you.</string>
+    <string name="ax_sms_title">Transaction SMS</string>
+    <string name="ax_sms">Read transaction SMS</string>
+    <string name="ax_sms_desc">Reads bKash / Nagad / bank transaction SMS into your Inbox, once each, even when the app is closed — so you can add them to Finance with one tap. OTP and PIN messages are never read, and nothing is added to Finance without you. Needs the SMS permission; works without the helper above.</string>
+    <string name="ax_sms_need_perm">Lifora cannot read SMS yet. Turn it off and on to allow the SMS permission.</string>
     <string name="ax_ai">AI on the screen</string>
     <string name="ax_ai_desc">In the shortcut sheet: summarize or translate the screen you are on. Its text is read only when you press the button and is sent only to the AI you set up.</string>
     <string name="ax_vault">🔐 Vault fill</string>

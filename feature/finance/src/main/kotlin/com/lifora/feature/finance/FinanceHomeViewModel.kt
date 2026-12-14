@@ -6,6 +6,7 @@ import com.lifora.core.data.finance.DueState
 import com.lifora.core.data.finance.FinanceCatalog
 import com.lifora.core.data.finance.FinanceRepository
 import com.lifora.core.data.finance.LedgerRepository
+import com.lifora.core.data.inbox.InboxRepository
 import com.lifora.core.data.finance.TransactionRepository
 import com.lifora.core.model.finance.BusinessTotal
 import com.lifora.core.model.finance.CategoryTotal
@@ -106,7 +107,13 @@ class FinanceHomeViewModel @Inject constructor(
     planning: com.lifora.core.data.finance.PlanningRepository,
     records: com.lifora.core.data.records.RecordRepository,
     bazar: com.lifora.core.data.records.BazarRepository,
+    inbox: InboxRepository,
 ) : ViewModel() {
+    /** Money read from SMS or a bKash / Nagad screen that is sitting in the Inbox, waiting to be added to Finance. */
+    val pendingMoney: StateFlow<Int> = inbox.items
+        .map { list -> list.count { it.text.trimStart().startsWith("💳 ") } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     /** Bazar expenses → their trip receipt, so one receipt shows as one stacked card in Transactions. */
     val bazarGroups: StateFlow<Map<String, com.lifora.core.data.records.BazarRepository.TxnGroup>> =
         bazar.txnGroups.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())

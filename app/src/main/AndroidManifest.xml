@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Reads bKash / Nagad / bank transaction SMS into the Inbox, only after the user turns "Read transaction SMS" on. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <!-- Focus: which app is in front while a focus session runs (granted by the user in Settings → Usage access). -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -281,6 +283,16 @@
         <receiver
             android:name=".widget.ClipCopyReceiver"
             android:exported="false" />
+        <!-- bKash / Nagad / bank transaction SMS → Inbox. Guarded by the system BROADCAST_SMS permission; the receiver
+             itself does nothing unless the user turned "Read transaction SMS" on. -->
+        <receiver
+            android:name=".money.SmsMoneyReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="500">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".widget.BazarWidget"
             android:exported="false"

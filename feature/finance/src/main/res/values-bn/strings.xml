@@ -6,6 +6,9 @@
     <string name="fin_tab_reports">রিপোর্ট</string>
     <string name="fin_tab_accounts">অ্যাকাউন্ট</string>
     <string name="fin_total_cash">মোট নগদ</string>
+    <string name="fin_captured_title">ধরা পড়া লেনদেন</string>
+    <string name="fin_captured_sub">SMS / বিকাশ / নগদ থেকে %1$d টি, আপনার অপেক্ষায়</string>
+    <string name="fin_captured_action">দেখুন</string>
     <string name="fin_net_worth">নিট সম্পদ</string>
     <string name="fin_income">আয়</string>
     <string name="fin_expense">খরচ</string>

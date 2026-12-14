@@ -96,7 +96,7 @@ fun NavController.navigateToCategories() = navigate(CategoriesRoute)
 fun NavController.navigateToRates() = navigate(RatesRoute)
 fun NavController.navigateToAccounts() = navigate(FinanceTabRoute(FinanceTabs.ACCOUNTS))
 
-private fun NavController.actions() = object : FinanceActions {
+private fun NavController.actions(onOpenInbox: () -> Unit = {}) = object : FinanceActions {
     override fun addTxn() = navigate(TxnEditorRoute())
     override fun openTxn(id: String) = navigate(TxnEditorRoute(id = id))
     override fun addDue() = navigate(DueEditorRoute())
@@ -121,9 +121,10 @@ private fun NavController.actions() = object : FinanceActions {
     override fun audit() = navigate(AuditRoute)
     override fun scanReceipt() = navigate(ReceiptRoute())
     override fun openPerson(id: String) = navigate(PersonRoute(id))
+    override fun openInbox() = onOpenInbox()
 }
 
-fun NavGraphBuilder.financeGraph(nav: NavController) {
+fun NavGraphBuilder.financeGraph(nav: NavController, onOpenInbox: () -> Unit = {}) {
     composable<ZakatRoute> { ZakatScreen(onBack = { nav.popBackStack() }) }
     composable<CashflowRoute> { CashflowScreen(onBack = { nav.popBackStack() }) }
     composable<BillCalendarRoute> { BillCalendarScreen(onBack = { nav.popBackStack() }) }
@@ -150,8 +151,8 @@ fun NavGraphBuilder.financeGraph(nav: NavController) {
     composable<FamilyBooksRoute> { FamilyBooksScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(FamilyBookRoute(it)) }) }
     composable<FamilyBookRoute> { FamilyBookScreen(it.toRoute<FamilyBookRoute>().id, onBack = { nav.popBackStack() }) }
     composable<ReceiptsRoute> { ReceiptsScreen(onBack = { nav.popBackStack() }, onOpenTxn = { nav.navigate(TxnEditorRoute(id = it)) }) }
-    composable<FinanceHomeRoute> { FinanceHomeScreen(nav.actions()) }
-    composable<FinanceTabRoute> { FinanceHomeScreen(nav.actions(), initialTab = it.toRoute<FinanceTabRoute>().tab) }
+    composable<FinanceHomeRoute> { FinanceHomeScreen(nav.actions(onOpenInbox)) }
+    composable<FinanceTabRoute> { FinanceHomeScreen(nav.actions(onOpenInbox), initialTab = it.toRoute<FinanceTabRoute>().tab) }
     composable<TxnEditorRoute> {
         TxnEditorScreen(onBack = { nav.popBackStack() }, onOpenDue = { id -> nav.navigate(DueDetailRoute(id)) })
     }

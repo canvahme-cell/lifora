@@ -311,7 +311,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenAgendaItem = { openAgendaItem(navController, it) },
                     onOpenBazar = { id -> navController.navigate(com.lifora.feature.kit.BazarRoute(tripId = id)) },
                 )
-                financeGraph(navController)
+                financeGraph(navController, onOpenInbox = { navController.navigateToInbox() })
                 secretsGraph(navController)
                 lifeGraph(navController, onOpenRecurring = { navController.navigate(com.lifora.feature.finance.RecurringEditorRoute(it)) })
                 priceBookGraph(navController, onOpenBazar = { navController.navigate(com.lifora.feature.kit.BazarRoute()) })

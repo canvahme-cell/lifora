@@ -1,9 +1,14 @@
 package com.lifora.feature.settings
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +26,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Mosque
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.AlertDialog
@@ -50,6 +56,7 @@ import androidx.compose.foundation.layout.Row
 import com.lifora.core.data.accessibility.AppTimeStore
 import com.lifora.core.data.accessibility.A11yFeature
 import com.lifora.core.data.accessibility.A11ySettings
+import com.lifora.core.data.capture.MoneyCapture
 import com.lifora.core.designsystem.component.GlassCard
 import com.lifora.core.designsystem.component.GradientButton
 import com.lifora.core.designsystem.component.LiforaTopBar
@@ -145,6 +152,8 @@ fun AccessibilityScreen(onBack: () -> Unit, viewModel: AccessibilityViewModel = 
             if (switches?.get(A11yFeature.PRAYER) == true) PrayerApps()
             if (switches?.get(A11yFeature.HABITS) == true) HabitLinks(viewModel)
 
+            MoneySms()
+
             SectionHeader(stringResource(R.string.ax_privacy_title))
             GlassCard(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -152,6 +161,45 @@ fun AccessibilityScreen(onBack: () -> Unit, viewModel: AccessibilityViewModel = 
                 }
             }
         }
+    }
+}
+
+/**
+ * "Read transaction SMS": an independent switch (it needs no Accessibility helper) that lets Lifora read bKash / Nagad /
+ * bank transaction SMS into the Inbox. Turning it on asks for the SMS permission; nothing is read until both are on.
+ */
+@Composable
+private fun MoneySms() {
+    val context = LocalContext.current
+    fun granted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+    var on by rememberSaveable { mutableStateOf(MoneyCapture.isEnabled(context)) }
+    var hasPerm by remember { mutableStateOf(granted()) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        hasPerm = ok
+        MoneyCapture.setEnabled(context, ok)
+        on = ok
+    }
+
+    SectionHeader("💳 " + stringResource(R.string.ax_sms_title))
+    Group(2) {
+        SwitchRow(
+            Icons.Outlined.Sms, G_GREEN, stringResource(R.string.ax_sms), stringResource(R.string.ax_sms_desc),
+            checked = on && hasPerm,
+            onChange = { want ->
+                if (want && !hasPerm) {
+                    permission.launch(Manifest.permission.RECEIVE_SMS)
+                } else {
+                    MoneyCapture.setEnabled(context, want)
+                    on = want
+                }
+            },
+        )
+    }
+    if (on && !hasPerm) {
+        Text(
+            stringResource(R.string.ax_sms_need_perm), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp),
+        )
     }
 }
 
