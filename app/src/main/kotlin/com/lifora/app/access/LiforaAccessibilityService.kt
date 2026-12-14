@@ -529,7 +529,7 @@ class LiforaAccessibilityService : AccessibilityService() {
 
     private fun notifyMoney(m: MoneyMessage, id: String) {
         val nm = getSystemService(NotificationManager::class.java) ?: return
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(MONEY_CHANNEL, getString(R.string.a11y_money_channel), NotificationManager.IMPORTANCE_DEFAULT))
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(MONEY_CHANNEL, getString(R.string.a11y_money_channel), NotificationManager.IMPORTANCE_HIGH))
         val amount = java.math.BigDecimal.valueOf(m.amountMinor).movePointLeft(2).stripTrailingZeros().toPlainString()
         val open = PendingIntent.getActivity(
             this, id.hashCode(),
@@ -540,6 +540,8 @@ class LiforaAccessibilityService : AccessibilityService() {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(getString(if (m.incoming) R.string.a11y_money_in else R.string.a11y_money_out, m.provider.name.lowercase().replaceFirstChar { it.uppercase() }, amount))
             .setContentText(getString(R.string.a11y_money_text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(open).setAutoCancel(true).build()
         runCatching { NotificationManagerCompat.from(this).notify(id.hashCode(), n) }
     }
@@ -607,7 +609,7 @@ class LiforaAccessibilityService : AccessibilityService() {
         const val SYSTEM_UI = "com.android.systemui"
         const val BUBBLE_DP = 40
         const val PANEL_DP = 320
-        const val MONEY_CHANNEL = "a11y_money"
+        const val MONEY_CHANNEL = "money_heads_up"
     }
 }
 

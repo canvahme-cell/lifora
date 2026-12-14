@@ -17,6 +17,8 @@ data class MoneyCaptureRecord(
     val reference: String = "",
     val feeMinor: Long = 0,
     val kind: String = "",
+    /** When set, this record is a transfer between the user's own accounts: from [provider] to [transferTo]. */
+    val transferTo: AccountType? = null,
 )
 
 /**

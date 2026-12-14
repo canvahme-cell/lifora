@@ -61,8 +61,9 @@ class SmsMoneyReceiver : BroadcastReceiver() {
     private fun notify(context: Context, m: MoneyMessage, id: String) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= 26) {
+            // IMPORTANCE_HIGH → a heads-up pop-up with sound the moment money is captured.
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, context.getString(R.string.a11y_money_channel), NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CHANNEL, context.getString(R.string.a11y_money_channel), NotificationManager.IMPORTANCE_HIGH),
             )
         }
         val amount = BigDecimal.valueOf(m.amountMinor).movePointLeft(2).stripTrailingZeros().toPlainString()
@@ -77,12 +78,14 @@ class SmsMoneyReceiver : BroadcastReceiver() {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(context.getString(if (m.incoming) R.string.a11y_money_in else R.string.a11y_money_out, provider, amount))
             .setContentText(context.getString(R.string.a11y_money_text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(open).setAutoCancel(true).build()
         runCatching { NotificationManagerCompat.from(context).notify(id.hashCode(), n) }
     }
 
     private companion object {
-        // The same channel the Accessibility helper uses (LiforaAccessibilityService.MONEY_CHANNEL).
-        const val CHANNEL = "a11y_money"
+        // Heads-up channel shared with the Accessibility helper (LiforaAccessibilityService.MONEY_CHANNEL).
+        const val CHANNEL = "money_heads_up"
     }
 }

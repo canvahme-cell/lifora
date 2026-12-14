@@ -75,6 +75,7 @@ class SmartInboxRepository @Inject constructor(
     private val finance: FinanceRepository,
     private val inbox: InboxRepository,
     private val ledger: com.lifora.core.data.finance.LedgerRepository,
+    private val reconciler: com.lifora.core.data.capture.MoneyReconciler,
 ) {
     /** What the last accept created ("record" / "txn" / "due" and its id), so an auto-filed item can be undone. */
     private var lastCreated: Pair<String, String>? = null
@@ -124,6 +125,31 @@ class SmartInboxRepository @Inject constructor(
         p.copy(categoryId = finance.catalog.first().categories.firstOrNull { it.systemKey == p.categoryKey && it.kind == kind && !it.archived }?.id)
     }
 
+    /**
+     * The proposal for a captured money item: built from the structured capture (so a bank transfer is typed Move Money,
+     * a receipt becomes income, etc. without re-parsing the clean note). Any other item uses the text brain.
+     */
+    suspend fun analyzeItem(item: InboxItem, today: LocalDate = LocalDate.now()): SmartProposal =
+        reconciler.lookup(item.id)?.let { proposalFromRecord(it, item) } ?: analyze(item.text, today)
+
+    private fun proposalFromRecord(r: com.lifora.core.model.finance.MoneyCaptureRecord, item: InboxItem): SmartProposal {
+        val kind = when {
+            r.transferTo != null -> SmartKind.TRANSFER
+            r.incoming -> SmartKind.INCOME
+            else -> SmartKind.EXPENSE
+        }
+        return SmartProposal(
+            kind = kind,
+            confidence = 0.97,
+            title = item.text.lineSequence().firstOrNull()?.take(80).orEmpty(),
+            body = "",
+            amountMinor = r.amountMinor,
+            accountType = r.provider.name,
+            incoming = r.incoming,
+            reasons = listOf(com.lifora.core.model.smart.Reason(com.lifora.core.model.smart.ReasonCode.MONEY_SMS, r.provider.name)),
+        )
+    }
+
     suspend fun learn(text: String, kind: SmartKind, categoryId: String? = null, corrected: Boolean = false) {
         val b = brain()
         lock.withLock {
@@ -165,7 +191,7 @@ class SmartInboxRepository @Inject constructor(
                 items.filter { it.id !in seen }.forEach { item ->
                     seen += item.id
                     val rule = b.state.rules.firstOrNull { it.autoAdd && it.matches(item.text) } ?: return@forEach
-                    val p = analyze(item.text)
+                    val p = analyzeItem(item)
                     if (p.kind == SmartKind.TRANSFER || (p.kind.isMoney && p.amountMinor == null)) return@forEach
                     if (accept(item, p, corrected = false) == AcceptResult.SAVED) {
                         autoFiled.value = (listOf(AutoFiled(item.id, item.text, p.kind, rule.phrase, lastCreated, System.currentTimeMillis())) + autoFiled.value).take(30)
@@ -284,7 +310,8 @@ class SmartInboxRepository @Inject constructor(
                     Transaction(
                         id = "", type = type, amountMinor = amount, currency = account.currency, occurredAt = at, accountId = account.id,
                         businessUnitId = account.defaultBusinessUnitId ?: last.businessUnitId, categoryId = categoryId,
-                        description = item.text.lines().joinToString(" ").take(180),
+                        // A money capture is one clean line; take only that (not any flag line) so the note stays clean.
+                        description = item.text.lineSequence().firstOrNull()?.take(180).orEmpty().ifBlank { item.text.take(180) },
                     ),
                 )
             }

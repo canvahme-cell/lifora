@@ -116,7 +116,7 @@ class InboxViewModel @Inject constructor(
     val state: StateFlow<InboxUiState> = combine(repo.items, overrides, finance.catalog.map { it.categoryById }) { items, ov, cats -> Triple(items, ov, cats) }
         .mapLatest { (items, ov, cats) ->
             val cards = items.map { item ->
-                val base = cache.getOrPut(item.id + "|" + item.text) { smart.analyze(item.text) }
+                val base = cache.getOrPut(item.id + "|" + item.text) { smart.analyzeItem(item) }
                 val o = ov[item.id]
                 val p = o?.ai ?: o?.kind?.let { k -> base.withKind(k) } ?: base
                 InboxCardState(item, p, corrected = o?.kind != null || o?.ai != null, aiBusy = o?.aiBusy == true, aiError = o?.aiError)
