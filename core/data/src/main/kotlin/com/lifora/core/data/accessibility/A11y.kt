@@ -95,11 +95,14 @@ object A11yRules {
     /** A mobile-money screen that says the payment went through. */
     fun isSuccess(text: String): Boolean {
         val t = text.lowercase()
-        return "successful" in t || "সফল" in t || "success" in t
+        return "successful" in t || "সফল" in t || "success" in t || "npsb transfer" in t
     }
 
-    /** bKash and Nagad, whose success screens can go to the Inbox. */
-    val MONEY_APPS = setOf("com.bKash.customerapp", "com.konasl.nagad")
+    /**
+     * Apps whose success screens can go to the Inbox. Package names may differ by build/version; an unknown one simply
+     * never triggers (the SMS path still covers these providers). Most bank transfers also arrive by SMS.
+     */
+    val MONEY_APPS = setOf("com.bKash.customerapp", "com.konasl.nagad", "com.ibbl.cellfin")
 
     /**
      * The username field for the password field at [passIndex] among a form's fields in screen order ([isPassword] for

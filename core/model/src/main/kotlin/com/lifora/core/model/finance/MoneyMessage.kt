@@ -18,8 +18,9 @@ object MoneyMessages {
 
     private val amountRe = Regex("""(?:tk\.?|bdt|৳|taka|টাকা)\s*:?\s*([\d,]+(?:\.\d{1,2})?)|([\d,]+(?:\.\d{1,2})?)\s*(?:tk|taka|bdt|টাকা)""", RegexOption.IGNORE_CASE)
     private val feeRe = Regex("""(?:fee|charge|চার্জ)\s*:?\s*(?:tk\.?|bdt|৳)?\s*([\d,]+(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE)
-    private val refRe = Regex("""(?:trxid|txnid|trx id|txn id|transaction id|ref(?:erence)?(?: no)?)\s*[:.]?\s*([A-Z0-9]{6,})""", RegexOption.IGNORE_CASE)
-    private val phoneRe = Regex("""(?:\+?88)?0?1[3-9]\d{8}""")
+    private val refRe = Regex("""(?:trxid|txnid|trx id|txn id|tr id|transaction id|ref(?:erence)?(?: no)?)\s*[:.]?\s*([A-Z0-9]{6,})""", RegexOption.IGNORE_CASE)
+    // A standalone BD mobile number. The digit boundaries stop it matching a 10-digit run inside a long account or Tr Id.
+    private val phoneRe = Regex("""(?<!\d)(?:\+?88)?0?1[3-9]\d{8}(?!\d)""")
     // A labelled amount with no currency word, e.g. CellFin's "Amount: 6000.00". Used only when no Tk-tagged amount is found.
     private val labeledAmountRe = Regex("""\bamount\s*:?\s*(?:tk\.?|bdt|৳)?\s*([\d,]+(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE)
 
@@ -39,6 +40,8 @@ object MoneyMessages {
             Regex("""\btrx\s?id\b""").containsMatchIn(s) && ("tk" in s || "৳" in s) -> AccountType.BKASH
             Regex("""\btxn\s?id\b""").containsMatchIn(s) && ("tk" in s || "৳" in s) && !Regex("""a/c|acct|card""").containsMatchIn(s) -> AccountType.NAGAD
             Regex("""a/c|acct|account|card""").containsMatchIn(s) && ("debited" in s || "credited" in s || "withdrawn" in s || "deposited" in s) -> AccountType.BANK
+            // Bank app receipts (CellFin NPSB, PI Banking fund transfer) that name no mobile-money brand.
+            "npsb" in s || "cellfin" in s || "fund transfer" in s || "pi banking" in s -> AccountType.BANK
             else -> null
         }
     }
@@ -56,7 +59,7 @@ object MoneyMessages {
             yourDebit -> false
             yourCredit -> true
             listOf("received", "credited", "deposited", "cash in", "add money", "refund", "জমা", "পেয়েছেন", "গ্রহণ").any { it in low } -> true
-            listOf("send money", "sent", "cash out", "payment", "paid", "debited", "withdrawn", "recharge", "purchase", "transfer to", "পাঠিয়েছেন", "ক্যাশ আউট", "পেমেন্ট").any { it in low } -> false
+            listOf("send money", "sent", "cash out", "payment", "paid", "debited", "withdrawn", "recharge", "purchase", "transfer to", "npsb transfer", "fund transfer", "পাঠিয়েছেন", "ক্যাশ আউট", "পেমেন্ট").any { it in low } -> false
             else -> return null
         }
         if ("otp" in low || "verification code" in low || "pin" in low && "amount" !in low && "tk" !in low) return null
