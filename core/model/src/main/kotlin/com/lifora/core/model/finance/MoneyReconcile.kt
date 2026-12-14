@@ -42,6 +42,12 @@ object MoneyReconcile {
         data class Duplicate(val of: MoneyCaptureRecord) : Decision
         /** An uncertain near-match to [of]: add the entry but flag it so the user can dismiss one. */
         data class Possible(val of: MoneyCaptureRecord) : Decision
+        /**
+         * Likely the other leg of a transfer between the user's own accounts (same amount, opposite direction, a
+         * different provider, within the window) — e.g. a bank debit and the matching wallet credit. Both are kept but
+         * flagged, so the user can record one transfer instead of an expense plus an income.
+         */
+        data class PossibleTransfer(val of: MoneyCaptureRecord) : Decision
     }
 
     private fun digits(s: String) = s.filter { it.isDigit() }
@@ -68,7 +74,7 @@ object MoneyReconcile {
                 it.incoming == incoming.incoming &&
                 abs(incoming.at - it.at) <= windowMs
         }
-        if (near.isEmpty()) return Decision.Create
+        if (near.isEmpty()) return transferOrCreate(recent, incoming, windowMs)
 
         var oneMissing: MoneyCaptureRecord? = null
         var bothMissing: MoneyCaptureRecord? = null
@@ -84,6 +90,17 @@ object MoneyReconcile {
         }
         oneMissing?.let { return Decision.Duplicate(it) }
         bothMissing?.let { return Decision.Possible(it) }
-        return Decision.Create // every near match named a different party
+        return transferOrCreate(recent, incoming, windowMs) // every near match named a different party
+    }
+
+    /** With no same-direction duplicate, check for the opposite leg of a self-transfer; otherwise it is a new entry. */
+    private fun transferOrCreate(recent: List<MoneyCaptureRecord>, incoming: MoneyCaptureRecord, windowMs: Long): Decision {
+        recent.firstOrNull {
+            it.amountMinor == incoming.amountMinor &&
+                it.incoming != incoming.incoming &&
+                it.provider != incoming.provider &&
+                abs(incoming.at - it.at) <= windowMs
+        }?.let { return Decision.PossibleTransfer(it) }
+        return Decision.Create
     }
 }

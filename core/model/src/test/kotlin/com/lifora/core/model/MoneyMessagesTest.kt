@@ -81,6 +81,28 @@ class MoneyMessagesTest {
         assertEquals(1_000_000L, pi.amountMinor)
     }
 
+    // A bank-account debit that names a bKash wallet as the destination is still a BANK movement, not a bKash one.
+    @Test
+    fun bankDebitToWalletIsBank() {
+        val out = MoneyMessages.parse("", "BDT 500 has been debited from your A/C ***514 and credited to bKash wallet 01700000000 on 14-DEC-26 through PI Banking. A/C Bal:3681.87")!!
+        assertEquals(AccountType.BANK, out.provider)
+        assertFalse(out.incoming)
+        assertEquals(50_000L, out.amountMinor)
+        // The matching wallet-side SMS is the bKash receipt of the same money.
+        val inc = MoneyMessages.parse("", "You have received deposit from iBanking of Tk 500.00 from Example Bank. Fee Tk 0.00. Balance Tk 633.55. TrxID DLE6TDVQSE at 14/12/2026 15:21")!!
+        assertEquals(AccountType.BKASH, inc.provider)
+        assertTrue(inc.incoming)
+        assertEquals(50_000L, inc.amountMinor)
+    }
+
+    // A notification too terse for text to classify falls back to the app's package.
+    @Test
+    fun terseNotificationUsesPackage() {
+        val m = MoneyMessages.parse("com.dbbl.nexus.pay", "You sent BDT 1,200.00 successfully")!!
+        assertEquals(AccountType.BANK, m.provider)
+        assertEquals(120_000L, m.amountMinor)
+    }
+
     // The counterparty must come from a real standalone phone, never a 10-digit run inside a Tr Id / account number.
     @Test
     fun phoneIsNotTakenFromALongNumber() {

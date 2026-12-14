@@ -16,6 +16,10 @@ object MoneyCapture {
     fun isEnabled(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", false)
     fun setEnabled(c: Context, on: Boolean) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
 
+    /** The soft switch for the notification listener (the real gate is the system notification-access grant). On by default. */
+    fun isNotifEnabled(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("notif", true)
+    fun setNotifEnabled(c: Context, on: Boolean) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("notif", on).apply()
+
     /** The same message (by transaction id, else by text) is only captured once. */
     fun firstTime(c: Context, m: MoneyMessage, text: String): Boolean {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

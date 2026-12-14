@@ -293,6 +293,17 @@
                 <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>
         </receiver>
+        <!-- Reads transaction notifications from the bank / mobile-money apps in MoneyApps, after the user grants
+             notification access. It reads only those apps' notifications. -->
+        <service
+            android:name=".money.MoneyNotificationListener"
+            android:exported="true"
+            android:label="@string/ax_notif"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <receiver
             android:name=".widget.BazarWidget"
             android:exported="false"

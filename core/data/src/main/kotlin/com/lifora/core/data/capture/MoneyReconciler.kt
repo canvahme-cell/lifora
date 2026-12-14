@@ -47,6 +47,12 @@ class MoneyReconciler @Inject constructor(
                 save(recent + incoming.copy(inboxId = id))
                 Result(id, merged = false, flagged = true)
             }
+            is MoneyReconcile.Decision.PossibleTransfer -> {
+                val id = inbox.capture(MoneyCapture.header(m) + "\n" + POSSIBLE_TRANSFER_NOTE + "\n" + rawText.take(400))
+                    ?: return Result(null, merged = false, flagged = false)
+                save(recent + incoming.copy(inboxId = id))
+                Result(id, merged = false, flagged = true)
+            }
             MoneyReconcile.Decision.Create -> {
                 val id = inbox.capture(MoneyCapture.header(m) + "\n" + rawText.take(400))
                     ?: return Result(null, merged = false, flagged = false)
@@ -116,5 +122,6 @@ class MoneyReconciler @Inject constructor(
         const val MAX = 80
         const val KEEP_MS = 24L * 60 * 60 * 1000
         const val POSSIBLE_DUP_NOTE = "⚠️ সম্ভাব্য ডুপ্লিকেট / possible duplicate"
+        const val POSSIBLE_TRANSFER_NOTE = "🔁 সম্ভাব্য নিজের অ্যাকাউন্টে ট্রান্সফার / possible transfer between your accounts"
     }
 }

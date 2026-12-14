@@ -99,10 +99,11 @@ object A11yRules {
     }
 
     /**
-     * Apps whose success screens can go to the Inbox. Package names may differ by build/version; an unknown one simply
-     * never triggers (the SMS path still covers these providers). Most bank transfers also arrive by SMS.
+     * Apps whose success screens can go to the Inbox — the shared catalog in [com.lifora.core.model.finance.MoneyApps],
+     * also used to filter notifications. An unknown or renamed package simply never triggers (the SMS path still covers
+     * that bank). Most bank transfers also arrive by SMS.
      */
-    val MONEY_APPS = setOf("com.bKash.customerapp", "com.konasl.nagad", "com.ibbl.cellfin")
+    val MONEY_APPS = com.lifora.core.model.finance.MoneyApps.PACKAGE_NAMES
 
     /**
      * The username field for the password field at [passIndex] among a form's fields in screen order ([isPassword] for

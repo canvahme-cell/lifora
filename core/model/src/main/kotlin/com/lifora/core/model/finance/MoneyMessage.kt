@@ -32,17 +32,22 @@ object MoneyMessages {
 
     fun provider(source: String, text: String): AccountType? {
         val s = (source + " " + text).lowercase()
+        val bankStatement = Regex("""a/c|acct|account|card""").containsMatchIn(s) &&
+            ("debited" in s || "credited" in s || "withdrawn" in s || "deposited" in s)
         return when {
+            // A bank-account statement wins even when it names a wallet as the other side
+            // ("BDT 500 debited from your A/C ... and credited to bKash wallet ..."): the money moved in the bank account.
+            bankStatement -> AccountType.BANK
             "bkash" in s || "বিকাশ" in s -> AccountType.BKASH
             "nagad" in s || "নগদ" in s -> AccountType.NAGAD
-            "rocket" in s || "dbbl" in s && "mobile" in s -> AccountType.ROCKET
+            "rocket" in s || ("dbbl" in s && "mobile" in s) -> AccountType.ROCKET
             // Copied SMS often lack the brand (it is only the sender): bKash writes "TrxID", Nagad "TxnID".
             Regex("""\btrx\s?id\b""").containsMatchIn(s) && ("tk" in s || "৳" in s) -> AccountType.BKASH
             Regex("""\btxn\s?id\b""").containsMatchIn(s) && ("tk" in s || "৳" in s) && !Regex("""a/c|acct|card""").containsMatchIn(s) -> AccountType.NAGAD
-            Regex("""a/c|acct|account|card""").containsMatchIn(s) && ("debited" in s || "credited" in s || "withdrawn" in s || "deposited" in s) -> AccountType.BANK
             // Bank app receipts (CellFin NPSB, PI Banking fund transfer) that name no mobile-money brand.
             "npsb" in s || "cellfin" in s || "fund transfer" in s || "pi banking" in s -> AccountType.BANK
-            else -> null
+            // A screen or notification too terse to tell from its text: fall back to the app's package.
+            else -> MoneyApps.PACKAGES[source]
         }
     }
 

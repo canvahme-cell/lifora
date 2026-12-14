@@ -65,9 +65,18 @@ class MoneyReconcileTest {
     }
 
     @Test
-    fun differentDirectionIsCreate() {
+    fun differentDirectionSameProviderIsCreate() {
+        // Same provider, opposite direction → not a self-transfer (a transfer moves between two different accounts).
         val existing = rec("a", incoming = true, cp = "01712345678")
         val d = MoneyReconcile.decide(listOf(existing), rec("b", at = t0 + 5_000, incoming = false, cp = "01712345678"))
         assertEquals(Decision.Create, d)
+    }
+
+    @Test
+    fun oppositeLegDifferentProviderIsTransfer() {
+        // A bank debit of 500 and a bKash credit of 500 within the window → the two legs of one self-transfer.
+        val bankOut = rec("a", provider = AccountType.BANK, incoming = false, amount = 50_000)
+        val d = MoneyReconcile.decide(listOf(bankOut), rec("b", at = t0 + 90_000, provider = AccountType.BKASH, incoming = true, amount = 50_000))
+        assertEquals(Decision.PossibleTransfer(bankOut), d)
     }
 }

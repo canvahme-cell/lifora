@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.ContentPasteGo
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Mosque
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.TaskAlt
@@ -56,6 +57,7 @@ import androidx.compose.foundation.layout.Row
 import com.lifora.core.data.accessibility.AppTimeStore
 import com.lifora.core.data.accessibility.A11yFeature
 import com.lifora.core.data.accessibility.A11ySettings
+import androidx.core.app.NotificationManagerCompat
 import com.lifora.core.data.capture.MoneyCapture
 import com.lifora.core.designsystem.component.GlassCard
 import com.lifora.core.designsystem.component.GradientButton
@@ -171,33 +173,56 @@ fun AccessibilityScreen(onBack: () -> Unit, viewModel: AccessibilityViewModel = 
 @Composable
 private fun MoneySms() {
     val context = LocalContext.current
-    fun granted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-    var on by rememberSaveable { mutableStateOf(MoneyCapture.isEnabled(context)) }
-    var hasPerm by remember { mutableStateOf(granted()) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        hasPerm = ok
+    fun smsGranted() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+    fun notifGranted() = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+
+    var tick by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
+    fun open(intent: Intent) = runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+
+    var smsOn by rememberSaveable { mutableStateOf(MoneyCapture.isEnabled(context)) }
+    val smsPerm = remember(tick) { smsGranted() }
+    val smsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         MoneyCapture.setEnabled(context, ok)
-        on = ok
+        smsOn = ok
     }
+
+    var notifOn by rememberSaveable { mutableStateOf(MoneyCapture.isNotifEnabled(context)) }
+    val notifListener = remember(tick) { notifGranted() }
 
     SectionHeader("💳 " + stringResource(R.string.ax_sms_title))
     Group(2) {
         SwitchRow(
             Icons.Outlined.Sms, G_GREEN, stringResource(R.string.ax_sms), stringResource(R.string.ax_sms_desc),
-            checked = on && hasPerm,
+            checked = smsOn && smsPerm,
             onChange = { want ->
-                if (want && !hasPerm) {
-                    permission.launch(Manifest.permission.RECEIVE_SMS)
+                if (want && !smsPerm) {
+                    smsPermission.launch(Manifest.permission.RECEIVE_SMS)
                 } else {
                     MoneyCapture.setEnabled(context, want)
-                    on = want
+                    smsOn = want
                 }
             },
         )
+        SwitchRow(
+            Icons.Outlined.Notifications, G_BLUE, stringResource(R.string.ax_notif), stringResource(R.string.ax_notif_desc),
+            checked = notifOn && notifListener,
+            onChange = { want ->
+                MoneyCapture.setNotifEnabled(context, want)
+                notifOn = want
+                if (want && !notifListener) open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            },
+        )
     }
-    if (on && !hasPerm) {
+    if (smsOn && !smsPerm) {
         Text(
             stringResource(R.string.ax_sms_need_perm), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp),
+        )
+    }
+    if (notifOn && !notifListener) {
+        Text(
+            stringResource(R.string.ax_notif_need), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp),
         )
     }
