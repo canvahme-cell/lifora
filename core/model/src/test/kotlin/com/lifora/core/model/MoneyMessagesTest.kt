@@ -35,4 +35,36 @@ class MoneyMessagesTest {
         assertNull(MoneyMessages.parse("com.bKash.customerapp", "Your bKash verification code is 123456"))
         assertNull(MoneyMessages.parse("com.whatsapp", "Rahim: sent you a photo"))
     }
+
+    // A bank P2P SMS names both sides; "debited from your a/c" must win over "credited to <recipient>" (was read as income).
+    @Test
+    fun bankP2pDirectionFollowsYourAccount() {
+        val out = MoneyMessages.parse("", "BDT 10000 has been debited from your a/c ***514 and credited to ACME TRADERS on 08-DEC-26 through PI Banking.A/C Bal:5581.87")!!
+        assertEquals(AccountType.BANK, out.provider)
+        assertFalse(out.incoming)
+        assertEquals(1_000_000L, out.amountMinor)
+        val inc = MoneyMessages.parse("", "BDT 3000 has been credited to your a/c ***514 from JOHN DOE on 29-NOV-26 through PI Banking.A/C Bal:15581.87")!!
+        assertTrue(inc.incoming)
+        assertEquals(300_000L, inc.amountMinor)
+    }
+
+    // CellFin states the amount with no "Tk" word: the labelled-amount fallback must still catch it.
+    @Test
+    fun labelledAmountWithoutCurrencyWord() {
+        val m = MoneyMessages.parse("", "CellFin\nSend Money bKash Successful.\nFrom: 20500000000000000\nbKash Wallet: 01700000002\nAmount: 6000.00")!!
+        assertEquals(AccountType.BKASH, m.provider)
+        assertFalse(m.incoming)
+        assertEquals(600_000L, m.amountMinor)
+    }
+
+    // A few more real SMS shapes: merchant payment (out), P2P receive (in), cash-in (in) — amounts and direction.
+    @Test
+    fun commonBkashShapes() {
+        val pay = MoneyMessages.parse("", "Payment of Tk 790.00 to examplemerchantbd is successful. Balance Tk 123.55. TrxID DLE5STFTGX at 14/12/2026 08:39")!!
+        assertFalse(pay.incoming); assertEquals(79_000L, pay.amountMinor)
+        val recv = MoneyMessages.parse("", "You have received Tk 2,000.00 from 01700000000. Fee Tk 0.00. Balance Tk 2,014.05. TrxID DKI5NCCFD5 at 18/11/2026 21:17")!!
+        assertTrue(recv.incoming); assertEquals(200_000L, recv.amountMinor)
+        val cashIn = MoneyMessages.parse("", "Cash In Tk 1,000.00 from 01700000001 successful. Fee Tk 0.00. Balance Tk 9,947.77. TrxID DKH8LXH0OI at 17/11/2026 21:43")!!
+        assertTrue(cashIn.incoming); assertEquals(100_000L, cashIn.amountMinor)
+    }
 }

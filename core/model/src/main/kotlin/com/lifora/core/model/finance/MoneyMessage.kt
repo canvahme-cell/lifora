@@ -20,6 +20,8 @@ object MoneyMessages {
     private val feeRe = Regex("""(?:fee|charge|চার্জ)\s*:?\s*(?:tk\.?|bdt|৳)?\s*([\d,]+(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE)
     private val refRe = Regex("""(?:trxid|txnid|trx id|txn id|transaction id|ref(?:erence)?(?: no)?)\s*[:.]?\s*([A-Z0-9]{6,})""", RegexOption.IGNORE_CASE)
     private val phoneRe = Regex("""(?:\+?88)?0?1[3-9]\d{8}""")
+    // A labelled amount with no currency word, e.g. CellFin's "Amount: 6000.00". Used only when no Tk-tagged amount is found.
+    private val labeledAmountRe = Regex("""\bamount\s*:?\s*(?:tk\.?|bdt|৳)?\s*([\d,]+(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE)
 
     private fun minor(s: String): Long {
         val clean = s.replace(",", "")
@@ -46,7 +48,13 @@ object MoneyMessages {
         val t = latin(text)
         val p = provider(source, t) ?: return null
         val low = t.lowercase()
+        // A bank P2P SMS often names both sides ("debited from your a/c ... and credited to <recipient>"): the side tied
+        // to "your" account decides the direction, so check it before the generic word lists below.
+        val yourDebit = ("debited" in low || "withdrawn" in low) && ("from your" in low || "from a/c" in low)
+        val yourCredit = ("credited" in low || "deposited" in low) && ("to your" in low || "to a/c" in low)
         val incoming = when {
+            yourDebit -> false
+            yourCredit -> true
             listOf("received", "credited", "deposited", "cash in", "add money", "refund", "জমা", "পেয়েছেন", "গ্রহণ").any { it in low } -> true
             listOf("send money", "sent", "cash out", "payment", "paid", "debited", "withdrawn", "recharge", "purchase", "transfer to", "পাঠিয়েছেন", "ক্যাশ আউট", "পেমেন্ট").any { it in low } -> false
             else -> return null
@@ -58,7 +66,9 @@ object MoneyMessages {
             val before = t.substring(maxOf(0, m.range.first - 12), m.range.first).lowercase()
             "balance" in before || "fee" in before || "charge" in before || "ব্যালেন্স" in before
         }.mapNotNull { m -> (m.groupValues[1].ifEmpty { m.groupValues[2] }).takeIf { it.isNotEmpty() }?.let(::minor) }.filter { it > 0 }.toList()
-        val amount = amounts.firstOrNull() ?: return null
+        val amount = amounts.firstOrNull()
+            ?: labeledAmountRe.find(t)?.groupValues?.get(1)?.let(::minor)?.takeIf { it > 0 }
+            ?: return null
         val kind = listOf("cash out", "cash in", "send money", "payment", "recharge", "add money", "received", "debited", "credited").firstOrNull { it in low }.orEmpty()
         return MoneyMessage(p, incoming, amount, fee, phoneRe.find(t)?.value.orEmpty(), refRe.find(t)?.groupValues?.get(1).orEmpty(), kind)
     }
