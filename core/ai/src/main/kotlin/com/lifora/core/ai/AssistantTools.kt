@@ -5,6 +5,7 @@ import com.lifora.core.data.finance.LedgerRepository
 import com.lifora.core.data.finance.TransactionRepository
 import com.lifora.core.data.records.RecordRepository
 import com.lifora.core.data.records.SearchRepository
+import com.lifora.core.model.finance.CategoryKind
 import com.lifora.core.model.finance.DueDirection
 import com.lifora.core.model.finance.Reports
 import com.lifora.core.model.finance.TxnType
@@ -28,8 +29,15 @@ import javax.inject.Singleton
 
 /**
  * Something the assistant offers to add. Nothing is saved until the user taps Add on its card in the chat.
+ * [hint] is a short, display-only line of where a money entry will land ("দোকানের বিকাশ · কাপড়ের ব্যবসা").
  */
-data class WriteProposal(val id: String, val kind: com.lifora.core.model.smart.SmartKind, val text: String, val proposal: com.lifora.core.model.smart.SmartProposal)
+data class WriteProposal(
+    val id: String,
+    val kind: com.lifora.core.model.smart.SmartKind,
+    val text: String,
+    val proposal: com.lifora.core.model.smart.SmartProposal,
+    val hint: String? = null,
+)
 
 /**
  * What the assistant may look at. Every tool only reads; "propose_entry" only offers a card the user confirms.
@@ -65,10 +73,21 @@ class AssistantTools @Inject constructor(
         spec("list_bazar", "What is on the bazar (shopping) list now, with quantities and rough prices, and the shopping trips under way.", "scope" to "string?:list|trips"),
         spec("get_item", "Full details of one item found by another tool, by its type and id.", "type" to "string", "id" to "string"),
         spec(
+            "finance_catalog",
+            "The user's money setup, to route a transaction to the right place: every account (id, name, type, and the business it " +
+                "defaults to), every business / asset (id, name), and the income and expense categories (id, name). Call this before " +
+                "propose_entry for EXPENSE, INCOME, LEND or BORROW whenever the user has more than one account or business, so the entry " +
+                "lands under the account and business the user meant.",
+        ),
+        spec(
             "propose_entry",
             "Offer to add one entry for the user: it shows a card they confirm; nothing is saved by this call. text is a short " +
-                "line in the user's words with the amount, person and date, e.g. 'বাজার ৮৫০ টাকা' or 'রহিমকে ৫০০০ টাকা ধার দিলাম' or 'কাল ১০টায় ডাক্তার'.",
-            "kind" to "string:TASK|NOTE|IDEA|EXPENSE|INCOME|LEND|BORROW", "text" to "string",
+                "line in the user's words with the amount, person and date, e.g. 'বাজার ৮৫০ টাকা' or 'রহিমকে ৫০০০ টাকা ধার দিলাম' or 'কাল ১০টায় ডাক্তার'. " +
+                "For money (EXPENSE/INCOME/LEND/BORROW) call finance_catalog first, then pass account and business — each as the id from the " +
+                "catalog, or the name — so it lands under the right account and business/asset. Decide from what the user said (an account or " +
+                "business name, the provider like বিকাশ/নগদ, a business word like 'দোকান'/'বিক্রি', or the person). Leave them out only when you " +
+                "cannot tell; then the user picks on the card.",
+            "kind" to "string:TASK|NOTE|IDEA|EXPENSE|INCOME|LEND|BORROW", "text" to "string", "account" to "string?", "business" to "string?",
         ),
     )
 
@@ -103,18 +122,67 @@ class AssistantTools @Inject constructor(
             "list_medicines" -> medicines(arg("person"))
             "list_bazar" -> bazar()
             "get_item" -> item(arg("type").orEmpty(), arg("id").orEmpty())
-            "propose_entry" -> propose(arg("kind"), arg("text").orEmpty())
+            "finance_catalog" -> financeCatalog()
+            "propose_entry" -> propose(arg("kind"), arg("text").orEmpty(), arg("account"), arg("business"))
             else -> "Unknown tool $name"
         }
     }
 
-    private suspend fun propose(kind: String?, text: String): String {
+    private suspend fun propose(kind: String?, text: String, account: String? = null, business: String? = null): String {
         val k = com.lifora.core.model.smart.SmartKind.entries.firstOrNull { it.name == kind } ?: return "Unknown kind"
         if (text.isBlank()) return "Text is empty"
-        val p = smart.analyze(text.take(300)).copy(kind = k)
+        var p = smart.analyze(text.take(300)).copy(kind = k)
         if (k.isMoney && p.amountMinor == null) return "No amount found in the text; ask the user for the amount."
-        proposals.value = (proposals.value + WriteProposal(java.util.UUID.randomUUID().toString(), k, text.take(300), p)).takeLast(5)
-        return "Shown to the user as a card to confirm. Not saved yet; do not say it was saved."
+        var hint: String? = null
+        if (k.isMoney && (account != null || business != null)) {
+            val cat = finance.catalog.first()
+            val accounts = cat.accounts.map { it.account }.filter { !it.archived }
+            // Match the account by id first, then exact name, then a name that contains it, then the provider type.
+            val acc = account?.trim()?.takeIf { it.isNotEmpty() }?.let { q ->
+                accounts.firstOrNull { it.id == q }
+                    ?: accounts.firstOrNull { it.name?.equals(q, ignoreCase = true) == true }
+                    ?: accounts.firstOrNull { it.name?.contains(q, ignoreCase = true) == true }
+                    ?: accounts.firstOrNull { it.type.name.equals(q, ignoreCase = true) }
+            }
+            val biz = business?.trim()?.takeIf { it.isNotEmpty() }?.let { q ->
+                cat.businessUnits.filter { !it.archived }.let { units ->
+                    units.firstOrNull { it.id == q }
+                        ?: units.firstOrNull { it.name?.equals(q, ignoreCase = true) == true }
+                        ?: units.firstOrNull { it.name?.contains(q, ignoreCase = true) == true }
+                }
+            }
+            // No business said: fall back to the chosen account's own default, so the hint shows where it lands.
+            val bizId = biz?.id ?: acc?.defaultBusinessUnitId
+            p = p.copy(accountId = acc?.id ?: p.accountId, businessUnitId = bizId ?: p.businessUnitId)
+            val accName = acc?.let { it.name ?: it.type.name }
+            val bizName = (biz ?: bizId?.let { cat.businessById[it] })?.let { it.name ?: it.systemKey }
+            hint = listOfNotNull(accName, bizName).joinToString(" · ").ifBlank { null }
+        }
+        proposals.value = (proposals.value + WriteProposal(java.util.UUID.randomUUID().toString(), k, text.take(300), p, hint)).takeLast(5)
+        return if (hint != null) "Shown to the user as a card to confirm (will go to: $hint). Not saved yet; do not say it was saved."
+        else "Shown to the user as a card to confirm. Not saved yet; do not say it was saved."
+    }
+
+    /** The accounts, businesses and categories the user set up, so the assistant can route a transaction to the right one. */
+    private suspend fun financeCatalog(): String {
+        val cat = finance.catalog.first()
+        val accounts = cat.accounts.map { it.account }.filter { !it.archived }
+        val businesses = cat.businessUnits.filter { !it.archived }
+        val sb = StringBuilder()
+        sb.append("Accounts (use the id as propose_entry's account) — id · name · type · default business:\n")
+        if (accounts.isEmpty()) sb.append("(none set up yet)\n")
+        accounts.forEach { a ->
+            val biz = a.defaultBusinessUnitId?.let { cat.businessById[it] }?.let { it.name ?: it.systemKey } ?: "—"
+            sb.append("[[account:${a.id}]] ${a.name ?: a.systemKey ?: a.type.name} · ${a.type.name} · $biz\n")
+        }
+        sb.append("Businesses / assets (use the id as propose_entry's business) — id · name:\n")
+        if (businesses.isEmpty()) sb.append("(only the personal/default unit)\n")
+        businesses.forEach { b -> sb.append("[[business:${b.id}]] ${b.name ?: b.systemKey ?: "Personal"}\n") }
+        val inc = cat.categories.filter { it.kind == CategoryKind.INCOME && !it.archived }.joinToString(", ") { "${it.name ?: it.systemKey} (${it.id})" }
+        val exp = cat.categories.filter { it.kind == CategoryKind.EXPENSE && !it.archived }.joinToString(", ") { "${it.name ?: it.systemKey} (${it.id})" }
+        if (inc.isNotBlank()) sb.append("Income categories: $inc\n")
+        if (exp.isNotBlank()) sb.append("Expense categories: $exp")
+        return sb.toString().trimEnd()
     }
 
     /** The user tapped Add: saved through the Inbox, exactly like a captured note. False when it needs the editor (kept in Inbox). */

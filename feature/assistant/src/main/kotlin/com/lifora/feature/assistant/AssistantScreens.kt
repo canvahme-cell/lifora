@@ -341,6 +341,7 @@ private fun ProposalCard(w: com.lifora.core.ai.WriteProposal, onAdd: () -> Unit,
             w.proposal.date?.toString(),
         )
         if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        w.hint?.let { Text("→ $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             androidx.compose.material3.TextButton(onClick = onCancel) { Text(stringResource(R.string.as_cancel)) }
             androidx.compose.material3.TextButton(onClick = onAdd) { Text(stringResource(R.string.as_add)) }
