@@ -58,6 +58,10 @@
     <string name="pop_prayed">Prayed</string>
     <string name="pop_stop">Stop</string>
     <string name="pop_more_ringing">%1$d more ringing</string>
+    <string name="pop_ringing_for">Ringing for %1$s</string>
+    <string name="pop_resting">Waiting to ring again</string>
+    <string name="pop_hour">1 hr</string>
+    <string name="pop_locked_hint">Choose an action — it won\'t hide until you do</string>
     <string name="ring_banner">%1$s is ringing</string>
     <string name="ring_later">Later</string>
     <string name="ring_stop">Stop</string>

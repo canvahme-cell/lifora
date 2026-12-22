@@ -58,6 +58,10 @@
     <string name="pop_prayed">পড়েছি</string>
     <string name="pop_stop">বন্ধ করুন</string>
     <string name="pop_more_ringing">আরও %1$dটা বাজছে</string>
+    <string name="pop_ringing_for">%1$s ধরে বাজছে</string>
+    <string name="pop_resting">আবার বাজার অপেক্ষায়</string>
+    <string name="pop_hour">১ ঘণ্টা</string>
+    <string name="pop_locked_hint">একশন নিন — না নেওয়া পর্যন্ত এটা লুকাবে না</string>
     <string name="ring_banner">%1$s বাজছে</string>
     <string name="ring_later">পরে</string>
     <string name="ring_stop">বন্ধ</string>
