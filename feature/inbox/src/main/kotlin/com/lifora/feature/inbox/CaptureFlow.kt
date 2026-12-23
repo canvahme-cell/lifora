@@ -132,6 +132,11 @@ class CaptureFlowViewModel @Inject constructor(
     val phase = MutableStateFlow<CapturePhase>(CapturePhase.Editing)
     val categories: StateFlow<Map<String, Category>> = finance.catalog.map { it.categoryById }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     val people: StateFlow<List<String>> = finance.catalog.map { c -> c.people.map { it.name }.filter { it.isNotBlank() } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** Active accounts and businesses, so the money confirm can let the user pick where it lands (no silent default). */
+    val accounts: StateFlow<List<com.lifora.core.model.finance.Account>> =
+        finance.catalog.map { c -> c.accounts.map { it.account }.filter { !it.archived } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val businesses: StateFlow<List<com.lifora.core.model.finance.BusinessUnit>> =
+        finance.catalog.map { c -> c.businessUnits.filter { !it.archived } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** What Lifora would suggest for the text so far (on the phone, no AI). */
     val suggestion: StateFlow<SmartProposal?> = kotlinx.coroutines.flow.combine(text.debounce(250), ai) { t, a -> t to a }
@@ -256,7 +261,8 @@ class CaptureFlowViewModel @Inject constructor(
     }
 
     /** Files it straight away as suggested (after the user confirmed). Returns false when it needs the editor. */
-    fun addNow() {
+    /** The account / business / category the user picked on the confirm card win here, so money never lands by guesswork. */
+    fun addNow(accountId: String? = null, businessUnitId: String? = null, categoryId: String? = null) {
         viewModelScope.launch {
             val saved = when (val p = phase.value) {
                 is CapturePhase.Saved -> p
@@ -268,8 +274,14 @@ class CaptureFlowViewModel @Inject constructor(
                 }
                 else -> return@launch
             }
-            phase.value = when (smart.accept(saved.item, saved.proposal, corrected = false)) {
-                AcceptResult.SAVED -> CapturePhase.Added(saved.proposal.kind)
+            val picked = accountId != null || businessUnitId != null || categoryId != null
+            val prop = saved.proposal.copy(
+                accountId = accountId ?: saved.proposal.accountId,
+                businessUnitId = businessUnitId ?: saved.proposal.businessUnitId,
+                categoryId = categoryId ?: saved.proposal.categoryId,
+            )
+            phase.value = when (smart.accept(saved.item, prop, corrected = picked)) {
+                AcceptResult.SAVED -> CapturePhase.Added(prop.kind)
                 AcceptResult.NEEDS_EDITOR -> saved
             }
         }
@@ -397,12 +409,14 @@ internal fun CaptureResult(
     phase: CapturePhase,
     categories: Map<String, Category>,
     canAddNow: Boolean,
-    onAddNow: () -> Unit,
+    onAddNow: (InboxCardState?) -> Unit,
     onOpenInbox: (() -> Unit)?,
     onMore: () -> Unit,
     onDone: () -> Unit,
     onOpenLinks: (() -> Unit)? = null,
     speak: Boolean = false,
+    accounts: List<com.lifora.core.model.finance.Account> = emptyList(),
+    businesses: List<com.lifora.core.model.finance.BusinessUnit> = emptyList(),
 ) {
     var touched by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
@@ -460,9 +474,9 @@ internal fun CaptureResult(
                 }
                 if (confirming) {
                     ConfirmDialog(
-                        Confirm.Add(InboxCardState(phase.item, p)), categories,
+                        Confirm.Add(InboxCardState(phase.item, p)), categories, accounts, businesses,
                         onDismiss = { confirming = false },
-                        onConfirm = { _ -> confirming = false; onAddNow() },
+                        onConfirm = { edited -> confirming = false; onAddNow(edited) },
                     )
                 }
             }
@@ -488,6 +502,8 @@ internal fun CaptureReview(
     val phase by vm.phase.collectAsStateWithLifecycle()
     val suggestion by vm.suggestion.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
+    val accounts by vm.accounts.collectAsStateWithLifecycle()
+    val businesses by vm.businesses.collectAsStateWithLifecycle()
     var confirming by remember { mutableStateOf(false) }
     AnimatedContent(
         targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many || phase is CapturePhase.LinkSaved,
@@ -495,7 +511,12 @@ internal fun CaptureReview(
         label = "review",
     ) { done ->
         if (done) {
-            CaptureResult(phase, categories, canAddNow, onAddNow = vm::addNow, onOpenInbox = onOpenApp, onMore = vm::reset, onDone = onDone, onOpenLinks = onOpenLinks, speak = vm.fromVoice)
+            CaptureResult(
+                phase, categories, canAddNow,
+                onAddNow = { e -> vm.addNow(e?.proposal?.accountId, e?.proposal?.businessUnitId, e?.proposal?.categoryId) },
+                onOpenInbox = onOpenApp, onMore = vm::reset, onDone = onDone, onOpenLinks = onOpenLinks, speak = vm.fromVoice,
+                accounts = accounts, businesses = businesses,
+            )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 androidx.compose.material3.OutlinedTextField(
@@ -546,9 +567,9 @@ internal fun CaptureReview(
                     val now = System.currentTimeMillis()
                     val kind = target?.kind ?: s.kind
                     ConfirmDialog(
-                        Confirm.Add(InboxCardState(InboxItem("", text, now, now), s.copy(kind = kind))), categories,
+                        Confirm.Add(InboxCardState(InboxItem("", text, now, now), s.copy(kind = kind))), categories, accounts, businesses,
                         onDismiss = { confirming = false },
-                        onConfirm = { _ -> confirming = false; if (kind == s.kind) vm.addNow() else vm.saveTo(com.lifora.core.model.smart.Destination.of(kind), "") },
+                        onConfirm = { edited -> confirming = false; if (kind == s.kind) vm.addNow(edited?.proposal?.accountId, edited?.proposal?.businessUnitId, edited?.proposal?.categoryId) else vm.saveTo(com.lifora.core.model.smart.Destination.of(kind), "") },
                     )
                 }
             }

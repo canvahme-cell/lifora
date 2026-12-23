@@ -114,6 +114,9 @@
     <string name="as_added">যোগ হয়েছে।</string>
     <string name="as_kept_inbox">ইনবক্সে রাখা হলো: সেখান থেকে বাকিটা পূরণ করুন।</string>
     <string name="as_offer">%1$s যোগ করবেন?</string>
+    <string name="as_pick_account">অ্যাকাউন্ট</string>
+    <string name="as_pick_business">বিজনেস / অ্যাসেট</string>
+    <string name="as_pick_category">ক্যাটাগরি</string>
     <string name="as_k_task">কাজ</string>
     <string name="as_k_note">নোট</string>
     <string name="as_k_idea">আইডিয়া</string>

@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -109,13 +110,18 @@ class AssistantViewModel @Inject constructor(
     private val records: RecordRepository,
     private val search: SearchRepository,
     private val tools: com.lifora.core.ai.AssistantTools,
+    finance: com.lifora.core.data.finance.FinanceRepository,
 ) : ViewModel() {
     /** Entries the assistant offers to add; each waits for Add or Cancel. */
     val proposals: StateFlow<List<com.lifora.core.ai.WriteProposal>> = tools.proposals
+    /** Accounts, businesses and categories, so a money card can let the user pick where it lands. */
+    val catalog: StateFlow<com.lifora.core.data.finance.FinanceCatalog> =
+        finance.catalog.stateIn(viewModelScope, SharingStarted.Eagerly, com.lifora.core.data.finance.FinanceCatalog())
     /** After Add: true saved, false kept in the Inbox to finish there. */
     val added = MutableStateFlow<Boolean?>(null)
 
-    fun confirm(id: String) = viewModelScope.launch { added.value = tools.confirm(id) }
+    fun confirm(id: String, accountId: String? = null, businessUnitId: String? = null, categoryId: String? = null) =
+        viewModelScope.launch { added.value = tools.confirm(id, accountId, businessUnitId, categoryId) }
     fun cancel(id: String) = tools.cancel(id)
     private val thread = MutableStateFlow(savedState.get<String>("threadId")?.takeIf { it.isNotEmpty() })
     val threadId: StateFlow<String?> = thread.asStateFlow()
@@ -165,16 +171,7 @@ fun AssistantScreen(onBack: () -> Unit, onSettings: () -> Unit, viewModel: Assis
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val proposals by viewModel.proposals.collectAsStateWithLifecycle()
     val added by viewModel.added.collectAsStateWithLifecycle()
-    var confirming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.lifora.core.ai.WriteProposal?>(null) }
-    confirming?.let { w ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirming = null },
-            title = { Text(stringResource(R.string.as_add_q)) },
-            text = { Text(w.text) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { viewModel.confirm(w.id); confirming = null }) { Text(stringResource(R.string.as_add)) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.as_cancel)) } },
-        )
-    }
+    val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val threads by viewModel.threads.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf("") }
@@ -217,7 +214,11 @@ fun AssistantScreen(onBack: () -> Unit, onSettings: () -> Unit, viewModel: Assis
                 }
             }
             items(proposals, key = { "p" + it.id }) { w ->
-                ProposalCard(w, onAdd = { confirming = w }, onCancel = { viewModel.cancel(w.id) })
+                ProposalCard(
+                    w, catalog,
+                    onConfirm = { acc, biz, catId -> viewModel.confirm(w.id, acc, biz, catId) },
+                    onCancel = { viewModel.cancel(w.id) },
+                )
             }
             added?.let { ok ->
                 item { Text(stringResource(if (ok) R.string.as_added else R.string.as_kept_inbox), color = MaterialTheme.colorScheme.primary) }
@@ -330,8 +331,30 @@ internal fun errorText(code: String): String = when (code.removePrefix(Assistant
 
 /** "Add expense · ৳850 · বাজার" with Add / Cancel: the assistant's offer, saved only after the user agrees. */
 @Composable
-private fun ProposalCard(w: com.lifora.core.ai.WriteProposal, onAdd: () -> Unit, onCancel: () -> Unit) {
+private fun ProposalCard(
+    w: com.lifora.core.ai.WriteProposal,
+    catalog: com.lifora.core.data.finance.FinanceCatalog,
+    onConfirm: (accountId: String?, businessUnitId: String?, categoryId: String?) -> Unit,
+    onCancel: () -> Unit,
+) {
     val f = com.lifora.core.ui.LocalAppFormatter.current
+    val isMoney = w.kind.isMoney
+    val isTxn = w.kind == com.lifora.core.model.smart.SmartKind.EXPENSE || w.kind == com.lifora.core.model.smart.SmartKind.INCOME
+    val accounts = remember(catalog) { catalog.accounts.map { it.account }.filter { !it.archived } }
+    val businesses = remember(catalog) { catalog.businessUnits.filter { !it.archived } }
+    val categories = remember(catalog, w.kind) {
+        val kind = if (w.kind == com.lifora.core.model.smart.SmartKind.INCOME) com.lifora.core.model.finance.CategoryKind.INCOME else com.lifora.core.model.finance.CategoryKind.EXPENSE
+        catalog.categories.filter { it.kind == kind && !it.archived }
+    }
+    // Seed from the AI's guess; a lone account is chosen for the user, otherwise they must pick one (no silent default).
+    var account by remember(w.id, accounts) {
+        mutableStateOf(w.proposal.accountId?.takeIf { id -> accounts.any { it.id == id } } ?: accounts.singleOrNull()?.id)
+    }
+    var business by remember(w.id, account) {
+        mutableStateOf(w.proposal.businessUnitId ?: accounts.firstOrNull { it.id == account }?.defaultBusinessUnitId)
+    }
+    var category by remember(w.id) { mutableStateOf(w.proposal.categoryId) }
+
     com.lifora.core.designsystem.component.GlassCard(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.as_offer, stringResource(kindName(w.kind))), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         Text(w.text, style = MaterialTheme.typography.bodyLarge)
@@ -341,10 +364,23 @@ private fun ProposalCard(w: com.lifora.core.ai.WriteProposal, onAdd: () -> Unit,
             w.proposal.date?.toString(),
         )
         if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        w.hint?.let { Text("→ $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+        if (isMoney && accounts.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.as_pick_account), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            com.lifora.core.ui.ChipSelector(accounts.map { com.lifora.core.ui.ChipOption(it.id, it.name ?: it.type.name) }, account, { account = it })
+            if (businesses.isNotEmpty()) {
+                Text(stringResource(R.string.as_pick_business), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                com.lifora.core.ui.ChipSelector(businesses.map { com.lifora.core.ui.ChipOption(it.id, it.name ?: it.systemKey ?: "Personal") }, business, { business = it })
+            }
+            if (isTxn && categories.isNotEmpty()) {
+                Text(stringResource(R.string.as_pick_category), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                com.lifora.core.ui.ChipSelector(categories.map { com.lifora.core.ui.ChipOption(it.id, it.name ?: it.systemKey ?: "—") }, category, { category = it })
+            }
+        }
+        val needAccount = isMoney && accounts.isNotEmpty() && account == null
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             androidx.compose.material3.TextButton(onClick = onCancel) { Text(stringResource(R.string.as_cancel)) }
-            androidx.compose.material3.TextButton(onClick = onAdd) { Text(stringResource(R.string.as_add)) }
+            androidx.compose.material3.TextButton(onClick = { onConfirm(account, business, category) }, enabled = !needAccount) { Text(stringResource(R.string.as_add)) }
         }
     }
 }

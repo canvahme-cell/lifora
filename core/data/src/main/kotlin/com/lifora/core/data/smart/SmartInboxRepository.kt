@@ -327,11 +327,13 @@ class SmartInboxRepository @Inject constructor(
                 val personId = person?.id ?: finance.savePerson(com.lifora.core.model.finance.Person("", name))
                 val last = txns.lastUsed(if (lend) TxnType.LOAN_GIVEN else TxnType.LOAN_TAKEN)
                 val active = cat.accounts.map { it.account }.filter { !it.archived }
-                val account = last.accountId?.let { id -> active.firstOrNull { it.id == id } } ?: active.firstOrNull { it.type == AccountType.CASH } ?: active.firstOrNull()
+                // The account the user picked (on the AI card / editor) wins; then the last used, then cash, then any.
+                val account = p.accountId?.let { id -> active.firstOrNull { it.id == id } }
+                    ?: last.accountId?.let { id -> active.firstOrNull { it.id == id } } ?: active.firstOrNull { it.type == AccountType.CASH } ?: active.firstOrNull()
                 val dueAt = p.date?.takeIf { it.isAfter(LocalDate.now(zone)) }?.atTime(9, 0)?.atZone(zone)?.toInstant()?.toEpochMilli()
                 lastCreated = "due" to ledger.saveDue(
                     com.lifora.core.model.finance.Due(
-                        id = "", personId = personId, businessUnitId = account?.defaultBusinessUnitId,
+                        id = "", personId = personId, businessUnitId = p.businessUnitId ?: account?.defaultBusinessUnitId,
                         direction = if (lend) com.lifora.core.model.finance.DueDirection.RECEIVABLE else com.lifora.core.model.finance.DueDirection.PAYABLE,
                         principalMinor = amount, currency = account?.currency ?: cat.baseCurrency, givenAt = System.currentTimeMillis(), dueAt = dueAt,
                         reason = item.text.lines().joinToString(" ").take(120),

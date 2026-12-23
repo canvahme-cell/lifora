@@ -185,13 +185,22 @@ class AssistantTools @Inject constructor(
         return sb.toString().trimEnd()
     }
 
-    /** The user tapped Add: saved through the Inbox, exactly like a captured note. False when it needs the editor (kept in Inbox). */
-    suspend fun confirm(id: String): Boolean {
+    /**
+     * The user tapped Add: saved through the Inbox, exactly like a captured note. For a money entry the account,
+     * business and category the user picked on the card are applied here, so nothing lands in an account by guesswork.
+     * False when it needs the editor (kept in Inbox).
+     */
+    suspend fun confirm(id: String, accountId: String? = null, businessUnitId: String? = null, categoryId: String? = null): Boolean {
         val w = proposals.value.firstOrNull { it.id == id } ?: return false
         proposals.value = proposals.value.filter { it.id != id }
+        val p = w.proposal.copy(
+            accountId = accountId ?: w.proposal.accountId,
+            businessUnitId = businessUnitId ?: w.proposal.businessUnitId,
+            categoryId = categoryId ?: w.proposal.categoryId,
+        )
         val itemId = inbox.capture(w.text) ?: return false
         val item = inbox.items.first().firstOrNull { it.id == itemId } ?: return false
-        return smart.accept(item, w.proposal, corrected = true) == com.lifora.core.data.smart.AcceptResult.SAVED
+        return smart.accept(item, p, corrected = true) == com.lifora.core.data.smart.AcceptResult.SAVED
     }
 
     fun cancel(id: String) { proposals.value = proposals.value.filter { it.id != id } }

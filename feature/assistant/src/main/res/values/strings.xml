@@ -114,6 +114,9 @@
     <string name="as_added">Added.</string>
     <string name="as_kept_inbox">Kept in the Inbox: open it there to finish.</string>
     <string name="as_offer">Add %1$s?</string>
+    <string name="as_pick_account">Account</string>
+    <string name="as_pick_business">Business / asset</string>
+    <string name="as_pick_category">Category</string>
     <string name="as_k_task">task</string>
     <string name="as_k_note">note</string>
     <string name="as_k_idea">idea</string>
