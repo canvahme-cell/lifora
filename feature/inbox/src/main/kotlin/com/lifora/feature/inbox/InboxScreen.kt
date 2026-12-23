@@ -543,15 +543,8 @@ internal fun ConfirmDialog(
     var businessId by remember(c) { mutableStateOf(addP?.businessUnitId) }
     var categoryId by remember(c) { mutableStateOf(addP?.categoryId) }
 
-    androidx.compose.material3.AlertDialog(
+    com.lifora.core.ui.FormSheet(
         onDismissRequest = onDismiss,
-        icon = {
-            when (c) {
-                is Confirm.Add -> GradientIcon(kindIcon(c.card.proposal.kind), kindColors(c.card.proposal.kind), size = 44.dp, iconSize = 22.dp)
-                is Confirm.AddAll -> Icon(Icons.Outlined.DoneAll, null)
-                is Confirm.Delete -> Icon(Icons.Outlined.Delete, null)
-            }
-        },
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

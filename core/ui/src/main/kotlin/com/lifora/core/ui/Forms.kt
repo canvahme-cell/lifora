@@ -383,7 +383,7 @@ fun <T> PickerSheet(
                         }
                     }
                 }
-                items(shown, key = { it.value.hashCode() }) { item ->
+                items(shown, key = { it.value?.hashCode() ?: 0 }) { item ->
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -422,10 +422,10 @@ fun <T> PickerSheet(
 }
 
 /**
- * The one premium dropdown for the whole app: a glass [PickerRow] showing the current choice that drops a rounded,
- * glass-tinted menu with gradient icons, subtitles and a selected tick. It is an anchored popup, so it works the same
- * on a plain screen, inside a dialog and inside a bottom sheet — use it everywhere a value is chosen from a short list
- * (accounts, businesses, categories, people), so every "dropdown" looks and feels the same.
+ * The one premium dropdown for the whole app: a glass [PickerRow] showing the current choice that opens [PickerSheet] —
+ * a searchable bottom sheet with gradient icons, subtitles and a selected tick. Use it everywhere a value is chosen
+ * from a list (accounts, businesses, categories, people), so every "dropdown" looks and feels the same. Because it
+ * opens a bottom sheet, host it on a screen or inside another bottom sheet — not inside an AlertDialog (use FormSheet).
  */
 @Composable
 fun <T> GlassSelect(
@@ -439,57 +439,22 @@ fun <T> GlassSelect(
 ) {
     var open by remember { mutableStateOf(false) }
     val sel = items.firstOrNull { it.value == selected }
-    Box(modifier.fillMaxWidth()) {
-        PickerRow(
-            label = label,
-            value = sel?.title ?: placeholder,
-            icon = sel?.icon ?: icon,
-            colors = sel?.colors,
-            onClick = { open = true },
+    PickerRow(
+        label = label,
+        value = sel?.title ?: placeholder,
+        icon = sel?.icon ?: icon,
+        colors = sel?.colors,
+        onClick = { open = true },
+        modifier = modifier,
+    )
+    if (open) {
+        PickerSheet(
+            title = label,
+            items = items,
+            selected = selected,
+            onPick = onSelect,
+            onDismiss = { open = false },
         )
-        androidx.compose.material3.DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = LiforaThemeExtras.colors.glassFillStrong,
-            tonalElevation = 0.dp,
-            modifier = Modifier
-                .widthIn(min = 260.dp)
-                .heightIn(max = 420.dp),
-        ) {
-            items.forEach { item ->
-                val on = item.value == selected
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
-                        .clickable { onSelect(item.value); open = false }
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (item.icon != null) {
-                        if (item.colors != null) {
-                            GradientIcon(item.icon, item.colors, size = 36.dp, iconSize = 18.dp, shape = RoundedCornerShape(12.dp))
-                        } else {
-                            Icon(item.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(item.title, style = MaterialTheme.typography.titleSmall, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                        item.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                    if (on) {
-                        Spacer(Modifier.width(8.dp))
-                        Box(Modifier.size(24.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(15.dp))
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
