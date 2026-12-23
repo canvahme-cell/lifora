@@ -569,14 +569,14 @@ internal fun ConfirmDialog(
                             val none = stringResource(R.string.inbox_pick_none)
                             com.lifora.core.ui.GlassSelect(
                                 label = stringResource(R.string.inbox_pick_account),
-                                items = accounts.map { com.lifora.core.ui.PickItem<String?>(it.id, it.name ?: it.systemKey ?: "—", subtitle = it.type.name) },
+                                items = accounts.map { com.lifora.core.ui.PickItem<String?>(it.id, it.name ?: it.systemKey ?: "—", subtitle = it.type.name, icon = com.lifora.core.ui.FinanceIcons.of(it.type), colors = com.lifora.core.ui.FinanceIcons.gradient(com.lifora.core.ui.FinanceIcons.accountColor(it.type))) },
                                 selected = accountId,
                                 onSelect = { accountId = it },
                                 icon = Icons.Outlined.AccountBalanceWallet,
                             )
                             com.lifora.core.ui.GlassSelect(
                                 label = stringResource(R.string.inbox_pick_business),
-                                items = listOf(com.lifora.core.ui.PickItem<String?>(null, none)) + businesses.map { com.lifora.core.ui.PickItem<String?>(it.id, it.name ?: it.systemKey ?: "—") },
+                                items = listOf(com.lifora.core.ui.PickItem<String?>(null, none)) + businesses.map { com.lifora.core.ui.PickItem<String?>(it.id, it.name ?: it.systemKey ?: "—", icon = com.lifora.core.ui.FinanceIcons.of(it.icon), colors = com.lifora.core.ui.FinanceIcons.gradient(it.color)) },
                                 selected = businessId,
                                 onSelect = { businessId = it },
                                 icon = Icons.Outlined.Business,
@@ -584,7 +584,7 @@ internal fun ConfirmDialog(
                             val cats = categories.values.filter { it.kind == catKind && !it.archived }.sortedBy { it.name ?: it.systemKey }
                             com.lifora.core.ui.GlassSelect(
                                 label = stringResource(R.string.inbox_pick_category),
-                                items = listOf(com.lifora.core.ui.PickItem<String?>(null, none)) + cats.map { com.lifora.core.ui.PickItem<String?>(it.id, it.name ?: it.systemKey ?: "—") },
+                                items = listOf(com.lifora.core.ui.PickItem<String?>(null, none)) + cats.map { com.lifora.core.ui.PickItem<String?>(it.id, it.name ?: it.systemKey ?: "—", icon = com.lifora.core.ui.FinanceIcons.of(it.icon), colors = com.lifora.core.ui.FinanceIcons.gradient(it.color)) },
                                 selected = categoryId,
                                 onSelect = { categoryId = it },
                                 icon = Icons.Outlined.Category,

@@ -450,36 +450,44 @@ fun <T> GlassSelect(
         androidx.compose.material3.DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = LiforaThemeExtras.colors.glassFillStrong,
+            tonalElevation = 0.dp,
             modifier = Modifier
-                .widthIn(min = 240.dp)
-                .heightIn(max = 440.dp)
-                .background(LiforaThemeExtras.colors.glassFillStrong),
+                .widthIn(min = 260.dp)
+                .heightIn(max = 420.dp),
         ) {
             items.forEach { item ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = {
-                        Column(Modifier.padding(vertical = 2.dp)) {
-                            Text(item.title, style = MaterialTheme.typography.bodyLarge)
-                            item.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                val on = item.value == selected
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+                        .clickable { onSelect(item.value); open = false }
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (item.icon != null) {
+                        if (item.colors != null) {
+                            GradientIcon(item.icon, item.colors, size = 36.dp, iconSize = 18.dp, shape = RoundedCornerShape(12.dp))
+                        } else {
+                            Icon(item.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                         }
-                    },
-                    onClick = { onSelect(item.value); open = false },
-                    leadingIcon = item.icon?.let { ic ->
-                        {
-                            if (item.colors != null) GradientIcon(ic, item.colors, size = 34.dp, iconSize = 17.dp, shape = RoundedCornerShape(11.dp))
-                            else Icon(ic, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(item.title, style = MaterialTheme.typography.titleSmall, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        item.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                    if (on) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.size(24.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(15.dp))
                         }
-                    },
-                    trailingIcon = if (item.value == selected) {
-                        {
-                            Box(Modifier.size(24.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(15.dp))
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                )
+                    }
+                }
             }
         }
     }

@@ -372,7 +372,13 @@ private fun ProposalCard(
             val none = stringResource(R.string.as_pick_none)
             com.lifora.core.ui.GlassSelect(
                 label = stringResource(R.string.as_pick_account),
-                items = accounts.map { com.lifora.core.ui.PickItem(it.id, it.name ?: it.type.name, subtitle = it.type.name) },
+                items = accounts.map {
+                    com.lifora.core.ui.PickItem(
+                        it.id, it.name ?: it.type.name, subtitle = it.type.name,
+                        icon = com.lifora.core.ui.FinanceIcons.of(it.type),
+                        colors = com.lifora.core.ui.FinanceIcons.gradient(com.lifora.core.ui.FinanceIcons.accountColor(it.type)),
+                    )
+                },
                 selected = account,
                 onSelect = { account = it },
                 icon = Icons.Outlined.AccountBalanceWallet,
@@ -381,7 +387,9 @@ private fun ProposalCard(
             if (businesses.isNotEmpty()) {
                 com.lifora.core.ui.GlassSelect(
                     label = stringResource(R.string.as_pick_business),
-                    items = listOf(com.lifora.core.ui.PickItem("", none)) + businesses.map { com.lifora.core.ui.PickItem(it.id, it.name ?: it.systemKey ?: none) },
+                    items = listOf(com.lifora.core.ui.PickItem("", none)) + businesses.map {
+                        com.lifora.core.ui.PickItem(it.id, it.name ?: it.systemKey ?: none, icon = com.lifora.core.ui.FinanceIcons.of(it.icon), colors = com.lifora.core.ui.FinanceIcons.gradient(it.color))
+                    },
                     selected = business ?: "",
                     onSelect = { business = it.ifEmpty { null } },
                     icon = Icons.Outlined.Business,
@@ -390,7 +398,9 @@ private fun ProposalCard(
             if (isTxn && categories.isNotEmpty()) {
                 com.lifora.core.ui.GlassSelect(
                     label = stringResource(R.string.as_pick_category),
-                    items = listOf(com.lifora.core.ui.PickItem("", none)) + categories.map { com.lifora.core.ui.PickItem(it.id, it.name ?: it.systemKey ?: none) },
+                    items = listOf(com.lifora.core.ui.PickItem("", none)) + categories.map {
+                        com.lifora.core.ui.PickItem(it.id, it.name ?: it.systemKey ?: none, icon = com.lifora.core.ui.FinanceIcons.of(it.icon), colors = com.lifora.core.ui.FinanceIcons.gradient(it.color))
+                    },
                     selected = category ?: "",
                     onSelect = { category = it.ifEmpty { null } },
                     icon = Icons.Outlined.Category,
