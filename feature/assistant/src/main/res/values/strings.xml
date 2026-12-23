@@ -117,6 +117,7 @@
     <string name="as_pick_account">Account</string>
     <string name="as_pick_business">Business / asset</string>
     <string name="as_pick_category">Category</string>
+    <string name="as_pick_none">None</string>
     <string name="as_k_task">task</string>
     <string name="as_k_note">note</string>
     <string name="as_k_idea">idea</string>

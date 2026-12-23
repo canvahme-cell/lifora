@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -415,6 +416,70 @@ fun <T> PickerSheet(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The one premium dropdown for the whole app: a glass [PickerRow] showing the current choice that drops a rounded,
+ * glass-tinted menu with gradient icons, subtitles and a selected tick. It is an anchored popup, so it works the same
+ * on a plain screen, inside a dialog and inside a bottom sheet — use it everywhere a value is chosen from a short list
+ * (accounts, businesses, categories, people), so every "dropdown" looks and feels the same.
+ */
+@Composable
+fun <T> GlassSelect(
+    label: String,
+    items: List<PickItem<T>>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+) {
+    var open by remember { mutableStateOf(false) }
+    val sel = items.firstOrNull { it.value == selected }
+    Box(modifier.fillMaxWidth()) {
+        PickerRow(
+            label = label,
+            value = sel?.title ?: placeholder,
+            icon = sel?.icon ?: icon,
+            colors = sel?.colors,
+            onClick = { open = true },
+        )
+        androidx.compose.material3.DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            modifier = Modifier
+                .widthIn(min = 240.dp)
+                .heightIn(max = 440.dp)
+                .background(LiforaThemeExtras.colors.glassFillStrong),
+        ) {
+            items.forEach { item ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Column(Modifier.padding(vertical = 2.dp)) {
+                            Text(item.title, style = MaterialTheme.typography.bodyLarge)
+                            item.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    },
+                    onClick = { onSelect(item.value); open = false },
+                    leadingIcon = item.icon?.let { ic ->
+                        {
+                            if (item.colors != null) GradientIcon(ic, item.colors, size = 34.dp, iconSize = 17.dp, shape = RoundedCornerShape(11.dp))
+                            else Icon(ic, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    },
+                    trailingIcon = if (item.value == selected) {
+                        {
+                            Box(Modifier.size(24.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                )
             }
         }
     }

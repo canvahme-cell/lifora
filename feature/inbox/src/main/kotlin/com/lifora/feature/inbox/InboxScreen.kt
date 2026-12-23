@@ -28,6 +28,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
@@ -563,18 +566,29 @@ internal fun ConfirmDialog(
                             }
                         }
                         if (pickable) {
-                            Picker(stringResource(R.string.inbox_pick_account), accounts.map { it.id as String? to (it.name ?: it.systemKey ?: "—") }, accountId) { accountId = it }
-                            Picker(
-                                stringResource(R.string.inbox_pick_business),
-                                listOf<Pair<String?, String>>(null to stringResource(R.string.inbox_pick_none)) + businesses.map { it.id as String? to (it.name ?: it.systemKey ?: "—") },
-                                businessId,
-                            ) { businessId = it }
+                            val none = stringResource(R.string.inbox_pick_none)
+                            com.lifora.core.ui.GlassSelect(
+                                label = stringResource(R.string.inbox_pick_account),
+                                items = accounts.map { com.lifora.core.ui.PickItem<String?>(it.id, it.name ?: it.systemKey ?: "—", subtitle = it.type.name) },
+                                selected = accountId,
+                                onSelect = { accountId = it },
+                                icon = Icons.Outlined.AccountBalanceWallet,
+                            )
+                            com.lifora.core.ui.GlassSelect(
+                                label = stringResource(R.string.inbox_pick_business),
+                                items = listOf(com.lifora.core.ui.PickItem<String?>(null, none)) + businesses.map { com.lifora.core.ui.PickItem<String?>(it.id, it.name ?: it.systemKey ?: "—") },
+                                selected = businessId,
+                                onSelect = { businessId = it },
+                                icon = Icons.Outlined.Business,
+                            )
                             val cats = categories.values.filter { it.kind == catKind && !it.archived }.sortedBy { it.name ?: it.systemKey }
-                            Picker(
-                                stringResource(R.string.inbox_pick_category),
-                                listOf<Pair<String?, String>>(null to stringResource(R.string.inbox_pick_none)) + cats.map { it.id as String? to (it.name ?: it.systemKey ?: "—") },
-                                categoryId,
-                            ) { categoryId = it }
+                            com.lifora.core.ui.GlassSelect(
+                                label = stringResource(R.string.inbox_pick_category),
+                                items = listOf(com.lifora.core.ui.PickItem<String?>(null, none)) + cats.map { com.lifora.core.ui.PickItem<String?>(it.id, it.name ?: it.systemKey ?: "—") },
+                                selected = categoryId,
+                                onSelect = { categoryId = it },
+                                icon = Icons.Outlined.Category,
+                            )
                         }
                         Text(stringResource(if (p.isMoney) R.string.inbox_confirm_money_note else R.string.inbox_confirm_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                     }
@@ -595,22 +609,6 @@ internal fun ConfirmDialog(
     )
 }
 
-/** A compact dropdown for the Add dialog's account / business / category choice. */
-@Composable
-private fun Picker(label: String, options: List<Pair<String?, String>>, selectedId: String?, onSelect: (String?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val selected = options.firstOrNull { it.first == selectedId }?.second ?: options.firstOrNull()?.second.orEmpty()
-    Box(Modifier.fillMaxWidth()) {
-        androidx.compose.material3.OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("$label: $selected", maxLines = 1, modifier = Modifier.fillMaxWidth())
-        }
-        androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
-            options.forEach { (id, name) ->
-                androidx.compose.material3.DropdownMenuItem(text = { Text(name) }, onClick = { onSelect(id); open = false })
-            }
-        }
-    }
-}
 
 @Composable
 private fun EditDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {

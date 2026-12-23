@@ -136,6 +136,22 @@ class ReminderPopupActivity : ComponentActivity() {
         shown.value = from(intent)
     }
 
+    /**
+     * The card left the screen while the phone is still locked and the alarm is still ringing — this is the Home /
+     * swipe-up-to-unlock gesture, which an app cannot block. Re-arm the alarm's full-screen intent so the card comes
+     * back the moment the lock screen returns (e.g. after the user backs out of the PIN bouncer). Skipped when we
+     * finished on purpose (answered, or opened Lifora) or when the phone is unlocked (then the banner/notification
+     * carry it, so the user can use their phone).
+     */
+    override fun onStop() {
+        super.onStop()
+        if (isFinishing || !locked()) return
+        val ringing = com.lifora.core.data.reminders.RingingStore.all(this)
+        if (ringing.isEmpty()) return
+        val id = if (ringing.any { it.id == shown.value.id }) shown.value.id else ringing.last().id
+        com.lifora.core.data.reminders.AlarmService.repost(this, id)
+    }
+
     private fun from(i: Intent) = CardAlarm(
         i.getIntExtra(ReminderScheduler.EXTRA_ID, 0), i.getStringExtra(ReminderScheduler.EXTRA_KEY).orEmpty(),
         i.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty(), i.getStringExtra(ReminderScheduler.EXTRA_TEXT).orEmpty(),

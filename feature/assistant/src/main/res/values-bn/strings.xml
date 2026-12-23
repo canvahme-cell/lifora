@@ -117,6 +117,7 @@
     <string name="as_pick_account">অ্যাকাউন্ট</string>
     <string name="as_pick_business">বিজনেস / অ্যাসেট</string>
     <string name="as_pick_category">ক্যাটাগরি</string>
+    <string name="as_pick_none">কোনোটি নয়</string>
     <string name="as_k_task">কাজ</string>
     <string name="as_k_note">নোট</string>
     <string name="as_k_idea">আইডিয়া</string>

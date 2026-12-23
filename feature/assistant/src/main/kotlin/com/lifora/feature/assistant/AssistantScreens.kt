@@ -29,7 +29,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EditNote
@@ -366,15 +369,32 @@ private fun ProposalCard(
         if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (isMoney && accounts.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.as_pick_account), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            com.lifora.core.ui.ChipSelector(accounts.map { com.lifora.core.ui.ChipOption(it.id, it.name ?: it.type.name) }, account, { account = it })
+            val none = stringResource(R.string.as_pick_none)
+            com.lifora.core.ui.GlassSelect(
+                label = stringResource(R.string.as_pick_account),
+                items = accounts.map { com.lifora.core.ui.PickItem(it.id, it.name ?: it.type.name, subtitle = it.type.name) },
+                selected = account,
+                onSelect = { account = it },
+                icon = Icons.Outlined.AccountBalanceWallet,
+                placeholder = stringResource(R.string.as_pick_account),
+            )
             if (businesses.isNotEmpty()) {
-                Text(stringResource(R.string.as_pick_business), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                com.lifora.core.ui.ChipSelector(businesses.map { com.lifora.core.ui.ChipOption(it.id, it.name ?: it.systemKey ?: "Personal") }, business, { business = it })
+                com.lifora.core.ui.GlassSelect(
+                    label = stringResource(R.string.as_pick_business),
+                    items = listOf(com.lifora.core.ui.PickItem("", none)) + businesses.map { com.lifora.core.ui.PickItem(it.id, it.name ?: it.systemKey ?: none) },
+                    selected = business ?: "",
+                    onSelect = { business = it.ifEmpty { null } },
+                    icon = Icons.Outlined.Business,
+                )
             }
             if (isTxn && categories.isNotEmpty()) {
-                Text(stringResource(R.string.as_pick_category), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                com.lifora.core.ui.ChipSelector(categories.map { com.lifora.core.ui.ChipOption(it.id, it.name ?: it.systemKey ?: "—") }, category, { category = it })
+                com.lifora.core.ui.GlassSelect(
+                    label = stringResource(R.string.as_pick_category),
+                    items = listOf(com.lifora.core.ui.PickItem("", none)) + categories.map { com.lifora.core.ui.PickItem(it.id, it.name ?: it.systemKey ?: none) },
+                    selected = category ?: "",
+                    onSelect = { category = it.ifEmpty { null } },
+                    icon = Icons.Outlined.Category,
+                )
             }
         }
         val needAccount = isMoney && accounts.isNotEmpty() && account == null
