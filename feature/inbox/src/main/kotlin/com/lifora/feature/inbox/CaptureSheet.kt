@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import com.lifora.core.designsystem.component.GradientButton
 import com.lifora.core.designsystem.theme.LiforaThemeExtras
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,10 +90,11 @@ fun CaptureSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
-                .imePadding(),
+                .imePadding()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState()),
         ) {
             androidx.compose.animation.AnimatedContent(
-                targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many || phase is CapturePhase.LinkSaved,
+                targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many || phase is CapturePhase.LinkSaved || phase is CapturePhase.AddedAll,
                 transitionSpec = { (androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.96f)).togetherWith(androidx.compose.animation.fadeOut()) },
                 label = "capture",
             ) { done ->
@@ -127,9 +129,12 @@ fun CaptureSheet(
                         val people by flow.people.collectAsStateWithLifecycle()
                         CompletionChips(text, categories, people, flow::setText)
                         val parts by flow.parts.collectAsStateWithLifecycle()
-                        SplitHint(parts) { flow.saveParts(parts) }
+                        val aiReady by flow.aiReady.collectAsStateWithLifecycle()
+                        val cards by flow.cards.collectAsStateWithLifecycle()
+                        if (!aiReady) SplitHint(parts) { flow.saveParts(parts) }
                         LinkHint(text)
-                        LiveSuggestion(suggestion, categories)
+                        if (cards == null && (!aiReady || suggestion != null)) LiveSuggestion(suggestion, categories)
+                        AiPanel(flow, onOpenVault = { onOpenVault(); close() })
                         Spacer(Modifier.size(6.dp))
                         val voice = com.lifora.core.ui.rememberVoiceInput { heard -> flow.setText(if (text.isBlank()) heard else "$text $heard") }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,13 +173,18 @@ fun CaptureSheet(
                                 Spacer(Modifier.size(12.dp))
                             }
                             // A login / key goes to the encrypted Vault, never saved to the Inbox in the clear.
-                            if (suggestion?.kind == com.lifora.core.model.smart.SmartKind.SECRET) {
+                            if (cards == null && flow.looksSecret.collectAsStateWithLifecycle().value) {
                                 GradientButton(
                                     stringResource(R.string.cap_save_vault),
                                     onClick = { if (flow.stageSecret()) { onOpenVault(); close() } },
                                     icon = Icons.Outlined.Lock,
                                     enabled = text.isNotBlank(),
                                 )
+                            } else if (cards != null) {
+                                // The cards have their own "Add"; keeping the words for later is the second choice.
+                                if (cards?.any { it.p.kind == com.lifora.core.model.smart.SmartKind.SECRET } != true) {
+                                    com.lifora.core.designsystem.component.GlassButton(stringResource(R.string.cap_keep_inbox), flow::save)
+                                }
                             } else {
                                 GradientButton(
                                     stringResource(if (com.lifora.core.model.records.LinkTools.onlyLink(text) != null) R.string.cap_save_link else R.string.capture_save),

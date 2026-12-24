@@ -286,6 +286,13 @@ class AssistantRepository @Inject constructor(
         val now = System.currentTimeMillis()
         val id = threadId ?: Ids.newId(now)
         val existing = dao.getThread(id)
+        // A password said in the chat is neither sent nor kept: only the reminder to use the Vault is.
+        if (com.lifora.core.model.smart.SecretDetect.detect(question) != null) {
+            dao.upsertThread(ChatThreadEntity(id, existing?.title ?: "🔒", existing?.createdAt ?: now, now))
+            dao.insertMessage(ChatMessageEntity(Ids.newId(now), id, "user", "🔒 •••", error = true, at = now))
+            dao.insertMessage(ChatMessageEntity(Ids.newId(now + 1), id, "assistant", SECRET, "", "", error = true, at = now + 1))
+            return id
+        }
         dao.upsertThread(ChatThreadEntity(id, existing?.title ?: question.take(60), existing?.createdAt ?: now, now))
         val history = dao.messages(id).filter { !it.error }.takeLast(20).map { ChatTurn(it.role, it.text) }
         dao.insertMessage(ChatMessageEntity(Ids.newId(now), id, "user", question, at = now))
@@ -309,9 +316,9 @@ class AssistantRepository @Inject constructor(
         return id
     }
 
-    /** One question without tools or history (used to sort the Inbox), at low effort. Throws AiException when not set up. */
-    suspend fun complete(system: String, prompt: String, task: AiTask = AiTask.INBOX): String =
-        route(task) { prov, model, k -> prov.chat(model, k, system, listOf(ChatTurn("user", prompt)), emptyList(), ToolExecutor { _, _ -> "" }, 1, true) }.result.text
+    /** One question without tools or history (used to sort the Inbox), at low effort unless [careful]. Throws AiException when not set up. */
+    suspend fun complete(system: String, prompt: String, task: AiTask = AiTask.INBOX, careful: Boolean = false): String =
+        route(task) { prov, model, k -> prov.chat(model, k, system, listOf(ChatTurn("user", prompt)), emptyList(), ToolExecutor { _, _ -> "" }, 1, !careful) }.result.text
 
     /** True when the photo route has a connection with a key, so photo features can use AI. */
     suspend fun ready(): Boolean = setup().route(AiTask.VISION).isNotEmpty() && settings.first().ready
@@ -376,7 +383,7 @@ class AssistantRepository @Inject constructor(
             Answer in the language the user writes in (Bangla or English). Money is in BDT (৳) unless stated.
             Use the tools to look at the user's own data before answering questions about it; never guess numbers.
             When an answer uses an item from a tool result, cite it right after the fact with its marker exactly as given, for example [[txn:0193…]].
-            Keep answers short and practical. To add something (an expense, income, task, note, idea, money lent or borrowed) call propose_entry once per entry:
+            Keep answers short and practical. To add something (an expense, income, task, reminder, note, idea, things to buy, money lent or borrowed) call propose_entry once per entry:
             the user confirms each card, so say "tap Add to save", never that it is saved. You cannot change or delete existing items: tell them which screen to use.
             Do not give medical, legal or investment advice beyond general information; suggest a professional when it matters.
         """.trimIndent()
@@ -395,6 +402,7 @@ class AssistantRepository @Inject constructor(
         const val ERROR_PREFIX = "error:"
         const val REFUSED = "error:REFUSED"
         const val EMPTY = "error:EMPTY"
+        const val SECRET = "error:SECRET"
         val CITATION = Regex("\\[\\[(record|txn|due|person|inbox_item):([^\\]\\s]+)]]")
     }
 }

@@ -67,9 +67,9 @@ object SecretDetect {
         if (text.isBlank()) return null
         var t = " ${text.lowercase()} "
         collapse.forEach { (from, to) -> t = t.replace(from, to) }
-        val raw = text // keep original case for value extraction
-        var rawLower = " ${raw.lowercase()} "
-        collapse.forEach { (from, to) -> rawLower = rawLower.replace(from, to) }
+        // The original case is kept for the values; "ইউজার নেম" becomes one word so "নেম" never lands in the value.
+        var raw = text
+        collapse.forEach { (from, to) -> raw = raw.replace(from, to, ignoreCase = true) }
 
         val tokens = raw.split(Regex("[\\s,;।]+")).filter { it.isNotBlank() }
         if (tokens.isEmpty()) return null
@@ -155,7 +155,38 @@ object BanglaLatin {
     private const val HASANT = '\u09CD'
     private val anusvara = mapOf('ং' to "ng", 'ঃ' to "h", 'ঁ' to "")
 
+    // The English letters as they are said (and written) in Bangla.
+    private val letters = mapOf(
+        "এ" to "a", "বি" to "b", "সি" to "c", "ডি" to "d", "ই" to "e", "এফ" to "f", "জি" to "g", "এইচ" to "h", "আই" to "i",
+        "জে" to "j", "কে" to "k", "এল" to "l", "এম" to "m", "এন" to "n", "ও" to "o", "পি" to "p", "কিউ" to "q", "আর" to "r",
+        "এস" to "s", "টি" to "t", "ইউ" to "u", "ভি" to "v", "ডাব্লিউ" to "w", "ডব্লিউ" to "w", "এক্স" to "x", "ওয়াই" to "y", "জেড" to "z",
+    ).mapKeys { (k, _) -> k.replace("\u09AF\u09BC", "\u09DF") }
+
+    /** "এইচএম" → "hm": a word made only of letter names; null for any other word. */
+    internal fun spelled(word: String): String? {
+        val w = word.replace("\u09AF\u09BC", "\u09DF")
+        fun go(at: Int, out: String): String? {
+            if (at == w.length) return out.ifEmpty { null }
+            return letters.keys.filter { w.startsWith(it, at) }.sortedByDescending { it.length }.firstNotNullOfOrNull { go(at + it.length, out + letters[it]) }
+        }
+        return go(0, "")
+    }
+
+    /** Two or more letters said one after another ("এ বি সি" or "এবিসি") are letters; everything else goes by its sound. */
     fun romanize(input: String): String {
+        val out = ArrayList<String>()
+        val run = ArrayList<String>()
+        fun flush() {
+            val letters = run.joinToString("") { spelled(it).orEmpty() }
+            if (letters.length >= 2) out += letters else run.forEach { out += bySound(it) }
+            run.clear()
+        }
+        input.split(' ').forEach { w -> if (spelled(w) != null) run += w else { flush(); out += bySound(w) } }
+        flush()
+        return out.joinToString(" ")
+    }
+
+    private fun bySound(input: String): String {
         val sb = StringBuilder()
         var s = input
         pairs.forEach { (from, to) -> s = s.replace(from, to) }

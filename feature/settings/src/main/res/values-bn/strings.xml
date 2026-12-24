@@ -238,8 +238,8 @@
     <string name="vs_haptics_desc">শুরুতে, প্রতিটি বাক্যে আর শেষে</string>
     <string name="vs_read_back">ফলাফল মুখে বলুক</string>
     <string name="vs_read_back_desc">ভয়েস কমান্ড যোগ হলে (\"যোগ হয়েছে: খরচ\"), ফোনের নিজের কণ্ঠে</string>
-    <string name="vs_ai">অস্পষ্ট কমান্ডে AI</string>
-    <string name="vs_ai_desc">ভয়েস কমান্ড Lifora নিশ্চিত বুঝতে না পারলে নিজে থেকেই আপনার AI-কে জিজ্ঞেস করবে (আপনার AI key খরচ হবে; যোগ করার আগে আপনি দেখে নেবেন)</string>
+    <string name="vs_ai">AI নিজে থেকেই বুঝবে</string>
+    <string name="vs_ai_desc">বলা বা লেখা থামালেই আপনার AI বুঝে সাজিয়ে দেখাবে, আপনি নিশ্চিত করবেন। বন্ধ রাখলে শুধু বোতাম চাপলে। পাসওয়ার্ড নিজে থেকে কখনো পাঠানো হয় না।</string>
     <string name="vs_cloud">ক্লাউড ট্রান্সক্রিপশন</string>
     <string name="vs_cloud_desc">Lifora-র সব মাইকে কথা রেকর্ড হয়ে আপনার AI (AI সেটিংস → ভয়েস) লিখে দেবে — মিশ্র বাংলা+ইংরেজিতে ভালো। রেকর্ডিং Google Gemini-তে যায়, মুখে বলা পাসওয়ার্ডও। ভয়েস উইন্ডোর ভেতর থেকেও বদলানো যায়।</string>
     <string name="vs_cloud_none">Gemini key লাগবে: AI সেটিংসে যোগ করুন। তার আগে ফোনের নিজের শোনাই চলবে।</string>

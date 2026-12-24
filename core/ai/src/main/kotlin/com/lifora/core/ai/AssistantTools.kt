@@ -11,6 +11,8 @@ import com.lifora.core.model.finance.Reports
 import com.lifora.core.model.finance.TxnType
 import com.lifora.core.model.records.EntityTypes
 import com.lifora.core.model.records.RecordKind
+import com.lifora.core.model.smart.AiAction
+import com.lifora.core.model.smart.BuyItem
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -51,7 +53,6 @@ class AssistantTools @Inject constructor(
     private val ledger: LedgerRepository,
     private val records: RecordRepository,
     private val smart: com.lifora.core.data.smart.SmartInboxRepository,
-    private val inbox: com.lifora.core.data.inbox.InboxRepository,
 ) : ToolExecutor {
     /** Offers waiting for the user's Add / Cancel, newest last. */
     val proposals = kotlinx.coroutines.flow.MutableStateFlow<List<WriteProposal>>(emptyList())
@@ -81,13 +82,16 @@ class AssistantTools @Inject constructor(
         ),
         spec(
             "propose_entry",
-            "Offer to add one entry for the user: it shows a card they confirm; nothing is saved by this call. text is a short " +
-                "line in the user's words with the amount, person and date, e.g. 'বাজার ৮৫০ টাকা' or 'রহিমকে ৫০০০ টাকা ধার দিলাম' or 'কাল ১০টায় ডাক্তার'. " +
-                "For money (EXPENSE/INCOME/LEND/BORROW) call finance_catalog first, then pass account and business — each as the id from the " +
-                "catalog, or the name — so it lands under the right account and business/asset. Decide from what the user said (an account or " +
-                "business name, the provider like বিকাশ/নগদ, a business word like 'দোকান'/'বিক্রি', or the person). Leave them out only when you " +
-                "cannot tell; then the user picks on the card.",
-            "kind" to "string:TASK|NOTE|IDEA|EXPENSE|INCOME|LEND|BORROW", "text" to "string", "account" to "string?", "business" to "string?",
+            "Offer to add one entry for the user: it shows a card they confirm; nothing is saved by this call. You decide every field from " +
+                "what the user meant. title is only the essence in a few words (what it is or was for), never the user's sentence, amount or date. " +
+                "note holds extra facts, or the content of a NOTE / IDEA. amount is a number in taka, required for money. date is yyyy-MM-dd and " +
+                "time HH:mm (24 hours). keep_reminding rings until it is done. SHOPPING is for things to buy: list them in items as " +
+                "'name: quantity' separated by ';'. LEND and BORROW need person. For EXPENSE, INCOME, LEND or BORROW call finance_catalog first and pass " +
+                "account, business and category as ids from it; leave one out only when you cannot tell, then the user picks on the card. " +
+                "Never offer a password, PIN or key here.",
+            "kind" to "string:TASK|NOTE|IDEA|SHOPPING|EXPENSE|INCOME|LEND|BORROW", "title" to "string", "note" to "string?", "amount" to "number?",
+            "date" to "string?", "time" to "string?", "remind" to "boolean?", "keep_reminding" to "boolean?", "person" to "string?", "items" to "string?",
+            "account" to "string?", "business" to "string?", "category" to "string?",
         ),
     )
 
@@ -123,18 +127,29 @@ class AssistantTools @Inject constructor(
             "list_bazar" -> bazar()
             "get_item" -> item(arg("type").orEmpty(), arg("id").orEmpty())
             "finance_catalog" -> financeCatalog()
-            "propose_entry" -> propose(arg("kind"), arg("text").orEmpty(), arg("account"), arg("business"))
+            "propose_entry" -> propose(::arg)
             else -> "Unknown tool $name"
         }
     }
 
-    private suspend fun propose(kind: String?, text: String, account: String? = null, business: String? = null): String {
-        val k = com.lifora.core.model.smart.SmartKind.entries.firstOrNull { it.name == kind } ?: return "Unknown kind"
-        if (text.isBlank()) return "Text is empty"
-        var p = smart.analyze(text.take(300)).copy(kind = k)
-        if (k.isMoney && p.amountMinor == null) return "No amount found in the text; ask the user for the amount."
+    private suspend fun propose(arg: (String) -> String?): String {
+        val kind = arg("kind")
+        val action = AiAction(
+            kind = kind.orEmpty(), title = arg("title").orEmpty().take(120), note = arg("note").orEmpty(), amount = arg("amount")?.replace(",", "")?.toDoubleOrNull(),
+            date = arg("date"), time = arg("time"), remind = arg("remind") == "true", keepReminding = arg("keep_reminding") == "true", person = arg("person"),
+            items = arg("items").orEmpty().split(';', '\n').filter { it.isNotBlank() }.map { BuyItem(it.substringBefore(':').trim(), it.substringAfter(':', "").trim()) },
+        )
+        val k = action.smartKind ?: return "Unknown kind"
+        if (k == com.lifora.core.model.smart.SmartKind.SECRET) return "Logins are not added here; tell the user to add it from Capture, which puts it in the Vault."
+        if (action.date != null && action.day == null) return "date must be yyyy-MM-dd."
+        if (action.time != null && action.clock == null) return "time must be HH:mm in 24 hours."
+        var p = action.toProposal()
+        p.missing?.let { return "Missing: $it. Ask the user for it if they did not say it." }
+        val account = arg("account")
+        val business = arg("business")
+        val category = arg("category")
         var hint: String? = null
-        if (k.isMoney && (account != null || business != null)) {
+        if (k.isMoney && (account != null || business != null || category != null)) {
             val cat = finance.catalog.first()
             val accounts = cat.accounts.map { it.account }.filter { !it.archived }
             // Match the account by id first, then exact name, then a name that contains it, then the provider type.
@@ -153,12 +168,13 @@ class AssistantTools @Inject constructor(
             }
             // No business said: fall back to the chosen account's own default, so the hint shows where it lands.
             val bizId = biz?.id ?: acc?.defaultBusinessUnitId
-            p = p.copy(accountId = acc?.id ?: p.accountId, businessUnitId = bizId ?: p.businessUnitId)
+            val catId = category?.trim()?.let { q -> cat.categories.firstOrNull { it.id == q } ?: cat.categories.firstOrNull { (it.name ?: it.systemKey).equals(q, ignoreCase = true) } }?.id
+            p = p.copy(accountId = acc?.id, businessUnitId = bizId, categoryId = catId)
             val accName = acc?.let { it.name ?: it.type.name }
             val bizName = (biz ?: bizId?.let { cat.businessById[it] })?.let { it.name ?: it.systemKey }
             hint = listOfNotNull(accName, bizName).joinToString(" · ").ifBlank { null }
         }
-        proposals.value = (proposals.value + WriteProposal(java.util.UUID.randomUUID().toString(), k, text.take(300), p, hint)).takeLast(5)
+        proposals.value = (proposals.value + WriteProposal(java.util.UUID.randomUUID().toString(), k, listOf(p.title, p.body, p.items.joinToString { (it.name + " " + it.quantity).trim() }).filter { it.isNotBlank() }.joinToString("\n").take(400), p, hint)).takeLast(5)
         return if (hint != null) "Shown to the user as a card to confirm (will go to: $hint). Not saved yet; do not say it was saved."
         else "Shown to the user as a card to confirm. Not saved yet; do not say it was saved."
     }
@@ -186,7 +202,7 @@ class AssistantTools @Inject constructor(
     }
 
     /**
-     * The user tapped Add: saved through the Inbox, exactly like a captured note. For a money entry the account,
+     * The user tapped Add: saved exactly as the card shows it. For a money entry the account,
      * business and category the user picked on the card are applied here, so nothing lands in an account by guesswork.
      * False when it needs the editor (kept in Inbox).
      */
@@ -198,9 +214,7 @@ class AssistantTools @Inject constructor(
             businessUnitId = businessUnitId ?: w.proposal.businessUnitId,
             categoryId = categoryId ?: w.proposal.categoryId,
         )
-        val itemId = inbox.capture(w.text) ?: return false
-        val item = inbox.items.first().firstOrNull { it.id == itemId } ?: return false
-        return smart.accept(item, p, corrected = true) == com.lifora.core.data.smart.AcceptResult.SAVED
+        return smart.addAll(listOf(p)).first == 1
     }
 
     fun cancel(id: String) { proposals.value = proposals.value.filter { it.id != id } }

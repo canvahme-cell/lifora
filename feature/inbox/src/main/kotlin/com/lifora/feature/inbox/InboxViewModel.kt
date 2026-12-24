@@ -3,15 +3,13 @@ package com.lifora.feature.inbox
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lifora.core.ai.AiException
-import com.lifora.core.ai.InboxSorter
+import com.lifora.core.ai.Understanding
 import com.lifora.core.data.finance.FinanceRepository
 import com.lifora.core.data.inbox.InboxRepository
 import com.lifora.core.data.smart.AcceptResult
 import com.lifora.core.data.smart.SmartInboxRepository
 import com.lifora.core.model.InboxItem
 import com.lifora.core.model.finance.Category
-import com.lifora.core.model.smart.Reason
-import com.lifora.core.model.smart.ReasonCode
 import com.lifora.core.model.smart.SmartKind
 import com.lifora.core.model.smart.SmartProposal
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,12 +20,12 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.math.BigDecimal
 import javax.inject.Inject
 
 /** One captured note with what Lifora proposes for it. */
@@ -38,6 +36,8 @@ data class InboxCardState(
     val corrected: Boolean = false,
     val aiBusy: Boolean = false,
     val aiError: String? = null,
+    /** The other things the AI found in the same note; they are added together with [proposal]. */
+    val more: List<SmartProposal> = emptyList(),
 )
 
 sealed interface InboxUiState {
@@ -52,16 +52,18 @@ sealed interface InboxEvent {
     data class SavedMany(val count: Int) : InboxEvent
     data class OpenEditor(val card: InboxCardState) : InboxEvent
     data class MovedToLinks(val count: Int) : InboxEvent
+    data object OpenVault : InboxEvent
 }
 
-private data class CardChoice(val kind: SmartKind? = null, val ai: SmartProposal? = null, val aiBusy: Boolean = false, val aiError: String? = null)
+private data class CardChoice(val kind: SmartKind? = null, val ai: List<SmartProposal>? = null, val aiBusy: Boolean = false, val aiError: String? = null)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class InboxViewModel @Inject constructor(
     private val repo: InboxRepository,
     private val smart: SmartInboxRepository,
-    private val sorter: InboxSorter,
+    private val understanding: Understanding,
+    private val secrets: com.lifora.core.data.secrets.SecretsRepository,
     private val scan: com.lifora.core.scan.ScanEngine,
     finance: FinanceRepository,
     records: com.lifora.core.data.records.RecordRepository,
@@ -121,20 +123,21 @@ class InboxViewModel @Inject constructor(
         finance.catalog.map { c -> c.businessUnits }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val state: StateFlow<InboxUiState> = combine(repo.items, overrides, finance.catalog.map { it.categoryById }) { items, ov, cats -> Triple(items, ov, cats) }
+    val state: StateFlow<InboxUiState> = combine(repo.items, overrides, finance.catalog.map { it.categoryById }, smart.aiDecides) { items, ov, cats, _ -> Triple(items, ov, cats) }
         .mapLatest { (items, ov, cats) ->
+            val decides = smart.aiDecides.value
             val cards = items.map { item ->
-                val base = cache.getOrPut(item.id + "|" + item.text) { smart.analyzeItem(item) }
+                val base = cache.getOrPut("$decides|" + item.id + "|" + item.text) { smart.analyzeItem(item) }
                 val o = ov[item.id]
-                val p = o?.ai ?: o?.kind?.let { k -> base.withKind(k) } ?: base
-                InboxCardState(item, p, corrected = o?.kind != null || o?.ai != null, aiBusy = o?.aiBusy == true, aiError = o?.aiError)
+                val p = o?.ai?.first() ?: o?.kind?.let { k -> base.withKind(k) } ?: base
+                InboxCardState(item, p, corrected = o?.kind != null || o?.ai != null, aiBusy = o?.aiBusy == true, aiError = o?.aiError, more = o?.ai?.drop(1).orEmpty())
             }
             InboxUiState.Ready(cards, cats) as InboxUiState
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InboxUiState.Loading)
 
     private fun SmartProposal.withKind(k: SmartKind) = copy(
-        kind = k, confidence = 1.0,
+        kind = k, confidence = 1.0, undecided = false,
         alternatives = (listOf(kind) + alternatives).filter { it != k }.distinct().take(2),
     )
 
@@ -143,6 +146,20 @@ class InboxViewModel @Inject constructor(
 
     /** ✓ — file it as proposed. */
     fun accept(card: InboxCardState) = viewModelScope.launch {
+        if (card.more.isNotEmpty()) {
+            val all = listOf(card.proposal) + card.more
+            val (saved, _) = smart.addAll(all, card.item)
+            // A login said along with other things is all that is left of the note; it is finished in the Vault.
+            val login = all.firstOrNull { it.kind == SmartKind.SECRET }
+            overrides.update { m -> if (login == null) m - card.item.id else m + (card.item.id to CardChoice(ai = listOf(login))) }
+            login?.secret?.let {
+                secrets.stageDraft(it)
+                _events.emit(InboxEvent.OpenVault)
+                return@launch
+            }
+            _events.emit(InboxEvent.SavedMany(saved))
+            return@launch
+        }
         when (smart.accept(card.item, card.proposal, card.corrected)) {
             AcceptResult.SAVED -> {
                 overrides.update { it - card.item.id }
@@ -163,45 +180,56 @@ class InboxViewModel @Inject constructor(
      * ✎ — open the full editor with everything filled in. The item stays in the Inbox until the editor is saved
      * (the editor files it and the brain learns then); going back without saving keeps it here.
      */
-    fun edit(card: InboxCardState) = viewModelScope.launch { _events.emit(InboxEvent.OpenEditor(card)) }
+    fun edit(card: InboxCardState) = viewModelScope.launch {
+        // A login is finished in the Vault's editor, never in a plain one.
+        card.proposal.secret?.takeIf { card.proposal.kind == SmartKind.SECRET }?.let {
+            secrets.stageDraft(it)
+            _events.emit(InboxEvent.OpenVault)
+            return@launch
+        }
+        _events.emit(InboxEvent.OpenEditor(card))
+    }
 
     /** How many items "add all sure ones" would file. */
     fun sureCards(): List<InboxCardState> =
         (state.value as? InboxUiState.Ready)?.cards?.filter {
             // Links are not "sure" notes: they belong in Links, moved with their own button.
-            it.proposal.confident && it.proposal.kind != SmartKind.TRANSFER && com.lifora.core.model.records.LinkTools.onlyLink(it.item.text) == null
+            it.proposal.confident && it.more.isEmpty() && it.proposal.kind != SmartKind.TRANSFER && com.lifora.core.model.records.LinkTools.onlyLink(it.item.text) == null
         }.orEmpty()
 
-    /** ✨ — ask the AI to arrange it again; shown as the same card, nothing saved until ✓. */
-    fun arrangeWithAi(item: InboxItem) {
+    /** ✨ — ask the AI what it means; shown as the same card, nothing saved until ✓. */
+    fun arrangeWithAi(item: InboxItem) { viewModelScope.launch { readItem(item) } }
+
+    private suspend fun readItem(item: InboxItem): Boolean {
         overrides.update { it + (item.id to (it[item.id] ?: CardChoice()).copy(aiBusy = true, aiError = null)) }
-        viewModelScope.launch {
-            val cats = (state.value as? InboxUiState.Ready)?.categories?.values?.filter { !it.archived }.orEmpty()
-            val names = cats.mapNotNull { it.name ?: it.systemKey }.distinct()
-            val result = runCatching { sorter.propose(item.text, categories = names) }
-            overrides.update { m ->
-                val o = m[item.id] ?: CardChoice()
-                m + (item.id to result.fold(
-                    onSuccess = { a ->
-                        val base = cache[item.id + "|" + item.text]
-                        val kind = runCatching { SmartKind.valueOf(a.kind) }.getOrDefault(SmartKind.NOTE)
-                        o.copy(
-                            aiBusy = false, kind = null,
-                            ai = SmartProposal(
-                                kind = kind, confidence = 0.9, title = a.title.ifBlank { item.text.lines().first() }, body = a.body,
-                                amountMinor = a.amount?.let { BigDecimal.valueOf(it).movePointRight(2).toLong() } ?: base?.amountMinor,
-                                date = a.dueDate ?: base?.date, time = base?.time, categoryKey = base?.categoryKey,
-                                categoryId = a.category?.let { n -> cats.firstOrNull { (it.name ?: it.systemKey).equals(n.trim(), ignoreCase = true) }?.id } ?: base?.categoryId,
-                                accountType = base?.accountType, incoming = base?.incoming, reasons = listOf(Reason(ReasonCode.AI)),
-                                alternatives = listOfNotNull(base?.kind).filter { it != kind },
-                            ),
-                        )
-                    },
-                    onFailure = { e -> o.copy(aiBusy = false, aiError = (e as? AiException)?.kind?.name ?: AiException.Kind.NETWORK.name) },
-                ))
+        val result = runCatching { understanding.read(item.text, item.createdAt) }
+        overrides.update { m ->
+            val o = m[item.id] ?: CardChoice()
+            m + (item.id to result.fold(
+                onSuccess = { o.copy(aiBusy = false, kind = null, ai = it) },
+                onFailure = { e -> o.copy(aiBusy = false, aiError = (e as? AiException)?.kind?.name ?: AiException.Kind.NETWORK.name) },
+            ))
+        }
+        return result.isSuccess
+    }
+
+    /** Notes nobody has decided on yet are read by the AI while the Inbox is open: the newest few, one after another. */
+    private val asked = HashSet<String>()
+    fun readNew() = viewModelScope.launch {
+        if (reading) return@launch
+        reading = true
+        try {
+            repo.items.first().filter { com.lifora.core.model.records.LinkTools.onlyLink(it.text) == null && it.id + it.text !in asked }.take(10).forEach { item ->
+                if (!smart.analyzeItem(item).undecided) return@forEach
+                asked += item.id + item.text
+                // The first failure stops the round; each card has its own button to try again.
+                if (!readItem(item)) return@launch
             }
+        } finally {
+            reading = false
         }
     }
+    private var reading = false
 
     fun capture(text: String) = viewModelScope.launch { repo.capture(text) }
 
@@ -243,7 +271,11 @@ class InboxViewModel @Inject constructor(
         }
     }
 
-    fun update(id: String, text: String) = viewModelScope.launch { repo.updateText(id, text) }
+    /** New words: the earlier reading no longer counts. */
+    fun update(id: String, text: String) = viewModelScope.launch {
+        overrides.update { it - id }
+        repo.updateText(id, text)
+    }
 
     fun moveToTrash(id: String) = viewModelScope.launch { repo.moveToTrash(id) }
 

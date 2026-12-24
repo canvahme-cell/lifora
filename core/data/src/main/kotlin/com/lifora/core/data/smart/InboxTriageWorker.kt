@@ -61,7 +61,7 @@ class InboxTriageWorker @AssistedInject constructor(
             val style = NotificationCompat.InboxStyle()
             proposals.forEach { (item, p) ->
                 val money = p.amountMinor?.let { " · ৳" + BigDecimal.valueOf(it).movePointLeft(2).stripTrailingZeros().toPlainString() }.orEmpty()
-                style.addLine(item.text.lineSequence().first().take(40) + " → " + kindName(context, p.kind) + money)
+                style.addLine(item.text.lineSequence().first().take(40) + (if (p.undecided) "" else " → " + kindName(context, p.kind) + money))
             }
             val b = NotificationCenter.builder(context, NotifyType.INBOX_TRIAGE).setContentTitle(title).setStyle(style)
                 .setContentText(context.getString(R.string.tr_text))
@@ -91,6 +91,7 @@ class InboxTriageWorker @AssistedInject constructor(
                 SmartKind.LEND -> R.string.tr_k_lend
                 SmartKind.BORROW -> R.string.tr_k_borrow
                 SmartKind.SECRET -> R.string.tr_k_secret
+                SmartKind.SHOPPING -> R.string.tr_k_shopping
             },
         )
 

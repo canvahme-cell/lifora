@@ -146,7 +146,7 @@ internal fun RulesSheet(rules: List<SmartRule>, onDismiss: () -> Unit, onSave: (
                     OutlinedTextField(phrase, { phrase = it.take(40) }, label = { Text(stringResource(R.string.rule_phrase)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SmartKind.entries.filter { it != SmartKind.TRANSFER }.forEach { k ->
+                        SmartKind.entries.filter { it != SmartKind.TRANSFER && it != SmartKind.SHOPPING }.forEach { k ->
                             FilterChip(kind == k, { kind = k }, label = { Text(kindLabel(k)) })
                         }
                     }

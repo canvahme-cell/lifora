@@ -47,4 +47,12 @@ class SecretDetectTest {
         assertEquals("1234", BanglaLatin.romanize("১২৩৪"))
         assertTrue(BanglaLatin.romanize("ইমরান").all { it.code < 128 })
     }
+
+    @Test fun twoWordKeywordsAndSpelledLettersDoNotSpoilTheUsername() {
+        val d = SecretDetect.detect("ইউজার নেম এবিসি রহিম পাসওয়ার্ড ১২৩৪")!!
+        assertEquals("1234", d.fields.first { it.type == FieldType.PASSWORD }.value)
+        val user = d.fields.first { it.type == FieldType.USERNAME }.value
+        assertTrue("was: $user", user.startsWith("abc ") && "nem" !in user)
+        assertEquals("abc", BanglaLatin.romanize("এ বি সি"))
+    }
 }

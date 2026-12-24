@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Edit
@@ -108,6 +109,7 @@ fun InboxScreen(
     onMoneyTxn: (type: String, note: String, amount: String, accountType: String, incoming: Boolean, inboxId: String) -> Unit = { _, _, _, _, _, _ -> },
     onLoan: (direction: String, amount: String, person: String, reason: String, dueAt: Long, inboxId: String) -> Unit = { _, _, _, _, _, _ -> },
     onOpenLinks: () -> Unit = {},
+    onOpenVault: () -> Unit = {},
     viewModel: InboxViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -135,21 +137,24 @@ fun InboxScreen(
                     val r = snackbar.showSnackbar(movedLinksMsg.format(e.count), actionLabel = openLinksLabel, duration = SnackbarDuration.Short)
                     if (r == SnackbarResult.ActionPerformed) onOpenLinks()
                 }
+                InboxEvent.OpenVault -> { openId = null; onOpenVault() }
                 is InboxEvent.OpenEditor -> {
                     openId = null
                     val p = e.card.proposal
                     val from = e.card.item.id
+                    // The AI's title when it read the note; the words themselves only when nobody arranged them.
+                    val words = if (p.fromAi) p.title else e.card.item.text.lines().joinToString(" ").take(180)
                     if (p.kind == SmartKind.LEND || p.kind == SmartKind.BORROW) {
                         val amount = p.amountMinor?.let { java.math.BigDecimal.valueOf(it).movePointLeft(2).stripTrailingZeros().toPlainString() }.orEmpty()
                         val due = p.date?.atTime(9, 0)?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0L
-                        onLoan(if (p.kind == SmartKind.LEND) "RECEIVABLE" else "PAYABLE", amount, p.person.orEmpty(), e.card.item.text.lines().joinToString(" ").take(180), due, from)
+                        onLoan(if (p.kind == SmartKind.LEND) "RECEIVABLE" else "PAYABLE", amount, p.person.orEmpty(), words, due, from)
                     } else if (p.isMoney) {
                         val amount = p.amountMinor?.let { java.math.BigDecimal.valueOf(it).movePointLeft(2).stripTrailingZeros().toPlainString() }.orEmpty()
                         val type = when (p.kind) { SmartKind.INCOME -> "INCOME"; SmartKind.TRANSFER -> "TRANSFER"; else -> "EXPENSE" }
-                        onMoneyTxn(type, e.card.item.text.lines().joinToString(" ").take(180), amount, p.accountType.orEmpty(), p.incoming == true, from)
+                        onMoneyTxn(type, words, amount, p.accountType.orEmpty(), p.incoming == true, from)
                     } else {
                         val due = p.date?.atTime(p.time ?: java.time.LocalTime.of(9, 0))?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0L
-                        onEditRecord(p.kind.name, p.title, p.body, if (p.kind == SmartKind.TASK) due else 0L, from)
+                        onEditRecord(if (p.kind == SmartKind.SHOPPING) SmartKind.TASK.name else p.kind.name, p.title, p.body.ifBlank { p.items.joinToString("\n") { (it.name + " " + it.quantity).trim() } }, if (p.kind == SmartKind.TASK || p.kind == SmartKind.SHOPPING) due else 0L, from)
                     }
                 }
             }
@@ -157,6 +162,10 @@ fun InboxScreen(
     }
 
     val ready = state as? InboxUiState.Ready
+    // The AI reads what nobody has decided on yet, while the Inbox is open.
+    val waiting = ready?.cards?.count { it.proposal.undecided } ?: 0
+    val screen = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(waiting > 0, ready?.cards?.size) { if (waiting > 0 && com.lifora.core.ui.VoicePrefs.aiAuto(screen)) viewModel.readNew() }
     val justCaptured by viewModel.justCaptured.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -216,7 +225,7 @@ fun InboxScreen(
                                 fresh = fresh,
                                 categoryName = card.proposal.categoryId?.let { s.categories[it] }?.label(),
                                 onOpen = { openId = card.item.id },
-                                onAccept = { confirm = Confirm.Add(card) },
+                                onAccept = { if (card.proposal.undecided) viewModel.arrangeWithAi(card.item) else confirm = Confirm.Add(card) },
                                 onEdit = { viewModel.edit(card) },
                                 onAi = { viewModel.arrangeWithAi(card.item) },
                                 modifier = Modifier.animateItem().reveal(index),
@@ -244,7 +253,7 @@ fun InboxScreen(
             card = card,
             categoryName = card.proposal.categoryId?.let { ready.categories[it] }?.label(),
             onDismiss = { openId = null },
-            onAccept = { confirm = Confirm.Add(card) },
+            onAccept = { if (card.proposal.undecided) viewModel.arrangeWithAi(card.item) else confirm = Confirm.Add(card) },
             onEdit = { viewModel.edit(card) },
             onAi = { viewModel.arrangeWithAi(card.item) },
             onChoose = { viewModel.choose(card.item, it) },
@@ -314,6 +323,7 @@ internal fun kindIcon(k: SmartKind) = when (k) {
     SmartKind.LEND -> Icons.Outlined.Payments
     SmartKind.BORROW -> Icons.Outlined.Savings
     SmartKind.SECRET -> Icons.Outlined.Lock
+    SmartKind.SHOPPING -> Icons.Outlined.ShoppingCart
 }
 
 internal fun kindColors(k: SmartKind): List<Color> = when (k) {
@@ -326,6 +336,7 @@ internal fun kindColors(k: SmartKind): List<Color> = when (k) {
     SmartKind.LEND -> listOf(Color(0xFF14B8A6), Color(0xFF22C55E))
     SmartKind.BORROW -> listOf(Color(0xFFE11D48), Color(0xFFA855F7))
     SmartKind.SECRET -> listOf(Color(0xFF7C3AED), Color(0xFFEC4899))
+    SmartKind.SHOPPING -> listOf(Color(0xFFF97316), Color(0xFFEAB308))
 }
 
 @Composable
@@ -340,6 +351,7 @@ internal fun kindLabel(k: SmartKind): String = stringResource(
         SmartKind.LEND -> R.string.inbox_kind_lend
         SmartKind.BORROW -> R.string.inbox_kind_borrow
         SmartKind.SECRET -> R.string.inbox_kind_secret
+        SmartKind.SHOPPING -> R.string.inbox_kind_shopping
     },
 )
 
@@ -394,14 +406,19 @@ private fun CompactCard(
             GradientIcon(kindIcon(p.kind), kindColors(p.kind), size = 36.dp, iconSize = 18.dp, shape = RoundedCornerShape(11.dp))
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(card.item.text.lines().joinToString(" "), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val head = if (p.fromAi) (listOf(p) + card.more).joinToString(" · ") { it.title } else card.item.text.lines().joinToString(" ")
+                Text(head, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        listOf(kindLabel(p.kind), details).filter { it.isNotBlank() }.joinToString(" · "),
+                        when {
+                            p.undecided -> stringResource(if (card.aiBusy) R.string.inbox_ai_thinking else R.string.inbox_undecided)
+                            card.more.isNotEmpty() -> stringResource(R.string.inbox_n_things, card.more.size + 1)
+                            else -> listOf(kindLabel(p.kind), details).filter { it.isNotBlank() }.joinToString(" · ")
+                        },
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (!p.confident && !card.corrected) {
+                    if (!p.confident && !p.undecided && (p.fromAi || !card.corrected)) {
                         Spacer(Modifier.size(6.dp))
                         Text("· " + stringResource(R.string.inbox_not_sure), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, maxLines = 1)
                     }
@@ -465,9 +482,10 @@ private fun DetailSheet(
                     Spacer(Modifier.size(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.inbox_suggest_title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(kindLabel(p.kind), style = MaterialTheme.typography.titleMedium)
+                        Text(if (p.undecided) stringResource(R.string.inbox_undecided) else kindLabel(p.kind), style = MaterialTheme.typography.titleMedium)
+                        if (p.fromAi) (listOf(p) + card.more).forEach { x -> Text((if (card.more.isEmpty()) "" else "• ") + x.line(), style = MaterialTheme.typography.bodyMedium) }
                     }
-                    if (!p.confident && !card.corrected) {
+                    if (!p.confident && !p.undecided && (p.fromAi || !card.corrected)) {
                         Pill(stringResource(R.string.inbox_not_sure), container = MaterialTheme.colorScheme.surfaceVariant, content = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -518,7 +536,7 @@ private fun DetailSheet(
                 ActionIcon(Icons.Outlined.AutoAwesome, stringResource(R.string.inbox_act_ai), onAi, enabled = !card.aiBusy, tint = Color(0xFF8B5CF6))
                 ActionIcon(Icons.Outlined.Edit, stringResource(R.string.inbox_act_edit_full), onEdit)
                 Spacer(Modifier.weight(1f))
-                GradientButton(stringResource(R.string.inbox_act_add), onAccept, icon = Icons.Outlined.Check)
+                if (!p.undecided) GradientButton(stringResource(R.string.inbox_act_add), onAccept, icon = Icons.Outlined.Check)
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -547,13 +565,22 @@ internal fun ConfirmDialog(
     var businessId by remember(c) { mutableStateOf(addP?.businessUnitId) }
     var categoryId by remember(c) { mutableStateOf(addP?.categoryId) }
 
+    var things by remember(c) { mutableStateOf((c as? Confirm.Add)?.card?.takeIf { it.proposal.fromAi }?.let { listOf(it.proposal) + it.more }.orEmpty()) }
+
     com.lifora.core.ui.FormSheet(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (c) {
-                    is Confirm.Add -> {
+                    is Confirm.Add -> if (things.isNotEmpty()) {
+                        things.forEachIndexed { i, x ->
+                            UnderstoodCard(
+                                x, categories, accounts, businesses, onChange = { n -> things = things.mapIndexed { j, y -> if (j == i) n else y } },
+                                onRemove = null,
+                            )
+                        }
+                    } else {
                         val p = c.card.proposal
                         Text(p.title, style = MaterialTheme.typography.bodyLarge, maxLines = 3)
                         detailsOf(p, categoryId?.let { categories[it] }?.label()).forEach { (k, v) ->
@@ -590,7 +617,7 @@ internal fun ConfirmDialog(
                         Text(stringResource(if (p.isMoney) R.string.inbox_confirm_money_note else R.string.inbox_confirm_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                     }
                     is Confirm.AddAll -> c.cards.take(6).forEach { card ->
-                        Text("• " + kindLabel(card.proposal.kind) + ": " + card.item.text.lines().first().take(50), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        Text("• " + kindLabel(card.proposal.kind) + ": " + (if (card.proposal.fromAi) card.proposal.title else card.item.text.lines().first()).take(50), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                     }
                     is Confirm.Delete -> Text(stringResource(R.string.inbox_confirm_delete_msg), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -598,9 +625,10 @@ internal fun ConfirmDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                val edited = if (c is Confirm.Add && pickable) c.card.copy(proposal = c.card.proposal.copy(accountId = accountId, businessUnitId = businessId, categoryId = categoryId)) else null
+                val edited = if (c is Confirm.Add && things.isNotEmpty()) c.card.copy(proposal = things.first(), more = things.drop(1))
+                else if (c is Confirm.Add && pickable) c.card.copy(proposal = c.card.proposal.copy(accountId = accountId, businessUnitId = businessId, categoryId = categoryId)) else null
                 onConfirm(edited)
-            }) { Text(confirmLabel) }
+            }, enabled = things.all { it.missing == null }) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.action_cancel)) } },
     )

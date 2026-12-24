@@ -1,0 +1,124 @@
+package com.lifora.app
+
+import android.content.Intent
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.lifora.core.ai.AiConnection
+import com.lifora.core.ai.AiProvider
+import com.lifora.core.model.records.RecordKind
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.concurrent.CopyOnWriteArrayList
+import javax.inject.Inject
+
+/** From the words to saved entries, on the real capture screen, with a stand-in for the AI service. */
+@OptIn(ExperimentalTestApi::class)
+@HiltAndroidTest
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = HiltTestApplication::class, qualifiers = "w400dp-h860dp-xxhdpi")
+class UnderstandingFlowTest {
+    @get:Rule(order = 0)
+    val hilt = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val compose = createEmptyComposeRule()
+
+    @Inject lateinit var assistant: com.lifora.core.ai.AssistantRepository
+    @Inject lateinit var smart: com.lifora.core.data.smart.SmartInboxRepository
+    @Inject lateinit var txns: com.lifora.core.data.finance.TransactionRepository
+    @Inject lateinit var finance: com.lifora.core.data.finance.FinanceRepository
+    @Inject lateinit var records: com.lifora.core.data.records.RecordRepository
+
+    private val server = MockWebServer()
+    private val asked = CopyOnWriteArrayList<String>()
+    private val answer = """{\"actions\":[{\"kind\":\"EXPENSE\",\"title\":\"চিংড়ি মাছ\",\"amount\":450},{\"kind\":\"SHOPPING\",\"title\":\"ওষুধ কেনা\",\"time\":\"20:00\",\"keepReminding\":true,\"items\":[{\"name\":\"নাপা\",\"quantity\":\"১ পাতা\",\"medicine\":true}]}]}"""
+
+    @Before
+    fun setUp() {
+        com.lifora.core.common.Feedback.muted = true
+        FakeKeystore.install()
+        hilt.inject()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.method != "POST") return MockResponse().setResponseCode(404)
+                asked += request.body.readUtf8()
+                return MockResponse().setHeader("Content-Type", "application/json").setBody("""{"choices":[{"message":{"role":"assistant","content":"$answer"}}]}""")
+            }
+        }
+        server.start()
+        runBlocking {
+            finance.ensureSeeded()
+            assistant.saveConnection(AiConnection("t", "Test", AiProvider.OPENAI, server.url("/v1").toString(), listOf("test-model")), "test-key")
+            assistant.setRoute(com.lifora.core.ai.AiTask.INBOX, listOf(com.lifora.core.ai.RouteStep("t", "test-model")))
+        }
+        smart.aiDecides.value = true
+    }
+
+    @After
+    fun tearDown() = server.shutdown()
+
+    private fun open(text: String) = ActivityScenario.launch<QuickCaptureActivity>(
+        Intent(ApplicationProvider.getApplicationContext(), QuickCaptureActivity::class.java).setAction(Intent.ACTION_PROCESS_TEXT).putExtra(Intent.EXTRA_PROCESS_TEXT, text),
+    )
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        compose.onAllNodes(isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/screens/$name.png")
+    }
+
+    @Test
+    fun oneSentenceBecomesTidyEntries() {
+        open("আচ্ছা আজকের সকালে চিংড়ি মাছ বাবদ 450 টাকা উঠাও আর রাত ৮টায় নাপা কিনতে হবে, না কেনা পর্যন্ত মনে করাবা").use {
+            compose.waitUntilAtLeastOneExists(hasText("Add all 2"), 20_000)
+            shot("ai_01_cards")
+            compose.onNode(hasText("ওষুধ কেনা").and(hasClickAction())).performScrollTo().performClick()
+            shot("ai_02_edit")
+            compose.onNode(hasText("Add all 2").and(hasClickAction())).performScrollTo().performClick()
+            compose.waitUntilAtLeastOneExists(hasText("2 added"), 10_000)
+        }
+        runBlocking {
+            assertEquals("চিংড়ি মাছ" to 45000L, txns.allActive().single().let { it.description to it.amountMinor })
+            assertEquals("নাপা", records.observeKind(RecordKind.SHOPPING).first().single().title)
+            assertEquals("ওষুধ কেনা", records.observeKind(RecordKind.TASK).first().single().title)
+        }
+        assertEquals("asked once", 1, asked.size)
+    }
+
+    @Test
+    fun aLoginIsNotSentByItself() {
+        open("gmail password abcd1234").use {
+            compose.waitUntilAtLeastOneExists(hasText("not sent to the AI", substring = true), 10_000)
+            Thread.sleep(2_500)
+            shot("ai_03_login")
+            assertTrue(asked.isEmpty())
+            compose.waitUntilAtLeastOneExists(hasText("Save to Vault"), 5_000)
+            compose.onNode(hasText("Save to Inbox")).assertDoesNotExist()
+        }
+    }
+}

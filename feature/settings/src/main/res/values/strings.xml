@@ -238,8 +238,8 @@
     <string name="vs_haptics_desc">A light buzz at the start, at each sentence and at the end</string>
     <string name="vs_read_back">Say the result aloud</string>
     <string name="vs_read_back_desc">After a voice command is added (\"Added: Expense\"), with the phone\'s voice</string>
-    <string name="vs_ai">AI for unclear commands</string>
-    <string name="vs_ai_desc">When Lifora is unsure what a voice command means, ask your AI by itself (uses your AI key; you still confirm)</string>
+    <string name="vs_ai">AI understands by itself</string>
+    <string name="vs_ai_desc">When you stop speaking or typing, your AI works out what you meant and shows it for you to confirm. Off: only when you tap the button. Logins are never sent by themselves.</string>
     <string name="vs_cloud">Cloud transcription</string>
     <string name="vs_cloud_desc">Every microphone in Lifora records and your AI (AI settings → Voice) writes it down — better for mixed Bangla + English. The recording is sent to Google Gemini, passwords you say included. You can also switch inside the voice window.</string>
     <string name="vs_cloud_none">Needs a Gemini key: add one in AI settings. Until then the phone\'s own listening is used.</string>

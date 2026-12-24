@@ -76,6 +76,7 @@ import com.lifora.core.model.smart.SmartKind
 import com.lifora.core.model.smart.SmartProposal
 import com.lifora.core.ui.label
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -97,9 +98,14 @@ sealed interface CapturePhase {
     data class Added(val kind: SmartKind) : CapturePhase
     /** Several messages pasted at once were saved as [added] items; [skipped] were already in Lifora. */
     data class Many(val added: Int, val skipped: Int) : CapturePhase
+    /** Everything the AI understood was filed: [saved] entries; [kept] wait in the Inbox because they need the editor. */
+    data class AddedAll(val saved: Int, val kept: Int) : CapturePhase
     /** Just a link: kept in the Links section with its title (not the Inbox). */
     data class LinkSaved(val title: String, val again: Boolean = false) : CapturePhase
 }
+
+/** One thing the AI understood, being checked by the user. */
+data class Understood(val id: Int, val p: SmartProposal)
 
 /** One capture: live suggestion while typing, save to Inbox, or add it straight away. Used by every way in. */
 @OptIn(FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -110,7 +116,7 @@ class CaptureFlowViewModel @Inject constructor(
     finance: FinanceRepository,
     records: com.lifora.core.data.records.RecordRepository,
     private val links: com.lifora.core.ai.LinkRepository,
-    private val sorter: com.lifora.core.ai.InboxSorter,
+    private val understanding: com.lifora.core.ai.Understanding,
     private val secrets: com.lifora.core.data.secrets.SecretsRepository,
     assistant: com.lifora.core.ai.AssistantRepository,
 ) : ViewModel() {
@@ -118,10 +124,10 @@ class CaptureFlowViewModel @Inject constructor(
     /** The text came from the microphone (a voice command): the result can be said aloud. */
     var fromVoice = false
 
-    /** An AI account is set up, so "✨ Arrange with AI" can be offered. */
+    /** An AI account is set up, so it decides what the text is. */
     val aiReady: StateFlow<Boolean> = assistant.settings.map { it.ready }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
-    /** The AI's reading of a text (only used while the text is unchanged). */
-    private val ai = MutableStateFlow<Pair<String, SmartProposal>?>(null)
+    /** The AI's reading of a text, with the user's corrections (only used while the text is unchanged). */
+    private val ai = MutableStateFlow<Pair<String, List<Understood>>?>(null)
     val aiBusy = MutableStateFlow(false)
     /** [com.lifora.core.ai.AiException.Kind] name when the AI could not answer. */
     val aiError = MutableStateFlow<String?>(null)
@@ -140,45 +146,77 @@ class CaptureFlowViewModel @Inject constructor(
     val businesses: StateFlow<List<com.lifora.core.model.finance.BusinessUnit>> =
         finance.catalog.map { c -> c.businessUnits.filter { !it.archived } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** What Lifora would suggest for the text so far (on the phone, no AI). */
-    val suggestion: StateFlow<SmartProposal?> = kotlinx.coroutines.flow.combine(text.debounce(250), ai) { t, a -> t to a }
-        .mapLatest { (t, a) -> if (t.isBlank()) null else if (a != null && a.first == t.trim()) a.second else runCatching { smart.analyze(t) }.getOrNull() }
+    /**
+     * What the phone itself recognises in the text so far: everything when no AI is set up; with an AI only the user's
+     * own rules, a bank's message and a login. Null while nobody has decided.
+     */
+    val suggestion: StateFlow<SmartProposal?> = text.debounce(250)
+        .mapLatest { t -> if (t.isBlank()) null else runCatching { smart.analyze(t) }.getOrNull()?.takeIf { !it.undecided } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** What the text becomes when filed: the AI's reading if the user asked for it (same text), else Lifora's own. */
-    private suspend fun proposalFor(t: String): SmartProposal = ai.value?.takeIf { it.first == t.trim() }?.second ?: smart.analyze(t)
+    /** The cards of the AI's reading for the text as it is now; null when there is none. */
+    val cards: StateFlow<List<Understood>?> = kotlinx.coroutines.flow.combine(text, ai) { t, a -> a?.takeIf { it.first == t.trim() }?.second }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /**
-     * ✨ — asks the AI what the text is (for sentences Lifora's own rules are unsure of). Shown as the suggestion;
-     * nothing is saved until the user confirms.
-     */
+    /** The text looks like a login: it is not sent to the AI unless the user taps the button. */
+    val looksSecret: StateFlow<Boolean> = text.map { com.lifora.core.model.smart.SecretDetect.detect(it) != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** What the text becomes when filed: the AI's reading (same text), else what the phone recognises. */
+    private suspend fun proposalFor(t: String): SmartProposal = ai.value?.takeIf { it.first == t.trim() }?.second?.singleOrNull()?.p ?: smart.analyze(t)
+
+    fun hasReading() = ai.value?.first == text.value.trim()
+
+    /** Reads the text without being asked, except when it looks like a login or is a pasted batch of messages. */
+    fun readByItself() {
+        val t = text.value
+        if (com.lifora.core.model.smart.SecretDetect.detect(t) == null && com.lifora.core.model.smart.Batch.split(t).size <= 1) arrangeWithAi()
+    }
+
+    private var reading: kotlinx.coroutines.Job? = null
+
+    /** Asks the AI what the text means. Shown as cards; nothing is saved until the user confirms. */
     fun arrangeWithAi() {
         val t = text.value.trim().ifEmpty { return }
-        if (aiBusy.value) return
+        reading?.cancel()
         aiBusy.value = true
         aiError.value = null
-        viewModelScope.launch {
-            val cats = categories.value.values.filter { !it.archived }
-            val names = cats.mapNotNull { it.name ?: it.systemKey }.distinct()
-            runCatching { sorter.propose(t, categories = names) }.fold(
-                onSuccess = { a ->
-                    val base = runCatching { smart.analyze(t) }.getOrNull()
-                    val kind = runCatching { SmartKind.valueOf(a.kind) }.getOrDefault(SmartKind.NOTE)
-                    val secret = if (kind == SmartKind.SECRET) a.toSecretDraft() else null
-                    ai.value = t to SmartProposal(
-                        kind = kind, confidence = 0.9, title = a.title.ifBlank { secret?.title ?: t.lines().first() }, body = if (kind == SmartKind.SECRET) "" else a.body,
-                        amountMinor = a.amount?.let { java.math.BigDecimal.valueOf(it).movePointRight(2).toLong() } ?: base?.amountMinor,
-                        date = a.dueDate ?: base?.date, time = base?.time, categoryKey = base?.categoryKey,
-                        categoryId = a.category?.let { n -> cats.firstOrNull { (it.name ?: it.systemKey).equals(n.trim(), ignoreCase = true) }?.id } ?: base?.categoryId,
-                        accountType = base?.accountType, incoming = base?.incoming, person = a.person ?: base?.person,
-                        secret = secret,
-                        reasons = listOf(com.lifora.core.model.smart.Reason(com.lifora.core.model.smart.ReasonCode.AI)),
-                        alternatives = listOfNotNull(base?.kind).filter { it != kind },
-                    )
-                },
-                onFailure = { e -> aiError.value = (e as? com.lifora.core.ai.AiException)?.kind?.name ?: com.lifora.core.ai.AiException.Kind.NETWORK.name },
-            )
+        reading = viewModelScope.launch {
+            try {
+                val list = understanding.read(t)
+                ai.value = t to list.mapIndexed { i, p -> Understood(i, p) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aiError.value = (e as? com.lifora.core.ai.AiException)?.kind?.name ?: com.lifora.core.ai.AiException.Kind.NETWORK.name
+            }
             aiBusy.value = false
+        }
+    }
+
+    fun changeCard(id: Int, p: SmartProposal) { ai.value = ai.value?.let { (t, l) -> t to l.map { if (it.id == id) Understood(id, p) else it } } }
+
+    /** Drops one card; without the last one there is no reading left. */
+    fun removeCard(id: Int) { ai.value = ai.value?.let { (t, l) -> l.filter { it.id != id }.ifEmpty { null }?.let { t to it } } }
+
+    /** Saves every card. A login goes to the Vault's editor (in memory only) and [onVault] opens it. */
+    fun addCards(onVault: () -> Unit) {
+        val list = cards.value?.map { it.p } ?: return
+        if (phase.value != CapturePhase.Editing || list.any { it.missing != null }) return
+        phase.value = CapturePhase.Saving
+        viewModelScope.launch {
+            try {
+                val login = list.firstOrNull { it.kind == SmartKind.SECRET }
+                val (saved, kept) = smart.addAll(list)
+                if (login != null) {
+                    login.secret?.let { secrets.stageDraft(it.copy(title = login.title)) }
+                    reset()
+                    onVault()
+                } else {
+                    phase.value = if (list.size == 1 && saved == 1) CapturePhase.Added(list.single().kind) else CapturePhase.AddedAll(saved, kept)
+                }
+            } finally {
+                if (phase.value == CapturePhase.Saving) phase.value = CapturePhase.Editing
+            }
         }
     }
 
@@ -196,6 +234,7 @@ class CaptureFlowViewModel @Inject constructor(
     fun saveTo(dest: com.lifora.core.model.smart.Destination, medicinesTitle: String) {
         if (dest.type == com.lifora.core.model.smart.Destination.Type.INBOX) return save()
         val t = text.value.trim().ifEmpty { return }
+        if (looksSecret.value) return
         phase.value = CapturePhase.Saving
         viewModelScope.launch {
             val id = inbox.capture(t) ?: run { phase.value = CapturePhase.Editing; return@launch }
@@ -210,14 +249,22 @@ class CaptureFlowViewModel @Inject constructor(
         }
     }
 
-    fun setText(t: String) { text.value = t }
+    fun setText(t: String) {
+        if (t.trim() != text.value.trim()) {
+            // An answer to the earlier words is of no use any more.
+            reading?.cancel()
+            aiBusy.value = false
+            aiError.value = null
+        }
+        text.value = t
+    }
 
     /**
      * The current capture is a login / key → stage its parsed fields in memory for the Vault editor. Returns true when
      * there is one. The raw text is never written to the Inbox in the clear for a secret.
      */
     fun stageSecret(): Boolean {
-        val draft = suggestion.value?.secret ?: return false
+        val draft = com.lifora.core.model.smart.SecretDetect.detect(text.value) ?: return false
         secrets.stageDraft(draft)
         return true
     }
@@ -243,7 +290,8 @@ class CaptureFlowViewModel @Inject constructor(
     /** Saves to the Inbox and shows the result with the suggestion. */
     fun save() {
         val t = text.value.trim()
-        if (t.isEmpty() || phase.value != CapturePhase.Editing) return
+        // A login never goes to the Inbox in the clear, whatever button was on screen.
+        if (t.isEmpty() || phase.value != CapturePhase.Editing || looksSecret.value) return
         phase.value = CapturePhase.Saving
         val gen = gate.current
         viewModelScope.launch {
@@ -308,6 +356,8 @@ class CaptureFlowViewModel @Inject constructor(
     fun reset(initial: String = "") {
         gate.next()
         chosen.value = null
+        reading?.cancel()
+        aiBusy.value = false
         ai.value = null
         aiError.value = null
         fromVoice = false
@@ -437,16 +487,24 @@ internal fun CaptureResult(
     val haptic = rememberConfirmHaptic()
     val context = androidx.compose.ui.platform.LocalContext.current
     val spoken = (phase as? CapturePhase.Added)?.let { stringResource(R.string.inbox_saved_as, kindLabel(it.kind)) }
+        ?: (phase as? CapturePhase.AddedAll)?.let { stringResource(R.string.cap_added_all, it.saved) }
     LaunchedEffect(phase) {
         haptic()
         if (speak && spoken != null && com.lifora.core.ui.VoicePrefs.readBack(context)) com.lifora.core.ui.VoiceSpeaker.say(context, spoken)
-        delay(if (phase is CapturePhase.Added) 1_400 else 4_500)
+        delay(if (phase is CapturePhase.Added || phase is CapturePhase.AddedAll) 1_400 else 4_500)
         if (!touched && !confirming) onDone()
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SuccessTick()
         when (phase) {
             is CapturePhase.Added -> Text(stringResource(R.string.inbox_saved_as, kindLabel(phase.kind)), style = MaterialTheme.typography.titleMedium)
+            is CapturePhase.AddedAll -> {
+                Text(stringResource(R.string.cap_added_all, phase.saved), style = MaterialTheme.typography.titleMedium)
+                if (phase.kept > 0) {
+                    Text(stringResource(R.string.cap_added_kept, phase.kept), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (onOpenInbox != null) GlassButton(stringResource(R.string.cap_view_inbox), { touched = true; onOpenInbox() })
+                }
+            }
             is CapturePhase.LinkSaved -> {
                 Text(stringResource(if (phase.again) R.string.ln_saved_again else R.string.cap_link_saved), style = MaterialTheme.typography.titleMedium)
                 Text(phase.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -462,7 +520,7 @@ internal fun CaptureResult(
             is CapturePhase.Saved -> {
                 Text(stringResource(R.string.capture_saved), style = MaterialTheme.typography.titleMedium)
                 val p = phase.proposal
-                androidx.compose.animation.AnimatedVisibility(true, enter = fadeIn() + slideInVertically { it / 3 }) {
+                if (!p.undecided) androidx.compose.animation.AnimatedVisibility(true, enter = fadeIn() + slideInVertically { it / 3 }) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(12.dp),
@@ -482,7 +540,7 @@ internal fun CaptureResult(
                     com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.EditNote, stringResource(R.string.cap_more), { touched = true; onMore() })
                     Spacer(Modifier.weight(1f))
                     if (onOpenInbox != null) GlassButton(stringResource(R.string.cap_view_inbox), { touched = true; onOpenInbox() })
-                    if (canAddNow && p.kind != SmartKind.TRANSFER) {
+                    if (canAddNow && !p.undecided && p.kind != SmartKind.TRANSFER) {
                         GradientButton(stringResource(R.string.cap_add_now), { touched = true; confirming = true }, icon = Icons.Outlined.Check)
                     }
                 }
@@ -521,7 +579,7 @@ internal fun CaptureReview(
     val businesses by vm.businesses.collectAsStateWithLifecycle()
     var confirming by remember { mutableStateOf(false) }
     AnimatedContent(
-        targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many || phase is CapturePhase.LinkSaved,
+        targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many || phase is CapturePhase.LinkSaved || phase is CapturePhase.AddedAll,
         transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.96f)).togetherWith(fadeOut()) },
         label = "review",
     ) { done ->
@@ -533,7 +591,7 @@ internal fun CaptureReview(
                 accounts = accounts, businesses = businesses,
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 androidx.compose.material3.OutlinedTextField(
                     value = text, onValueChange = vm::setText,
                     placeholder = { Text(stringResource(R.string.capture_hint)) },
@@ -543,16 +601,19 @@ internal fun CaptureReview(
                 val people by vm.people.collectAsStateWithLifecycle()
                 CompletionChips(text, categories, people, vm::setText)
                 val parts by vm.parts.collectAsStateWithLifecycle()
-                SplitHint(parts) { vm.saveParts(parts) }
+                val aiReady by vm.aiReady.collectAsStateWithLifecycle()
+                val cards by vm.cards.collectAsStateWithLifecycle()
+                // With an AI, it tells several things apart by itself.
+                if (!aiReady) SplitHint(parts) { vm.saveParts(parts) }
                 LinkHint(text)
-                LiveSuggestion(suggestion, categories)
-                AiHelp(vm, text, suggestion)
+                if (cards == null && (!aiReady || suggestion != null)) LiveSuggestion(suggestion, categories)
+                if (canAddNow) AiPanel(vm, onOpenVault)
                 val projects by vm.projects.collectAsStateWithLifecycle()
                 val chosen by vm.chosen.collectAsStateWithLifecycle()
                 val place by vm.place.collectAsStateWithLifecycle()
-                if (canAddNow && text.isNotBlank() && com.lifora.core.model.records.LinkTools.onlyLink(text) == null) PlaceChip(chosen ?: place, projects) { vm.chosen.value = it }
+                if (canAddNow && cards == null && !vm.looksSecret.collectAsStateWithLifecycle().value && text.isNotBlank() && com.lifora.core.model.records.LinkTools.onlyLink(text) == null) PlaceChip(chosen ?: place, projects) { vm.chosen.value = it }
                 if (lockedHint) Text(stringResource(R.string.cap_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val isSecret = suggestion?.kind == SmartKind.SECRET
+                val isSecret = cards == null && vm.looksSecret.collectAsStateWithLifecycle().value
                 if (isSecret) Text(stringResource(R.string.cap_vault_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onOpenApp != null) com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.Inbox, stringResource(R.string.cap_open_app), onOpenApp)
@@ -562,13 +623,13 @@ internal fun CaptureReview(
                     // A login / key goes to the encrypted Vault, never saved to the Inbox in the clear.
                     if (isSecret) {
                         GradientButton(stringResource(R.string.cap_save_vault), { if (vm.stageSecret()) onOpenVault?.invoke() }, enabled = text.isNotBlank(), icon = Icons.Outlined.Lock)
-                    } else {
+                    } else if (cards?.any { it.p.kind == SmartKind.SECRET } != true) {
                         GlassButton(stringResource(if (isLink) R.string.cap_save_link else R.string.cap_keep_inbox), { vm.save() })
                     }
                     val s = suggestion
                     val target = vm.chosen.collectAsStateWithLifecycle().value ?: vm.place.collectAsStateWithLifecycle().value
                     val direct = target != null && target.type != com.lifora.core.model.smart.Destination.Type.KIND
-                    if (!isSecret && !isLink && canAddNow && s != null && (direct || s.kind != SmartKind.TRANSFER) && target?.type != com.lifora.core.model.smart.Destination.Type.INBOX) {
+                    if (!isSecret && !isLink && canAddNow && cards == null && (s != null || vm.chosen.collectAsStateWithLifecycle().value != null) && (direct || s?.kind != SmartKind.TRANSFER) && target?.type != com.lifora.core.model.smart.Destination.Type.INBOX) {
                         GradientButton(stringResource(R.string.cap_add_now), { confirming = true }, enabled = text.isNotBlank(), icon = Icons.Outlined.Check)
                     }
                     if (confirming && direct) {
@@ -753,48 +814,6 @@ fun ClipOfferBanner(visible: Boolean, onNo: () -> Unit, onYes: () -> Unit) {
 }
 
 
-
-/**
- * "✨ Arrange with AI" under the suggestion, for sentences Lifora's own rules are unsure of. Only when an AI account is
- * set up. For a voice command it can run by itself when the user turned that on (Settings → Voice).
- */
-@Composable
-internal fun AiHelp(vm: CaptureFlowViewModel, text: String, suggestion: SmartProposal?) {
-    val ready by vm.aiReady.collectAsStateWithLifecycle()
-    val busy by vm.aiBusy.collectAsStateWithLifecycle()
-    val error by vm.aiError.collectAsStateWithLifecycle()
-    if (!ready || text.isBlank() || com.lifora.core.model.records.LinkTools.onlyLink(text) != null) return
-    val fromAi = suggestion?.reasons?.any { it.code == com.lifora.core.model.smart.ReasonCode.AI } == true
-    val context = androidx.compose.ui.platform.LocalContext.current
-    // A voice command Lifora is unsure of: ask the AI once by itself (when allowed).
-    LaunchedEffect(suggestion?.confident, vm.fromVoice) {
-        if (vm.fromVoice && suggestion != null && !suggestion.confident && !fromAi && com.lifora.core.ui.VoicePrefs.aiAuto(context)) {
-            delay(400)
-            vm.arrangeWithAi()
-        }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            Text(stringResource(R.string.cap_ai_busy), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else if (fromAi) {
-            Icon(Icons.Outlined.AutoAwesome, null, tint = Color(0xFF8B5CF6), modifier = Modifier.size(16.dp))
-            Text(stringResource(R.string.cap_ai_done), style = MaterialTheme.typography.labelLarge, color = Color(0xFF8B5CF6))
-        } else {
-            androidx.compose.material3.AssistChip(
-                onClick = vm::arrangeWithAi,
-                label = { Text(stringResource(R.string.inbox_act_ai)) },
-                leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null, tint = Color(0xFF8B5CF6), modifier = Modifier.size(18.dp)) },
-            )
-        }
-    }
-    error?.let {
-        Text(
-            stringResource(if (it == com.lifora.core.ai.AiException.Kind.NO_KEY.name) R.string.inbox_ai_no_key else R.string.inbox_ai_failed),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-        )
-    }
-}
 
 /**
  * What Lifora will make of the words while they are still being spoken ("Suggestion: Expense · ৳50 · Transport"),

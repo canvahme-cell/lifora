@@ -363,6 +363,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                         navController.navigate(TxnEditorRoute(type = type, note = note.take(200), amount = amount, accountType = accountType, incoming = incoming, inboxId = inboxId))
                     },
                     onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
+                    onOpenVault = { navController.navigateToSecrets() },
                     onOpenLink = { navController.navigate(com.lifora.feature.inbox.LinkDetailRoute(it)) },
                     onOpenClipboardSettings = { navController.navigate(com.lifora.feature.inbox.ClipboardSettingsRoute) },
                     onOpenAccessibility = { navController.navigate(com.lifora.feature.settings.AccessibilityRoute) },

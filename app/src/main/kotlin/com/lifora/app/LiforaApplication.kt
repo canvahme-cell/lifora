@@ -78,6 +78,8 @@ class LiforaApplication : Application(), Configuration.Provider {
         super.onCreate()
         com.lifora.core.ui.VoicePrefs.bubbleSwitch = { c, on -> com.lifora.app.voice.VoiceBubble.apply(c, on) }
         connectCloudSpeech()
+        // With an AI account set up, the AI decides what a captured text is; the phone's word rules stop guessing.
+        appScope.launch { assistant.settings.collect { smartInbox.aiDecides.value = it.ready } }
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {

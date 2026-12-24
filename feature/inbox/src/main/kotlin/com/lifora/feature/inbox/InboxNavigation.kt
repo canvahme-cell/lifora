@@ -17,6 +17,7 @@ fun NavGraphBuilder.inboxScreen(
     onMoneyTxn: (type: String, note: String, amount: String, accountType: String, incoming: Boolean, inboxId: String) -> Unit = { _, _, _, _, _, _ -> },
     onLoan: (direction: String, amount: String, person: String, reason: String, dueAt: Long, inboxId: String) -> Unit = { _, _, _, _, _, _ -> },
     onOpenLinks: () -> Unit = {},
+    onOpenVault: () -> Unit = {},
     onOpenLink: (String) -> Unit = {},
     onOpenClipboardSettings: () -> Unit = {},
     onOpenAccessibility: () -> Unit = {},
@@ -28,5 +29,5 @@ fun NavGraphBuilder.inboxScreen(
     composable<ClipboardSettingsRoute> { ClipboardSettingsScreen(onBack = onBack, onOpenAccessibility = onOpenAccessibility) }
     composable<LinksRoute> { LinksScreen(onBack = onBack, onOpen = onOpenLink) }
     composable<LinkDetailRoute> { LinkDetailScreen(onBack = onBack, onOpenLink = onOpenLink) }
-    composable<InboxRoute> { InboxScreen(onBack = onBack, onCapture = onCapture, onEditRecord = onEditRecord, onMoneyTxn = onMoneyTxn, onLoan = onLoan, onOpenLinks = onOpenLinks) }
+    composable<InboxRoute> { InboxScreen(onBack = onBack, onCapture = onCapture, onEditRecord = onEditRecord, onMoneyTxn = onMoneyTxn, onLoan = onLoan, onOpenLinks = onOpenLinks, onOpenVault = onOpenVault) }
 }

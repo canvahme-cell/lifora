@@ -327,6 +327,7 @@ internal fun errorText(code: String): String = when (code.removePrefix(Assistant
     AiException.Kind.SERVER.name -> stringResource(R.string.as_err_server)
     "REFUSED" -> stringResource(R.string.as_err_refused)
     "EMPTY" -> stringResource(R.string.as_err_empty)
+    "SECRET" -> stringResource(R.string.as_err_secret)
     else -> stringResource(R.string.as_err_network)
 }
 
@@ -365,6 +366,7 @@ private fun ProposalCard(
             w.proposal.amountMinor?.let { f.money(it) },
             w.proposal.person,
             w.proposal.date?.toString(),
+            w.proposal.time?.toString(),
         )
         if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (isMoney && accounts.isNotEmpty()) {
@@ -425,4 +427,5 @@ private fun kindName(k: com.lifora.core.model.smart.SmartKind): Int = when (k) {
     com.lifora.core.model.smart.SmartKind.LEND -> R.string.as_k_lend
     com.lifora.core.model.smart.SmartKind.BORROW -> R.string.as_k_borrow
     com.lifora.core.model.smart.SmartKind.SECRET -> R.string.as_k_note
+    com.lifora.core.model.smart.SmartKind.SHOPPING -> R.string.as_k_shopping
 }

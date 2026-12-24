@@ -46,7 +46,7 @@ class SmartInboxTest {
     }
     private val ledger = com.lifora.core.data.finance.LedgerRepository(db, db.dueDao(), db.txnDao(), clock, searchProvider)
     private val reconciler = com.lifora.core.data.capture.MoneyReconciler(inbox, clock, context)
-    private val smart = SmartInboxRepository(storage, recordRepo, txns, finance, inbox, ledger, reconciler)
+    private val smart = SmartInboxRepository(storage, recordRepo, txns, finance, inbox, ledger, reconciler, com.lifora.core.data.records.DailyLogRepository(recordRepo))
 
     @After
     fun close() = db.close()
@@ -153,5 +153,48 @@ class SmartInboxTest {
         assertEquals("রোজ ৮ গ্লাস পানি পান করুন", kept.title)
         assertEquals("কিডনি ও ত্বক ভালো থাকে", kept.body)
         assertEquals("https://example.com/water", kept.typed<com.lifora.core.model.records.GuideEntryData>().source)
+    }
+
+    @Test
+    fun whatTheAiUnderstoodIsSavedAsIs() = runBlocking {
+        finance.ensureSeeded()
+        val ai = listOf(com.lifora.core.model.smart.Reason(com.lifora.core.model.smart.ReasonCode.AI))
+        fun p(kind: SmartKind, title: String) = com.lifora.core.model.smart.SmartProposal(kind, 0.95, title, "", reasons = ai)
+        val before = inbox.items.first().size
+        val r = smart.addAll(
+            listOf(
+                p(SmartKind.EXPENSE, "চিংড়ি মাছ").copy(amountMinor = 45000),
+                p(SmartKind.SHOPPING, "ওষুধ কেনা").copy(
+                    items = listOf(com.lifora.core.model.smart.BuyItem("নাপা", "২ পাতা", true), com.lifora.core.model.smart.BuyItem("চাল", "৫ কেজি")),
+                    time = java.time.LocalTime.of(20, 0), remind = true, keepReminding = true, alarm = true,
+                ),
+                p(SmartKind.TRANSFER, "বিকাশে").copy(amountMinor = 100000),
+                p(SmartKind.SECRET, "Wi-Fi"),
+            ),
+        )
+        assertEquals(2 to 1, r)
+        val t = txns.allActive().single()
+        assertEquals("চিংড়ি মাছ", t.description)
+        assertEquals(45000L, t.amountMinor)
+        assertEquals(setOf("নাপা", "চাল"), recordRepo.observeKind(RecordKind.SHOPPING).first().map { it.title }.toSet())
+        val task = recordRepo.observeKind(RecordKind.TASK).first().single()
+        assertEquals("ওষুধ কেনা", task.title)
+        assertTrue(task.dueAt!! > System.currentTimeMillis() && "নাপা" in task.body)
+        val d = task.typed<com.lifora.core.model.records.TaskData>()
+        assertTrue(d.remindAtTime && d.insist && d.alert == com.lifora.core.model.records.AlertStyle.ALARM)
+        // The transfer waits in the Inbox as one clean line; the login is nowhere outside the Vault.
+        assertEquals(before + 1, inbox.items.first().size)
+        assertTrue(inbox.items.first().none { "Wi-Fi" in it.text })
+    }
+
+    @Test
+    fun withAnAiThePhoneDoesNotGuess() = runBlocking {
+        finance.ensureSeeded()
+        val said = "আজকের সকালে চিংড়ি মাছ বাবদ 450 টাকা উঠাও"
+        assertTrue(!smart.analyze(said).undecided)
+        smart.aiDecides.value = true
+        val p = smart.analyze(said)
+        assertTrue(p.undecided && !p.confident && p.amountMinor == null)
+        assertEquals("a login is still kept away from plain notes", SmartKind.SECRET, smart.analyze("gmail password abcd1234").kind)
     }
 }

@@ -16,6 +16,8 @@ enum class SmartKind {
     BORROW,
     /** A login / password / key that belongs in the encrypted Vault, never a plain note. */
     SECRET,
+    /** Things to buy: they go on the bazar list, with a reminder when one was asked for. */
+    SHOPPING,
     ;
 
     val isMoney: Boolean get() = this == EXPENSE || this == INCOME || this == TRANSFER || this == LEND || this == BORROW

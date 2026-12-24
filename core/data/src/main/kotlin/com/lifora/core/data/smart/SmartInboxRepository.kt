@@ -76,7 +76,14 @@ class SmartInboxRepository @Inject constructor(
     private val inbox: InboxRepository,
     private val ledger: com.lifora.core.data.finance.LedgerRepository,
     private val reconciler: com.lifora.core.data.capture.MoneyReconciler,
+    private val dailyLog: com.lifora.core.data.records.DailyLogRepository,
 ) {
+    /**
+     * True while an AI account is set up: the AI decides what a text is, and the phone's word rules no longer guess.
+     * The user's own rules, a bank's message and a login (kept on the phone) are still recognised here. Set by the app.
+     */
+    val aiDecides = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     /** What the last accept created ("record" / "txn" / "due" and its id), so an auto-filed item can be undone. */
     private var lastCreated: Pair<String, String>? = null
 
@@ -120,6 +127,9 @@ class SmartInboxRepository @Inject constructor(
 
     suspend fun analyze(text: String, today: LocalDate = LocalDate.now()): SmartProposal = withContext(Dispatchers.Default) {
         val p = brain().analyze(text, today)
+        if (aiDecides.value && p.rule == null && p.kind != SmartKind.SECRET && p.reasons.none { it.code == com.lifora.core.model.smart.ReasonCode.MONEY_SMS }) {
+            return@withContext SmartProposal(SmartKind.NOTE, 0.0, text.trim().lineSequence().firstOrNull().orEmpty().take(80), "", undecided = true)
+        }
         if (p.categoryId != null || p.categoryKey == null) return@withContext p
         val kind = if (p.kind == SmartKind.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
         p.copy(categoryId = finance.catalog.first().categories.firstOrNull { it.systemKey == p.categoryKey && it.kind == kind && !it.archived }?.id)
@@ -236,8 +246,9 @@ class SmartInboxRepository @Inject constructor(
      */
     suspend fun fileTo(item: InboxItem, dest: com.lifora.core.model.smart.Destination, base: SmartProposal, medicinesTitle: String = "Medicines"): AcceptResult {
         if (dest.type == com.lifora.core.model.smart.Destination.Type.INBOX) return AcceptResult.NEEDS_EDITOR
-        if (dest.type == com.lifora.core.model.smart.Destination.Type.KIND) return accept(item, base.copy(kind = dest.kind!!), corrected = dest.kind != base.kind)
-        val text = item.text.trim()
+        if (dest.type == com.lifora.core.model.smart.Destination.Type.KIND) return accept(item, base.copy(kind = dest.kind!!, undecided = false), corrected = dest.kind != base.kind)
+        // What the AI made of it, when it did; else the words as captured.
+        val text = if (base.fromAi) listOf(base.title, base.body).filter { it.isNotBlank() }.joinToString("\n") else item.text.trim()
         val first = text.lineSequence().first().trim().take(120)
         val rest = text.substringAfter(first, "").trim()
         when (dest.type) {
@@ -278,18 +289,70 @@ class SmartInboxRepository @Inject constructor(
     }
 
     suspend fun accept(item: InboxItem, p: SmartProposal, corrected: Boolean): AcceptResult {
+        val filed = file(p, item.text) ?: return AcceptResult.NEEDS_EDITOR
+        learn(item.text, p.kind, filed.categoryId, corrected)
+        change {
+            it.countFiled(month(), p.fromAi)
+            it.learnPlace(item.text, p.kind, com.lifora.core.model.smart.Destination.DEFAULT)
+        }
+        inbox.moveToTrash(item.id)
+        return AcceptResult.SAVED
+    }
+
+    /**
+     * Saves everything the AI understood from one sentence, after the user looked at it. Whatever cannot be saved in one
+     * step (a transfer needs two accounts) stays in the Inbox as one clean line. Returns how many were saved and how many
+     * were kept. A login is never saved here: it goes to the Vault. [item] is the Inbox note it came from, if any.
+     */
+    suspend fun addAll(list: List<SmartProposal>, item: InboxItem? = null): Pair<Int, Int> {
+        var saved = 0
+        var kept = 0
+        list.filter { it.kind != SmartKind.SECRET }.forEach { p ->
+            val filed = file(p, p.title)
+            if (filed == null) {
+                inbox.capture(p.line())
+                kept++
+            } else {
+                saved++
+                learn(p.title, p.kind, filed.categoryId)
+                change { it.countFiled(month(), true) }
+            }
+        }
+        if (item != null && list.none { it.kind == SmartKind.SECRET }) inbox.moveToTrash(item.id)
+        return saved to kept
+    }
+
+    private class Filed(val categoryId: String?)
+
+    /** Creates the entry for [p]; null when it needs the full editor. [said] is only a last resort for an empty title. */
+    private suspend fun file(p: SmartProposal, said: String): Filed? {
         val zone = ZoneId.systemDefault()
         var categoryId: String? = null
         when (p.kind) {
             SmartKind.TASK, SmartKind.NOTE, SmartKind.IDEA -> {
                 val kind = when (p.kind) { SmartKind.TASK -> RecordKind.TASK; SmartKind.IDEA -> RecordKind.IDEA; else -> RecordKind.NOTE }
-                val due = if (p.kind == SmartKind.TASK) p.date?.let { d -> d.atTime(p.time ?: LocalTime.of(9, 0)).atZone(zone).toInstant().toEpochMilli() } else null
+                val due = if (p.kind == SmartKind.TASK) dueOf(p, zone) else null
                 var r = Record(id = "", kind = kind, title = p.title.take(120), body = p.body, status = if (kind == RecordKind.TASK) "TODO" else "", dueAt = due)
-                if (kind == RecordKind.TASK && p.time != null && due != null) r = r.withData(TaskData.serializer(), TaskData(remindAtTime = true))
+                if (kind == RecordKind.TASK && due != null) reminder(p)?.let { r = r.withData(TaskData.serializer(), it) }
                 lastCreated = "record" to records.save(r)
             }
+            SmartKind.SHOPPING -> {
+                val things = p.items.filter { it.name.isNotBlank() }
+                if (things.isEmpty()) return null
+                things.forEach { i ->
+                    val source = if (i.medicine) com.lifora.core.model.records.ShoppingSource.MEDICINE else com.lifora.core.model.records.ShoppingSource.MANUAL
+                    dailyLog.addToShopping(i.name.trim(), i.quantity.trim().ifEmpty { "1" }, source)
+                }
+                // When it should be bought, and the reminder, are a task that names the things.
+                val due = dueOf(p, zone)
+                if (due != null) {
+                    val body = things.joinToString("\n") { ("• " + it.name + " " + it.quantity).trim() }
+                    val r = Record(id = "", kind = RecordKind.TASK, title = p.title.take(120), body = body, status = "TODO", dueAt = due)
+                    lastCreated = "record" to records.save(reminder(p)?.let { r.withData(TaskData.serializer(), it) } ?: r)
+                }
+            }
             SmartKind.EXPENSE, SmartKind.INCOME -> {
-                val amount = p.amountMinor ?: return AcceptResult.NEEDS_EDITOR
+                val amount = p.amountMinor ?: return null
                 val type = if (p.kind == SmartKind.INCOME) TxnType.INCOME else TxnType.EXPENSE
                 val cat = finance.catalog.first()
                 val last = txns.lastUsed(type)
@@ -299,10 +362,10 @@ class SmartInboxRepository @Inject constructor(
                     ?: last.accountId?.let { id -> active.firstOrNull { it.id == id } }
                     ?: active.firstOrNull { it.type == AccountType.CASH }
                     ?: active.firstOrNull()
-                    ?: return AcceptResult.NEEDS_EDITOR
+                    ?: return null
                 val kind = if (type == TxnType.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
                 categoryId = p.categoryId?.takeIf { id -> cat.categoryById[id]?.kind == kind }
-                    ?: last.categoryId?.takeIf { p.categoryKey == null && cat.categoryById[it]?.kind == kind }
+                    ?: last.categoryId?.takeIf { !p.fromAi && p.categoryKey == null && cat.categoryById[it]?.kind == kind }
                     ?: cat.categories.firstOrNull { it.systemKey == if (type == TxnType.INCOME) "other_income" else "other_expense" }?.id
                 val at = p.date?.takeIf { !it.isAfter(LocalDate.now(zone)) }?.atTime(LocalTime.now(zone))?.atZone(zone)?.toInstant()?.toEpochMilli()
                     ?: System.currentTimeMillis()
@@ -312,16 +375,16 @@ class SmartInboxRepository @Inject constructor(
                         businessUnitId = p.businessUnitId ?: account.defaultBusinessUnitId ?: last.businessUnitId, categoryId = categoryId,
                         // Prefer the cleaned title (Optimize strips the amount from it) so the amount is not repeated in
                         // the note; fall back to the first captured line.
-                        description = p.title.trim().take(180).ifBlank { item.text.lineSequence().firstOrNull()?.take(180).orEmpty().ifBlank { item.text.take(180) } },
+                        description = p.title.trim().take(180).ifBlank { said.lineSequence().firstOrNull()?.take(180).orEmpty().ifBlank { said.take(180) } },
                     ),
                 )
             }
-            SmartKind.TRANSFER -> return AcceptResult.NEEDS_EDITOR
+            SmartKind.TRANSFER -> return null
             // A login / key is never saved as a plain record; it is staged for the Vault from the capture UI instead.
-            SmartKind.SECRET -> return AcceptResult.NEEDS_EDITOR
+            SmartKind.SECRET -> return null
             SmartKind.LEND, SmartKind.BORROW -> {
-                val amount = p.amountMinor ?: return AcceptResult.NEEDS_EDITOR
-                val name = p.person?.trim()?.takeIf { it.isNotEmpty() } ?: return AcceptResult.NEEDS_EDITOR
+                val amount = p.amountMinor ?: return null
+                val name = p.person?.trim()?.takeIf { it.isNotEmpty() } ?: return null
                 val cat = finance.catalog.first()
                 val lend = p.kind == SmartKind.LEND
                 // Find the person by name (or start them in People).
@@ -339,19 +402,30 @@ class SmartInboxRepository @Inject constructor(
                         id = "", personId = personId, businessUnitId = p.businessUnitId ?: account?.defaultBusinessUnitId,
                         direction = if (lend) com.lifora.core.model.finance.DueDirection.RECEIVABLE else com.lifora.core.model.finance.DueDirection.PAYABLE,
                         principalMinor = amount, currency = account?.currency ?: cat.baseCurrency, givenAt = System.currentTimeMillis(), dueAt = dueAt,
-                        reason = item.text.lines().joinToString(" ").take(120),
+                        reason = (if (p.fromAi) p.title else said).lines().joinToString(" ").take(120),
                     ),
                     accountId = account?.id,
                 )
             }
         }
-        learn(item.text, p.kind, categoryId, corrected)
-        val ai = p.reasons.any { it.code == com.lifora.core.model.smart.ReasonCode.AI }
-        change {
-            it.countFiled(month(), ai)
-            it.learnPlace(item.text, p.kind, com.lifora.core.model.smart.Destination.DEFAULT)
+        return Filed(categoryId)
+    }
+
+    /** The moment it is due. A time without a day is the next time the clock shows it. */
+    private fun dueOf(p: SmartProposal, zone: ZoneId): Long? {
+        val now = java.time.LocalDateTime.now(zone)
+        val day = p.date ?: when {
+            p.time != null -> if (now.toLocalDate().atTime(p.time).isAfter(now)) now.toLocalDate() else now.toLocalDate().plusDays(1)
+            p.remind -> if (now.toLocalTime().isBefore(LocalTime.of(9, 0))) now.toLocalDate() else now.toLocalDate().plusDays(1)
+            else -> return null
         }
-        inbox.moveToTrash(item.id)
-        return AcceptResult.SAVED
+        return day.atTime(p.time ?: LocalTime.of(9, 0)).atZone(zone).toInstant().toEpochMilli()
+    }
+
+    private fun reminder(p: SmartProposal): TaskData? {
+        val repeat = com.lifora.core.model.records.Repeat.entries.firstOrNull { it.name == p.repeat } ?: com.lifora.core.model.records.Repeat.NONE
+        val rings = p.time != null || p.remind
+        if (!rings && repeat == com.lifora.core.model.records.Repeat.NONE) return null
+        return TaskData(repeat = repeat, remindAtTime = rings, insist = p.keepReminding, alert = if (p.alarm) com.lifora.core.model.records.AlertStyle.ALARM else null)
     }
 }

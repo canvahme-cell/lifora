@@ -75,3 +75,20 @@ may be saved. Kind and place: at least 95%. Runs against recorded answers in CI;
 - Save straight away with Undo, or always confirm.
 - Medicines to buy: bazar list with a reminder, or a task.
 - Quiet hours for until-done reminders.
+
+## Decision rule and status (2026-12-24)
+
+**Rule:** with an AI account set up, the AI decides what a text is; no keyword decides it. All instructions live in one
+prompt (`core/ai/Understanding.kt`), filled with the user's own accounts, businesses, categories, people, rules and latest
+entries. The phone only checks the form of the answer, shows it, and saves what the user confirms.
+
+What the phone still recognises itself, on purpose:
+- a login or password, so that it is not sent to the AI without a tap, and never lands in the Inbox;
+- a bank or wallet message (fixed format), the user's own rules, and a bare link;
+- everything, by word rules, only when no AI account is set up.
+
+**Stage 1 (done, needs a test on the phone with real sentences):** several entries from one sentence, bazar list with a
+reminder, short titles instead of the whole sentence, correctable cards, the same reading in the Inbox, the assistant's
+own fields for its offers, logins kept out of the chat history.
+
+**Next:** stage 2, a reminder that really goes on until done (today "until done" rings for one to two hours).

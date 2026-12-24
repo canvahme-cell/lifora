@@ -68,6 +68,8 @@ interface ChatProvider {
 /** Price per million tokens (input, output) in USD for the Claude models offered, to show an estimate. */
 object AiPrices {
     private val prices = mapOf(
+        "claude-opus-5-6" to (4.0 to 20.0),
+        "claude-sonnet-5-6" to (2.0 to 10.0),
         "claude-opus-5-5" to (4.0 to 20.0),
         "claude-sonnet-5-5" to (2.0 to 10.0),
         "claude-haiku-5-5" to (0.10 to 0.50),

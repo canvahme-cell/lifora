@@ -83,10 +83,40 @@ data class SmartProposal(
     val rule: SmartRule? = null,
     /** For [SmartKind.SECRET]: the parsed login to stage into the Vault. Never saved as a plain record. */
     val secret: SecretDraft? = null,
+    /** Chosen by the AI: ring at the time, ring until done, DAILY / WEEKLY / MONTHLY / YEARLY, and what to buy. */
+    val remind: Boolean = false,
+    val keepReminding: Boolean = false,
+    val repeat: String? = null,
+    val items: List<BuyItem> = emptyList(),
+    /** Ring as a full alarm rather than a notification. */
+    val alarm: Boolean = false,
+    /** Fields the AI was not certain of ("amount", "date"…), for the user to look at. */
+    val unsure: List<String> = emptyList(),
+    /** Nobody has decided what this is yet (the AI does; the phone does not guess). */
+    val undecided: Boolean = false,
     val reasons: List<Reason> = emptyList(),
     val alternatives: List<SmartKind> = emptyList(),
 ) {
     val isMoney: Boolean get() = kind.isMoney
+    val fromAi: Boolean get() = reasons.any { it.code == ReasonCode.AI }
+
+    /** What must still be filled in before it can be saved: "amount", "person", "items", "login" or "title". */
+    val missing: String?
+        get() = when {
+            kind == SmartKind.SECRET -> "login".takeIf { secret?.fields.orEmpty().none { it.value.isNotBlank() } }
+            kind.isMoney && (amountMinor ?: 0) <= 0 -> "amount"
+            (kind == SmartKind.LEND || kind == SmartKind.BORROW) && person.isNullOrBlank() -> "person"
+            kind == SmartKind.SHOPPING && items.none { it.name.isNotBlank() } -> "items"
+            title.isBlank() -> "title"
+            else -> null
+        }
+
+    /** One clean line for a list or the Inbox. Never holds a login's values. */
+    fun line(): String {
+        val money = amountMinor?.let { "৳" + java.math.BigDecimal.valueOf(it).movePointLeft(2).stripTrailingZeros().toPlainString() }
+        val things = items.joinToString(", ") { (it.name + " " + it.quantity).trim() }
+        return listOfNotNull(title.trim(), things, person, money, listOfNotNull(date, time).joinToString(" ")).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+    }
     val confident: Boolean get() = confidence >= 0.75
 }
 

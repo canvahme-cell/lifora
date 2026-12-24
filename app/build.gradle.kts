@@ -117,6 +117,7 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.hilt.android.testing)
     testImplementation(libs.androidx.room.runtime)
+    testImplementation(libs.mockwebserver)
     kspTest(libs.hilt.compiler)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

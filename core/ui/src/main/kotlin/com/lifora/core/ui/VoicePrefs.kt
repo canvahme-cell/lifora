@@ -24,8 +24,8 @@ object VoicePrefs {
     fun readBack(c: Context) = prefs(c).getBoolean("read_back", false)
     fun setReadBack(c: Context, v: Boolean) = prefs(c).edit().putBoolean("read_back", v).apply()
 
-    /** A voice command Lifora's own rules are unsure of is sent to the AI by itself (when an AI account is set up). */
-    fun aiAuto(c: Context) = prefs(c).getBoolean("ai_auto", false)
+    /** What is said or typed is read by the AI by itself (when an AI account is set up); off = only with the button. */
+    fun aiAuto(c: Context) = prefs(c).getBoolean("ai_auto", true)
     fun setAiAuto(c: Context, v: Boolean) = prefs(c).edit().putBoolean("ai_auto", v).apply()
 
     /** Listen with the phone's own offline model when it has one for the language. */
