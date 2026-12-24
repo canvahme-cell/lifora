@@ -98,6 +98,10 @@ fun SecretsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pending by viewModel.pendingRecovery.collectAsStateWithLifecycle()
+    // A captured login was staged for the Vault: once unlocked, open the editor pre-filled with it (and it clears).
+    androidx.compose.runtime.LaunchedEffect(state) {
+        if (state == VaultState.UNLOCKED && viewModel.hasStagedDraft()) onNewItem(SECRET_DRAFT_TEMPLATE, "")
+    }
     Column(Modifier.fillMaxSize().imePadding()) {
         when {
             pending != null -> RecoveryCodeView(pending!!, viewModel, onBack)

@@ -424,4 +424,5 @@ private fun kindName(k: com.lifora.core.model.smart.SmartKind): Int = when (k) {
     com.lifora.core.model.smart.SmartKind.TRANSFER -> R.string.as_k_transfer
     com.lifora.core.model.smart.SmartKind.LEND -> R.string.as_k_lend
     com.lifora.core.model.smart.SmartKind.BORROW -> R.string.as_k_borrow
+    com.lifora.core.model.smart.SmartKind.SECRET -> R.string.as_k_note
 }

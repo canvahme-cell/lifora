@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Edit
@@ -312,6 +313,7 @@ internal fun kindIcon(k: SmartKind) = when (k) {
     SmartKind.TRANSFER -> Icons.Outlined.SwapHoriz
     SmartKind.LEND -> Icons.Outlined.Payments
     SmartKind.BORROW -> Icons.Outlined.Savings
+    SmartKind.SECRET -> Icons.Outlined.Lock
 }
 
 internal fun kindColors(k: SmartKind): List<Color> = when (k) {
@@ -323,6 +325,7 @@ internal fun kindColors(k: SmartKind): List<Color> = when (k) {
     SmartKind.TRANSFER -> listOf(Color(0xFF0EA5E9), Color(0xFF6366F1))
     SmartKind.LEND -> listOf(Color(0xFF14B8A6), Color(0xFF22C55E))
     SmartKind.BORROW -> listOf(Color(0xFFE11D48), Color(0xFFA855F7))
+    SmartKind.SECRET -> listOf(Color(0xFF7C3AED), Color(0xFFEC4899))
 }
 
 @Composable
@@ -336,6 +339,7 @@ internal fun kindLabel(k: SmartKind): String = stringResource(
         SmartKind.TRANSFER -> R.string.inbox_kind_transfer
         SmartKind.LEND -> R.string.inbox_kind_lend
         SmartKind.BORROW -> R.string.inbox_kind_borrow
+        SmartKind.SECRET -> R.string.inbox_kind_secret
     },
 )
 

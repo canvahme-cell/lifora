@@ -121,6 +121,14 @@ class QuickCaptureActivity : ComponentActivity() {
                             )
                             finish()
                         },
+                        // A detected login is staged in memory; open the app at the Vault, which loads and encrypts it.
+                        onOpenVault = {
+                            startActivity(
+                                Intent(this, MainActivity::class.java).setAction(com.lifora.app.widget.QUICK_ACTION)
+                                    .setData(android.net.Uri.parse("lifora://quick/vault")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                            finish()
+                        },
                     ) }
                 }
             }

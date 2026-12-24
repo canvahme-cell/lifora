@@ -517,6 +517,36 @@ class SecretsRepository @Inject constructor(
         context.vaultPrefs.edit { it[AUTO_LOCK] = value.name }
     }
 
+    // ---------------------------------------------------------------- staged draft (capture → vault)
+
+    /**
+     * A login parsed from a capture, held in memory only until the Vault editor takes it (and encrypts it on save) or
+     * it is discarded. Never written to disk in the clear — the whole point of routing credentials to the Vault.
+     */
+    @Volatile private var pendingDraft: SecretItem? = null
+
+    fun stageDraft(draft: com.lifora.core.model.smart.SecretDraft) {
+        pendingDraft = SecretItem(
+            id = "",
+            template = draft.template.name,
+            title = draft.title,
+            fields = draft.fields.map {
+                com.lifora.core.model.secrets.SecretField(Ids.newId(), label = it.label, type = it.type, value = it.value)
+            },
+        )
+    }
+
+    /** The staged draft, cleared as it is read so it is never reused or left in memory. */
+    fun takeDraft(): SecretItem? {
+        val d = pendingDraft
+        pendingDraft = null
+        return d
+    }
+
+    fun clearDraft() { pendingDraft = null }
+
+    fun hasDraft(): Boolean = pendingDraft != null
+
     // ---------------------------------------------------------------- items
 
     suspend fun save(item: SecretItem): String = withContext(io) {

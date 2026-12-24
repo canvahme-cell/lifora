@@ -37,6 +37,7 @@ internal fun placeLabel(d: Destination, projects: List<Record>): String = when (
     Destination.Type.MEDICINE -> stringResource(R.string.place_medicine)
     Destination.Type.PRODUCT -> stringResource(R.string.place_product)
     Destination.Type.GUIDE -> stringResource(R.string.place_guide)
+    Destination.Type.VAULT -> stringResource(R.string.inbox_kind_secret)
 }
 
 /**

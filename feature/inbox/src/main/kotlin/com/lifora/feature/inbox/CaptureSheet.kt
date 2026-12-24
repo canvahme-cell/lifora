@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +60,7 @@ fun CaptureSheet(
     onOpenInbox: () -> Unit = {},
     onScanReceipt: () -> Unit = {},
     onOpenLinks: () -> Unit = {},
+    onOpenVault: () -> Unit = {},
     viewModel: InboxViewModel = hiltViewModel(),
     flow: CaptureFlowViewModel = hiltViewModel(),
 ) {
@@ -165,11 +167,21 @@ fun CaptureSheet(
                                 androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                                 Spacer(Modifier.size(12.dp))
                             }
-                            GradientButton(
-                                stringResource(if (com.lifora.core.model.records.LinkTools.onlyLink(text) != null) R.string.cap_save_link else R.string.capture_save),
-                                onClick = flow::save,
-                                enabled = text.isNotBlank() && phase == CapturePhase.Editing,
-                            )
+                            // A login / key goes to the encrypted Vault, never saved to the Inbox in the clear.
+                            if (suggestion?.kind == com.lifora.core.model.smart.SmartKind.SECRET) {
+                                GradientButton(
+                                    stringResource(R.string.cap_save_vault),
+                                    onClick = { if (flow.stageSecret()) { onOpenVault(); close() } },
+                                    icon = Icons.Outlined.Lock,
+                                    enabled = text.isNotBlank(),
+                                )
+                            } else {
+                                GradientButton(
+                                    stringResource(if (com.lifora.core.model.records.LinkTools.onlyLink(text) != null) R.string.cap_save_link else R.string.capture_save),
+                                    onClick = flow::save,
+                                    enabled = text.isNotBlank() && phase == CapturePhase.Editing,
+                                )
+                            }
                         }
                     }
                 }

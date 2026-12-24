@@ -81,6 +81,8 @@ data class SmartProposal(
     val accountId: String? = null,
     /** The user's rule that decided this, if any. */
     val rule: SmartRule? = null,
+    /** For [SmartKind.SECRET]: the parsed login to stage into the Vault. Never saved as a plain record. */
+    val secret: SecretDraft? = null,
     val reasons: List<Reason> = emptyList(),
     val alternatives: List<SmartKind> = emptyList(),
 ) {
@@ -123,6 +125,13 @@ data class BrainState(
 class SmartBrain(var state: BrainState = BrainState()) {
 
     fun analyze(text: String, today: LocalDate = LocalDate.now()): SmartProposal {
+        // A login / key is caught first and routed to the Vault, so it never becomes a plain note or task.
+        SecretDetect.detect(text)?.let { draft ->
+            return SmartProposal(
+                kind = SmartKind.SECRET, confidence = 0.9, title = draft.title, body = "",
+                secret = draft, reasons = listOf(Reason(ReasonCode.SECRET_WORDS)),
+            )
+        }
         val x = SmartRules.extract(text, today)
         state.rules.firstOrNull { it.matches(text) }?.let { r ->
             val lines = SmartRules.withoutCommand(text).trim().lines().ifEmpty { listOf("") }

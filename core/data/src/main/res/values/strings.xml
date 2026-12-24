@@ -69,6 +69,7 @@
     <string name="tr_k_transfer">transfer</string>
     <string name="tr_k_lend">lent</string>
     <string name="tr_k_borrow">borrowed</string>
+    <string name="tr_k_secret">login</string>
     <string name="in_title">Money insights</string>
     <string name="in_unusual">%1$s is %2$d%% above usual this month</string>
     <string name="in_pace">At this pace, the %1$s budget runs out around day %2$d</string>

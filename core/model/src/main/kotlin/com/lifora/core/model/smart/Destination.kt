@@ -5,7 +5,7 @@ package com.lifora.core.model.smart
  * medicine list or the price book. [key] is how it is remembered for learning.
  */
 data class Destination(val type: Type, val kind: SmartKind? = null, val projectId: String? = null) {
-    enum class Type { INBOX, KIND, PROJECT, MEDICINE, PRODUCT, GUIDE }
+    enum class Type { INBOX, KIND, PROJECT, MEDICINE, PRODUCT, GUIDE, VAULT }
 
     val key: String get() = when (type) {
         Type.INBOX -> "inbox"
@@ -14,6 +14,7 @@ data class Destination(val type: Type, val kind: SmartKind? = null, val projectI
         Type.MEDICINE -> "medicine"
         Type.PRODUCT -> "product"
         Type.GUIDE -> "guide"
+        Type.VAULT -> "vault"
     }
 
     companion object {
@@ -23,7 +24,10 @@ data class Destination(val type: Type, val kind: SmartKind? = null, val projectI
         val PRODUCT = Destination(Type.PRODUCT)
         /** The medicine guide's health tips (Health → Guide). */
         val GUIDE = Destination(Type.GUIDE)
-        fun of(kind: SmartKind) = Destination(Type.KIND, kind)
+        /** The encrypted Vault: a login / password / key goes here, never a plain record. */
+        val VAULT = Destination(Type.VAULT)
+        /** A secret always goes to the Vault; every other kind becomes its own record. */
+        fun of(kind: SmartKind) = if (kind == SmartKind.SECRET) VAULT else Destination(Type.KIND, kind)
         fun project(id: String, kind: SmartKind) = Destination(Type.PROJECT, kind, id)
 
         fun parse(key: String): Destination? {
@@ -33,6 +37,7 @@ data class Destination(val type: Type, val kind: SmartKind? = null, val projectI
                 "medicine" -> MEDICINE
                 "product" -> PRODUCT
                 "guide" -> GUIDE
+                "vault" -> VAULT
                 "kind" -> SmartKind.entries.firstOrNull { it.name == p.getOrNull(1) }?.let { of(it) }
                 "project" -> p.getOrNull(1)?.takeIf { it.isNotEmpty() }?.let { id -> project(id, SmartKind.entries.firstOrNull { it.name == p.getOrNull(2) } ?: SmartKind.IDEA) }
                 else -> null

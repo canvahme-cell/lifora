@@ -82,6 +82,7 @@
     <string name="cap_tile">Lifora ক্যাপচার</string>
     <string name="inbox_kind_lend">ধার দিলাম (পাওনা)</string>
     <string name="inbox_kind_borrow">ধার নিলাম (দেনা)</string>
+    <string name="inbox_kind_secret">Vault</string>
     <string name="cap_pasted_chip">কপি করা লেখা বসানো হয়েছে</string>
     <string name="cap_pasted_remove">সরান</string>
     <string name="rule_suggest_title">নিয়ম বানাবেন?</string>
@@ -123,6 +124,8 @@
     <string name="cap_link_hint">এটি একটি লিংক: শিরোনাম আর ছোট বর্ণনাসহ লিংক সেকশনে থাকবে।</string>
     <string name="cap_link_video_hint">এটি ভিডিওর লিংক: শিরোনাম আর কিসের ভিডিও তা সহ লিংক সেকশনে থাকবে।</string>
     <string name="cap_save_link">লিংকে রাখুন</string>
+    <string name="cap_save_vault">Vault-এ সেভ করুন</string>
+    <string name="cap_vault_hint">একটা লগইন শনাক্ত হয়েছে — এটা নোট নয়, এনক্রিপ্টেড Vault-এ যাবে।</string>
     <string name="ln_title">লিংক</string>
     <string name="ln_back">ফিরে যান</string>
     <string name="ln_info">শুধু একটা লিংক কপি বা শেয়ার করলে (হোয়াটসঅ্যাপ, ইউটিউব, ফেসবুক, যেকোনো সাইট) সেটা ইনবক্সে না গিয়ে এখানে থাকে। শিরোনাম আর বিবরণ শুধু পেজ থেকেই নেওয়া হয়, কিছুই অনুমান করা হয় না। লিংকে চাপ দিলে ভিডিও এখানেই দেখা যাবে, লেখা বদলানো যাবে, বা AI দিয়ে পেজের ছোট সারাংশ করা যাবে।</string>

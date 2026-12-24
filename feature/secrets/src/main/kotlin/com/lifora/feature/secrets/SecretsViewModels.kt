@@ -68,6 +68,9 @@ class VaultViewModel @Inject constructor(private val repo: SecretsRepository) : 
 
     fun biometricEnabled() = repo.biometricEnabled()
 
+    /** A captured login is waiting to be saved into the Vault (staged in memory by the capture flow). */
+    fun hasStagedDraft() = repo.hasDraft()
+
     fun setUp(password: String) = work {
         _pendingRecovery.value = repo.setUp(password.toCharArray())
     }
@@ -148,8 +151,10 @@ class ItemEditorViewModel @Inject constructor(
         viewModelScope.launch {
             val items = repo.items.first()
             val existing = editId?.let { id -> items.firstOrNull { it.id == id } }
+            val staged = if (template == SECRET_DRAFT_TEMPLATE) repo.takeDraft() else null
             val item = when {
                 existing != null -> existing
+                staged != null -> staged
                 customTemplateId != null -> {
                     val t = items.firstOrNull { it.id == customTemplateId }
                     SecretItem(

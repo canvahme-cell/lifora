@@ -247,6 +247,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     "links" -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
                     "clipboard" -> navController.navigate(com.lifora.feature.inbox.ClipboardRoute)
                     "secrets" -> navController.navigateToSecrets()
+                    "vault" -> navController.navigateToSecrets()
                     "review" -> navController.navigate(com.lifora.feature.home.WeeklyReviewRoute)
                     "agenda" -> navController.navigate(com.lifora.feature.home.AgendaRoute)
                     "bazar" -> navController.navigate(com.lifora.feature.kit.BazarRoute())
@@ -405,6 +406,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 onDismiss = { showCapture = false },
                 onOpenInbox = { navController.navigateToInbox() },
                 onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
+                onOpenVault = { navController.navigateToSecrets() },
             )
         }
 
@@ -433,6 +435,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
             com.lifora.feature.inbox.CaptureReviewSheet(
                 t, onDismiss = { clipText = null }, onOpenInbox = { navController.navigateToInbox() },
                 onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
+                onOpenVault = { navController.navigateToSecrets() },
             )
         }
 
@@ -449,6 +452,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
             com.lifora.feature.inbox.CaptureReviewSheet(
                 t, onDismiss = { voiceText = null }, onOpenInbox = { navController.navigateToInbox() },
                 onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
+                onOpenVault = { navController.navigateToSecrets() },
                 fromVoice = true,
             )
         }

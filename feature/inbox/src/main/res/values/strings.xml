@@ -82,6 +82,7 @@
     <string name="cap_tile">Lifora capture</string>
     <string name="inbox_kind_lend">Lent (to collect)</string>
     <string name="inbox_kind_borrow">Borrowed (to pay)</string>
+    <string name="inbox_kind_secret">Vault</string>
     <string name="cap_pasted_chip">Copied text added</string>
     <string name="cap_pasted_remove">Remove</string>
     <string name="rule_suggest_title">Make it a rule?</string>
@@ -123,6 +124,8 @@
     <string name="cap_link_hint">A link: it will be kept in Links with its title and a short description.</string>
     <string name="cap_link_video_hint">A video link: it will be kept in Links with its title and what it is about.</string>
     <string name="cap_save_link">Save to Links</string>
+    <string name="cap_save_vault">Save to Vault</string>
+    <string name="cap_vault_hint">A login was detected — it goes to the encrypted Vault, not a note.</string>
     <string name="ln_title">Links</string>
     <string name="ln_back">Back</string>
     <string name="ln_info">Copy or share just a link (WhatsApp, YouTube, Facebook, any site) and Lifora keeps it here instead of the Inbox. The title and description come only from the page itself; nothing is guessed. Open a link to watch videos here, edit the text, or ask the AI for a short summary of the page.</string>

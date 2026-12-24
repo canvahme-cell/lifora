@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ContentPasteGo
 import androidx.compose.material.icons.outlined.Close
@@ -110,6 +111,7 @@ class CaptureFlowViewModel @Inject constructor(
     records: com.lifora.core.data.records.RecordRepository,
     private val links: com.lifora.core.ai.LinkRepository,
     private val sorter: com.lifora.core.ai.InboxSorter,
+    private val secrets: com.lifora.core.data.secrets.SecretsRepository,
     assistant: com.lifora.core.ai.AssistantRepository,
 ) : ViewModel() {
     val text = MutableStateFlow("")
@@ -207,6 +209,16 @@ class CaptureFlowViewModel @Inject constructor(
     }
 
     fun setText(t: String) { text.value = t }
+
+    /**
+     * The current capture is a login / key → stage its parsed fields in memory for the Vault editor. Returns true when
+     * there is one. The raw text is never written to the Inbox in the clear for a secret.
+     */
+    fun stageSecret(): Boolean {
+        val draft = suggestion.value?.secret ?: return false
+        secrets.stageDraft(draft)
+        return true
+    }
 
     /** One sentence with several things in it, as separate parts (voice diary). Empty when it is one thing. */
     val parts: StateFlow<List<String>> = text.debounce(300).mapLatest { t -> com.lifora.core.model.smart.Diary.split(t).takeIf { it.size > 1 }.orEmpty() }
@@ -497,6 +509,7 @@ internal fun CaptureReview(
     onOpenApp: (() -> Unit)?,
     onDone: () -> Unit,
     onOpenLinks: (() -> Unit)? = null,
+    onOpenVault: (() -> Unit)? = null,
 ) {
     val text by vm.text.collectAsStateWithLifecycle()
     val phase by vm.phase.collectAsStateWithLifecycle()
@@ -537,16 +550,23 @@ internal fun CaptureReview(
                 val place by vm.place.collectAsStateWithLifecycle()
                 if (canAddNow && text.isNotBlank() && com.lifora.core.model.records.LinkTools.onlyLink(text) == null) PlaceChip(chosen ?: place, projects) { vm.chosen.value = it }
                 if (lockedHint) Text(stringResource(R.string.cap_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val isSecret = suggestion?.kind == SmartKind.SECRET
+                if (isSecret) Text(stringResource(R.string.cap_vault_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onOpenApp != null) com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.Inbox, stringResource(R.string.cap_open_app), onOpenApp)
                     Spacer(Modifier.weight(1f))
                     if (phase == CapturePhase.Saving) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     val isLink = remember(text) { com.lifora.core.model.records.LinkTools.onlyLink(text) != null }
-                    GlassButton(stringResource(if (isLink) R.string.cap_save_link else R.string.cap_keep_inbox), { vm.save() })
+                    // A login / key goes to the encrypted Vault, never saved to the Inbox in the clear.
+                    if (isSecret) {
+                        GradientButton(stringResource(R.string.cap_save_vault), { if (vm.stageSecret()) onOpenVault?.invoke() }, enabled = text.isNotBlank(), icon = Icons.Outlined.Lock)
+                    } else {
+                        GlassButton(stringResource(if (isLink) R.string.cap_save_link else R.string.cap_keep_inbox), { vm.save() })
+                    }
                     val s = suggestion
                     val target = vm.chosen.collectAsStateWithLifecycle().value ?: vm.place.collectAsStateWithLifecycle().value
                     val direct = target != null && target.type != com.lifora.core.model.smart.Destination.Type.KIND
-                    if (!isLink && canAddNow && s != null && (direct || s.kind != SmartKind.TRANSFER) && target?.type != com.lifora.core.model.smart.Destination.Type.INBOX) {
+                    if (!isSecret && !isLink && canAddNow && s != null && (direct || s.kind != SmartKind.TRANSFER) && target?.type != com.lifora.core.model.smart.Destination.Type.INBOX) {
                         GradientButton(stringResource(R.string.cap_add_now), { confirming = true }, enabled = text.isNotBlank(), icon = Icons.Outlined.Check)
                     }
                     if (confirming && direct) {
@@ -588,6 +608,7 @@ fun CaptureReviewSheet(
     onDismiss: () -> Unit,
     onOpenInbox: () -> Unit,
     onOpenLinks: () -> Unit = {},
+    onOpenVault: () -> Unit = {},
     fromVoice: Boolean = false,
 ) {
     val vm: CaptureFlowViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(key = if (fromVoice) "voice" else "review")
@@ -611,7 +632,7 @@ fun CaptureReviewSheet(
                 Text(stringResource(if (fromVoice) R.string.cap_voice_title else R.string.cap_clip_title), style = MaterialTheme.typography.headlineSmall)
             }
             Spacer(Modifier.height(12.dp))
-            CaptureReview(vm, canAddNow = true, lockedHint = false, onOpenApp = { onOpenInbox(); onDismiss() }, onDone = onDismiss, onOpenLinks = { onOpenLinks(); onDismiss() })
+            CaptureReview(vm, canAddNow = true, lockedHint = false, onOpenApp = { onOpenInbox(); onDismiss() }, onDone = onDismiss, onOpenLinks = { onOpenLinks(); onDismiss() }, onOpenVault = { onOpenVault(); onDismiss() })
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -629,6 +650,7 @@ fun FloatingCapture(
     onDone: () -> Unit,
     pastedText: String? = null,
     onOpenLinks: (() -> Unit)? = null,
+    onOpenVault: (() -> Unit)? = null,
     fromVoice: Boolean = false,
     /** The newest clips of the clipboard history: one tap puts one in the empty sheet. */
     recentClips: List<String> = emptyList(),
@@ -687,7 +709,7 @@ fun FloatingCapture(
                     }
                     Spacer(Modifier.height(8.dp))
                 }
-                CaptureReview(vm, canAddNow = canAddNow, lockedHint = !canAddNow, onOpenApp = onOpenApp, onDone = onDone, onOpenLinks = onOpenLinks)
+                CaptureReview(vm, canAddNow = canAddNow, lockedHint = !canAddNow, onOpenApp = onOpenApp, onDone = onDone, onOpenLinks = onOpenLinks, onOpenVault = onOpenVault)
             }
         }
     }

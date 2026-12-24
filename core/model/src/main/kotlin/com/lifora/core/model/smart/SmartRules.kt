@@ -14,13 +14,15 @@ enum class SmartKind {
     LEND,
     /** Money taken that must be paid back (a payable due). */
     BORROW,
+    /** A login / password / key that belongs in the encrypted Vault, never a plain note. */
+    SECRET,
     ;
 
     val isMoney: Boolean get() = this == EXPENSE || this == INCOME || this == TRANSFER || this == LEND || this == BORROW
 }
 
 /** Why the brain thinks so; shown to the user in one short line. */
-enum class ReasonCode { AMOUNT, DATE, TIME, TASK_WORDS, SPENT_WORDS, EARNED_WORDS, IDEA_WORDS, MONEY_SMS, CATEGORY_WORD, LEARNED, AI, LOAN_WORDS, COMMAND, RULE }
+enum class ReasonCode { AMOUNT, DATE, TIME, TASK_WORDS, SPENT_WORDS, EARNED_WORDS, IDEA_WORDS, MONEY_SMS, CATEGORY_WORD, LEARNED, AI, LOAN_WORDS, COMMAND, RULE, SECRET_WORDS }
 
 data class Reason(val code: ReasonCode, val detail: String = "")
 

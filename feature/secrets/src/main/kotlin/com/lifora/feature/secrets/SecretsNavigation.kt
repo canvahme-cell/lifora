@@ -11,6 +11,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class SecretEditorRoute(val id: String = "", val template: String = "", val customTemplateId: String = "")
 
+/** Template sentinel: the editor loads the in-memory staged draft (a captured login) instead of a blank template. */
+const val SECRET_DRAFT_TEMPLATE = "__draft__"
+
 @Serializable data object VaultSettingsRoute
 
 fun NavController.navigateToSecrets() = navigate(SecretsRoute)

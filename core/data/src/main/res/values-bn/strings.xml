@@ -69,6 +69,7 @@
     <string name="tr_k_transfer">ট্রান্সফার</string>
     <string name="tr_k_lend">ধার দেওয়া</string>
     <string name="tr_k_borrow">ধার নেওয়া</string>
+    <string name="tr_k_secret">লগইন</string>
     <string name="in_title">টাকার খবর</string>
     <string name="in_unusual">এ মাসে %1$s খরচ স্বাভাবিকের চেয়ে %2$d%% বেশি</string>
     <string name="in_pace">এভাবে চললে %1$s বাজেট মাসের %2$d তারিখের দিকে শেষ হবে</string>

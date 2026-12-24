@@ -316,6 +316,8 @@ class SmartInboxRepository @Inject constructor(
                 )
             }
             SmartKind.TRANSFER -> return AcceptResult.NEEDS_EDITOR
+            // A login / key is never saved as a plain record; it is staged for the Vault from the capture UI instead.
+            SmartKind.SECRET -> return AcceptResult.NEEDS_EDITOR
             SmartKind.LEND, SmartKind.BORROW -> {
                 val amount = p.amountMinor ?: return AcceptResult.NEEDS_EDITOR
                 val name = p.person?.trim()?.takeIf { it.isNotEmpty() } ?: return AcceptResult.NEEDS_EDITOR
