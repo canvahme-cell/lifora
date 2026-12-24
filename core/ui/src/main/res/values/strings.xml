@@ -257,4 +257,19 @@
     <string name="rail_day">Day</string>
     <string name="rail_list">List</string>
     <string name="rail_anytime">Any time</string>
+    <string name="calc_open">Open the calculator</string>
+    <string name="calc_amount">Amount</string>
+    <string name="calc_done">Done</string>
+    <string name="calc_unfinished">Finish the sum</string>
+    <string name="calc_zero">Cannot divide by zero</string>
+    <string name="calc_negative">The result is below zero</string>
+    <string name="calc_big">The number is too big</string>
+    <string name="calc_plus">Plus</string>
+    <string name="calc_minus">Minus</string>
+    <string name="calc_times">Times</string>
+    <string name="calc_divide">Divided by</string>
+    <string name="calc_clear">Clear</string>
+    <string name="calc_back">Delete last</string>
+    <string name="calc_bracket">Bracket</string>
+    <string name="calc_percent">Percent</string>
 </resources>

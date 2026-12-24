@@ -159,13 +159,7 @@ fun ReconcileScreen(onBack: () -> Unit, viewModel: FinanceToolsViewModel = hiltV
                                 Text(a.account.label(), style = MaterialTheme.typography.titleSmall)
                                 Text(stringResource(R.string.ft_in_app, f.money(a.balanceMinor, a.account.currency)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            OutlinedTextField(
-                                real[id] ?: "", { v -> real[id] = MoneyInput.sanitize(v) },
-                                label = { Text(stringResource(R.string.ft_real)) },
-                                placeholder = { Text(MoneyInput.fromMinor(a.balanceMinor, Currencies.byCode(a.account.currency).minorDigits)) },
-                                singleLine = true, modifier = Modifier.width(140.dp),
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            )
+                            com.lifora.core.ui.LiforaTextField(real[id] ?: "", { v -> real[id] = MoneyInput.sanitize(v) }, stringResource(R.string.ft_real), Modifier.width(140.dp), keyboardType = KeyboardType.Decimal)
                         }
                         if (diff != 0L) {
                             Text(

@@ -322,7 +322,7 @@ fun DocEditorScreen(onBack: () -> Unit, viewModel: DocEditorViewModel = hiltView
                         ActionIcon(Icons.Outlined.Close, stringResource(R.string.fin_delete), { viewModel.removeLine(d.key) })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LiforaTextField(d.qty, { v -> viewModel.updateLine(d.key) { it.copy(qty = MoneyInput.sanitize(v, 3)) } }, stringResource(R.string.fin_qty), Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
+                        LiforaTextField(d.qty, { v -> viewModel.updateLine(d.key) { it.copy(qty = MoneyInput.sanitize(v, 3)) } }, stringResource(R.string.fin_qty), Modifier.weight(1f), keyboardType = KeyboardType.Decimal, decimals = 3)
                         LiforaTextField(d.unit, { v -> viewModel.updateLine(d.key) { it.copy(unit = v) } }, stringResource(R.string.fin_unit), Modifier.weight(1f))
                         LiforaTextField(d.price, { v -> viewModel.updateLine(d.key) { it.copy(price = MoneyInput.sanitize(v)) } }, stringResource(R.string.fin_unit_price, symbol), Modifier.weight(1.3f), keyboardType = KeyboardType.Decimal)
                     }

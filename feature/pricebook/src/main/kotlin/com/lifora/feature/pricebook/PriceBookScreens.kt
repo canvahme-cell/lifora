@@ -446,7 +446,7 @@ fun ProductEditorScreen(onBack: () -> Unit, onOpenExisting: (String) -> Unit, vi
             }
             LiforaTextField(d.brand, { set(d.copy(brand = it)) }, stringResource(R.string.pb_brand))
             LiforaTextField(d.variant, { set(d.copy(variant = it)) }, stringResource(R.string.pb_variant))
-            LiforaTextField(d.size, { set(d.copy(size = com.lifora.core.common.MoneyInput.sanitize(it, 3))) }, stringResource(R.string.pb_size), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+            LiforaTextField(d.size, { set(d.copy(size = com.lifora.core.common.MoneyInput.sanitize(it, 3))) }, stringResource(R.string.pb_size), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal, decimals = 3)
             ChipSelector(listOf("G", "KG", "ML", "L", "PIECE", "DOZEN").map { ChipOption(it, stringResource(unitLabel(it))) }, d.unit, { set(d.copy(unit = it)) })
             LiforaTextField(d.barcode, { set(d.copy(barcode = it)) }, stringResource(R.string.pb_barcode), keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
             TagEditor(p.tags, { t -> viewModel.update { it.copy(tags = t) } })

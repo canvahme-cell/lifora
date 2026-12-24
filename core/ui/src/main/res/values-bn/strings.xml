@@ -257,4 +257,19 @@
     <string name="rail_day">দিন</string>
     <string name="rail_list">তালিকা</string>
     <string name="rail_anytime">যেকোনো সময়</string>
+    <string name="calc_open">ক্যালকুলেটর খুলুন</string>
+    <string name="calc_amount">পরিমাণ</string>
+    <string name="calc_done">হয়েছে</string>
+    <string name="calc_unfinished">হিসাবটা শেষ করুন</string>
+    <string name="calc_zero">শূন্য দিয়ে ভাগ করা যায় না</string>
+    <string name="calc_negative">ফল শূন্যের কম হয়ে গেছে</string>
+    <string name="calc_big">সংখ্যাটা অনেক বড়</string>
+    <string name="calc_plus">যোগ</string>
+    <string name="calc_minus">বিয়োগ</string>
+    <string name="calc_times">গুণ</string>
+    <string name="calc_divide">ভাগ</string>
+    <string name="calc_clear">সব মুছুন</string>
+    <string name="calc_back">শেষেরটা মুছুন</string>
+    <string name="calc_bracket">বন্ধনী</string>
+    <string name="calc_percent">শতাংশ</string>
 </resources>

@@ -39,12 +39,13 @@ object MoneyInput {
      */
     fun sanitizeExpression(text: String, minorDigits: Int = 2): String {
         val latin = Digits.toLatin(text).replace('*', '×').replace('x', '×').replace('X', '×').replace('/', '÷').replace('−', '-').replace('।', '.')
-        if (latin.none { it in OPS || it == '(' || it == ')' }) return sanitize(latin, minorDigits)
+        if (latin.none { it in OPS || it == '(' || it == ')' || it == '%' }) return sanitize(latin, minorDigits)
         val sb = StringBuilder()
         for (c in latin) {
             if (sb.length >= 60) break
             when {
                 c in '0'..'9' || c == '.' || c == '(' || c == ')' -> sb.append(c)
+                c == '%' -> if (sb.isNotEmpty() && (sb.last().isDigit() || sb.last() == ')')) sb.append(c)
                 c in OPS -> {
                     // Two operators in a row: the newer one wins (except a minus after an opening bracket).
                     if (sb.isNotEmpty() && sb.last() in OPS) sb.setLength(sb.length - 1)
@@ -57,7 +58,7 @@ object MoneyInput {
     }
 
     /** True when [text] is a calculation, not a plain number. */
-    fun isExpression(text: String): Boolean = Digits.toLatin(text).trimStart('-').any { it in OPS || it == '*' || it == '/' || it == '(' }
+    fun isExpression(text: String): Boolean = Digits.toLatin(text).trimStart('-').any { it in OPS || it == '*' || it == '/' || it == '(' || it == '%' }
 
     /** The value of a plain number or a calculation such as "500+250×2" or "(120+80)÷2"; null when incomplete. */
     fun evaluate(text: String): BigDecimal? {
@@ -83,9 +84,14 @@ object MoneyInput {
 
     private const val OPS = "+-×÷"
 
-    /** expr := term (('+'|'-') term)*; term := factor (('×'|'÷') factor)*; factor := '-'? (number | '(' expr ')'). */
+    /** expr := term (('+'|'-') term)*; term := factor (('×'|'÷') factor)*; factor := '-'? (number | '(' expr ')') '%'?.
+     * Like on a phone's calculator, a percentage that is added or taken off is of what stands before it: 500+10% is 550. */
     private class Parser(val s: String) {
         var i = 0
+
+        /** The last term was a lone percentage. */
+        private var percent = false
+
         fun parse(): BigDecimal {
             val v = expr()
             require(i == s.length)
@@ -96,7 +102,7 @@ object MoneyInput {
             var v = term()
             while (i < s.length && (s[i] == '+' || s[i] == '-')) {
                 val op = s[i++]
-                val r = term()
+                val r = term().let { if (percent) v.multiply(it) else it }
                 v = if (op == '+') v + r else v - r
             }
             return v
@@ -107,6 +113,7 @@ object MoneyInput {
             while (i < s.length && (s[i] == '×' || s[i] == '÷')) {
                 val op = s[i++]
                 val r = factor()
+                percent = false
                 v = if (op == '×') v.multiply(r) else {
                     require(r.signum() != 0)
                     v.divide(r, MathContext.DECIMAL64)
@@ -116,8 +123,16 @@ object MoneyInput {
         }
 
         private fun factor(): BigDecimal {
+            val v = plain()
+            percent = i < s.length && s[i] == '%'
+            if (!percent) return v
+            i++
+            return v.movePointLeft(2)
+        }
+
+        private fun plain(): BigDecimal {
             require(i < s.length)
-            if (s[i] == '-') { i++; return factor().negate() }
+            if (s[i] == '-') { i++; return plain().negate() }
             if (s[i] == '(') {
                 i++
                 val v = expr()

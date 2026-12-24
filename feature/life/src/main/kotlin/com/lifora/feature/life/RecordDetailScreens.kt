@@ -550,7 +550,7 @@ private fun MedicineContent(rec: Record, name: String, onBack: () -> Unit, onEdi
             text = {
                 Column {
                     Text(stringResource(R.string.md_count_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LiforaTextField(v, { v = com.lifora.core.common.MoneyInput.sanitize(it, 1) }, stringResource(R.string.med_stock), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                    LiforaTextField(v, { v = com.lifora.core.common.MoneyInput.sanitize(it, 1) }, stringResource(R.string.med_stock), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal, decimals = 1)
                 }
             },
             confirmButton = { TextButton(onClick = { v.toDoubleOrNull()?.let { vm.setStock(rec.id, m.name, it) }; counting = false }) { Text(stringResource(R.string.life_save)) } },
@@ -567,7 +567,7 @@ private fun MedicineContent(rec: Record, name: String, onBack: () -> Unit, onEdi
             text = {
                 Column {
                     Text(m.name, style = MaterialTheme.typography.titleMedium)
-                    LiforaTextField(q, { q = com.lifora.core.common.MoneyInput.sanitize(it, 1) }, stringResource(R.string.md_quantity), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                    LiforaTextField(q, { q = com.lifora.core.common.MoneyInput.sanitize(it, 1) }, stringResource(R.string.md_quantity), keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal, decimals = 1,
                         supporting = unit)
                 }
             },

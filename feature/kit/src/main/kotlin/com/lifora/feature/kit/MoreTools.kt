@@ -359,7 +359,7 @@ internal fun MeterScreen(id: String, onBack: () -> Unit, viewModel: KitViewModel
             title = { Text(stringResource(R.string.kt_meter_add)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LiforaTextField(kwh, { kwh = MoneyInput.sanitize(it, 1) }, stringResource(R.string.kt_meter_reading), keyboardType = KeyboardType.Decimal)
+                    LiforaTextField(kwh, { kwh = MoneyInput.sanitize(it, 1) }, stringResource(R.string.kt_meter_reading), keyboardType = KeyboardType.Decimal, decimals = 1)
                     if (d.prepaid) LiforaTextField(recharge, { recharge = MoneyInput.sanitize(it) }, stringResource(R.string.kt_meter_recharge), keyboardType = KeyboardType.Decimal)
                     LiforaTextField(note, { note = it }, stringResource(R.string.kt_note))
                     DateRow(stringResource(R.string.kt_date), date, { date = it })

@@ -102,7 +102,7 @@ internal fun PriceSheet(vm: PriceBookViewModel, product: Record, onDismiss: () -
                 AmountField(price, { price = it; error = false }, "৳", label = stringResource(R.string.pb_price))
                 if (error) Text(stringResource(R.string.pb_err_price), color = MaterialTheme.colorScheme.error)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.pb_quantity), Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
+                    LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.pb_quantity), Modifier.weight(1f), keyboardType = KeyboardType.Decimal, decimals = 3)
                 }
                 ChipSelector(listOf("G", "KG", "ML", "L", "PIECE", "DOZEN").map { ChipOption(it, stringResource(unitLabel(it))) }, unit, { unit = it })
                 if (perUnit != null) {

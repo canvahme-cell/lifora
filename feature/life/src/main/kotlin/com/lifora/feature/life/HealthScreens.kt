@@ -289,7 +289,7 @@ internal fun MedicineFields(m: Medicine, startAt: Long?, nameError: Boolean, sho
                     upd(m.copy(stock = n, stockCounted = n, stockCountedAt = n?.let { System.currentTimeMillis() }))
                 },
                 stringResource(R.string.med_stock), Modifier.weight(1f),
-                keyboardType = KeyboardType.Decimal,
+                keyboardType = KeyboardType.Decimal, decimals = 1,
                 supporting = m.daysLeft()?.let { stringResource(R.string.med_stock_days, it) },
             )
             listOf(10, 30).forEach { n ->

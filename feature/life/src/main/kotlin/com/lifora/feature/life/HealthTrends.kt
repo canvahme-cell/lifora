@@ -137,8 +137,7 @@ fun HealthTrendsScreen(onBack: () -> Unit, viewModel: HealthTrendsViewModel = hi
             title = { Text(labels[tab]) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(a, { a = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text(stringResource(if (type == VitalType.BP) R.string.ht_sys else R.string.ht_value) + " (" + unit(type) + ")") },
-                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    com.lifora.core.ui.LiforaTextField(a, { a = it.filter { c -> c.isDigit() || c == '.' } }, stringResource(if (type == VitalType.BP) R.string.ht_sys else R.string.ht_value) + " (" + unit(type) + ")", keyboardType = KeyboardType.Decimal)
                     if (type == VitalType.BP) OutlinedTextField(b, { b = it.filter { c -> c.isDigit() } }, label = { Text(stringResource(R.string.ht_dia)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     OutlinedTextField(note, { note = it.take(60) }, label = { Text(stringResource(R.string.ht_note)) }, singleLine = true)
                 }

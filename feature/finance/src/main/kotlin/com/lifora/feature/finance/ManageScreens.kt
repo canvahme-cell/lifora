@@ -463,7 +463,7 @@ fun ExchangeRatesScreen(onBack: () -> Unit, viewModel: CatalogViewModel = hiltVi
             onDismissRequest = { adding = null },
             containerColor = LiforaThemeExtras.colors.glassFillStrong,
             title = { Text(stringResource(R.string.fin_rate_value, code, cat.baseCurrency)) },
-            text = { LiforaTextField(text, { text = it; error = false }, cat.baseCurrency, keyboardType = KeyboardType.Decimal, isError = error) },
+            text = { LiforaTextField(text, { text = it; error = false }, cat.baseCurrency, keyboardType = KeyboardType.Decimal, decimals = 6, isError = error) },
             confirmButton = {
                 TextButton(onClick = { if (viewModel.saveRate(code, text)) adding = null else error = true }) { Text(stringResource(UiR.string.action_save)) }
             },

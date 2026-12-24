@@ -72,7 +72,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** Rounded, translucent text field used across forms. */
+/** Rounded, translucent text field used across forms. A [KeyboardType.Decimal] one opens the calculator keypad, whose result has at most [decimals] places. */
 @Composable
 fun LiforaTextField(
     value: String,
@@ -88,13 +88,16 @@ fun LiforaTextField(
     isError: Boolean = false,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+    decimals: Int = 2,
 ) {
     val c = LiforaThemeExtras.colors
-    OutlinedTextField(
+    @Composable
+    fun field(touches: androidx.compose.foundation.interaction.MutableInteractionSource?, extra: Modifier) = OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(extra),
+        interactionSource = touches,
         singleLine = singleLine,
         minLines = minLines,
         isError = isError,
@@ -111,6 +114,8 @@ fun LiforaTextField(
             unfocusedBorderColor = c.glassBorder,
         ),
     )
+    if (keyboardType == KeyboardType.Decimal) WithCalcKeypad(label, value, onValueChange, decimals, "") { touches, extra -> field(touches, extra) }
+    else field(null, Modifier)
 }
 
 /** Large amount entry: currency symbol + big digits. Accepts Bangla digits. */
@@ -125,9 +130,11 @@ fun AmountField(
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         label?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        OutlinedTextField(
+        val change: (String) -> Unit = { onTextChange(com.lifora.core.common.MoneyInput.sanitizeExpression(it)) }
+        WithCalcKeypad(label ?: stringResource(R.string.calc_amount), text, change, 2, currencySymbol) { touches, extra -> OutlinedTextField(
             value = text,
-            onValueChange = { onTextChange(com.lifora.core.common.MoneyInput.sanitizeExpression(it)) },
+            onValueChange = change,
+            interactionSource = touches,
             prefix = { Text("$currencySymbol ", style = MaterialTheme.typography.displaySmall, color = color) },
             placeholder = { Text("0", style = MaterialTheme.typography.displaySmall, color = color.copy(alpha = 0.35f)) },
             textStyle = MaterialTheme.typography.displaySmall.copy(color = color, textAlign = TextAlign.Start),
@@ -139,8 +146,8 @@ fun AmountField(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,
             ),
-            modifier = Modifier.fillMaxWidth(),
-        )
+            modifier = Modifier.fillMaxWidth().then(extra),
+        ) }
         // A calculation ("500+250×2") shows its result as you type; the amount saved is the result.
         if (com.lifora.core.common.MoneyInput.isExpression(text)) {
             val v = com.lifora.core.common.MoneyInput.toMinor(text)

@@ -366,7 +366,7 @@ fun CollectionItemEditorScreen(onBack: () -> Unit, viewModel: RecordEditorViewMo
                 when (fd.kind) {
                     FieldKind.TEXT, FieldKind.LINK -> LiforaTextField(v, { set(fd.key, it) }, fd.label, keyboardType = if (fd.kind == FieldKind.LINK) KeyboardType.Uri else KeyboardType.Text)
                     FieldKind.LONG_TEXT -> LiforaTextField(v, { set(fd.key, it) }, fd.label, singleLine = false, minLines = 3)
-                    FieldKind.NUMBER -> LiforaTextField(v, { set(fd.key, com.lifora.core.common.MoneyInput.sanitize(it, 3)) }, fd.label, keyboardType = KeyboardType.Decimal)
+                    FieldKind.NUMBER -> LiforaTextField(v, { set(fd.key, com.lifora.core.common.MoneyInput.sanitize(it, 3)) }, fd.label, keyboardType = KeyboardType.Decimal, decimals = 3)
                     FieldKind.MONEY -> GlassCard(Modifier.fillMaxWidth()) {
                         var text by rememberSaveable(fd.key) { mutableStateOf(v.toLongOrNull()?.let { com.lifora.core.common.MoneyInput.fromMinor(it) }.orEmpty()) }
                         AmountField(text, { t -> text = t; set(fd.key, com.lifora.core.common.MoneyInput.toMinor(t)?.toString().orEmpty()) }, "৳", label = fd.label)

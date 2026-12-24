@@ -481,7 +481,7 @@ private fun QuickAdd(vm: BazarViewModel, onAdd: (String, String, String, String?
                         if (u.isNotBlank()) unit = u
                     }
                 })
-            LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.bz_qty), Modifier.width(76.dp), keyboardType = KeyboardType.Decimal)
+            LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.bz_qty), Modifier.width(76.dp), keyboardType = KeyboardType.Decimal, decimals = 3)
         }
         if (sug.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
             sug.forEach { p ->
@@ -521,7 +521,7 @@ private fun EditEntrySheet(e: ListEntry, vm: BazarViewModel, onDismiss: () -> Un
                 LiforaTextField(name, { name = it }, stringResource(R.string.bz_item_name))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { qty = BazarList.addQuantity(qty, "-1").let { if ((it.toDoubleOrNull() ?: 1.0) < 1) "1" else it } }) { Text("−") }
-                    LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.bz_qty), Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
+                    LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.bz_qty), Modifier.weight(1f), keyboardType = KeyboardType.Decimal, decimals = 3)
                     TextButton(onClick = { qty = BazarList.addQuantity(qty, "1") }) { Text("+") }
                 }
                 ChipSelector(UNITS.map { ChipOption(it, it) }, unit.ifBlank { null }, { unit = if (unit == it) "" else it })
@@ -1127,7 +1127,7 @@ private fun AddItemSheet(vm: BazarViewModel, onAdd: (String, String, String, Lon
                     added = added + p.name.lowercase()
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.bz_qty), Modifier.weight(1f), keyboardType = KeyboardType.Decimal)
+                    LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.bz_qty), Modifier.weight(1f), keyboardType = KeyboardType.Decimal, decimals = 3)
                     LiforaTextField(price, { price = MoneyInput.sanitizeExpression(it) }, stringResource(R.string.bz_guess), Modifier.weight(1.3f), keyboardType = KeyboardType.Decimal)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { UNITS.forEach { u -> FilterChip(unit == u, { unit = if (unit == u) "" else u }, label = { Text(u) }) } }
@@ -1160,7 +1160,7 @@ private fun PriceSheet(i: BazarItem, d: BazarData, onSave: (Long, String, Set<St
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AmountField(price, { price = it }, "৳", label = stringResource(if (together.isEmpty()) R.string.bz_real_price else R.string.bz_group_price))
-                LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.bz_real_qty), keyboardType = KeyboardType.Decimal, supporting = i.unit.ifBlank { null })
+                LiforaTextField(qty, { qty = MoneyInput.sanitize(it, 3) }, stringResource(R.string.bz_real_qty), keyboardType = KeyboardType.Decimal, decimals = 3, supporting = i.unit.ifBlank { null })
                 // Compared with what it cost last time (same quantity).
                 val typed = MoneyInput.toMinor(price)
                 if (typed != null && typed > 0 && i.expectedMinor > 0 && together.isEmpty() && qty == i.quantity) {
