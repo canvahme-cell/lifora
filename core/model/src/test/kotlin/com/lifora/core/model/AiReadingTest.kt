@@ -49,7 +49,33 @@ class AiReadingTest {
         fun unsure(amount: String, words: String) = AiReading.parse("""{"actions":[{"kind":"EXPENSE","title":"x","amount":$amount}]}""")!!.checked(words).actions.single().unsure
         assertTrue(unsure("1450.5", "রিকশা ১,৪৫০.৫০ টাকা").isEmpty())
         assertEquals(listOf("amount"), unsure("540", "চিংড়ি 450 টাকা"))
-        assertEquals("said in words", listOf("amount"), unsure("450", "সাড়ে চারশ টাকা"))
+        assertTrue("said in words", unsure("450", "সাড়ে চারশ টাকা").isEmpty())
+        assertTrue("a sum", unsure("240", "আলু ৮০ পেঁয়াজ ১২০ মরিচ ৪০").isEmpty())
+        assertTrue("price times how many", unsure("180", "তিন কেজি আলু ৬০ টাকা করে").isEmpty())
+    }
+
+    @Test fun aWrongAmountIsSentBackToTheAi() {
+        val r = AiReading.parse("""{"actions":[{"kind":"EXPENSE","title":"স্কুলের বেতন","amount":2000}]}""")!!
+        assertTrue("2200" in r.problems("স্কুলের বেতন বাইশশো টাকা দিলাম").single())
+    }
+
+    @Test fun aReminderIsNeverInThePastAndAnUnpaidBillIsNoExpense() {
+        val today = LocalDate.of(2026, 12, 24)
+        val r = AiReading.parse("""{"actions":[{"kind":"TASK","title":"ডাক্তার","date":"2026-12-23"},{"kind":"EXPENSE","title":"ভাড়া","remind":true}]}""")!!
+        assertEquals(2, r.problems("x", today).size)
+    }
+
+    @Test fun contradictionsAreSentBack() {
+        fun n(json: String, said: String) = AiReading.parse("""{"actions":[$json]}""")!!.problems(said).size
+        assertEquals("amount was said", 1, n("""{"kind":"BORROW","title":"ধার","person":"Karim"}""", "দুই হাজার টাকা ধার নিলাম"))
+        assertEquals("a note does not ring", 1, n("""{"kind":"NOTE","title":"ভাড়া","remind":true}""", "x"))
+        assertEquals("a login is typed", 1, n("""{"kind":"SECRET","title":"Wi-Fi","login":{"fields":[{"type":"PASSWORD","value":"রহিম123"}]}}""", "x"))
+        assertEquals("one thing, one kind", 1, n("""{"kind":"IDEA","title":"ল্যাপটপ"},{"kind":"NOTE","title":"ল্যাপটপ"}""", "x"))
+    }
+
+    @Test fun aRepeatNeedsItsFirstDay() {
+        val r = AiReading.parse("""{"actions":[{"kind":"TASK","title":"বাড়ি ভাড়া","repeat":"MONTHLY"}]}""")!!
+        assertEquals(1, r.problems("প্রতি মাসের এক তারিখে").size)
     }
 
     @Test fun whatIsMissingKeepsItFromBeingSaved() {

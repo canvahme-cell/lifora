@@ -54,5 +54,6 @@ class SecretDetectTest {
         val user = d.fields.first { it.type == FieldType.USERNAME }.value
         assertTrue("was: $user", user.startsWith("abc ") && "nem" !in user)
         assertEquals("abc", BanglaLatin.romanize("এ বি সি"))
+        assertEquals(listOf("আর কে" to "rk"), BanglaLatin.saidLetters("ইউজার নেম আর কে রহমান"))
     }
 }

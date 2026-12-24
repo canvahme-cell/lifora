@@ -92,3 +92,11 @@ reminder, short titles instead of the whole sentence, correctable cards, the sam
 own fields for its offers, logins kept out of the chat history.
 
 **Next:** stage 2, a reminder that really goes on until done (today "until done" rings for one to two hours).
+
+### Measured with a real AI (2026-12-24)
+
+36 real sentences (`UnderstandingLiveTest`, run with LIFORA_AI_KEY_FILE). Haiku 5.5 went from 28 to 32-34 right after the
+day table, the spoken-number check and the "send it back" checks; about $0.0003 a sentence, about one second. The wording was
+tuned on these same sentences, so new ones may do a little worse. Still weak: medicine names said without a pause, and
+spelled usernames (always shown for checking before the Vault). A third-party service that answers "rate limit" as normal
+text is now treated as busy, and the next model is tried.

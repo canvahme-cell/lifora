@@ -7,9 +7,12 @@ import com.lifora.core.data.smart.SmartInboxRepository
 import com.lifora.core.model.finance.CategoryKind
 import com.lifora.core.model.finance.TxnType
 import com.lifora.core.model.smart.AiReading
+import com.lifora.core.model.smart.BanglaLatin
+import com.lifora.core.model.smart.SecretDetect
 import com.lifora.core.model.smart.SmartKind
 import com.lifora.core.model.smart.SmartProposal
 import com.lifora.core.model.smart.SmartRule
+import com.lifora.core.model.smart.SpokenNumbers
 import kotlinx.coroutines.flow.first
 import java.math.BigDecimal
 import java.time.Instant
@@ -52,21 +55,7 @@ class Understanding @Inject constructor(
         val moment = LocalDateTime.ofInstant(at?.let { Instant.ofEpochMilli(it) } ?: Instant.now(), ZoneId.systemDefault())
         val system = prompt(moment, lists, habits(lists), smart.rules.value.map { rule(it, lists) })
 
-        var reply = assistant.complete(system, text)
-        var reading = AiReading.parse(reply)
-        var problems = reading?.problems(text) ?: listOf("It was not one valid JSON object in the asked form.")
-        if (problems.isNotEmpty()) {
-            // One more try with more thought, told exactly what was wrong.
-            reply = assistant.complete(system, "$text\n\n---\nYour earlier answer:\n$reply\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", careful = true)
-            reading = AiReading.parse(reply)
-            problems = reading?.problems(text).orEmpty()
-        }
-        val good = reading?.takeIf { r -> r.actions.isNotEmpty() && r.actions.all { it.smartKind != null } }
-            ?: throw AiException(AiException.Kind.SERVER, "The AI's answer could not be read")
-        val result = good.checked(text).actions.map { a ->
-            val p = a.toProposal()
-            lists.resolve(if (problems.isEmpty()) p else p.copy(unsure = (p.unsure + "title").distinct()))
-        }
+        val result = interpret(text, lists, moment.toLocalDate()) { prompt, careful -> assistant.complete(system, prompt, careful = careful) }
         if (result.none { it.kind == SmartKind.SECRET }) synchronized(recent) { recent[key(text, at)] = result }
         return result
     }
@@ -99,7 +88,7 @@ class Understanding @Inject constructor(
             return p.copy(
                 accountId = find(accounts, p.accountId, "account"),
                 businessUnitId = find(businesses, p.businessUnitId, "business"),
-                categoryId = find(categories, p.categoryId, "category"),
+                categoryId = find(categories.filterValues { it.info.isBlank() || it.info == p.kind.name.lowercase() }, p.categoryId, "category"),
                 unsure = unsure.distinct(),
             )
         }
@@ -120,32 +109,61 @@ class Understanding @Inject constructor(
     }
 
     companion object {
+        /** Asks the AI through [ask] and checks its answer; one more try with more thought when its form is wrong. */
+        internal suspend fun interpret(text: String, lists: Lists, today: java.time.LocalDate, ask: suspend (prompt: String, careful: Boolean) -> String): List<SmartProposal> {
+            // Spoken numbers are also given as digits, so a price is read and not worked out.
+            val digits = SpokenNumbers.normalize(text, banglaDigits = false)
+            val letters = if (SecretDetect.detect(text) == null) "" else BanglaLatin.saidLetters(text).joinToString(", ") { (said, typed) -> "$said = $typed" }
+            val message = text + (if (digits == text) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters)")
+            var reply = ask(message, false)
+            var reading = AiReading.parse(reply)
+            val problems = reading?.problems(text, today) ?: listOf("It was not one valid JSON object in the asked form.")
+            if (problems.isNotEmpty()) {
+                // Told exactly what was wrong.
+                reply = ask("$message\n\n---\nYour earlier answer:\n$reply\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", true)
+                reading = AiReading.parse(reply)
+            }
+            val good = reading?.takeIf { r -> r.actions.isNotEmpty() && r.actions.all { it.smartKind != null } }
+                ?: throw AiException(AiException.Kind.SERVER, "The AI's answer could not be read")
+            return good.checked(text).actions.map { lists.resolve(it.toProposal()) }
+        }
+
+        /** The days around [now] by name, so no date has to be worked out. */
+        private fun days(now: LocalDateTime): String {
+            val d = now.toLocalDate()
+            val names = mapOf(-2L to "day before yesterday (গত পরশু)", -1L to "yesterday (গতকাল)", 0L to "today (আজ)", 1L to "tomorrow (আগামীকাল)", 2L to "day after tomorrow (পরশু)")
+            return (-2L..7L).joinToString("; ") { n ->
+                val x = d.plusDays(n)
+                listOfNotNull(names[n], x.dayOfWeek.name.lowercase()).joinToString(", ") + " = $x"
+            } + "; next month starts " + d.plusMonths(1).withDayOfMonth(1)
+        }
+
         /** Everything the AI is told. The user's words are the message itself. */
         internal fun prompt(now: LocalDateTime, lists: Lists, habits: List<String>, rules: List<String>): String {
             fun Map<String, Lists.Named>.lines() = if (isEmpty()) "(none)" else entries.joinToString("; ") { (code, n) -> "$code = ${n.name}" + if (n.info.isBlank()) "" else " (${n.info})" }
             return """
 You are the understanding of Lifora, one person's private life and money app in Bangladesh. The message is what they just said or typed, in Bangla, English or both, often through speech-to-text, so words may be misheard, misspelled or run together. Work out what they really mean, the way a good personal assistant would, and arrange it. Judge by the meaning of the whole message, never by single words: a price inside a plan is not an expense, and "I must buy" is not money already spent.
 
-It was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}.
+It was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}. Days: ${days(now)}. "কাল" with something still to do is tomorrow, with something already done it is yesterday; "পরশু" likewise.
 
 Answer with one JSON object only, no other text:
 {"actions":[{"kind":"","title":"","note":"","amount":null,"date":null,"time":null,"remind":false,"keepReminding":false,"alarm":false,"repeat":null,"account":null,"business":null,"category":null,"person":null,"items":[],"login":null,"unsure":[]}]}
 Leave out fields that do not apply. One action for each separate thing they want; things that belong together stay one action. Miss nothing and invent nothing.
 
 kind, one of:
-- EXPENSE money spent; INCOME money received or earned; TRANSFER money moved between their own accounts; LEND money given that will come back; BORROW money taken that must be paid back (LEND and BORROW need person).
-- SHOPPING things to buy later: put each in items as {"name":"","quantity":"","medicine":true or false}. If they said when, or want reminding, set date/time/remind on this same action.
-- TASK something else to do or be reminded of. NOTE something to keep. IDEA an idea or a plan to think about.
+- EXPENSE money spent; INCOME money received or earned; TRANSFER money moved between their own accounts; LEND money given that will come back; BORROW money taken that must be paid back (LEND and BORROW need person). Money someone gives back to them is INCOME, money they give back is EXPENSE.
+- SHOPPING things to buy later: put each in items as {"name":"","quantity":"","medicine":true or false}. Every thing they named gets its own item, also a name you do not recognise ("নাপা সেকলো" are two medicines, two items). If they said when, or want reminding, set date/time/remind on this same action.
+- TASK something else to do or be reminded of, a payment that is still to be made included. NOTE something to keep. IDEA an idea or a plan to think about.
 - SECRET a username, password, PIN, API key, card or other login.
 
-title: only the essence, in a few words, as a tidy person would write it in a notebook. Never the user's sentence, never "add", "write down" or other words said to the app, never the amount, date or time (they have their own fields). For money it is what it was for: the thing, not the story. Write it in the user's language with correct spelling; repair misheard words from context (names of medicines, shops and brands in their usual spelling).
+title: only the essence, in a few words, as a tidy person would write it in a notebook. Never the user's sentence, never words said to the app ("add", "write down", "remind me"), never the amount, date or time (they have their own fields). For money it is what it was for: the thing, not the story. Write it in the user's language and script (Bangla speech in Bangla letters, never Bangla in Latin letters) with correct spelling; repair misheard words from context (names of medicines, shops and brands in their usual spelling).
 note: extra facts worth keeping that no other field holds; otherwise empty. For NOTE and IDEA it holds the content itself, cleaned up and well arranged, with nothing important lost.
 amount: a number in taka, in Western digits ("সাড়ে চারশ" is 450, "দেড় হাজার" is 1500). Several prices for one purchase are added up; separate purchases are separate actions.
 date: yyyy-MM-dd, time: HH:mm in 24 hours, worked out from the moment above. For money, the date only if it was not that day. "সকাল", "রাত ৮টা" and so on belong to the day meant.
-remind: they want to be told at that time. keepReminding: until it is done ("যতক্ষণ না…", "বারবার"). alarm: they asked for an alarm rather than a plain reminder. repeat: DAILY, WEEKLY, MONTHLY or YEARLY when it comes back.
-account, business, category: the code from the lists below that fits the meaning best, using how they filed similar things before. Null when the message gives no sign of it. category is only for EXPENSE and INCOME.
+remind: they want to be told at that time. keepReminding: until it is done ("যতক্ষণ না…", "বারবার"). alarm: they asked for an alarm rather than a plain reminder. repeat: DAILY, WEEKLY, MONTHLY or YEARLY when it comes back; date is then the first day it falls on.
+account, business, category: the code from the lists below that fits the meaning best, using how they filed similar things before. Null when the message gives no sign of it. category is only for EXPENSE and INCOME, and must be of that sort; money for or to a family member is family.
 person: the name as in the list below when it is the same person, otherwise as said.
-login (SECRET only): {"template":"LOGIN|EMAIL_ACCOUNT|GITHUB|SERVER|WIFI|DATABASE|API_KEY|BANK_CARD|MOBILE_BANKING|CUSTOM","fields":[{"type":"USERNAME|PASSWORD|EMAIL|URL|PHONE|PIN|OTP|SECRET|TEXT","value":""}]}. Values are what would be typed on a keyboard: Latin letters, letter names spoken in Bangla joined into letters ("এবিসি" is abc), names in their usual English spelling, spoken symbols as symbols, no spaces unless said. title is the service or account. Never put a login value in title or note.
+login (SECRET only): {"template":"LOGIN|EMAIL_ACCOUNT|GITHUB|SERVER|WIFI|DATABASE|API_KEY|BANK_CARD|MOBILE_BANKING|CUSTOM","fields":[{"type":"USERNAME|PASSWORD|EMAIL|URL|PHONE|PIN|OTP|SECRET|TEXT","value":""}]}. Values are what would be typed on a keyboard: Latin letters, letter names spoken in Bangla joined into letters ("এবিসি" is abc), names in their usual English spelling, spoken digits as digits and symbols as symbols ("অ্যাট" is @, "নাইন নাইন" is 99), all of it in the order said, joined without spaces, dots or underscores unless those were said. Lower case unless they said otherwise. Example: "রোদ অ্যাট ওয়ান টু" is rod@12. title is the service or account. Never put a login value in title or note.
 unsure: names of the fields (such as "amount", "person", "date", "title") the user should check because the message was unclear. Do not guess silently.
 
 Accounts: ${lists.accounts.lines()}

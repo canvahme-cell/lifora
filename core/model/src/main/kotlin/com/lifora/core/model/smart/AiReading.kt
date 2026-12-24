@@ -82,7 +82,7 @@ data class AiReading(val actions: List<AiAction> = emptyList()) {
      * What is wrong with this answer, in words the AI can act on; empty when it is fine. Only its form is judged here:
      * what the sentence means stays the AI's decision.
      */
-    fun problems(said: String): List<String> = buildList {
+    fun problems(said: String, today: LocalDate? = null): List<String> = buildList {
         if (actions.isEmpty()) add("\"actions\" is empty; give at least one action.")
         actions.forEachIndexed { i, a ->
             val n = i + 1
@@ -90,19 +90,40 @@ data class AiReading(val actions: List<AiAction> = emptyList()) {
             if (a.title.isBlank()) add("Action $n has no title.")
             if (copies(a.title, said)) add("The title of action $n repeats the user's sentence. Write only what the thing is, in a few words.")
             if (a.smartKind?.isMoney == true && copies(a.note, said)) add("The note of action $n repeats the user's sentence. Leave it empty.")
+            if (today != null && (a.smartKind == SmartKind.TASK || a.smartKind == SmartKind.SHOPPING) && a.day?.isBefore(today) == true) {
+                add("Action $n is still to be done, but its date ${a.date} is already past.")
+            }
+            if (a.smartKind?.isMoney == true && a.amountMinor == null && (a.remind || a.keepReminding || !a.repeat.isNullOrBlank() || numbers(said).isNotEmpty())) {
+                add("Action $n is money but has no amount. If it is still to be paid, it is a TASK.")
+            }
+            if ((a.smartKind == SmartKind.NOTE || a.smartKind == SmartKind.IDEA) && (a.remind || a.keepReminding || !a.repeat.isNullOrBlank())) {
+                add("Action $n is only kept, yet it has a reminder. Something to be reminded of is a TASK, or SHOPPING when it is to be bought.")
+            }
+            if (a.login?.fields.orEmpty().any { f -> f.value.any { it in '\u0980'..'\u09FF' } }) add("The login of action $n has Bangla letters. Write what is typed on an English keyboard.")
+            if (actions.take(i).any { it.title.isNotBlank() && it.title.trim() == a.title.trim() && it.smartKind != a.smartKind }) {
+                add("Action $n is the same thing as an earlier one under another kind. Keep only the kind that fits best.")
+            }
+            val m = a.amount
+            if (m != null && !comesFrom(m, said)) {
+                add("The amount ${BigDecimal.valueOf(m).toPlainString()} of action $n is not in the message, which has these numbers: ${numbers(said).joinToString { it.toPlainString() }}. Read it again.")
+            }
+            if (a.repeat?.trim()?.uppercase() in setOf("WEEKLY", "MONTHLY", "YEARLY") && a.day == null) add("Action $n repeats, so its date must be the first day it falls on.")
             if (!a.date.isNullOrBlank() && a.day == null) add("The date \"${a.date}\" of action $n is not yyyy-mm-dd.")
             if (!a.time.isNullOrBlank() && a.clock == null) add("The time \"${a.time}\" of action $n is not HH:mm (24 hours).")
         }
     }
 
-    /** Marks an amount the user did not say in digits, so the screen asks them to look at it. */
-    fun checked(said: String): AiReading {
-        val spoken = numbers(said)
-        return copy(actions = actions.map { a ->
-            val m = a.amount
-            if (m == null || spoken.any { it.compareTo(BigDecimal.valueOf(m)) == 0 }) a else a.copy(unsure = (a.unsure + "amount").distinct())
-        })
-    }
+    /**
+     * Marks what the user must look at because the phone could not confirm it. An amount that was really said (as digits,
+     * in words, or the sum of what was said) needs no second look, whatever the AI felt about it.
+     */
+    fun checked(said: String): AiReading = copy(actions = actions.map { a ->
+        val m = a.amount
+        val sure = m == null || comesFrom(m, said)
+        val marks = (if (sure) a.unsure - "amount" else a.unsure + "amount") +
+            listOfNotNull("title".takeIf { copies(a.title, said) }, "date".takeIf { !a.date.isNullOrBlank() && a.day == null }, "time".takeIf { !a.time.isNullOrBlank() && a.clock == null })
+        a.copy(unsure = marks.distinct())
+    })
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
@@ -127,7 +148,16 @@ data class AiReading(val actions: List<AiAction> = emptyList()) {
             return b.size >= 7 && a.size >= b.size * 0.8 && a.count { it in b } >= a.size * 0.9
         }
 
+        /** [amount] was said, or is a sum of numbers that were, or a price times how many. */
+        internal fun comesFrom(amount: Double, said: String): Boolean {
+            val target = BigDecimal.valueOf(amount)
+            val n = numbers(said).take(10)
+            if (n.any { a -> a.compareTo(target) == 0 || n.any { b -> (a * b).compareTo(target) == 0 } }) return true
+            return (1 until (1 shl n.size)).any { set -> n.filterIndexed { i, _ -> set and (1 shl i) != 0 }.fold(BigDecimal.ZERO, BigDecimal::add).compareTo(target) == 0 }
+        }
+
+        /** The numbers in the text, spoken ones too ("বাইশশো" is 2200). */
         internal fun numbers(said: String): List<BigDecimal> =
-            Regex("\\d[\\d,]*(\\.\\d+)?").findAll(BanglaLatin.digitsToAscii(said)).mapNotNull { it.value.replace(",", "").toBigDecimalOrNull() }.toList()
+            Regex("\\d[\\d,]*(\\.\\d+)?").findAll(SpokenNumbers.normalize(BanglaLatin.digitsToAscii(said), banglaDigits = false)).mapNotNull { it.value.replace(",", "").toBigDecimalOrNull() }.toList()
     }
 }

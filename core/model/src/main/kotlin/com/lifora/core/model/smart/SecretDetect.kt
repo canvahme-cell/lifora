@@ -172,6 +172,20 @@ object BanglaLatin {
         return go(0, "")
     }
 
+    /** Letters said one by one in [text], as said and as typed: "আর কে রহমান" → ("আর কে", "rk"). */
+    fun saidLetters(text: String): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        val run = ArrayList<String>()
+        (text.split(Regex("[\\s,;।]+")) + "").forEach { w ->
+            if (w.isNotEmpty() && spelled(w) != null) run += w else {
+                val typed = run.joinToString("") { spelled(it).orEmpty() }
+                if (typed.length >= 2) out += run.joinToString(" ") to typed
+                run.clear()
+            }
+        }
+        return out
+    }
+
     /** Two or more letters said one after another ("এ বি সি" or "এবিসি") are letters; everything else goes by its sound. */
     fun romanize(input: String): String {
         val out = ArrayList<String>()

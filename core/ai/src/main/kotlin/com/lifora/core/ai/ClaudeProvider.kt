@@ -92,6 +92,8 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
             val toolUses = response.content().mapNotNull { it.toolUse().orElse(null) }
             if (stop != StopReason.TOOL_USE || toolUses.isEmpty()) {
                 val text = response.content().mapNotNull { it.text().orElse(null)?.text() }.joinToString("\n").trim()
+                // Some third-party services report their limit as an ordinary answer that cost nothing. It is not one.
+                if (text.isNotEmpty() && response.usage().outputTokens() == 0L) throw AiException(AiException.Kind.RATE_LIMIT, text.take(200))
                 return@withContext ChatResult(text, inTokens, outTokens, calls)
             }
             messages += response.toParam()
