@@ -14,6 +14,8 @@ import com.lifora.core.model.records.RecordKind
 import com.lifora.core.model.records.TaskData
 import com.lifora.core.model.smart.SmartBrain
 import com.lifora.core.model.smart.SmartKind
+import com.lifora.core.model.smart.describe
+import com.lifora.core.model.smart.with
 import com.lifora.core.model.smart.SmartProposal
 import com.lifora.core.security.FileCipher
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -68,6 +70,7 @@ enum class AcceptResult { SAVED, NEEDS_EDITOR }
  */
 @Singleton
 class SmartInboxRepository @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val storage: BrainStorage,
     private val records: RecordRepository,
     private val txns: TransactionRepository,
@@ -77,6 +80,10 @@ class SmartInboxRepository @Inject constructor(
     private val reconciler: com.lifora.core.data.capture.MoneyReconciler,
     private val dailyLog: com.lifora.core.data.records.DailyLogRepository,
 ) {
+    /** The phone's locks that are set, in words for the AI. */
+    fun lockState(): String = com.lifora.core.data.lock.PhoneLock.load(context).describe(System.currentTimeMillis(), ZoneId.systemDefault())
+    fun lockReady(): Boolean = com.lifora.core.data.lock.PhoneLock.ready(context)
+
     /**
      * True while an AI account is set up: the AI decides what a text is, and the phone's word rules no longer guess.
      * The user's own rules, a bank's message and a login (kept on the phone) are still recognised here. Set by the app.
@@ -419,6 +426,15 @@ class SmartInboxRepository @Inject constructor(
             }
             // A login / key is never saved as a plain record; it is staged for the Vault from the capture UI instead.
             SmartKind.SECRET -> return null
+            SmartKind.PHONE_LOCK -> {
+                val ask = p.lock?.takeIf { it.missing() == null } ?: return null
+                val phone = com.lifora.core.data.lock.PhoneLock
+                // Without the helper nothing could lock it; the lock's own page says what to turn on.
+                if (!ask.off && !phone.ready(context)) return null
+                lastCreated = null
+                if (ask.minutes == 0 && !ask.off) phone.lock(context) {}
+                else { val now = System.currentTimeMillis(); phone.change(context, now) { it.with(ask, now, zone, java.util.UUID.randomUUID().toString()) } }
+            }
             SmartKind.LEND, SmartKind.BORROW -> {
                 val amount = p.amountMinor ?: return null
                 val name = p.person?.trim()?.takeIf { it.isNotEmpty() } ?: return null

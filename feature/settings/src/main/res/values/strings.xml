@@ -330,7 +330,7 @@
     <string name="lk_times">Set times</string>
     <string name="lk_add">Add a time</string>
     <string name="lk_every_day">Every day</string>
-    <string name="lk_hint">A minute before, a notification lets you take 10 more minutes or skip it. During a call or a ringing alarm the phone waits. Unlock it as usual.</string>
+    <string name="lk_hint">A minute before, a notification lets you take 10 more minutes or skip it. During a call or a ringing alarm the phone waits. Unlock it as usual.\n\nYou can also say it to Lifora: “lock the phone in half an hour”.</string>
     <string name="lk_try">Lock now, to try it</string>
     <string name="lk_need">Turn on Lifora helper first</string>
     <string name="lk_need_desc">Android lets an app lock the phone only through its Accessibility permission. Nothing on the screen is read for this.</string>

@@ -93,6 +93,15 @@ class AssistantTools @Inject constructor(
             "date" to "string?", "time" to "string?", "remind" to "boolean?", "keep_reminding" to "boolean?", "person" to "string?", "items" to "string?",
             "account" to "string?", "business" to "string?", "category" to "string?",
         ),
+        spec("list_phone_locks", "When the phone will turn its screen off and lock by itself: the one-time lock and the set times."),
+        spec(
+            "propose_phone_lock",
+            "Offer to make the user's phone turn its screen off and lock by itself, or to call such a lock off: it shows a card they confirm. " +
+                "minutes: after so long (0 is now). Or time (HH:mm, 24 hours), with date (yyyy-MM-dd) only when a day was said. For a lock that " +
+                "comes back give time with repeat DAILY, or WEEKLY with days as FRIDAY,SATURDAY. stop calls off the next lock; with repeat it " +
+                "switches the set times off. To move a lock call list_phone_locks first and give the new time.",
+            "minutes" to "number?", "time" to "string?", "date" to "string?", "repeat" to "string?:DAILY|WEEKLY", "days" to "string?", "stop" to "boolean?",
+        ),
     )
 
     private fun spec(name: String, description: String, vararg params: Pair<String, String>): ToolSpec {
@@ -128,6 +137,8 @@ class AssistantTools @Inject constructor(
             "get_item" -> item(arg("type").orEmpty(), arg("id").orEmpty())
             "finance_catalog" -> financeCatalog()
             "propose_entry" -> propose(::arg)
+            "list_phone_locks" -> smart.lockState()
+            "propose_phone_lock" -> proposeLock(::arg)
             else -> "Unknown tool $name"
         }
     }
@@ -180,6 +191,19 @@ class AssistantTools @Inject constructor(
         proposals.value = (proposals.value + WriteProposal(java.util.UUID.randomUUID().toString(), k, listOf(p.title, p.body, p.items.joinToString { (it.name + " " + it.quantity).trim() }).filter { it.isNotBlank() }.joinToString("\n").take(400), p, hint)).takeLast(5)
         return if (hint != null) "Shown to the user as a card to confirm (will go to: $hint). Not saved yet; do not say it was saved."
         else "Shown to the user as a card to confirm. Not saved yet; do not say it was saved."
+    }
+
+    private fun proposeLock(arg: (String) -> String?): String {
+        if (!smart.lockReady()) return "The phone cannot be locked yet: Lifora helper (Accessibility) is off, or Android is older than 9. Tell the user to turn it on in Lifora, Settings, Phone lock."
+        val action = AiAction(
+            kind = com.lifora.core.model.smart.SmartKind.PHONE_LOCK.name, minutes = arg("minutes")?.toDoubleOrNull(), date = arg("date"), time = arg("time"),
+            repeat = arg("repeat"), days = arg("days").orEmpty().split(',', ' ').filter { it.isNotBlank() }, stop = arg("stop") == "true",
+        )
+        val p = action.toProposal()
+        val wrong = com.lifora.core.model.smart.AiReading(listOf(action)).problems("") + listOfNotNull(p.missing?.let { "The time is not said or already past." })
+        if (wrong.isNotEmpty()) return wrong.joinToString(" ") + " Ask the user when, if they did not say it."
+        proposals.value = (proposals.value + WriteProposal(java.util.UUID.randomUUID().toString(), p.kind, "", p)).takeLast(5)
+        return "Shown to the user as a card to confirm. Not set yet; do not say it was set."
     }
 
     /** The accounts, businesses and categories the user set up, so the assistant can route a transaction to the right one. */

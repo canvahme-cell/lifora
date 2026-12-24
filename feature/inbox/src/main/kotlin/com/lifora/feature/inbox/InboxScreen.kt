@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockClock
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DoneAll
@@ -116,6 +117,7 @@ fun InboxScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val appContext = androidx.compose.ui.platform.LocalContext.current
     var editing by remember { mutableStateOf<InboxItem?>(null) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
@@ -145,7 +147,9 @@ fun InboxScreen(
                     val from = e.card.item.id
                     // The AI's title when it read the note; the words themselves only when nobody arranged them.
                     val words = if (p.fromAi) p.title else e.card.item.text.lines().joinToString(" ").take(180)
-                    if (p.kind == SmartKind.LEND || p.kind == SmartKind.BORROW) {
+                    if (p.kind == SmartKind.PHONE_LOCK) {
+                        openPhoneLock(appContext)
+                    } else if (p.kind == SmartKind.LEND || p.kind == SmartKind.BORROW) {
                         val amount = p.amountMinor?.let { java.math.BigDecimal.valueOf(it).movePointLeft(2).stripTrailingZeros().toPlainString() }.orEmpty()
                         val due = p.date?.atTime(9, 0)?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0L
                         onLoan(if (p.kind == SmartKind.LEND) "RECEIVABLE" else "PAYABLE", amount, p.person.orEmpty(), words, due, from)
@@ -326,6 +330,7 @@ internal fun kindIcon(k: SmartKind) = when (k) {
     SmartKind.BORROW -> Icons.Outlined.Savings
     SmartKind.SECRET -> Icons.Outlined.Lock
     SmartKind.SHOPPING -> Icons.Outlined.ShoppingCart
+    SmartKind.PHONE_LOCK -> Icons.Outlined.LockClock
 }
 
 internal fun kindColors(k: SmartKind): List<Color> = when (k) {
@@ -339,6 +344,7 @@ internal fun kindColors(k: SmartKind): List<Color> = when (k) {
     SmartKind.BORROW -> listOf(Color(0xFFE11D48), Color(0xFFA855F7))
     SmartKind.SECRET -> listOf(Color(0xFF7C3AED), Color(0xFFEC4899))
     SmartKind.SHOPPING -> listOf(Color(0xFFF97316), Color(0xFFEAB308))
+    SmartKind.PHONE_LOCK -> listOf(Color(0xFF3B82F6), Color(0xFF6366F1))
 }
 
 @Composable
@@ -354,6 +360,7 @@ internal fun kindLabel(k: SmartKind): String = stringResource(
         SmartKind.BORROW -> R.string.inbox_kind_borrow
         SmartKind.SECRET -> R.string.inbox_kind_secret
         SmartKind.SHOPPING -> R.string.inbox_kind_shopping
+        SmartKind.PHONE_LOCK -> R.string.inbox_kind_lock
     },
 )
 
@@ -377,6 +384,7 @@ internal fun detailsOf(p: SmartProposal, categoryName: String?): List<Pair<Strin
         p.amountMinor?.let { stringResource(R.string.inbox_f_amount) to f.money(it) },
         p.date?.let { d -> stringResource(R.string.inbox_f_date) to f.date(d.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()) },
         p.time?.let { stringResource(R.string.inbox_f_time) to it.toString() },
+        p.lock?.let { stringResource(R.string.inbox_kind_lock) to com.lifora.core.ui.lockText(it) },
         categoryName?.let { stringResource(R.string.inbox_f_category) to it },
         p.accountType?.let { stringResource(R.string.inbox_f_account) to it.lowercase().replaceFirstChar { c -> c.uppercase() } },
     )

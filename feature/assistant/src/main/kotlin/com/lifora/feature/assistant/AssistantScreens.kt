@@ -361,7 +361,7 @@ private fun ProposalCard(
 
     com.lifora.core.designsystem.component.GlassCard(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.as_offer, stringResource(kindName(w.kind))), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        Text(w.text, style = MaterialTheme.typography.bodyLarge)
+        Text(w.proposal.lock?.let { com.lifora.core.ui.lockText(it) } ?: w.text, style = MaterialTheme.typography.bodyLarge)
         val details = listOfNotNull(
             w.proposal.amountMinor?.let { f.money(it) },
             w.proposal.person,
@@ -428,4 +428,5 @@ private fun kindName(k: com.lifora.core.model.smart.SmartKind): Int = when (k) {
     com.lifora.core.model.smart.SmartKind.BORROW -> R.string.as_k_borrow
     com.lifora.core.model.smart.SmartKind.SECRET -> R.string.as_k_note
     com.lifora.core.model.smart.SmartKind.SHOPPING -> R.string.as_k_shopping
+    com.lifora.core.model.smart.SmartKind.PHONE_LOCK -> R.string.as_k_lock
 }

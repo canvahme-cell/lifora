@@ -170,4 +170,5 @@
     <string name="pl_failed">ফোন লক করা যায়নি</string>
     <string name="pl_failed_text">Lifora সহকারী বন্ধ আছে। Lifora → সেটিংস → Accessibility সহকারী থেকে চালু করুন।</string>
     <string name="pl_old_android">এর জন্য Android 9 বা নতুন লাগে।</string>
+    <string name="pl_kind">ফোন লক</string>
 </resources>

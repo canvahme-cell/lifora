@@ -357,4 +357,11 @@
     <string name="pl_offer">Always book %1$s under %2$s?</string>
     <string name="pl_offer_no">No</string>
     <string name="pl_offer_yes">Always</string>
+    <string name="inbox_kind_lock">Phone lock</string>
+    <string name="cap_lock_minutes">After how many minutes</string>
+    <string name="cap_lock_regular">Every day or on set days</string>
+    <string name="cap_lock_helper">Lifora helper is off, so the phone cannot be locked yet.</string>
+    <string name="cap_lock_turn_on">Turn on</string>
+    <string name="cap_lock_none">No such lock is set.</string>
+    <string name="cap_lock_instead">Takes the place of the lock at %1$s</string>
 </resources>

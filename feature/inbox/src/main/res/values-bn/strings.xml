@@ -357,4 +357,11 @@
     <string name="pl_offer">এখন থেকে %1$s সবসময় %2$s-এ?</string>
     <string name="pl_offer_no">না</string>
     <string name="pl_offer_yes">হ্যাঁ</string>
+    <string name="inbox_kind_lock">ফোন লক</string>
+    <string name="cap_lock_minutes">কত মিনিট পরে</string>
+    <string name="cap_lock_regular">প্রতিদিন বা বাছাই করা দিনে</string>
+    <string name="cap_lock_helper">Lifora সহকারী বন্ধ আছে, তাই এখনো ফোন লক করা যাবে না।</string>
+    <string name="cap_lock_turn_on">চালু করুন</string>
+    <string name="cap_lock_none">এমন কোনো লক চালু নেই।</string>
+    <string name="cap_lock_instead">%1$s-এর লকের বদলে এটা হবে</string>
 </resources>

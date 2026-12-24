@@ -272,4 +272,14 @@
     <string name="calc_back">Delete last</string>
     <string name="calc_bracket">Bracket</string>
     <string name="calc_percent">Percent</string>
+    <string name="pl_now">Right now</string>
+    <string name="pl_after_min">In %1$s min</string>
+    <string name="pl_after_hours">In %1$s h</string>
+    <string name="pl_after_both">In %1$s h %2$s min</string>
+    <string name="pl_every_day">Every day</string>
+    <string name="pl_when">When?</string>
+    <string name="pl_skip_next">Calls off the next lock</string>
+    <string name="pl_skip_time">Calls off the next lock at %1$s</string>
+    <string name="pl_all_off">Switches every lock off</string>
+    <string name="pl_time_off">Switches the %1$s lock off</string>
 </resources>

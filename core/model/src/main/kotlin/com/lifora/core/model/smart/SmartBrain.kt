@@ -95,6 +95,8 @@ data class SmartProposal(
     val keepReminding: Boolean = false,
     val repeat: String? = null,
     val items: List<BuyItem> = emptyList(),
+    /** For [SmartKind.PHONE_LOCK]: when to lock, or what to call off. */
+    val lock: LockAsk? = null,
     /** Ring as a full alarm rather than a notification. */
     val alarm: Boolean = false,
     /** Fields the AI was not certain of ("amount", "date"…), for the user to look at. */
@@ -111,6 +113,7 @@ data class SmartProposal(
     val missing: String?
         get() = when {
             kind == SmartKind.SECRET -> "login".takeIf { secret?.fields.orEmpty().none { it.value.isNotBlank() } }
+            kind == SmartKind.PHONE_LOCK -> if (lock == null) "time" else lock.missing()
             kind.isMoney && (amountMinor ?: 0) <= 0 -> "amount"
             isMoney && accountId == null && ("account" in unsure || kind == SmartKind.TRANSFER) -> "account"
             isMoney && kind != SmartKind.TRANSFER && businessUnitId == null && businessFrom == null && "business" in unsure && "business" in said -> "business"
@@ -127,7 +130,8 @@ data class SmartProposal(
         val things = items.joinToString(", ") { (it.name + " " + it.quantity).trim() }
         return listOfNotNull(title.trim(), things, person, money, listOfNotNull(date, time).joinToString(" ")).filter { it.isNotBlank() }.distinct().joinToString(" · ")
     }
-    val confident: Boolean get() = confidence >= 0.75
+    /** Sure enough to be added together with others. Never the phone's lock: "in 10 minutes" is only right when it is said. */
+    val confident: Boolean get() = confidence >= 0.75 && kind != SmartKind.PHONE_LOCK
 }
 
 /** The user's own rule: text containing [phrase] is always [kind] (with category / account), optionally added without asking. */
@@ -241,6 +245,8 @@ class SmartBrain(var state: BrainState = BrainState()) {
 
     /** The user accepted [kind] (and maybe a category) for [text]: learn from it. Corrections count double. */
     fun learn(text: String, kind: SmartKind, categoryId: String? = null, corrected: Boolean = false) {
+        // Only the AI hears an order to lock the phone; the word memory never guesses one.
+        if (kind == SmartKind.PHONE_LOCK) return
         state.kinds.learn(text, kind.name, if (corrected) 2.0 else 1.0)
         if (categoryId != null) state.categories.learn(text, categoryId, if (corrected) 2.0 else 1.0)
         val key = Phrase.phraseOf(text) ?: return

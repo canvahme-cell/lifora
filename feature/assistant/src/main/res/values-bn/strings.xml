@@ -133,4 +133,5 @@
     <string name="ai_brain_report">এ মাসে ইনবক্সের %1$dটি জিনিস রাখা হয়েছে; এর %2$d%% AI ছাড়াই ফোনেই সাজানো।</string>
     <string name="as_k_shopping">বাজারের তালিকা</string>
     <string name="as_err_secret">এটা লগইন বা পাসওয়ার্ড মনে হচ্ছে, তাই এখানে পাঠানো বা রাখা হয়নি। ক্যাপচার (+) থেকে দিন, এনক্রিপ্টেড Vault-এ যাবে।</string>
+    <string name="as_k_lock">ফোন লক</string>
 </resources>

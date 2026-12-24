@@ -244,6 +244,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     "note" -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.NOTE.name))
                     "scan" -> navController.navigate(com.lifora.feature.finance.ReceiptRoute())
                     "inbox" -> navController.navigateToInbox()
+                    "lock" -> navController.navigate(com.lifora.feature.settings.PhoneLockRoute) { launchSingleTop = true }
                     "links" -> navController.navigate(com.lifora.feature.inbox.LinksRoute)
                     "clipboard" -> navController.navigate(com.lifora.feature.inbox.ClipboardRoute)
                     "secrets" -> navController.navigateToSecrets()

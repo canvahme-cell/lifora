@@ -92,6 +92,7 @@ class InboxTriageWorker @AssistedInject constructor(
                 SmartKind.BORROW -> R.string.tr_k_borrow
                 SmartKind.SECRET -> R.string.tr_k_secret
                 SmartKind.SHOPPING -> R.string.tr_k_shopping
+                SmartKind.PHONE_LOCK -> R.string.pl_kind
             },
         )
 

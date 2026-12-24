@@ -70,12 +70,11 @@ import com.lifora.core.model.smart.LockTime
 import com.lifora.core.model.smart.PhoneLockPlan
 import com.lifora.core.ui.LocalAppFormatter
 import com.lifora.core.ui.SmartTimeDialog
+import com.lifora.core.ui.WeekDays
 import com.lifora.core.ui.time12
 import kotlinx.coroutines.delay
-import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.TextStyle
 import com.lifora.core.ui.R as UiR
 
 private val MINUTES = listOf(10, 20, 30, 45, 60, 90)
@@ -223,20 +222,6 @@ private fun TimeCard(t: LockTime, onTime: () -> Unit, onChange: (LockTime) -> Un
             ActionIcon(Icons.Outlined.DeleteOutline, stringResource(UiR.string.action_delete), onRemove)
             Switch(t.on, { onChange(t.copy(on = it)) })
         }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            // The week starts on Saturday, as in the rest of the app.
-            (0L..6L).map { DayOfWeek.SATURDAY.plus(it) }.forEach { d ->
-                val on = d.value in t.days
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = if (on) 1f else 0.08f))
-                        .clickable { onChange(t.copy(days = (if (on) t.days - d.value else t.days + d.value).takeIf { it.size < 7 }.orEmpty())) }
-                        .semantics { contentDescription = d.getDisplayName(TextStyle.FULL, f.locale) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // "বৃহস্পতি" is too long for its circle.
-                    Text(if (f.isBangla) d.getDisplayName(TextStyle.SHORT, f.locale).removeSuffix("স্পতি") else d.getDisplayName(TextStyle.NARROW, f.locale), style = if (f.isBangla) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                }
-            }
-        }
+        WeekDays(t.days, { onChange(t.copy(days = it)) }, Modifier.padding(top = 8.dp))
     }
 }

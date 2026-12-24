@@ -330,7 +330,7 @@
     <string name="lk_times">ঠিক করা সময়</string>
     <string name="lk_add">সময় যোগ করুন</string>
     <string name="lk_every_day">প্রতিদিন</string>
-    <string name="lk_hint">লক হওয়ার এক মিনিট আগে নোটিফিকেশন আসবে, সেখানে আরও ১০ মিনিট নিতে বা বাদ দিতে পারবেন। কল চললে বা অ্যালার্ম বাজলে অপেক্ষা করবে। খুলবেন আগের মতোই।</string>
+    <string name="lk_hint">লক হওয়ার এক মিনিট আগে নোটিফিকেশন আসবে, সেখানে আরও ১০ মিনিট নিতে বা বাদ দিতে পারবেন। কল চললে বা অ্যালার্ম বাজলে অপেক্ষা করবে। খুলবেন আগের মতোই।\n\nLifora-কে মুখেও বলতে পারেন: “আধা ঘণ্টা পরে ফোন লক করো”।</string>
     <string name="lk_try">এখনই লক করে দেখুন</string>
     <string name="lk_need">আগে Lifora সহকারী চালু করুন</string>
     <string name="lk_need_desc">Android শুধু Accessibility অনুমতি দিয়েই কোনো অ্যাপকে ফোন লক করতে দেয়। এর জন্য স্ক্রিনের কিছুই পড়া হয় না।</string>

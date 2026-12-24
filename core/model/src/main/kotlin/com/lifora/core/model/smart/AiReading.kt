@@ -48,6 +48,10 @@ data class AiAction(
     val person: String? = null,
     val items: List<BuyItem> = emptyList(),
     val login: AiLogin? = null,
+    /** For PHONE_LOCK: after so many minutes, on which days ("FRIDAY"), or call it off. */
+    val minutes: Double? = null,
+    val days: List<String> = emptyList(),
+    val stop: Boolean = false,
     /** "account" and "business" when the user named them. */
     val said: List<String> = emptyList(),
     /** What the user should look at before saving ("amount", "date"…). */
@@ -58,7 +62,22 @@ data class AiAction(
     val clock: LocalTime? get() = time?.let { runCatching { LocalTime.parse(it.trim().padStart(5, '0')) }.getOrNull() }
     val amountMinor: Long? get() = amount?.takeIf { it > 0 && it < 1e13 }?.let { BigDecimal.valueOf(it).movePointRight(2).toLong() }
 
-    fun toProposal() = SmartProposal(
+    private fun toLock(): LockAsk {
+        val r = repeat?.trim()?.uppercase()
+        val on = days.mapNotNull { LockAsk.dayOf(it) }.toSet().ifEmpty { if (r == "WEEKLY") setOfNotNull(day?.dayOfWeek?.value) else emptySet() }
+        val regular = r == "DAILY" || r == "WEEKLY"
+        return LockAsk(
+            minutes = minutes?.takeIf { !regular && !stop && it >= 0 && it <= LockAsk.MOST }?.let { Math.round(it).toInt() },
+            day = day.takeIf { !regular }, time = clock, regular = regular, days = if (regular && on.size < 7) on else emptySet(), off = stop,
+        )
+    }
+
+    fun toProposal() = if (smartKind == SmartKind.PHONE_LOCK) {
+        SmartProposal(
+            kind = SmartKind.PHONE_LOCK, confidence = if (unsure.isEmpty()) 0.95 else 0.5, title = title.trim(), body = "",
+            lock = toLock(), unsure = unsure, reasons = listOf(Reason(ReasonCode.AI)),
+        )
+    } else SmartProposal(
         kind = smartKind ?: SmartKind.NOTE,
         confidence = if (unsure.isEmpty()) 0.95 else 0.5,
         title = title.trim(), body = note.trim(), amountMinor = amountMinor, date = day, time = clock,
@@ -91,7 +110,7 @@ data class AiReading(val actions: List<AiAction> = emptyList()) {
         actions.forEachIndexed { i, a ->
             val n = i + 1
             if (a.smartKind == null) add("Action $n has the unknown kind \"${a.kind}\".")
-            if (a.title.isBlank()) add("Action $n has no title.")
+            if (a.title.isBlank() && a.smartKind != SmartKind.PHONE_LOCK) add("Action $n has no title.")
             if (copies(a.title, said)) add("The title of action $n repeats the user's sentence. Write only what the thing is, in a few words.")
             if (a.smartKind?.isMoney == true && copies(a.note, said)) add("The note of action $n repeats the user's sentence. Leave it empty.")
             if (today != null && (a.smartKind == SmartKind.TASK || a.smartKind == SmartKind.SHOPPING) && a.day?.isBefore(today) == true) {
@@ -112,7 +131,13 @@ data class AiReading(val actions: List<AiAction> = emptyList()) {
                 add("The amount ${BigDecimal.valueOf(m).toPlainString()} of action $n is not in the message, which has these numbers: ${numbers(said).joinToString { it.toPlainString() }}. Read it again.")
             }
             if (a.smartKind == SmartKind.TRANSFER && a.account != null && a.account == a.toAccount) add("Action $n moves money from an account to the same account. Leave out the one that was not said.")
-            if (a.repeat?.trim()?.uppercase() in setOf("WEEKLY", "MONTHLY", "YEARLY") && a.day == null) add("Action $n repeats, so its date must be the first day it falls on.")
+            if (a.smartKind == SmartKind.PHONE_LOCK) {
+                if (!a.stop && a.minutes == null && a.clock == null && "time" !in a.unsure) add("Action $n locks the phone but has neither minutes nor time. If they did not say when, put \"time\" in unsure.")
+                if (a.minutes != null && (a.minutes < 0 || a.minutes > LockAsk.MOST)) add("The minutes of action $n must be from 0 to ${LockAsk.MOST}.")
+                if (!a.repeat.isNullOrBlank() && a.repeat.trim().uppercase() !in setOf("DAILY", "WEEKLY")) add("The phone's lock in action $n can only repeat DAILY or WEEKLY.")
+                a.days.filter { LockAsk.dayOf(it) == null }.forEach { add("\"$it\" in the days of action $n is not a day like FRIDAY.") }
+                if (a.repeat?.trim()?.uppercase() == "WEEKLY" && a.days.isEmpty() && a.day == null) add("Action $n repeats weekly, so it needs days.")
+            } else if (a.repeat?.trim()?.uppercase() in setOf("WEEKLY", "MONTHLY", "YEARLY") && a.day == null) add("Action $n repeats, so its date must be the first day it falls on.")
             if (!a.date.isNullOrBlank() && a.day == null) add("The date \"${a.date}\" of action $n is not yyyy-mm-dd.")
             if (!a.time.isNullOrBlank() && a.clock == null) add("The time \"${a.time}\" of action $n is not HH:mm (24 hours).")
         }

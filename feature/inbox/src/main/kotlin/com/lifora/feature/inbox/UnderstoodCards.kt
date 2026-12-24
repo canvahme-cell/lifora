@@ -45,15 +45,18 @@ import com.lifora.core.designsystem.component.ActionIcon
 import com.lifora.core.designsystem.component.GlassCard
 import com.lifora.core.designsystem.component.GradientButton
 import com.lifora.core.designsystem.component.GradientIcon
+import com.lifora.core.data.lock.PhoneLock
 import com.lifora.core.model.finance.Account
 import com.lifora.core.model.finance.BusinessUnit
 import com.lifora.core.model.finance.Category
 import com.lifora.core.model.finance.CategoryKind
 import com.lifora.core.model.records.LinkTools
 import com.lifora.core.model.smart.BuyItem
+import com.lifora.core.model.smart.LockAsk
 import com.lifora.core.model.smart.MoneyPlace
 import com.lifora.core.model.smart.SmartKind
 import com.lifora.core.model.smart.SmartProposal
+import com.lifora.core.model.smart.with
 import com.lifora.core.ui.DateRow
 import com.lifora.core.ui.FinanceIcons
 import com.lifora.core.ui.GlassSelect
@@ -62,6 +65,7 @@ import com.lifora.core.ui.PickItem
 import com.lifora.core.ui.TimeField
 import com.lifora.core.ui.VoicePrefs
 import com.lifora.core.ui.label
+import com.lifora.core.ui.time12
 import kotlinx.coroutines.delay
 import java.math.BigDecimal
 import java.time.Instant
@@ -136,12 +140,13 @@ internal fun AiPanel(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?) {
                 }
             }
         }
+        val lockReady = lockReady()
         val secrets = list.any { it.p.kind == SmartKind.SECRET }
         GradientButton(
             if (list.size == 1) stringResource(if (secrets) R.string.cap_save_vault else R.string.cap_add_now) else stringResource(R.string.cap_add_all, list.size),
             onClick = { vm.addCards(onVault = { onOpenVault?.invoke() }) },
             icon = if (list.size == 1 && secrets) Icons.Outlined.Lock else Icons.Outlined.Check,
-            enabled = list.isNotEmpty() && list.all { it.p.missing == null },
+            enabled = list.isNotEmpty() && list.all { it.p.missing == null } && (lockReady || list.none { it.p.lock?.off == false }),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -164,9 +169,9 @@ internal fun UnderstoodCard(
             GradientIcon(kindIcon(p.kind), kindColors(p.kind), size = 36.dp, iconSize = 18.dp, shape = RoundedCornerShape(11.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(p.title.ifBlank { kindLabel(p.kind) }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(p.lock?.let { com.lifora.core.ui.lockText(it) } ?: p.title.ifBlank { kindLabel(p.kind) }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    (listOfNotNull(kindLabel(p.kind), p.person) + detailsOf(p, p.categoryId?.let { categories[it] }?.label()).map { it.second } + listOfNotNull(if (p.keepReminding) stringResource(R.string.cap_f_keep) else null)).joinToString(" · "),
+                    (listOfNotNull(kindLabel(p.kind), p.person) + detailsOf(p.copy(lock = null), p.categoryId?.let { categories[it] }?.label()).map { it.second } + listOfNotNull(if (p.keepReminding) stringResource(R.string.cap_f_keep) else null)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
                 )
                 if (!open && p.items.isNotEmpty()) Text(p.items.joinToString(", ") { (it.name + " " + it.quantity).trim() }, style = MaterialTheme.typography.bodyMedium)
@@ -176,6 +181,7 @@ internal fun UnderstoodCard(
             if (onRemove != null) ActionIcon(Icons.Outlined.Close, stringResource(R.string.cap_card_remove), onRemove)
         }
         if (p.isMoney && place != null && accounts.isNotEmpty()) MoneyPlaceBar(p, place, accounts, businesses, onChange, Modifier.padding(top = 10.dp))
+        if (p.kind == SmartKind.PHONE_LOCK) LockNotice(p.lock)
         if (needsLook(p)) {
             val fields = (listOfNotNull(p.missing) + p.unsure).distinct().filter { it !in ON_CARD }.mapNotNull { fieldName(it) }
             Text(
@@ -201,8 +207,17 @@ private fun Fields(p: SmartProposal, categories: Map<String, Category>, place: M
         GlassSelect(
             label = stringResource(R.string.cap_f_kind),
             items = SmartKind.entries.filter { it != SmartKind.SECRET }.map { PickItem(it, kindLabel(it), icon = kindIcon(it), colors = kindColors(it)) },
-            selected = p.kind, onSelect = { sure("kind", placed(p.copy(kind = it, categoryId = null))) }, icon = kindIcon(p.kind),
+            selected = p.kind,
+            onSelect = {
+                // What was already read of the time is kept when the kind changes to or from a phone lock.
+                val lock = if (it != SmartKind.PHONE_LOCK) null else p.lock ?: LockAsk(minutes = 30.takeIf { _ -> p.time == null }, day = p.date, time = p.time)
+                sure("kind", placed(p.copy(kind = it, categoryId = null, lock = lock, date = p.date ?: p.lock?.day, time = p.time ?: p.lock?.time)))
+            }, icon = kindIcon(p.kind),
         )
+    }
+    if (p.kind == SmartKind.PHONE_LOCK) {
+        LockFields(p.lock ?: LockAsk()) { sure("time", p.copy(lock = it, unsure = p.unsure - "date")) }
+        return
     }
     LiforaTextField(p.title, { sure("title", p.copy(title = it)) }, stringResource(R.string.cap_f_title))
     if (p.isMoney) {
@@ -261,6 +276,68 @@ private fun Fields(p: SmartProposal, categories: Map<String, Category>, place: M
         )
     }
     if (!p.isMoney && p.kind != SmartKind.SHOPPING) LiforaTextField(p.body, { onChange(p.copy(body = it)) }, stringResource(R.string.cap_f_note), singleLine = false, minLines = if (p.kind == SmartKind.TASK) 1 else 3)
+}
+
+/** When the phone locks: after so many minutes, once at a time, or regularly. */
+@Composable
+private fun LockFields(a: LockAsk, onChange: (LockAsk) -> Unit) {
+    if (a.off) return
+    if (a.minutes != null) {
+        var typed by rememberSaveable { mutableStateOf(a.minutes.toString()) }
+        LiforaTextField(
+            typed,
+            { v ->
+                typed = v.filter { it.isDigit() }.take(5)
+                // An empty field is not "now": that would lock the phone at once.
+                onChange(a.copy(minutes = com.lifora.core.model.smart.BanglaLatin.digitsToAscii(typed).toIntOrNull() ?: -1))
+            },
+            stringResource(R.string.cap_lock_minutes), keyboardType = KeyboardType.Number,
+        )
+        return
+    }
+    val zone = ZoneId.systemDefault()
+    TimeField(stringResource(R.string.inbox_f_time), a.time?.toString().orEmpty(), { t -> onChange(a.copy(time = runCatching { LocalTime.parse(t) }.getOrNull())) })
+    Toggle(stringResource(R.string.cap_lock_regular), a.regular) { onChange(a.copy(regular = it, day = null, days = emptySet())) }
+    if (a.regular) com.lifora.core.ui.WeekDays(a.days, { onChange(a.copy(days = it)) })
+    else DateRow(
+        stringResource(R.string.inbox_f_date), a.day?.atStartOfDay(zone)?.toInstant()?.toEpochMilli(),
+        { m -> onChange(a.copy(day = m?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() })) }, clearable = true,
+    )
+}
+
+/** Whether the phone can lock itself; looked at again on coming back from the settings. */
+@Composable
+private fun lockReady(): Boolean {
+    val context = LocalContext.current
+    var ready by androidx.compose.runtime.remember { mutableStateOf(PhoneLock.ready(context)) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { ready = PhoneLock.ready(context) }
+    return ready
+}
+
+/** What stands in the way of a lock, or what it takes the place of. */
+@Composable
+private fun LockNotice(a: LockAsk?) {
+    val context = LocalContext.current
+    val f = com.lifora.core.ui.LocalAppFormatter.current
+    if (a == null) return
+    val now = System.currentTimeMillis()
+    val zone = ZoneId.systemDefault()
+    val plan = PhoneLock.load(context)
+    val small = MaterialTheme.typography.bodySmall
+    if (!a.off && !lockReady()) {
+        Text(stringResource(R.string.cap_lock_helper), style = small, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp))
+        TextButton(onClick = { openPhoneLock(context) }) { Text(stringResource(R.string.cap_lock_turn_on)) }
+    } else if (a.off && plan.with(a, now, zone, "") == plan) {
+        Text(stringResource(R.string.cap_lock_none), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+    } else if (!a.off && !a.regular && a.minutes != 0) plan.timerAt?.takeIf { it > now }?.let {
+        Text(stringResource(R.string.cap_lock_instead, f.time12(Instant.ofEpochMilli(it).atZone(zone).toLocalTime())), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** Settings → Phone lock, also from the small window over other apps. */
+internal fun openPhoneLock(c: android.content.Context) {
+    val i = c.packageManager.getLaunchIntentForPackage(c.packageName) ?: return
+    c.startActivity(i.setAction("com.lifora.app.QUICK").setData(android.net.Uri.parse("lifora://quick/lock")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 @Composable

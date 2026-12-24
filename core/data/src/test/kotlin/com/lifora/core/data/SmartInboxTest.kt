@@ -46,7 +46,7 @@ class SmartInboxTest {
     }
     private val ledger = com.lifora.core.data.finance.LedgerRepository(db, db.dueDao(), db.txnDao(), clock, searchProvider)
     private val reconciler = com.lifora.core.data.capture.MoneyReconciler(inbox, clock, context)
-    private val smart = SmartInboxRepository(storage, recordRepo, txns, finance, inbox, ledger, reconciler, com.lifora.core.data.records.DailyLogRepository(recordRepo))
+    private val smart = SmartInboxRepository(androidx.test.core.app.ApplicationProvider.getApplicationContext(), storage, recordRepo, txns, finance, inbox, ledger, reconciler, com.lifora.core.data.records.DailyLogRepository(recordRepo))
 
     @After
     fun close() = db.close()

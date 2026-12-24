@@ -18,6 +18,8 @@ enum class SmartKind {
     SECRET,
     /** Things to buy: they go on the bazar list, with a reminder when one was asked for. */
     SHOPPING,
+    /** The phone turns its screen off and locks itself, at a time or after a while. */
+    PHONE_LOCK,
     ;
 
     val isMoney: Boolean get() = this == EXPENSE || this == INCOME || this == TRANSFER || this == LEND || this == BORROW

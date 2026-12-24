@@ -133,4 +133,5 @@
     <string name="ai_brain_report">This month %1$d Inbox items were filed; %2$d%% were sorted on the phone without AI.</string>
     <string name="as_k_shopping">bazar list</string>
     <string name="as_err_secret">This looks like a login, so it was not sent or kept here. Add it from Capture (+) and it goes to the encrypted Vault.</string>
+    <string name="as_k_lock">phone lock</string>
 </resources>

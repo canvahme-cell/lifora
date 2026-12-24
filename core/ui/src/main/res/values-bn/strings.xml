@@ -272,4 +272,14 @@
     <string name="calc_back">শেষেরটা মুছুন</string>
     <string name="calc_bracket">বন্ধনী</string>
     <string name="calc_percent">শতাংশ</string>
+    <string name="pl_now">এখনই</string>
+    <string name="pl_after_min">%1$s মিনিট পরে</string>
+    <string name="pl_after_hours">%1$s ঘণ্টা পরে</string>
+    <string name="pl_after_both">%1$s ঘণ্টা %2$s মিনিট পরে</string>
+    <string name="pl_every_day">প্রতিদিন</string>
+    <string name="pl_when">কখন?</string>
+    <string name="pl_skip_next">পরের লকটা বাতিল হবে</string>
+    <string name="pl_skip_time">%1$s-এর পরের লকটা বাতিল হবে</string>
+    <string name="pl_all_off">সব লক বন্ধ হবে</string>
+    <string name="pl_time_off">%1$s-এর লক বন্ধ হবে</string>
 </resources>

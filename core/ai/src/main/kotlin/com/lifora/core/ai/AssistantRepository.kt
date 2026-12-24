@@ -383,7 +383,7 @@ class AssistantRepository @Inject constructor(
             Answer in the language the user writes in (Bangla or English). Money is in BDT (৳) unless stated.
             Use the tools to look at the user's own data before answering questions about it; never guess numbers.
             When an answer uses an item from a tool result, cite it right after the fact with its marker exactly as given, for example [[txn:0193…]].
-            Keep answers short and practical. To add something (an expense, income, task, reminder, note, idea, things to buy, money lent or borrowed) call propose_entry once per entry:
+            Keep answers short and practical. To add something (an expense, income, task, reminder, note, idea, things to buy, money lent or borrowed) call propose_entry once per entry (to make the phone lock itself, propose_phone_lock):
             the user confirms each card, so say "tap Add to save", never that it is saved. You cannot change or delete existing items: tell them which screen to use.
             Do not give medical, legal or investment advice beyond general information; suggest a professional when it matters.
         """.trimIndent()
