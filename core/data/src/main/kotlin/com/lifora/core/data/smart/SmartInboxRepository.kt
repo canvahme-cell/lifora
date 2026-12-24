@@ -310,8 +310,9 @@ class SmartInboxRepository @Inject constructor(
                     Transaction(
                         id = "", type = type, amountMinor = amount, currency = account.currency, occurredAt = at, accountId = account.id,
                         businessUnitId = p.businessUnitId ?: account.defaultBusinessUnitId ?: last.businessUnitId, categoryId = categoryId,
-                        // A money capture is one clean line; take only that (not any flag line) so the note stays clean.
-                        description = item.text.lineSequence().firstOrNull()?.take(180).orEmpty().ifBlank { item.text.take(180) },
+                        // Prefer the cleaned title (Optimize strips the amount from it) so the amount is not repeated in
+                        // the note; fall back to the first captured line.
+                        description = p.title.trim().take(180).ifBlank { item.text.lineSequence().firstOrNull()?.take(180).orEmpty().ifBlank { item.text.take(180) } },
                     ),
                 )
             }

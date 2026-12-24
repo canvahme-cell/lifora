@@ -34,7 +34,7 @@
     <string name="inbox_add_all_sure">নিশ্চিতগুলো সব যোগ</string>
     <string name="inbox_not_sure">নিশ্চিত নই</string>
     <string name="inbox_act_add">যোগ করুন</string>
-    <string name="inbox_act_ai">AI দিয়ে সাজান</string>
+    <string name="inbox_act_ai">অপটিমাইজ</string>
     <string name="inbox_edit_text">লেখা বদলান</string>
     <string name="why_amount">টাকার পরিমাণ</string>
     <string name="why_date">তারিখ</string>
@@ -73,7 +73,7 @@
     <string name="cap_clip_title">কপি করা লেখা</string>
     <string name="cap_voice_title">ভয়েস কমান্ড</string>
     <string name="cap_ai_busy">AI-কে জিজ্ঞেস করছি…</string>
-    <string name="cap_ai_done">AI সাজিয়েছে — দেখে নিয়ে যোগ করুন</string>
+    <string name="cap_ai_done">অপটিমাইজ হয়েছে — দেখে নিয়ে যোগ করুন</string>
     <string name="cap_floating_title">Lifora-তে যোগ</string>
     <string name="cap_clip_found">কপি করা লেখা পাওয়া গেছে</string>
     <string name="cap_clip_ask">Inbox-এ নেবেন?</string>

@@ -164,12 +164,14 @@ class CaptureFlowViewModel @Inject constructor(
                 onSuccess = { a ->
                     val base = runCatching { smart.analyze(t) }.getOrNull()
                     val kind = runCatching { SmartKind.valueOf(a.kind) }.getOrDefault(SmartKind.NOTE)
+                    val secret = if (kind == SmartKind.SECRET) a.toSecretDraft() else null
                     ai.value = t to SmartProposal(
-                        kind = kind, confidence = 0.9, title = a.title.ifBlank { t.lines().first() }, body = a.body,
+                        kind = kind, confidence = 0.9, title = a.title.ifBlank { secret?.title ?: t.lines().first() }, body = if (kind == SmartKind.SECRET) "" else a.body,
                         amountMinor = a.amount?.let { java.math.BigDecimal.valueOf(it).movePointRight(2).toLong() } ?: base?.amountMinor,
                         date = a.dueDate ?: base?.date, time = base?.time, categoryKey = base?.categoryKey,
                         categoryId = a.category?.let { n -> cats.firstOrNull { (it.name ?: it.systemKey).equals(n.trim(), ignoreCase = true) }?.id } ?: base?.categoryId,
                         accountType = base?.accountType, incoming = base?.incoming, person = a.person ?: base?.person,
+                        secret = secret,
                         reasons = listOf(com.lifora.core.model.smart.Reason(com.lifora.core.model.smart.ReasonCode.AI)),
                         alternatives = listOfNotNull(base?.kind).filter { it != kind },
                     )

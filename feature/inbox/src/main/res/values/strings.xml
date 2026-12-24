@@ -34,7 +34,7 @@
     <string name="inbox_add_all_sure">Add all sure ones</string>
     <string name="inbox_not_sure">Not sure</string>
     <string name="inbox_act_add">Add</string>
-    <string name="inbox_act_ai">Arrange with AI</string>
+    <string name="inbox_act_ai">Optimize</string>
     <string name="inbox_edit_text">Edit text</string>
     <string name="why_amount">amount</string>
     <string name="why_date">date</string>
@@ -73,7 +73,7 @@
     <string name="cap_clip_title">Copied text</string>
     <string name="cap_voice_title">Voice command</string>
     <string name="cap_ai_busy">Asking the AI…</string>
-    <string name="cap_ai_done">Arranged by the AI — check it, then add</string>
+    <string name="cap_ai_done">Optimized — check it, then add</string>
     <string name="cap_floating_title">Add to Lifora</string>
     <string name="cap_clip_found">Copied text found</string>
     <string name="cap_clip_ask">Add it to the Inbox?</string>

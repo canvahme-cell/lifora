@@ -15,11 +15,11 @@ class SecretDetectTest {
         SecretDetect.detect(text)?.fields?.firstOrNull { it.type == type }?.value
 
     @Test fun englishLoginParsesAccountAndKeepsLatin() {
-        val d = SecretDetect.detect("ubuntu username HM Imran and password Howlader")
+        val d = SecretDetect.detect("ubuntu username Rahim Khan and password abcd1234")
         assertNotNull(d)
         assertEquals(SecretTemplate.SERVER, d!!.template)
-        assertEquals("HM Imran", d.fields.first { it.type == FieldType.USERNAME }.value)
-        assertEquals("Howlader", d.fields.first { it.type == FieldType.PASSWORD }.value)
+        assertEquals("Rahim Khan", d.fields.first { it.type == FieldType.USERNAME }.value)
+        assertEquals("abcd1234", d.fields.first { it.type == FieldType.PASSWORD }.value)
     }
 
     @Test fun gmailPasswordPicksEmailAccountTemplate() {
@@ -31,7 +31,7 @@ class SecretDetectTest {
 
     @Test fun banglaLoginIsRomanisedToLatin() {
         // The recogniser writes everything in Bangla; secret values must come out in Latin.
-        val d = SecretDetect.detect("উবুন্টু পাসওয়ার্ড হাওলাদার")
+        val d = SecretDetect.detect("উবুন্টু পাসওয়ার্ড আকাশ১২৩")
         assertNotNull(d)
         val pass = d!!.fields.first { it.type == FieldType.PASSWORD }.value
         assertTrue("password should be romanised, was: $pass", pass.all { it.code < 128 } && pass.isNotBlank())
