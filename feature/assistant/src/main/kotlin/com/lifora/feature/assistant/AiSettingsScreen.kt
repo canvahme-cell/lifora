@@ -120,14 +120,15 @@ class AiSettingsViewModel @Inject constructor(
 
     fun save(c: AiConnection, key: String?) = run { message.value = "MODELS:" + repo.saveConnection(c, key) }
     fun delete(id: String) = run { repo.deleteConnection(id) }
-    /** Test state per "connectionId|model": null = not run, Running, or the result. */
+    /** Test state per "task|connectionId|model" ([testKey]): null = not run, Running, or the result. */
     val tests = MutableStateFlow<Map<String, TestState>>(emptyMap())
-    fun test(step: RouteStep) {
-        val k = step.connectionId + "|" + step.model
+    fun testKey(task: AiTask, step: RouteStep) = "${task.name}|${step.connectionId}|${step.model}"
+    fun test(task: AiTask, step: RouteStep) {
+        val k = testKey(task, step)
         if (tests.value[k] == TestState.Running) return
         tests.value = tests.value + (k to TestState.Running)
         viewModelScope.launch {
-            val r = runCatching { repo.test(step.connectionId, step.model) }.getOrElse { com.lifora.core.ai.TestResult(false, 0, 0, 0, AiException.Kind.NETWORK.name) }
+            val r = runCatching { repo.test(step.connectionId, step.model, task) }.getOrElse { com.lifora.core.ai.TestResult(false, 0, 0, 0, AiException.Kind.NETWORK.name) }
             tests.value = tests.value + (k to TestState.Done(r))
         }
     }
@@ -299,7 +300,7 @@ fun AiSettingsScreen(
                 GlassCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(task.label(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        ActionIcon(Icons.Outlined.Add, stringResource(R.string.ai_add_step), { addStepFor = task }, enabled = setup.connections.isNotEmpty())
+                        ActionIcon(Icons.Outlined.Add, stringResource(R.string.ai_add_step), { addStepFor = task }, enabled = setup.connectionsFor(task).isNotEmpty())
                     }
                     if (steps.isEmpty()) Text(stringResource(R.string.ai_no_steps), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     steps.forEachIndexed { i, st ->
@@ -310,18 +311,18 @@ fun AiSettingsScreen(
                                 Text(st.model, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                                 Text(c?.name ?: "?", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            val ts = tests[st.connectionId + "|" + st.model]
+                            val ts = tests[viewModel.testKey(task, st)]
                             if (ts == TestState.Running) {
                                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
                             } else {
-                                ActionIcon(Icons.Outlined.NetworkCheck, stringResource(R.string.ai_test), { viewModel.test(st) })
+                                ActionIcon(Icons.Outlined.NetworkCheck, stringResource(R.string.ai_test), { viewModel.test(task, st) })
                             }
                             if (i > 0) ActionIcon(Icons.Outlined.KeyboardArrowUp, stringResource(UiR.string.action_move_up), {
                                 viewModel.setRoute(task, steps.toMutableList().apply { add(i - 1, removeAt(i)) })
                             })
                             ActionIcon(Icons.Outlined.Close, stringResource(UiR.string.action_remove), { viewModel.setRoute(task, steps.filterIndexed { j, _ -> j != i }) })
                         }
-                        TestLine(tests[st.connectionId + "|" + st.model])
+                        TestLine(tests[viewModel.testKey(task, st)])
                     }
                     advice[task]?.let { better ->
                         Spacer(Modifier.height(6.dp))
@@ -365,12 +366,12 @@ fun AiSettingsScreen(
     }
 
     addStepFor?.let { task ->
-        var conn by rememberSaveable { mutableStateOf<String?>(setup.connections.singleOrNull()?.id) }
+        var conn by rememberSaveable { mutableStateOf<String?>(setup.connectionsFor(task).singleOrNull()?.id) }
         val c = conn?.let { setup.connection(it) }
         if (c == null) {
             PickerSheet(
                 title = stringResource(R.string.ai_pick_connection),
-                items = setup.connections.map { PickItem(it.id, it.name, it.provider.label(), Icons.Outlined.AutoAwesome, it.provider.colors()) },
+                items = setup.connectionsFor(task).map { PickItem(it.id, it.name, it.provider.label(), Icons.Outlined.AutoAwesome, it.provider.colors()) },
                 selected = null, onPick = { conn = it }, onDismiss = { if (conn == null) addStepFor = null }, searchable = false,
             )
         } else {

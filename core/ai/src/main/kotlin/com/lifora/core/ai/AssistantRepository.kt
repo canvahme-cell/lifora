@@ -159,16 +159,22 @@ class AssistantRepository @Inject constructor(
         saveSetup(s.copy(routes = s.routes + (task to steps)))
     }
 
-    /** A tiny request through one connection and model, to check the key, address and model. */
-    suspend fun test(connectionId: String, model: String): TestResult {
+    /**
+     * A tiny request through one connection and model, to check the key, address and model. For writing down speech
+     * ([task] TRANSCRIBE, or a model made only for that) it is a second of silence: those models refuse plain text.
+     */
+    suspend fun test(connectionId: String, model: String, task: AiTask? = null): TestResult {
+        val speech = task == AiTask.TRANSCRIBE || (task == null && "transcribe" in model)
         val c = setup().connection(connectionId) ?: return TestResult(false, 0, 0, 0, AiException.Kind.NO_KEY.name)
         val k = key(c.id) ?: return TestResult(false, 0, 0, 0, AiException.Kind.NO_KEY.name)
         val start = System.currentTimeMillis()
         return try {
-            val r = providerFor(c).chat(model, k, "Reply with the single word OK.", listOf(ChatTurn("user", "ping")), emptyList(), ToolExecutor { _, _ -> "" }, 1, true)
+            val r = if (speech) providerFor(c).transcribe(model, k, SilentClip.bytes, SilentClip.MIME, "Bangla") else providerFor(c).chat(model, k, "Reply with the single word OK.", listOf(ChatTurn("user", "ping")), emptyList(), ToolExecutor { _, _ -> "" }, 1, true)
             val ms = System.currentTimeMillis() - start
             log("TEST", c, model, r, ms, null, 1)
-            TestResult(r.text.isNotBlank(), ms, r.inputTokens, r.outputTokens, if (r.text.isBlank()) "EMPTY" else null)
+            // Nobody speaks in the silent clip, so no words is the right answer there.
+            val ok = speech || r.text.isNotBlank()
+            TestResult(ok, ms, r.inputTokens, r.outputTokens, if (ok) null else "EMPTY")
         } catch (e: AiException) {
             val ms = System.currentTimeMillis() - start
             log("TEST", c, model, null, ms, e.kind.name, 1)

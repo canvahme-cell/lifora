@@ -46,6 +46,9 @@ data class AiSetup(val connections: List<AiConnection> = emptyList(), val routes
             connections.filter { it.provider in HEARS }.mapNotNull { c -> ModelCatalog.suggest(c, AiTask.TRANSCRIBE)?.let { RouteStep(c.id, it) } }
         }
 
+    /** Accounts that can do [task] at all: only some can hear audio. */
+    fun connectionsFor(task: AiTask) = if (task == AiTask.TRANSCRIBE) connections.filter { it.provider in HEARS } else connections
+
     companion object {
         /** Companies whose models Lifora can send audio to. */
         val HEARS = setOf(AiProvider.GEMINI)

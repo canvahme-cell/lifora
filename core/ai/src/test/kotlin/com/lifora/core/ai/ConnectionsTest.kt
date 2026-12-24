@@ -45,5 +45,20 @@ class ConnectionsTest {
         assertEquals(listOf(RouteStep("g", "gemini-transcribe-1")), AiSetup(listOf(claude, gemini)).speechSteps())
         assertEquals(emptyList<RouteStep>(), AiSetup(listOf(claude)).speechSteps())
         assertEquals(null, ModelCatalog.suggest(claude, AiTask.TRANSCRIBE))
+        assertEquals(listOf(gemini), AiSetup(listOf(claude, gemini)).connectionsFor(AiTask.TRANSCRIBE))
+        assertEquals(listOf(claude, gemini), AiSetup(listOf(claude, gemini)).connectionsFor(AiTask.INBOX))
+    }
+
+    @Test
+    fun silentClipIsWholeAacFrames() {
+        val b = SilentClip.bytes
+        var i = 0
+        while (i < b.size) {
+            // Each ADTS frame starts with twelve set bits and says how long it is.
+            assertEquals(0xFF, b[i].toInt() and 0xFF)
+            assertEquals(0xF0, b[i + 1].toInt() and 0xF0)
+            i += ((b[i + 3].toInt() and 3) shl 11) or ((b[i + 4].toInt() and 0xFF) shl 3) or ((b[i + 5].toInt() and 0xFF) shr 5)
+        }
+        assertEquals(b.size, i)
     }
 }
