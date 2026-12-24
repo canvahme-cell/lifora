@@ -25,7 +25,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -189,7 +193,8 @@ class ReminderPopupActivity : ComponentActivity() {
         Box(
             Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))
                 // Touching outside puts the card away only when unlocked; on the lock screen it stays until answered.
-                .clickable(remember { MutableInteractionSource() }, null) { if (!locked()) finish() },
+                .clickable(remember { MutableInteractionSource() }, null) { if (!locked()) finish() }
+                .safeDrawingPadding(),
             contentAlignment = Alignment.Center,
         ) {
             AnimatedVisibility(shownCard, enter = scaleIn(initialScale = 0.85f) + fadeIn()) {
@@ -197,6 +202,8 @@ class ReminderPopupActivity : ComponentActivity() {
                     Modifier.padding(24.dp).fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(28.dp))
                         .clickable(remember { MutableInteractionSource() }, null) {}
+                        // On a small screen, or with the keyboard open, everything can still be reached.
+                        .verticalScroll(rememberScrollState())
                         .padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -252,21 +259,17 @@ class ReminderPopupActivity : ComponentActivity() {
                         Text(stringResource(R.string.pop_stop))
                     }
                     Text(stringResource(R.string.pop_later), style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(5, 10, 20, 30).forEach { m ->
+                    // Wraps to a new line when the screen or the font leaves no room, so no choice is ever squeezed.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
+                        listOf(5, 10, 20, 30, 60).forEach { m ->
                             AssistChip(
                                 onClick = { snooze(a, m) },
-                                label = { Text(stringResource(R.string.pop_minutes, m)) },
+                                label = { Text(if (m == 60) stringResource(R.string.pop_hour) else stringResource(R.string.pop_minutes, m), maxLines = 1, softWrap = false) },
                                 leadingIcon = { Icon(Icons.Outlined.Snooze, null, Modifier.size(16.dp)) },
                             )
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AssistChip(
-                            onClick = { snooze(a, 60) },
-                            label = { Text(stringResource(R.string.pop_hour)) },
-                            leadingIcon = { Icon(Icons.Outlined.Snooze, null, Modifier.size(16.dp)) },
-                        )
                         OutlinedTextField(
                             custom, { v -> custom = v.filter { it.isDigit() }.take(4) },
                             label = { Text(stringResource(R.string.pop_custom)) }, singleLine = true,
