@@ -105,7 +105,7 @@ sealed interface CapturePhase {
 }
 
 /** One thing the AI understood, being checked by the user. */
-data class Understood(val id: Int, val p: SmartProposal)
+data class Understood(val id: Int, val p: SmartProposal, /** As the AI gave it, to learn from the changes. */ val read: SmartProposal = p)
 
 /** One capture: live suggestion while typing, save to Inbox, or add it straight away. Used by every way in. */
 @OptIn(FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -184,6 +184,7 @@ class CaptureFlowViewModel @Inject constructor(
             try {
                 val list = understanding.read(t)
                 ai.value = t to list.mapIndexed { i, p -> Understood(i, p) }
+                place.value = smart.moneyPlace()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -193,20 +194,44 @@ class CaptureFlowViewModel @Inject constructor(
         }
     }
 
-    fun changeCard(id: Int, p: SmartProposal) { ai.value = ai.value?.let { (t, l) -> t to l.map { if (it.id == id) Understood(id, p) else it } } }
+    fun changeCard(id: Int, p: SmartProposal) { ai.value = ai.value?.let { (t, l) -> t to l.map { if (it.id == id) it.copy(p = p) else it } } }
+
+    /** Fills in accounts and businesses; made anew when the user's lists or defaults change. */
+    val place = MutableStateFlow<com.lifora.core.model.smart.MoneyPlace?>(null)
+    init {
+        viewModelScope.launch { kotlinx.coroutines.flow.combine(finance.catalog, smart.moneyDefaults) { _, _ -> }.collect { place.value = smart.moneyPlace() } }
+    }
+
+    /** Every money card goes to the same account. */
+    fun sameAccount(accountId: String) {
+        val m = place.value ?: return
+        ai.value = ai.value?.let { (t, l) -> t to l.map { if (it.p.isMoney && it.p.kind != SmartKind.TRANSFER) it.copy(p = m.pickAccount(it.p, accountId)) else it } }
+    }
+
+    /** "Always there?" for a category the user keeps moving to the same place. */
+    val placeOffer: StateFlow<com.lifora.core.model.smart.PlaceOffer?> = smart.placeOffer
+    fun answerOffer(o: com.lifora.core.model.smart.PlaceOffer, yes: Boolean) {
+        viewModelScope.launch {
+            smart.answerOffer(o, yes)
+            val m = smart.moneyPlace()
+            place.value = m
+            if (yes) ai.value = ai.value?.let { (t, l) -> t to l.map { if (it.p.isMoney && it.p.categoryId == o.categoryId) it.copy(p = m.again(it.p)) else it } }
+        }
+    }
 
     /** Drops one card; without the last one there is no reading left. */
     fun removeCard(id: Int) { ai.value = ai.value?.let { (t, l) -> l.filter { it.id != id }.ifEmpty { null }?.let { t to it } } }
 
     /** Saves every card. A login goes to the Vault's editor (in memory only) and [onVault] opens it. */
     fun addCards(onVault: () -> Unit) {
-        val list = cards.value?.map { it.p } ?: return
+        val shown = cards.value ?: return
+        val list = shown.map { it.p }
         if (phase.value != CapturePhase.Editing || list.any { it.missing != null }) return
         phase.value = CapturePhase.Saving
         viewModelScope.launch {
             try {
                 val login = list.firstOrNull { it.kind == SmartKind.SECRET }
-                val (saved, kept) = smart.addAll(list)
+                val (saved, kept) = smart.addAll(list, read = shown.map { it.read })
                 if (login != null) {
                     login.secret?.let { secrets.stageDraft(it.copy(title = login.title)) }
                     reset()
@@ -221,7 +246,7 @@ class CaptureFlowViewModel @Inject constructor(
     }
 
     /** Lifora's own idea of where it goes: a learned habit ("Idea → LifOra"), else the suggested kind. */
-    val place: StateFlow<com.lifora.core.model.smart.Destination?> = suggestion.mapLatest { p ->
+    val whereTo: StateFlow<com.lifora.core.model.smart.Destination?> = suggestion.mapLatest { p ->
         p?.let {
             runCatching { smart.suggestPlace(text.value, it) }.getOrNull()
                 // A health tip (shared or copied): keep it in the medicine guide.
@@ -324,7 +349,8 @@ class CaptureFlowViewModel @Inject constructor(
 
     /** Files it straight away as suggested (after the user confirmed). Returns false when it needs the editor. */
     /** The account / business / category the user picked on the confirm card win here, so money never lands by guesswork. */
-    fun addNow(accountId: String? = null, businessUnitId: String? = null, categoryId: String? = null) {
+    /** [edited] holds the account, business and category as the confirm card showed them. */
+    fun addNow(edited: SmartProposal? = null) {
         viewModelScope.launch {
             val saved = when (val p = phase.value) {
                 is CapturePhase.Saved -> p
@@ -336,13 +362,10 @@ class CaptureFlowViewModel @Inject constructor(
                 }
                 else -> return@launch
             }
-            val picked = accountId != null || businessUnitId != null || categoryId != null
-            val prop = saved.proposal.copy(
-                accountId = accountId ?: saved.proposal.accountId,
-                businessUnitId = businessUnitId ?: saved.proposal.businessUnitId,
-                categoryId = categoryId ?: saved.proposal.categoryId,
+            val prop = if (edited == null) saved.proposal else saved.proposal.copy(
+                accountId = edited.accountId, accountFrom = edited.accountFrom, businessUnitId = edited.businessUnitId, businessFrom = edited.businessFrom, categoryId = edited.categoryId,
             )
-            phase.value = when (smart.accept(saved.item, prop, corrected = picked)) {
+            phase.value = when (smart.accept(saved.item, prop, corrected = edited != null)) {
                 AcceptResult.SAVED -> CapturePhase.Added(prop.kind)
                 AcceptResult.NEEDS_EDITOR -> saved
             }
@@ -481,6 +504,7 @@ internal fun CaptureResult(
     speak: Boolean = false,
     accounts: List<com.lifora.core.model.finance.Account> = emptyList(),
     businesses: List<com.lifora.core.model.finance.BusinessUnit> = emptyList(),
+    place: com.lifora.core.model.smart.MoneyPlace? = null,
 ) {
     var touched by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
@@ -546,7 +570,7 @@ internal fun CaptureResult(
                 }
                 if (confirming) {
                     ConfirmDialog(
-                        Confirm.Add(InboxCardState(phase.item, p)), categories, accounts, businesses,
+                        Confirm.Add(InboxCardState(phase.item, p)), categories, accounts, businesses, place,
                         onDismiss = { confirming = false },
                         onConfirm = { edited -> confirming = false; onAddNow(edited) },
                     )
@@ -586,9 +610,9 @@ internal fun CaptureReview(
         if (done) {
             CaptureResult(
                 phase, categories, canAddNow,
-                onAddNow = { e -> vm.addNow(e?.proposal?.accountId, e?.proposal?.businessUnitId, e?.proposal?.categoryId) },
+                onAddNow = { e -> vm.addNow(e?.proposal) },
                 onOpenInbox = onOpenApp, onMore = vm::reset, onDone = onDone, onOpenLinks = onOpenLinks, speak = vm.fromVoice,
-                accounts = accounts, businesses = businesses,
+                accounts = accounts, businesses = businesses, place = vm.place.collectAsStateWithLifecycle().value,
             )
         } else {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -610,7 +634,7 @@ internal fun CaptureReview(
                 if (canAddNow) AiPanel(vm, onOpenVault)
                 val projects by vm.projects.collectAsStateWithLifecycle()
                 val chosen by vm.chosen.collectAsStateWithLifecycle()
-                val place by vm.place.collectAsStateWithLifecycle()
+                val place by vm.whereTo.collectAsStateWithLifecycle()
                 if (canAddNow && cards == null && !vm.looksSecret.collectAsStateWithLifecycle().value && text.isNotBlank() && com.lifora.core.model.records.LinkTools.onlyLink(text) == null) PlaceChip(chosen ?: place, projects) { vm.chosen.value = it }
                 if (lockedHint) Text(stringResource(R.string.cap_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val isSecret = cards == null && vm.looksSecret.collectAsStateWithLifecycle().value
@@ -627,7 +651,7 @@ internal fun CaptureReview(
                         GlassButton(stringResource(if (isLink) R.string.cap_save_link else R.string.cap_keep_inbox), { vm.save() })
                     }
                     val s = suggestion
-                    val target = vm.chosen.collectAsStateWithLifecycle().value ?: vm.place.collectAsStateWithLifecycle().value
+                    val target = vm.chosen.collectAsStateWithLifecycle().value ?: vm.whereTo.collectAsStateWithLifecycle().value
                     val direct = target != null && target.type != com.lifora.core.model.smart.Destination.Type.KIND
                     if (!isSecret && !isLink && canAddNow && cards == null && (s != null || vm.chosen.collectAsStateWithLifecycle().value != null) && (direct || s?.kind != SmartKind.TRANSFER) && target?.type != com.lifora.core.model.smart.Destination.Type.INBOX) {
                         GradientButton(stringResource(R.string.cap_add_now), { confirming = true }, enabled = text.isNotBlank(), icon = Icons.Outlined.Check)
@@ -645,14 +669,14 @@ internal fun CaptureReview(
                     }
                 }
                 val s = suggestion
-                val target = vm.chosen.collectAsStateWithLifecycle().value ?: vm.place.collectAsStateWithLifecycle().value
+                val target = vm.chosen.collectAsStateWithLifecycle().value ?: vm.whereTo.collectAsStateWithLifecycle().value
                 if (confirming && s != null && (target == null || target.type == com.lifora.core.model.smart.Destination.Type.KIND)) {
                     val now = System.currentTimeMillis()
                     val kind = target?.kind ?: s.kind
                     ConfirmDialog(
-                        Confirm.Add(InboxCardState(InboxItem("", text, now, now), s.copy(kind = kind))), categories, accounts, businesses,
+                        Confirm.Add(InboxCardState(InboxItem("", text, now, now), s.copy(kind = kind))), categories, accounts, businesses, vm.place.collectAsStateWithLifecycle().value,
                         onDismiss = { confirming = false },
-                        onConfirm = { edited -> confirming = false; if (kind == s.kind) vm.addNow(edited?.proposal?.accountId, edited?.proposal?.businessUnitId, edited?.proposal?.categoryId) else vm.saveTo(com.lifora.core.model.smart.Destination.of(kind), "") },
+                        onConfirm = { edited -> confirming = false; if (kind == s.kind) vm.addNow(edited?.proposal) else vm.saveTo(com.lifora.core.model.smart.Destination.of(kind), "") },
                     )
                 }
             }

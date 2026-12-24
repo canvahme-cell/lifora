@@ -41,11 +41,15 @@ data class AiAction(
     val alarm: Boolean = false,
     val repeat: String? = null,
     val account: String? = null,
+    /** For a transfer: the account the money arrives in. */
+    val toAccount: String? = null,
     val business: String? = null,
     val category: String? = null,
     val person: String? = null,
     val items: List<BuyItem> = emptyList(),
     val login: AiLogin? = null,
+    /** "account" and "business" when the user named them. */
+    val said: List<String> = emptyList(),
     /** What the user should look at before saving ("amount", "date"…). */
     val unsure: List<String> = emptyList(),
 ) {
@@ -61,7 +65,7 @@ data class AiAction(
         categoryId = category, accountId = account, businessUnitId = business, person = person?.trim()?.ifEmpty { null },
         remind = remind || keepReminding || alarm, keepReminding = keepReminding, repeat = repeat?.trim()?.uppercase(),
         items = items.filter { it.name.isNotBlank() }, secret = if (smartKind == SmartKind.SECRET) toSecretDraft() else null,
-        alarm = alarm, unsure = unsure, reasons = listOf(Reason(ReasonCode.AI)),
+        alarm = alarm, unsure = unsure, toAccountId = toAccount, said = said.map { it.trim().lowercase() }, reasons = listOf(Reason(ReasonCode.AI)),
     )
 
     private fun toSecretDraft(): SecretDraft? {
@@ -107,6 +111,7 @@ data class AiReading(val actions: List<AiAction> = emptyList()) {
             if (m != null && !comesFrom(m, said)) {
                 add("The amount ${BigDecimal.valueOf(m).toPlainString()} of action $n is not in the message, which has these numbers: ${numbers(said).joinToString { it.toPlainString() }}. Read it again.")
             }
+            if (a.smartKind == SmartKind.TRANSFER && a.account != null && a.account == a.toAccount) add("Action $n moves money from an account to the same account. Leave out the one that was not said.")
             if (a.repeat?.trim()?.uppercase() in setOf("WEEKLY", "MONTHLY", "YEARLY") && a.day == null) add("Action $n repeats, so its date must be the first day it falls on.")
             if (!a.date.isNullOrBlank() && a.day == null) add("The date \"${a.date}\" of action $n is not yyyy-mm-dd.")
             if (!a.time.isNullOrBlank() && a.clock == null) add("The time \"${a.time}\" of action $n is not HH:mm (24 hours).")

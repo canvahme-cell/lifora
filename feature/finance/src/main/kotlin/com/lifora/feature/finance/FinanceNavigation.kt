@@ -74,6 +74,9 @@ import com.lifora.core.model.finance.DueDirection
 
 @Serializable data object BusinessUnitsRoute
 
+/** Where money goes when the user does not say. */
+@Serializable data object MoneyDefaultsRoute
+
 @Serializable data object CategoriesRoute
 
 @Serializable data object RatesRoute
@@ -106,6 +109,7 @@ private fun NavController.actions(onOpenInbox: () -> Unit = {}) = object : Finan
     override fun addAccount() = navigate(AccountEditorRoute())
     override fun openAccount(id: String) = navigate(AccountRoute(id))
     override fun businessUnits() = navigate(BusinessUnitsRoute)
+    override fun moneyDefaults() = navigate(MoneyDefaultsRoute)
     override fun categories() = navigate(CategoriesRoute)
     override fun rates() = navigate(RatesRoute)
     override fun people() = navigate(PeopleRoute)
@@ -204,6 +208,7 @@ fun NavGraphBuilder.financeGraph(nav: NavController, onOpenInbox: () -> Unit = {
         ReceiptScreen(onBack = { nav.popBackStack() }, onSaved = { id -> nav.popBackStack(); nav.navigate(TxnEditorRoute(id = id)) })
     }
     composable<BusinessUnitsRoute> { BusinessUnitsScreen(onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate(BusinessRoute(id)) }) }
+    composable<MoneyDefaultsRoute> { MoneyDefaultsScreen(onBack = { nav.popBackStack() }) }
     composable<CategoriesRoute> { CategoriesScreen(onBack = { nav.popBackStack() }) }
     composable<RatesRoute> { ExchangeRatesScreen(onBack = { nav.popBackStack() }) }
     composable<PeopleRoute> { PeopleScreen(onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate(PersonRoute(id)) }) }

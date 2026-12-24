@@ -103,12 +103,12 @@ fun CaptureSheet(
                     val businesses by flow.businesses.collectAsStateWithLifecycle()
                     CaptureResult(
                         phase, categories, canAddNow = true,
-                        onAddNow = { e -> flow.addNow(e?.proposal?.accountId, e?.proposal?.businessUnitId, e?.proposal?.categoryId) },
+                        onAddNow = { e -> flow.addNow(e?.proposal) },
                         onOpenInbox = { onOpenInbox(); onDismiss() },
                         onMore = { flow.reset(); scope.launch { runCatching { focus.requestFocus() } } },
                         onDone = close,
                         onOpenLinks = { onOpenLinks(); onDismiss() },
-                        accounts = accounts, businesses = businesses,
+                        accounts = accounts, businesses = businesses, place = flow.place.collectAsStateWithLifecycle().value,
                     )
                 } else {
                     Column {

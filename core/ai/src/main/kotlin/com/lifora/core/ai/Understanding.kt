@@ -8,6 +8,7 @@ import com.lifora.core.model.finance.CategoryKind
 import com.lifora.core.model.finance.TxnType
 import com.lifora.core.model.smart.AiReading
 import com.lifora.core.model.smart.BanglaLatin
+import com.lifora.core.model.smart.MoneyPlace
 import com.lifora.core.model.smart.SecretDetect
 import com.lifora.core.model.smart.SmartKind
 import com.lifora.core.model.smart.SmartProposal
@@ -40,7 +41,7 @@ class Understanding @Inject constructor(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<SmartProposal>>?) = size > 40
     }
 
-    fun cached(said: String, at: Long? = null): List<SmartProposal>? = synchronized(recent) { recent[key(said, at)] }
+    private fun cached(said: String, at: Long?): List<SmartProposal>? = synchronized(recent) { recent[key(said, at)] }
 
     private fun key(said: String, at: Long?) = day(at).toString() + "|" + said.trim()
     private fun day(at: Long?) = (at?.let { Instant.ofEpochMilli(it) } ?: Instant.now()).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -48,22 +49,40 @@ class Understanding @Inject constructor(
     /** What the user meant by [said], said at [at] (now when null): one card per thing. Throws [AiException]. */
     suspend fun read(said: String, at: Long? = null): List<SmartProposal> {
         val text = said.trim()
-        cached(text, at)?.let { return it }
-        val cat = finance.catalog.first()
         smart.loadRules()
+        // Filled in anew each time: the defaults may have changed since the words were read.
+        val place = smart.moneyPlace()
+        cached(text, at)?.let { l -> return l.map { place.fill(it, text) } }
+        val cat = finance.catalog.first()
         val lists = Lists.of(cat)
         val moment = LocalDateTime.ofInstant(at?.let { Instant.ofEpochMilli(it) } ?: Instant.now(), ZoneId.systemDefault())
-        val system = prompt(moment, lists, habits(lists), smart.rules.value.map { rule(it, lists) })
+        val system = prompt(moment, lists, habits(lists, text), smart.rules.value.map { rule(it, lists) }, defaults(place, lists), corrections(lists, text))
 
         val result = interpret(text, lists, moment.toLocalDate()) { prompt, careful -> assistant.complete(system, prompt, careful = careful) }
         if (result.none { it.kind == SmartKind.SECRET }) synchronized(recent) { recent[key(text, at)] = result }
-        return result
+        return result.map { place.fill(it, text) }
     }
 
-    /** How the user filed their latest money entries: the best guide to their categories and accounts. */
-    private suspend fun habits(l: Lists): List<String> = runCatching {
-        txns.allActive().filter { (it.type == TxnType.EXPENSE || it.type == TxnType.INCOME) && it.description.isNotBlank() }
-            .sortedByDescending { it.occurredAt }.distinctBy { it.description.trim().lowercase() }.take(25)
+    /** What the user set for money whose account or business is not said. */
+    private fun defaults(p: MoneyPlace, l: Lists): List<String> = l.businesses.values.mapNotNull { b ->
+        val pays = l.code(p.usual(b.id, false)?.id) ?: return@mapNotNull null
+        "${l.code(b.id)}: pays from $pays, receives into ${l.code(p.usual(b.id, true)?.id)}" + if (b.id == p.mainBusiness) " (their usual one)" else ""
+    }
+
+    /** Where the user put the AI right before: the ones about the same words first, then the latest. */
+    private suspend fun corrections(l: Lists, text: String): List<String> = closest(smart.corrections().asReversed(), text, 8, 12) { it.title + " " + it.newTitle }.map { c ->
+        fun side(k: SmartKind, title: String, cat: String?) = listOfNotNull(k.name, "\"${title.take(60)}\"", l.code(cat)).joinToString(", ")
+        side(c.kind, c.title, c.categoryId) + " → " + side(c.newKind, c.newTitle, c.newCategoryId)
+    }
+
+    /**
+     * How the user filed earlier money entries, the best guide to their categories and accounts: those that share words
+     * with [text] first, however old, then the latest ones.
+     */
+    private suspend fun habits(l: Lists, text: String): List<String> = runCatching {
+        val past = txns.allActive().filter { (it.type == TxnType.EXPENSE || it.type == TxnType.INCOME) && it.description.isNotBlank() }
+            .sortedByDescending { it.occurredAt }.distinctBy { it.description.trim().lowercase() }
+        closest(past, text, 14, 30) { it.description }
             .map { t -> "\"${t.description.lineSequence().first().take(50)}\" → ${t.type.name}" + listOfNotNull(l.code(t.categoryId), l.code(t.accountId), l.code(t.businessUnitId)).joinToString("") { ", $it" } }
     }.getOrDefault(emptyList())
 
@@ -87,6 +106,7 @@ class Understanding @Inject constructor(
             }
             return p.copy(
                 accountId = find(accounts, p.accountId, "account"),
+                toAccountId = find(accounts, p.toAccountId, "toAccount"),
                 businessUnitId = find(businesses, p.businessUnitId, "business"),
                 categoryId = find(categories.filterValues { it.info.isBlank() || it.info == p.kind.name.lowercase() }, p.categoryId, "category"),
                 unsure = unsure.distinct(),
@@ -128,6 +148,14 @@ class Understanding @Inject constructor(
             return good.checked(text).actions.map { lists.resolve(it.toProposal()) }
         }
 
+        /** At most [total] of [list] (newest first): up to [similar] that share a word with [text], best first, then the newest. */
+        internal fun <T> closest(list: List<T>, text: String, similar: Int, total: Int, words: (T) -> String): List<T> {
+            fun tokens(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{M}\\p{N}]+")).filter { it.length >= 3 && it.any { c -> c.isLetter() } }.toSet()
+            val said = tokens(text)
+            val like = list.map { it to tokens(words(it)).count { w -> w in said } }.filter { it.second > 0 }.sortedByDescending { it.second }.take(similar).map { it.first }
+            return (like + list).distinct().take(total)
+        }
+
         /** The days around [now] by name, so no date has to be worked out. */
         private fun days(now: LocalDateTime): String {
             val d = now.toLocalDate()
@@ -139,7 +167,7 @@ class Understanding @Inject constructor(
         }
 
         /** Everything the AI is told. The user's words are the message itself. */
-        internal fun prompt(now: LocalDateTime, lists: Lists, habits: List<String>, rules: List<String>): String {
+        internal fun prompt(now: LocalDateTime, lists: Lists, habits: List<String>, rules: List<String>, defaults: List<String> = emptyList(), corrections: List<String> = emptyList()): String {
             fun Map<String, Lists.Named>.lines() = if (isEmpty()) "(none)" else entries.joinToString("; ") { (code, n) -> "$code = ${n.name}" + if (n.info.isBlank()) "" else " (${n.info})" }
             return """
 You are the understanding of Lifora, one person's private life and money app in Bangladesh. The message is what they just said or typed, in Bangla, English or both, often through speech-to-text, so words may be misheard, misspelled or run together. Work out what they really mean, the way a good personal assistant would, and arrange it. Judge by the meaning of the whole message, never by single words: a price inside a plan is not an expense, and "I must buy" is not money already spent.
@@ -147,12 +175,12 @@ You are the understanding of Lifora, one person's private life and money app in 
 It was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}. Days: ${days(now)}. "কাল" with something still to do is tomorrow, with something already done it is yesterday; "পরশু" likewise.
 
 Answer with one JSON object only, no other text:
-{"actions":[{"kind":"","title":"","note":"","amount":null,"date":null,"time":null,"remind":false,"keepReminding":false,"alarm":false,"repeat":null,"account":null,"business":null,"category":null,"person":null,"items":[],"login":null,"unsure":[]}]}
+{"actions":[{"kind":"","title":"","note":"","amount":null,"date":null,"time":null,"remind":false,"keepReminding":false,"alarm":false,"repeat":null,"account":null,"toAccount":null,"business":null,"said":[],"category":null,"person":null,"items":[],"login":null,"unsure":[]}]}
 Leave out fields that do not apply. One action for each separate thing they want; things that belong together stay one action. Miss nothing and invent nothing.
 
 kind, one of:
-- EXPENSE money spent; INCOME money received or earned; TRANSFER money moved between their own accounts; LEND money given that will come back; BORROW money taken that must be paid back (LEND and BORROW need person). Money someone gives back to them is INCOME, money they give back is EXPENSE.
-- SHOPPING things to buy later: put each in items as {"name":"","quantity":"","medicine":true or false}. Every thing they named gets its own item, also a name you do not recognise ("নাপা সেকলো" are two medicines, two items). If they said when, or want reminding, set date/time/remind on this same action.
+- EXPENSE money spent; INCOME money received or earned; TRANSFER money moved between their own accounts, cash taken out or put in included (account is where it leaves, toAccount where it arrives); LEND money given that will come back; BORROW money taken that must be paid back (LEND and BORROW need person). Money someone gives back to them is INCOME, money they give back is EXPENSE.
+- SHOPPING things to get later, also when they only say they need, want or are out of something that is bought ("লাগবে", "শেষ হয়ে গেছে"), medicines and ointments included. It is not a TASK. Put each in items as {"name":"","quantity":"","medicine":true or false}. Every thing they named gets its own item, also a name you do not recognise ("নাপা সেকলো" are two medicines, two items). If they said when, or want reminding, set date/time/remind on this same action.
 - TASK something else to do or be reminded of, a payment that is still to be made included. NOTE something to keep. IDEA an idea or a plan to think about.
 - SECRET a username, password, PIN, API key, card or other login.
 
@@ -161,10 +189,19 @@ note: extra facts worth keeping that no other field holds; otherwise empty. For 
 amount: a number in taka, in Western digits ("সাড়ে চারশ" is 450, "দেড় হাজার" is 1500). Several prices for one purchase are added up; separate purchases are separate actions.
 date: yyyy-MM-dd, time: HH:mm in 24 hours, worked out from the moment above. For money, the date only if it was not that day. "সকাল", "রাত ৮টা" and so on belong to the day meant.
 remind: they want to be told at that time. keepReminding: until it is done ("যতক্ষণ না…", "বারবার"). alarm: they asked for an alarm rather than a plain reminder. repeat: DAILY, WEEKLY, MONTHLY or YEARLY when it comes back; date is then the first day it falls on.
-account, business, category: the code from the lists below that fits the meaning best, using how they filed similar things before. Null when the message gives no sign of it. category is only for EXPENSE and INCOME, and must be of that sort; money for or to a family member is family.
+account, business: the code from the lists below, for each action by itself. When they name one ("ব্যাংক থেকে", "দোকানের হিসাবে"), however loosely or misspelled, use it and put "account" or "business" in said. An account named only by its sort ("ব্যাংক", "বিকাশ") is the one of that sort that belongs to the business they mean; if several still fit, or nothing in the lists fits, leave it null and put "account" in both said and unsure: never take another one instead. The same for a business they name that is not in the list ("business" in said and unsure). A place, shop or work the message is clearly about gives its business even when not named. When they name neither, use what they did for the same sort of thing before, else null: the app then fills in their defaults.
+category: the code that fits the meaning best, using how they filed similar things before. It is only for EXPENSE and INCOME, and must be of that sort; money for or to a family member is family.
 person: the name as in the list below when it is the same person, otherwise as said.
 login (SECRET only): {"template":"LOGIN|EMAIL_ACCOUNT|GITHUB|SERVER|WIFI|DATABASE|API_KEY|BANK_CARD|MOBILE_BANKING|CUSTOM","fields":[{"type":"USERNAME|PASSWORD|EMAIL|URL|PHONE|PIN|OTP|SECRET|TEXT","value":""}]}. Values are what would be typed on a keyboard: Latin letters, letter names spoken in Bangla joined into letters ("এবিসি" is abc), names in their usual English spelling, spoken digits as digits and symbols as symbols ("অ্যাট" is @, "নাইন নাইন" is 99), all of it in the order said, joined without spaces, dots or underscores unless those were said. Lower case unless they said otherwise. Example: "রোদ অ্যাট ওয়ান টু" is rod@12. title is the service or account. Never put a login value in title or note.
+said: which of "account" and "business" the user themself named; otherwise empty.
 unsure: names of the fields (such as "amount", "person", "date", "title") the user should check because the message was unclear. Do not guess silently.
+
+Before answering, check quietly: is every thing they mentioned there exactly once, does each amount belong to the thing it was said with, is money already spent told apart from money still to be spent, and would each title make sense to them a year from now?
+
+Examples of the judgement wanted (kinds and fields only; codes come from the lists):
+- "ডিটারজেন্ট শেষ, আর গতকাল মিস্ত্রিরে ৭০০ দিছি" → SHOPPING "ডিটারজেন্ট" with that item; EXPENSE "মিস্ত্রির মজুরি" 700, date yesterday.
+- "কারখানার ব্যাংক থেকে ৮ হাজার সুতার দাম দিলাম, বাসার জন্য দুধ ৯০ নগদে" → EXPENSE "সুতা" 8000, the factory's bank and business, said both; EXPENSE "দুধ" 90, cash, said account.
+- "ভাবছি সামনের মাসে ফ্রিজটা বদলাবো, ৪০ হাজারের মতো লাগবে" → IDEA, no amount spent.
 
 Accounts: ${lists.accounts.lines()}
 Businesses: ${lists.businesses.lines()}
@@ -172,6 +209,8 @@ Categories: ${lists.categories.lines()}
 People: ${lists.people.joinToString(", ").ifEmpty { "(none)" }}
 """.trim() +
                 (if (rules.isEmpty()) "" else "\n\nThe user's own standing rules, which come first:\n" + rules.joinToString("\n") { "- $it" }) +
+                (if (corrections.isEmpty()) "" else "\n\nThey corrected your earlier answers (what you gave → what they wanted). Learn what they mean and do not repeat such mistakes:\n" + corrections.joinToString("\n") { "- $it" }) +
+                (if (defaults.isEmpty()) "" else "\n\nTheir defaults, filled in by the app when you leave account or business null:\n" + defaults.joinToString("\n") { "- $it" }) +
                 (if (habits.isEmpty()) "" else "\n\nHow they filed earlier entries (also a sign of how they like titles written):\n" + habits.joinToString("\n") { "- $it" })
         }
     }

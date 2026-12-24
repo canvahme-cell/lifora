@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -53,6 +51,7 @@ import com.lifora.core.model.finance.Category
 import com.lifora.core.model.finance.CategoryKind
 import com.lifora.core.model.records.LinkTools
 import com.lifora.core.model.smart.BuyItem
+import com.lifora.core.model.smart.MoneyPlace
 import com.lifora.core.model.smart.SmartKind
 import com.lifora.core.model.smart.SmartProposal
 import com.lifora.core.ui.DateRow
@@ -117,15 +116,23 @@ internal fun AiPanel(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val businesses by vm.businesses.collectAsStateWithLifecycle()
+    val place by vm.place.collectAsStateWithLifecycle()
+    val offer by vm.placeOffer.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Outlined.AutoAwesome, null, tint = Violet, modifier = Modifier.size(16.dp))
             Text(stringResource(R.string.cap_ai_done), style = MaterialTheme.typography.labelLarge, color = Violet)
         }
+        if (accounts.size > 1 && list.count { it.p.isMoney && it.p.kind != SmartKind.TRANSFER } > 1) SameAccountForAll(accounts, vm::sameAccount)
+        offer?.takeIf { o -> list.any { it.p.isMoney && it.p.categoryId == o.categoryId } }?.let { o ->
+            val account = accounts.firstOrNull { it.id == o.place.account }?.label()
+            val category = categories[o.categoryId]?.label()
+            if (account != null && category != null) PlaceOfferRow(category, account) { yes -> vm.answerOffer(o, yes) }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             list.forEach { c ->
                 key(c.id) {
-                    UnderstoodCard(c.p, categories, accounts, businesses, onChange = { vm.changeCard(c.id, it) }, onRemove = { vm.removeCard(c.id) })
+                    UnderstoodCard(c.p, categories, accounts, businesses, place, onChange = { vm.changeCard(c.id, it) }, onRemove = { vm.removeCard(c.id) })
                 }
             }
         }
@@ -147,19 +154,19 @@ internal fun UnderstoodCard(
     categories: Map<String, Category>,
     accounts: List<Account>,
     businesses: List<BusinessUnit>,
+    place: MoneyPlace?,
     onChange: (SmartProposal) -> Unit,
     onRemove: (() -> Unit)?,
 ) {
-    var open by rememberSaveable { mutableStateOf(p.missing != null || p.unsure.isNotEmpty() || p.kind == SmartKind.SECRET) }
+    var open by rememberSaveable { mutableStateOf(needsLook(p) || p.kind == SmartKind.SECRET) }
     GlassCard(Modifier.fillMaxWidth().animateContentSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { open = !open }) {
             GradientIcon(kindIcon(p.kind), kindColors(p.kind), size = 36.dp, iconSize = 18.dp, shape = RoundedCornerShape(11.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(p.title.ifBlank { kindLabel(p.kind) }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val account = p.accountId?.let { id -> accounts.firstOrNull { it.id == id } }?.label()
                 Text(
-                    (listOfNotNull(kindLabel(p.kind), p.person) + detailsOf(p, p.categoryId?.let { categories[it] }?.label()).map { it.second } + listOfNotNull(account, if (p.keepReminding) stringResource(R.string.cap_f_keep) else null)).joinToString(" · "),
+                    (listOfNotNull(kindLabel(p.kind), p.person) + detailsOf(p, p.categoryId?.let { categories[it] }?.label()).map { it.second } + listOfNotNull(if (p.keepReminding) stringResource(R.string.cap_f_keep) else null)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
                 )
                 if (!open && p.items.isNotEmpty()) Text(p.items.joinToString(", ") { (it.name + " " + it.quantity).trim() }, style = MaterialTheme.typography.bodyMedium)
@@ -168,26 +175,33 @@ internal fun UnderstoodCard(
             ActionIcon(Icons.Outlined.Edit, stringResource(R.string.cap_card_edit), { open = !open })
             if (onRemove != null) ActionIcon(Icons.Outlined.Close, stringResource(R.string.cap_card_remove), onRemove)
         }
-        if (p.missing != null || p.unsure.isNotEmpty()) {
-            val fields = (listOfNotNull(p.missing) + p.unsure).distinct().mapNotNull { fieldName(it) }
+        if (p.isMoney && place != null && accounts.isNotEmpty()) MoneyPlaceBar(p, place, accounts, businesses, onChange, Modifier.padding(top = 10.dp))
+        if (needsLook(p)) {
+            val fields = (listOfNotNull(p.missing) + p.unsure).distinct().filter { it !in ON_CARD }.mapNotNull { fieldName(it) }
             Text(
                 if (fields.isEmpty()) stringResource(R.string.cap_check_all) else stringResource(R.string.cap_check, fields.joinToString(", ")),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp),
             )
         }
-        if (open) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Fields(p, categories, accounts, businesses, onChange) }
+        if (open) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Fields(p, categories, place, onChange) }
     }
 }
 
+/** These two are asked for by the card's own account buttons. */
+private val ON_CARD = setOf("account", "toaccount", "toAccount", "business")
+private fun needsLook(p: SmartProposal) = (listOfNotNull(p.missing) + p.unsure).any { it !in ON_CARD }
+
 @Composable
-private fun Fields(p: SmartProposal, categories: Map<String, Category>, accounts: List<Account>, businesses: List<BusinessUnit>, onChange: (SmartProposal) -> Unit) {
+private fun Fields(p: SmartProposal, categories: Map<String, Category>, place: MoneyPlace?, onChange: (SmartProposal) -> Unit) {
     /** The user put it right: nothing left to warn about for [field]. */
     fun sure(field: String, next: SmartProposal) = onChange(next.copy(unsure = next.unsure - field))
+    /** What was only filled in follows the new kind or category. */
+    fun placed(q: SmartProposal) = place?.again(q) ?: q
     if (p.kind != SmartKind.SECRET) {
         GlassSelect(
             label = stringResource(R.string.cap_f_kind),
             items = SmartKind.entries.filter { it != SmartKind.SECRET }.map { PickItem(it, kindLabel(it), icon = kindIcon(it), colors = kindColors(it)) },
-            selected = p.kind, onSelect = { sure("kind", p.copy(kind = it, categoryId = null)) }, icon = kindIcon(p.kind),
+            selected = p.kind, onSelect = { sure("kind", placed(p.copy(kind = it, categoryId = null))) }, icon = kindIcon(p.kind),
         )
     }
     LiforaTextField(p.title, { sure("title", p.copy(title = it)) }, stringResource(R.string.cap_f_title))
@@ -237,30 +251,16 @@ private fun Fields(p: SmartProposal, categories: Map<String, Category>, accounts
         Toggle(stringResource(R.string.cap_f_keep), p.keepReminding) { onChange(p.copy(keepReminding = it, remind = it || p.remind)) }
         Toggle(stringResource(R.string.cap_f_alarm), p.alarm) { onChange(p.copy(alarm = it, remind = it || p.remind)) }
     }
-    if (p.isMoney && p.kind != SmartKind.TRANSFER) {
-        val none = stringResource(R.string.inbox_pick_none)
-        GlassSelect(
-            label = stringResource(R.string.inbox_pick_account),
-            items = accounts.map { PickItem<String?>(it.id, it.label(), subtitle = it.type.name, icon = FinanceIcons.of(it.type), colors = FinanceIcons.gradient(FinanceIcons.accountColor(it.type))) },
-            selected = p.accountId, onSelect = { sure("account", p.copy(accountId = it)) }, icon = Icons.Outlined.AccountBalanceWallet, placeholder = none,
-        )
-        GlassSelect(
-            label = stringResource(R.string.inbox_pick_business),
-            items = listOf(PickItem<String?>(null, none)) + businesses.map { PickItem<String?>(it.id, it.label(), icon = FinanceIcons.of(it.icon), colors = FinanceIcons.gradient(it.color)) },
-            selected = p.businessUnitId, onSelect = { sure("business", p.copy(businessUnitId = it)) }, icon = Icons.Outlined.Business,
-        )
-    }
     if (p.kind == SmartKind.EXPENSE || p.kind == SmartKind.INCOME) {
         val kind = if (p.kind == SmartKind.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
         GlassSelect(
             label = stringResource(R.string.inbox_pick_category),
             items = listOf(PickItem<String?>(null, stringResource(R.string.inbox_pick_none))) +
                 categories.values.filter { it.kind == kind && !it.archived }.map { PickItem<String?>(it.id, it.label(), icon = FinanceIcons.of(it.icon), colors = FinanceIcons.gradient(it.color)) },
-            selected = p.categoryId, onSelect = { sure("category", p.copy(categoryId = it)) }, icon = Icons.Outlined.Category,
+            selected = p.categoryId, onSelect = { sure("category", placed(p.copy(categoryId = it))) }, icon = Icons.Outlined.Category,
         )
     }
     if (!p.isMoney && p.kind != SmartKind.SHOPPING) LiforaTextField(p.body, { onChange(p.copy(body = it)) }, stringResource(R.string.cap_f_note), singleLine = false, minLines = if (p.kind == SmartKind.TASK) 1 else 3)
-    if (p.kind == SmartKind.TRANSFER) Text(stringResource(R.string.cap_transfer_later), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

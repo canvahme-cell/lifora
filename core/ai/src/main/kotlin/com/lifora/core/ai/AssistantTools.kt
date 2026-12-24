@@ -166,12 +166,15 @@ class AssistantTools @Inject constructor(
                         ?: units.firstOrNull { it.name?.contains(q, ignoreCase = true) == true }
                 }
             }
-            // No business said: fall back to the chosen account's own default, so the hint shows where it lands.
-            val bizId = biz?.id ?: acc?.defaultBusinessUnitId
             val catId = category?.trim()?.let { q -> cat.categories.firstOrNull { it.id == q } ?: cat.categories.firstOrNull { (it.name ?: it.systemKey).equals(q, ignoreCase = true) } }?.id
-            p = p.copy(accountId = acc?.id, businessUnitId = bizId, categoryId = catId)
-            val accName = acc?.let { it.name ?: it.type.name }
-            val bizName = (biz ?: bizId?.let { cat.businessById[it] })?.let { it.name ?: it.systemKey }
+            p = p.copy(accountId = acc?.id, businessUnitId = biz?.id, categoryId = catId, said = listOfNotNull("account".takeIf { acc != null }, "business".takeIf { biz != null }))
+        }
+        if (k.isMoney) {
+            // What was not said comes from the user's habits and defaults, so the card shows where it lands.
+            p = smart.moneyPlace().fill(p)
+            val cat = finance.catalog.first()
+            val accName = p.accountId?.let { cat.accountById[it] }?.let { it.name ?: it.type.name }
+            val bizName = p.businessUnitId?.let { cat.businessById[it] }?.let { it.name ?: it.systemKey }
             hint = listOfNotNull(accName, bizName).joinToString(" · ").ifBlank { null }
         }
         proposals.value = (proposals.value + WriteProposal(java.util.UUID.randomUUID().toString(), k, listOf(p.title, p.body, p.items.joinToString { (it.name + " " + it.quantity).trim() }).filter { it.isNotBlank() }.joinToString("\n").take(400), p, hint)).takeLast(5)

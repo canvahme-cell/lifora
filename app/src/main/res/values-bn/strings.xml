@@ -44,9 +44,7 @@
     <string name="share_shortcut_short">ইনবক্স</string>
     <string name="pop_done">শেষ করেছি</string>
     <string name="pop_taken">নিয়েছি</string>
-    <string name="pop_later">পরে মনে করাও</string>
     <string name="pop_minutes">%1$d মিনিট</string>
-    <string name="pop_custom">কত মিনিট পরে</string>
     <string name="pop_set">ঠিক আছে</string>
     <string name="pop_open">Lifora খুলুন</string>
     <string name="w_done">শেষ হয়েছে</string>
@@ -60,7 +58,6 @@
     <string name="pop_more_ringing">আরও %1$dটা বাজছে</string>
     <string name="pop_ringing_for">%1$s ধরে বাজছে</string>
     <string name="pop_resting">আবার বাজার অপেক্ষায়</string>
-    <string name="pop_hour">১ ঘণ্টা</string>
     <string name="pop_locked_hint">একশন নিন — না নেওয়া পর্যন্ত এটা লুকাবে না</string>
     <string name="ring_banner">%1$s বাজছে</string>
     <string name="ring_later">পরে</string>
@@ -162,4 +159,8 @@
     <string name="a11y_ai_thinking">আপনার AI-কে জিজ্ঞেস করছি…</string>
     <string name="a11y_ai_failed">উত্তর পাওয়া গেল না। Lifora সেটিংসে AI সেট করা আছে?</string>
     <string name="a11y_ai_copy">কপি</string>
+    <string name="pop_later_minutes">কত মিনিট পরে?</string>
+    <string name="pop_less">কমান</string>
+    <string name="pop_more">বাড়ান</string>
+    <string name="pop_custom">অন্য সময়</string>
 </resources>

@@ -93,6 +93,7 @@ import com.lifora.core.ui.FormSheet
 import com.lifora.core.ui.LocalAppFormatter
 import com.lifora.core.ui.R as UiR
 import com.lifora.core.ui.label
+import com.lifora.core.ui.labelRes
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 
@@ -275,6 +276,7 @@ fun InboxScreen(
             c, ready?.categories.orEmpty(),
             accounts = viewModel.accounts.collectAsStateWithLifecycle().value,
             businesses = viewModel.businesses.collectAsStateWithLifecycle().value,
+            place = viewModel.place.collectAsStateWithLifecycle().value,
             onDismiss = { confirm = null },
             onConfirm = { editedCard ->
                 confirm = null
@@ -549,6 +551,7 @@ internal fun ConfirmDialog(
     categories: Map<String, com.lifora.core.model.finance.Category>,
     accounts: List<com.lifora.core.model.finance.Account> = emptyList(),
     businesses: List<com.lifora.core.model.finance.BusinessUnit> = emptyList(),
+    place: com.lifora.core.model.smart.MoneyPlace? = null,
     onDismiss: () -> Unit,
     onConfirm: (InboxCardState?) -> Unit,
 ) {
@@ -561,8 +564,9 @@ internal fun ConfirmDialog(
     val addP = (c as? Confirm.Add)?.card?.proposal
     val pickable = addP != null && accounts.isNotEmpty() && (addP.kind == SmartKind.EXPENSE || addP.kind == SmartKind.INCOME)
     val catKind = if (addP?.kind == SmartKind.INCOME) com.lifora.core.model.finance.CategoryKind.INCOME else com.lifora.core.model.finance.CategoryKind.EXPENSE
-    var accountId by remember(c) { mutableStateOf(addP?.accountId ?: accounts.firstOrNull { it.type.name == addP?.accountType }?.id ?: accounts.firstOrNull()?.id) }
-    var businessId by remember(c) { mutableStateOf(addP?.businessUnitId) }
+    val filled = remember(c, place) { addP?.let { place?.fill(it) } }
+    var accountId by remember(c, place) { mutableStateOf(filled?.accountId ?: addP?.accountId ?: accounts.firstOrNull { it.type.name == addP?.accountType }?.id ?: accounts.firstOrNull()?.id) }
+    var businessId by remember(c, place) { mutableStateOf(filled?.businessUnitId ?: addP?.businessUnitId) }
     var categoryId by remember(c) { mutableStateOf(addP?.categoryId) }
 
     var things by remember(c) { mutableStateOf((c as? Confirm.Add)?.card?.takeIf { it.proposal.fromAi }?.let { listOf(it.proposal) + it.more }.orEmpty()) }
@@ -576,7 +580,7 @@ internal fun ConfirmDialog(
                     is Confirm.Add -> if (things.isNotEmpty()) {
                         things.forEachIndexed { i, x ->
                             UnderstoodCard(
-                                x, categories, accounts, businesses, onChange = { n -> things = things.mapIndexed { j, y -> if (j == i) n else y } },
+                                x, categories, accounts, businesses, place, onChange = { n -> things = things.mapIndexed { j, y -> if (j == i) n else y } },
                                 onRemove = null,
                             )
                         }
@@ -593,7 +597,7 @@ internal fun ConfirmDialog(
                             val none = stringResource(R.string.inbox_pick_none)
                             com.lifora.core.ui.GlassSelect(
                                 label = stringResource(R.string.inbox_pick_account),
-                                items = accounts.map { com.lifora.core.ui.PickItem<String?>(it.id, it.name ?: it.systemKey ?: "—", subtitle = it.type.name, icon = com.lifora.core.ui.FinanceIcons.of(it.type), colors = com.lifora.core.ui.FinanceIcons.gradient(com.lifora.core.ui.FinanceIcons.accountColor(it.type))) },
+                                items = accounts.map { com.lifora.core.ui.PickItem<String?>(it.id, it.name ?: it.systemKey ?: "—", subtitle = stringResource(it.type.labelRes()), icon = com.lifora.core.ui.FinanceIcons.of(it.type), colors = com.lifora.core.ui.FinanceIcons.gradient(com.lifora.core.ui.FinanceIcons.accountColor(it.type))) },
                                 selected = accountId,
                                 onSelect = { accountId = it },
                                 icon = Icons.Outlined.AccountBalanceWallet,
@@ -626,7 +630,12 @@ internal fun ConfirmDialog(
         confirmButton = {
             TextButton(onClick = {
                 val edited = if (c is Confirm.Add && things.isNotEmpty()) c.card.copy(proposal = things.first(), more = things.drop(1))
-                else if (c is Confirm.Add && pickable) c.card.copy(proposal = c.card.proposal.copy(accountId = accountId, businessUnitId = businessId, categoryId = categoryId)) else null
+                else if (c is Confirm.Add && pickable) c.card.copy(proposal = c.card.proposal.copy(
+                    accountId = accountId, businessUnitId = businessId, categoryId = categoryId,
+                    // What this card showed is what is saved, "none" included.
+                    accountFrom = if (accountId == filled?.accountId) filled?.accountFrom else com.lifora.core.model.smart.PlaceFrom.PICKED,
+                    businessFrom = com.lifora.core.model.smart.PlaceFrom.PICKED,
+                )) else null
                 onConfirm(edited)
             }, enabled = things.all { it.missing == null }) { Text(confirmLabel) }
         },

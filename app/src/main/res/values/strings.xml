@@ -44,9 +44,7 @@
     <string name="share_shortcut_short">Inbox</string>
     <string name="pop_done">Done</string>
     <string name="pop_taken">Taken</string>
-    <string name="pop_later">Later</string>
     <string name="pop_minutes">%1$d min</string>
-    <string name="pop_custom">Minutes</string>
     <string name="pop_set">Set</string>
     <string name="pop_open">Open Lifora</string>
     <string name="w_done">Mark done</string>
@@ -60,7 +58,6 @@
     <string name="pop_more_ringing">%1$d more ringing</string>
     <string name="pop_ringing_for">Ringing for %1$s</string>
     <string name="pop_resting">Waiting to ring again</string>
-    <string name="pop_hour">1 hr</string>
     <string name="pop_locked_hint">Choose an action — it won\'t hide until you do</string>
     <string name="ring_banner">%1$s is ringing</string>
     <string name="ring_later">Later</string>
@@ -162,4 +159,8 @@
     <string name="a11y_ai_thinking">Asking your AI…</string>
     <string name="a11y_ai_failed">Couldn\'t get an answer. Is AI set up in Lifora settings?</string>
     <string name="a11y_ai_copy">Copy</string>
+    <string name="pop_later_minutes">Later, in minutes</string>
+    <string name="pop_less">Less</string>
+    <string name="pop_more">More</string>
+    <string name="pop_custom">Another time</string>
 </resources>

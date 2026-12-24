@@ -343,5 +343,18 @@
     <string name="cap_f_keep">Keep reminding me until done</string>
     <string name="cap_f_alarm">Ring as an alarm</string>
     <string name="cap_vault_check">Check the spelling. It goes to the encrypted Vault only.</string>
-    <string name="cap_transfer_later">A transfer needs two accounts: it is kept in the Inbox, finish it there.</string>
+    <string name="pl_from">From</string>
+    <string name="pl_to">To</string>
+    <string name="pl_which">Which one?</string>
+    <string name="pl_said">You said</string>
+    <string name="pl_picked">You chose</string>
+    <string name="pl_rule">Always</string>
+    <string name="pl_habit">As before</string>
+    <string name="pl_meant">Understood</string>
+    <string name="pl_default">Your default</string>
+    <string name="pl_other_owner">This account belongs to %1$s</string>
+    <string name="pl_all">One account for all</string>
+    <string name="pl_offer">Always book %1$s under %2$s?</string>
+    <string name="pl_offer_no">No</string>
+    <string name="pl_offer_yes">Always</string>
 </resources>

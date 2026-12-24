@@ -120,8 +120,11 @@ class InboxViewModel @Inject constructor(
         finance.catalog.map { c -> c.accounts.map { it.account }.filter { !it.archived } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val businesses: StateFlow<List<com.lifora.core.model.finance.BusinessUnit>> =
-        finance.catalog.map { c -> c.businessUnits }
+        finance.catalog.map { c -> c.businessUnits.filter { !it.archived } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** Fills in the account and business of a money entry, following the user's lists and defaults. */
+    val place: StateFlow<com.lifora.core.model.smart.MoneyPlace?> = combine(finance.catalog, smart.moneyDefaults) { _, _ -> }
+        .mapLatest { smart.moneyPlace() }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val state: StateFlow<InboxUiState> = combine(repo.items, overrides, finance.catalog.map { it.categoryById }, smart.aiDecides) { items, ov, cats, _ -> Triple(items, ov, cats) }
         .mapLatest { (items, ov, cats) ->
@@ -146,9 +149,10 @@ class InboxViewModel @Inject constructor(
 
     /** ✓ — file it as proposed. */
     fun accept(card: InboxCardState) = viewModelScope.launch {
+        val read = overrides.value[card.item.id]?.ai.orEmpty()
         if (card.more.isNotEmpty()) {
             val all = listOf(card.proposal) + card.more
-            val (saved, _) = smart.addAll(all, card.item)
+            val (saved, _) = smart.addAll(all, card.item, read)
             // A login said along with other things is all that is left of the note; it is finished in the Vault.
             val login = all.firstOrNull { it.kind == SmartKind.SECRET }
             overrides.update { m -> if (login == null) m - card.item.id else m + (card.item.id to CardChoice(ai = listOf(login))) }
@@ -160,7 +164,7 @@ class InboxViewModel @Inject constructor(
             _events.emit(InboxEvent.SavedMany(saved))
             return@launch
         }
-        when (smart.accept(card.item, card.proposal, card.corrected)) {
+        when (smart.accept(card.item, card.proposal, card.corrected, read.singleOrNull())) {
             AcceptResult.SAVED -> {
                 overrides.update { it - card.item.id }
                 _events.emit(InboxEvent.Saved(card.proposal.kind))

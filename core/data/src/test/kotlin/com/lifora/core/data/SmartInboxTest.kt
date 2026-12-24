@@ -188,6 +188,22 @@ class SmartInboxTest {
     }
 
     @Test
+    fun aTransferIsSavedInOneStepAndDefaultsAreRemembered() = runBlocking {
+        finance.ensureSeeded()
+        val cash = finance.catalog.first().accounts.map { it.account }.first { it.type == com.lifora.core.model.finance.AccountType.CASH }
+        val bank = finance.saveAccount(cash.copy(id = "", name = "Shop bank", systemKey = null, type = com.lifora.core.model.finance.AccountType.BANK))
+        val ai = listOf(com.lifora.core.model.smart.Reason(com.lifora.core.model.smart.ReasonCode.AI))
+        fun p(kind: SmartKind) = com.lifora.core.model.smart.SmartProposal(kind, 0.95, "x", "", amountMinor = 50000, reasons = ai)
+        assertEquals(1 to 0, smart.addAll(listOf(p(SmartKind.TRANSFER).copy(accountId = cash.id, toAccountId = bank))))
+        txns.allActive().single().let { assertEquals(listOf(cash.id, bank), listOf(it.accountId, it.toAccountId)) }
+        val main = smart.moneyPlace().mainBusiness!!
+        smart.setMoneyDefaults(com.lifora.core.model.smart.MoneyDefaults(pays = mapOf(main to bank)))
+        smart.addAll(listOf(p(SmartKind.EXPENSE)))
+        txns.allActive().first { it.type == com.lifora.core.model.finance.TxnType.EXPENSE }.let { assertEquals(listOf(bank, main), listOf(it.accountId, it.businessUnitId)) }
+        assertTrue("kept with the rest of what was learnt", bank in saved!!)
+    }
+
+    @Test
     fun withAnAiThePhoneDoesNotGuess() = runBlocking {
         finance.ensureSeeded()
         val said = "আজকের সকালে চিংড়ি মাছ বাবদ 450 টাকা উঠাও"

@@ -25,7 +25,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.AlarmOff
@@ -50,11 +48,9 @@ import androidx.compose.material.icons.outlined.Mosque
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Snooze
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -73,8 +69,18 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lifora.core.data.reminders.ReminderReceiver
 import com.lifora.core.data.reminders.ReminderScheduler
@@ -88,12 +94,22 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** The "later" choices, in minutes. */
+private val LATER = listOf(5, 10, 20, 30, 60)
+
+/** The dial's next stop: fine steps for short times, wider ones for long times, from a minute to a day. */
+internal fun laterStep(m: Int, up: Boolean): Int {
+    val at = if (up) m else m - 1
+    val step = when { at < 10 -> 1; at < 60 -> 5; at < 180 -> 15; else -> 60 }
+    return (if (up) m + step else m - step).coerceIn(1, 24 * 60)
+}
+
 /** The alarm or reminder the card shows. */
 private data class CardAlarm(val id: Int, val key: String, val title: String, val text: String)
 
 /**
- * The reminder card in the middle of the screen (also on the lock screen): Done / Taken / Prayed, later in 5, 10, 20,
- * 30 minutes or an hour or after a time you type, Stop, or open Lifora. On the lock screen the card stays put until it
+ * The small reminder card in the middle of the screen (also on the lock screen): Done / Taken / Prayed, Stop, one strip
+ * of "later" choices with a dial for any other time, or open Lifora. On the lock screen the card stays put until it
  * is answered: Back and touching outside do nothing, so a tap can no longer hide it and force an unlock first. When the
  * phone is unlocked, Back and touching outside still only put the card away (the alarm goes on until it is answered
  * here, in its notification or in Lifora's banner). When several alarms ring at once, the card says so and shows the
@@ -174,7 +190,6 @@ class ReminderPopupActivity : ComponentActivity() {
         val haptics = LocalHapticFeedback.current
         val onLock = remember { locked() }
         var shownCard by remember { mutableStateOf(false) }
-        var custom by remember { mutableStateOf("") }
         LaunchedEffect(Unit) { shownCard = true }
 
         // A clock that ticks once a second, so the time, the date and the "ringing for…" counter stay live.
@@ -188,7 +203,6 @@ class ReminderPopupActivity : ComponentActivity() {
         val is24 = android.text.format.DateFormat.is24HourFormat(this)
         val clock = remember(is24) { SimpleDateFormat(if (is24) "H:mm" else "h:mm", Locale.getDefault()) }
         val dateFmt = remember { SimpleDateFormat("EEE, d MMM", Locale.getDefault()) }
-        val ampm = remember { SimpleDateFormat("a", Locale.getDefault()) }
 
         Box(
             Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))
@@ -199,96 +213,127 @@ class ReminderPopupActivity : ComponentActivity() {
         ) {
             AnimatedVisibility(shownCard, enter = scaleIn(initialScale = 0.85f) + fadeIn()) {
                 Column(
-                    Modifier.padding(24.dp).fillMaxWidth()
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 400.dp).fillMaxWidth().testTag("alarm_card")
                         .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(28.dp))
                         .clickable(remember { MutableInteractionSource() }, null) {}
-                        // On a small screen, or with the keyboard open, everything can still be reached.
+                        // With very large text or on a tiny screen everything can still be reached.
                         .verticalScroll(rememberScrollState())
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    // Live clock + date, so the lock-screen card reads like a proper alarm clock.
-                    Text(clock.format(Date(now)) + (if (is24) "" else " " + ampm.format(Date(now))), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
-                    Text(dateFmt.format(Date(now)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                    // A per-kind icon inside a pulsing ring, so each alarm is recognisable at a glance.
-                    val pulse = rememberInfiniteTransition(label = "ring")
-                    val scale by pulse.animateFloat(1f, 1.12f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "s")
-                    val wave by pulse.animateFloat(1f, 2.1f, infiniteRepeatable(tween(1300), RepeatMode.Restart), label = "w")
-                    val waveAlpha by pulse.animateFloat(0.35f, 0f, infiniteRepeatable(tween(1300), RepeatMode.Restart), label = "wa")
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(56.dp).graphicsLayer { scaleX = wave; scaleY = wave; alpha = waveAlpha }.background(MaterialTheme.colorScheme.primary, CircleShape))
-                        GradientIcon(iconFor(kind), LiforaThemeExtras.colors.accentGradient, size = 56.dp, iconSize = 28.dp, shape = RoundedCornerShape(18.dp), modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
+                    val status = when {
+                        record == null -> null
+                        now < record.quietAt -> ((now - record.startedAt) / 1000).coerceAtLeast(0).let { stringResource(R.string.pop_ringing_for, "%d:%02d".format(it / 60, it % 60)) }
+                        else -> stringResource(R.string.pop_resting)
                     }
-
-                    Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                    if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-
-                    // Live status: how long it has been ringing, or that it is resting before the next round.
-                    if (record != null) {
-                        if (now < record.quietAt) {
-                            val secs = ((now - record.startedAt) / 1000).coerceAtLeast(0)
-                            Text(stringResource(R.string.pop_ringing_for, "%d:%02d".format(secs / 60, secs % 60)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        } else {
-                            Text(stringResource(R.string.pop_resting), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PulsingIcon(iconFor(kind))
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(clock.format(Date(now)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Light, maxLines = 1, softWrap = false)
+                            Text(dateFmt.format(Date(now)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                        }
+                    }
+                    // How long it has been ringing (or that it rests before the next round), and the others that ring too.
+                    if (status != null || more > 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(status.orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                            if (more > 0) TextButton(onClick = onNext) { Text(stringResource(R.string.pop_more_ringing, more), style = MaterialTheme.typography.labelLarge) }
                         }
                     }
 
-                    if (more > 0) {
-                        AssistChip(onClick = onNext, label = { Text(stringResource(R.string.pop_more_ringing, more)) }, leadingIcon = { Icon(Icons.Outlined.Alarm, null, Modifier.size(18.dp)) })
+                    fun firmly(block: () -> Unit) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        block()
                     }
+                    val stop = { firmly { answer(ReminderScheduler.ACTION_STOP_SOUND, a) } }
                     if (phone != null) {
                         GradientButton(stringResource(R.string.pop_call), icon = Icons.Outlined.Call, onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            answer(ReminderScheduler.ACTION_DONE, a)
+                            firmly { answer(ReminderScheduler.ACTION_DONE, a) }
                             runCatching { startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         }, modifier = Modifier.fillMaxWidth())
                     }
                     if (canDone) {
-                        GradientButton(
-                            stringResource(if (kind == "med") R.string.pop_taken else if (kind == "prayer" || kind == "jamaat") R.string.pop_prayed else R.string.pop_done),
-                            onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); answer(ReminderScheduler.ACTION_DONE, a) },
-                            icon = Icons.Outlined.Check, modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    // Every card can stop its alarm (azan, jamaat, leave, sehri, iftar have nothing else to answer).
-                    OutlinedButton(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); answer(ReminderScheduler.ACTION_STOP_SOUND, a) }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Outlined.AlarmOff, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.pop_stop))
-                    }
-                    Text(stringResource(R.string.pop_later), style = MaterialTheme.typography.labelLarge)
-                    // Wraps to a new line when the screen or the font leaves no room, so no choice is ever squeezed.
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
-                        listOf(5, 10, 20, 30, 60).forEach { m ->
-                            AssistChip(
-                                onClick = { snooze(a, m) },
-                                label = { Text(if (m == 60) stringResource(R.string.pop_hour) else stringResource(R.string.pop_minutes, m), maxLines = 1, softWrap = false) },
-                                leadingIcon = { Icon(Icons.Outlined.Snooze, null, Modifier.size(16.dp)) },
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            GradientButton(
+                                stringResource(if (kind == "med") R.string.pop_taken else if (kind == "prayer" || kind == "jamaat") R.string.pop_prayed else R.string.pop_done),
+                                onClick = { firmly { answer(ReminderScheduler.ACTION_DONE, a) } }, icon = Icons.Outlined.Check, modifier = Modifier.weight(1.4f),
                             )
+                            OutlinedButton(onClick = stop, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp), shape = RoundedCornerShape(18.dp)) {
+                                Icon(Icons.Outlined.AlarmOff, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.pop_stop), maxLines = 1)
+                            }
                         }
+                    } else {
+                        // Azan, jamaat, leave, sehri and iftar have nothing else to answer.
+                        GradientButton(stringResource(R.string.pop_stop), onClick = stop, icon = Icons.Outlined.AlarmOff, modifier = Modifier.fillMaxWidth())
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            custom, { v -> custom = v.filter { it.isDigit() }.take(4) },
-                            label = { Text(stringResource(R.string.pop_custom)) }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { custom.toIntOrNull()?.takeIf { it > 0 }?.let { snooze(a, it) } }, enabled = custom.isNotEmpty()) {
-                            Text(stringResource(R.string.pop_set))
-                        }
+
+                    LaterStrip { m -> snooze(a, m) }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // On the lock screen, say why a tap outside does not dismiss the card.
+                        Text(if (onLock) stringResource(R.string.pop_locked_hint) else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        // Opens Lifora; the alarm keeps ringing and Lifora shows it at the top until it is answered.
+                        TextButton(onClick = {
+                            startActivity(Intent(this@ReminderPopupActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            finish()
+                        }) { Text(stringResource(R.string.pop_open), style = MaterialTheme.typography.labelLarge) }
                     }
-                    // Opens Lifora; the alarm keeps ringing and Lifora shows it at the top until it is answered.
-                    TextButton(onClick = {
-                        startActivity(Intent(this@ReminderPopupActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        finish()
-                    }) { Text(stringResource(R.string.pop_open)) }
-                    // On the lock screen, say why a tap outside no longer dismisses the card.
-                    if (onLock) Text(stringResource(R.string.pop_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             }
         }
+    }
+
+    /** The alarm's own icon with a wave going out of it, so each kind is recognisable at a glance. */
+    @Composable
+    private fun PulsingIcon(icon: ImageVector) {
+        val pulse = rememberInfiniteTransition(label = "ring")
+        val scale by pulse.animateFloat(1f, 1.08f, infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "s")
+        val wave by pulse.animateFloat(1f, 1.5f, infiniteRepeatable(tween(1300), RepeatMode.Restart), label = "w")
+        val waveAlpha by pulse.animateFloat(0.35f, 0f, infiniteRepeatable(tween(1300), RepeatMode.Restart), label = "wa")
+        Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).graphicsLayer { scaleX = wave; scaleY = wave; alpha = waveAlpha }.background(MaterialTheme.colorScheme.primary, CircleShape))
+            GradientIcon(icon, LiforaThemeExtras.colors.accentGradient, size = 44.dp, iconSize = 22.dp, shape = RoundedCornerShape(15.dp), modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
+        }
+    }
+
+    /** "Later": one slim strip of minutes. The last cell turns it into a − / + dial for any other time, without a keyboard. */
+    @Composable
+    private fun LaterStrip(onPick: (Int) -> Unit) {
+        var dial by remember { mutableStateOf<Int?>(null) }
+        val tint = MaterialTheme.colorScheme.primary
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Snooze, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.pop_later_minutes), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = 0.10f)), verticalAlignment = Alignment.CenterVertically) {
+                val m = dial
+                if (m == null) {
+                    LATER.forEach { n ->
+                        val spoken = stringResource(R.string.pop_minutes, n)
+                        LaterCell({ onPick(n) }, spoken, Modifier.weight(1f)) { Text("%d".format(n), style = MaterialTheme.typography.titleMedium, color = tint, maxLines = 1, softWrap = false) }
+                    }
+                    LaterCell({ dial = 45 }, stringResource(R.string.pop_custom), Modifier.weight(1f)) { Icon(Icons.Outlined.Tune, null, Modifier.size(20.dp), tint = tint) }
+                } else {
+                    LaterCell({ dial = laterStep(m, up = false) }, stringResource(R.string.pop_less), Modifier.weight(1f)) { Icon(Icons.Outlined.Remove, null, tint = tint) }
+                    Text(stringResource(R.string.pop_minutes, m), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.weight(2f))
+                    LaterCell({ dial = laterStep(m, up = true) }, stringResource(R.string.pop_more), Modifier.weight(1f)) { Icon(Icons.Outlined.Add, null, tint = tint) }
+                    LaterCell({ onPick(m) }, stringResource(R.string.pop_set), Modifier.weight(1.3f).background(tint)) { Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.onPrimary) }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun LaterCell(onClick: () -> Unit, spoken: String, modifier: Modifier, content: @Composable () -> Unit) {
+        Box(modifier.clickable(onClick = onClick).semantics { contentDescription = spoken }.heightIn(min = 48.dp), contentAlignment = Alignment.Center) { content() }
     }
 
     /** The icon that matches the alarm's kind, so a glance tells a prayer from a medicine from a call. */

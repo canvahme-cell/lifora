@@ -6,7 +6,6 @@ import com.lifora.core.data.finance.TransactionRepository
 import com.lifora.core.data.inbox.InboxRepository
 import com.lifora.core.data.records.RecordRepository
 import com.lifora.core.model.InboxItem
-import com.lifora.core.model.finance.AccountType
 import com.lifora.core.model.finance.CategoryKind
 import com.lifora.core.model.finance.Transaction
 import com.lifora.core.model.finance.TxnType
@@ -93,6 +92,12 @@ class SmartInboxRepository @Inject constructor(
     /** "Make it a rule?" after the same thing was filed the same way several times. */
     val ruleSuggestion = kotlinx.coroutines.flow.MutableStateFlow<com.lifora.core.model.smart.RuleSuggestion?>(null)
 
+    /** Where money goes when the user does not say, as they set it. */
+    val moneyDefaults = kotlinx.coroutines.flow.MutableStateFlow(com.lifora.core.model.smart.MoneyDefaults())
+
+    /** "Always book this category there?" after the user moved it to the same place several times. */
+    val placeOffer = kotlinx.coroutines.flow.MutableStateFlow<com.lifora.core.model.smart.PlaceOffer?>(null)
+
     val rules = kotlinx.coroutines.flow.MutableStateFlow<List<com.lifora.core.model.smart.SmartRule>>(emptyList())
     private val lock = Mutex()
     private var brain: SmartBrain? = null
@@ -101,10 +106,16 @@ class SmartInboxRepository @Inject constructor(
         brain ?: withContext(Dispatchers.IO) {
             val loaded = storage.read()?.let { SmartBrain.decode(it) } ?: SmartBrain()
             if (!loaded.state.seeded) seed(loaded)
-            rules.value = loaded.state.rules
-            ruleSuggestion.value = loaded.suggestion()
+            show(loaded)
             loaded.also { brain = it }
         }
+    }
+
+    private fun show(b: SmartBrain) {
+        rules.value = b.state.rules
+        ruleSuggestion.value = b.suggestion()
+        moneyDefaults.value = b.state.money
+        placeOffer.value = b.placeOffer()
     }
 
     /** First run: the built-in examples plus what the user already filed in Lifora. */
@@ -173,10 +184,20 @@ class SmartInboxRepository @Inject constructor(
         val b = brain()
         lock.withLock {
             block(b)
-            rules.value = b.state.rules
-            ruleSuggestion.value = b.suggestion()
+            show(b)
             withContext(Dispatchers.IO) { write(b) }
         }
+    }
+
+    suspend fun setMoneyDefaults(d: com.lifora.core.model.smart.MoneyDefaults) = change { it.state = it.state.copy(money = d) }
+    suspend fun answerOffer(o: com.lifora.core.model.smart.PlaceOffer, yes: Boolean) = change { it.answerOffer(o, yes) }
+    suspend fun corrections(): List<com.lifora.core.model.smart.Correction> = brain().state.corrections
+
+    /** Fills in the account and business of a money entry, from the user's accounts, defaults and earlier entries. */
+    suspend fun moneyPlace(): com.lifora.core.model.smart.MoneyPlace {
+        brain()
+        val cat = finance.catalog.first()
+        return com.lifora.core.model.smart.MoneyPlace(cat.accounts.map { it.account }, cat.businessUnits, moneyDefaults.value, txns.allActive().takeLast(600))
     }
 
     private fun month(d: LocalDate = LocalDate.now()) = "%04d%02d".format(d.year, d.monthValue)
@@ -288,11 +309,12 @@ class SmartInboxRepository @Inject constructor(
         return AcceptResult.SAVED
     }
 
-    suspend fun accept(item: InboxItem, p: SmartProposal, corrected: Boolean): AcceptResult {
+    suspend fun accept(item: InboxItem, p: SmartProposal, corrected: Boolean, read: SmartProposal? = null): AcceptResult {
         val filed = file(p, item.text) ?: return AcceptResult.NEEDS_EDITOR
         learn(item.text, p.kind, filed.categoryId, corrected)
         change {
             it.countFiled(month(), p.fromAi)
+            if (p.fromAi) it.learnCheck(read, p)
             it.learnPlace(item.text, p.kind, com.lifora.core.model.smart.Destination.DEFAULT)
         }
         inbox.moveToTrash(item.id)
@@ -302,12 +324,14 @@ class SmartInboxRepository @Inject constructor(
     /**
      * Saves everything the AI understood from one sentence, after the user looked at it. Whatever cannot be saved in one
      * step (a transfer needs two accounts) stays in the Inbox as one clean line. Returns how many were saved and how many
-     * were kept. A login is never saved here: it goes to the Vault. [item] is the Inbox note it came from, if any.
+     * were kept. A login is never saved here: it goes to the Vault. [read] is what the AI had made of each before the user
+     * looked, in the same order, to learn from the changes. [item] is the Inbox note it came from, if any.
      */
-    suspend fun addAll(list: List<SmartProposal>, item: InboxItem? = null): Pair<Int, Int> {
+    suspend fun addAll(list: List<SmartProposal>, item: InboxItem? = null, read: List<SmartProposal?> = emptyList()): Pair<Int, Int> {
         var saved = 0
         var kept = 0
-        list.filter { it.kind != SmartKind.SECRET }.forEach { p ->
+        list.forEachIndexed { i, p ->
+            if (p.kind == SmartKind.SECRET) return@forEachIndexed
             val filed = file(p, p.title)
             if (filed == null) {
                 inbox.capture(p.line())
@@ -315,7 +339,10 @@ class SmartInboxRepository @Inject constructor(
             } else {
                 saved++
                 learn(p.title, p.kind, filed.categoryId)
-                change { it.countFiled(month(), true) }
+                change {
+                    it.countFiled(month(), true)
+                    it.learnCheck(read.getOrNull(i), p)
+                }
             }
         }
         if (item != null && list.none { it.kind == SmartKind.SECRET }) inbox.moveToTrash(item.id)
@@ -325,7 +352,8 @@ class SmartInboxRepository @Inject constructor(
     private class Filed(val categoryId: String?)
 
     /** Creates the entry for [p]; null when it needs the full editor. [said] is only a last resort for an empty title. */
-    private suspend fun file(p: SmartProposal, said: String): Filed? {
+    private suspend fun file(asked: SmartProposal, said: String): Filed? {
+        val p = if (asked.isMoney) moneyPlace().fill(asked, mustHave = true) else asked
         val zone = ZoneId.systemDefault()
         var categoryId: String? = null
         when (p.kind) {
@@ -357,12 +385,7 @@ class SmartInboxRepository @Inject constructor(
                 val cat = finance.catalog.first()
                 val last = txns.lastUsed(type)
                 val active = cat.accounts.map { it.account }.filter { !it.archived }
-                val account = p.accountId?.let { id -> active.firstOrNull { it.id == id } }
-                    ?: p.accountType?.let { t -> active.firstOrNull { it.type.name == t } }
-                    ?: last.accountId?.let { id -> active.firstOrNull { it.id == id } }
-                    ?: active.firstOrNull { it.type == AccountType.CASH }
-                    ?: active.firstOrNull()
-                    ?: return null
+                val account = active.firstOrNull { it.id == p.accountId } ?: return null
                 val kind = if (type == TxnType.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
                 categoryId = p.categoryId?.takeIf { id -> cat.categoryById[id]?.kind == kind }
                     ?: last.categoryId?.takeIf { !p.fromAi && p.categoryKey == null && cat.categoryById[it]?.kind == kind }
@@ -372,14 +395,28 @@ class SmartInboxRepository @Inject constructor(
                 lastCreated = "txn" to txns.save(
                     Transaction(
                         id = "", type = type, amountMinor = amount, currency = account.currency, occurredAt = at, accountId = account.id,
-                        businessUnitId = p.businessUnitId ?: account.defaultBusinessUnitId ?: last.businessUnitId, categoryId = categoryId,
+                        businessUnitId = p.businessUnitId, categoryId = categoryId,
                         // Prefer the cleaned title (Optimize strips the amount from it) so the amount is not repeated in
                         // the note; fall back to the first captured line.
                         description = p.title.trim().take(180).ifBlank { said.lineSequence().firstOrNull()?.take(180).orEmpty().ifBlank { said.take(180) } },
                     ),
                 )
             }
-            SmartKind.TRANSFER -> return null
+            SmartKind.TRANSFER -> {
+                val amount = p.amountMinor ?: return null
+                val cat = finance.catalog.first()
+                val from = cat.accountById[p.accountId ?: return null] ?: return null
+                val to = cat.accountById[p.toAccountId ?: return null] ?: return null
+                // Two currencies need two amounts, which only the editor asks for.
+                if (from.id == to.id || from.currency != to.currency) return null
+                val at = p.date?.takeIf { !it.isAfter(LocalDate.now(zone)) }?.atTime(LocalTime.now(zone))?.atZone(zone)?.toInstant()?.toEpochMilli() ?: System.currentTimeMillis()
+                lastCreated = "txn" to txns.save(
+                    Transaction(
+                        id = "", type = TxnType.TRANSFER, amountMinor = amount, currency = from.currency, occurredAt = at, accountId = from.id, toAccountId = to.id,
+                        businessUnitId = from.defaultBusinessUnitId, toBusinessUnitId = to.defaultBusinessUnitId ?: from.defaultBusinessUnitId, description = p.title.trim().take(180),
+                    ),
+                )
+            }
             // A login / key is never saved as a plain record; it is staged for the Vault from the capture UI instead.
             SmartKind.SECRET -> return null
             SmartKind.LEND, SmartKind.BORROW -> {
@@ -391,15 +428,11 @@ class SmartInboxRepository @Inject constructor(
                 val person = cat.people.firstOrNull { it.name.equals(name, true) }
                     ?: cat.people.firstOrNull { com.lifora.core.model.smart.Names.same(it.name, name) }
                 val personId = person?.id ?: finance.savePerson(com.lifora.core.model.finance.Person("", name))
-                val last = txns.lastUsed(if (lend) TxnType.LOAN_GIVEN else TxnType.LOAN_TAKEN)
-                val active = cat.accounts.map { it.account }.filter { !it.archived }
-                // The account the user picked (on the AI card / editor) wins; then the last used, then cash, then any.
-                val account = p.accountId?.let { id -> active.firstOrNull { it.id == id } }
-                    ?: last.accountId?.let { id -> active.firstOrNull { it.id == id } } ?: active.firstOrNull { it.type == AccountType.CASH } ?: active.firstOrNull()
+                val account = p.accountId?.let { cat.accountById[it] }
                 val dueAt = p.date?.takeIf { it.isAfter(LocalDate.now(zone)) }?.atTime(9, 0)?.atZone(zone)?.toInstant()?.toEpochMilli()
                 lastCreated = "due" to ledger.saveDue(
                     com.lifora.core.model.finance.Due(
-                        id = "", personId = personId, businessUnitId = p.businessUnitId ?: account?.defaultBusinessUnitId,
+                        id = "", personId = personId, businessUnitId = p.businessUnitId,
                         direction = if (lend) com.lifora.core.model.finance.DueDirection.RECEIVABLE else com.lifora.core.model.finance.DueDirection.PAYABLE,
                         principalMinor = amount, currency = account?.currency ?: cat.baseCurrency, givenAt = System.currentTimeMillis(), dueAt = dueAt,
                         reason = (if (p.fromAi) p.title else said).lines().joinToString(" ").take(120),

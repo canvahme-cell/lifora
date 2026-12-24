@@ -79,6 +79,13 @@ data class SmartProposal(
     val person: String? = null,
     /** Account chosen by a rule. */
     val accountId: String? = null,
+    /** Why the account and the business are what they are; null until [MoneyPlace] has looked at them. */
+    val accountFrom: PlaceFrom? = null,
+    val businessFrom: PlaceFrom? = null,
+    /** For [SmartKind.TRANSFER]: where the money arrives. */
+    val toAccountId: String? = null,
+    /** Which of "account" and "business" the user named themself, by the AI's reading. */
+    val said: List<String> = emptyList(),
     /** The user's rule that decided this, if any. */
     val rule: SmartRule? = null,
     /** For [SmartKind.SECRET]: the parsed login to stage into the Vault. Never saved as a plain record. */
@@ -100,11 +107,14 @@ data class SmartProposal(
     val isMoney: Boolean get() = kind.isMoney
     val fromAi: Boolean get() = reasons.any { it.code == ReasonCode.AI }
 
-    /** What must still be filled in before it can be saved: "amount", "person", "items", "login" or "title". */
+    /** What must still be filled in before it can be saved: "amount", "person", "items", "account", "toAccount", "business", "login" or "title". */
     val missing: String?
         get() = when {
             kind == SmartKind.SECRET -> "login".takeIf { secret?.fields.orEmpty().none { it.value.isNotBlank() } }
             kind.isMoney && (amountMinor ?: 0) <= 0 -> "amount"
+            isMoney && accountId == null && ("account" in unsure || kind == SmartKind.TRANSFER) -> "account"
+            isMoney && kind != SmartKind.TRANSFER && businessUnitId == null && businessFrom == null && "business" in unsure && "business" in said -> "business"
+            kind == SmartKind.TRANSFER && toAccountId == null -> "toAccount"
             (kind == SmartKind.LEND || kind == SmartKind.BORROW) && person.isNullOrBlank() -> "person"
             kind == SmartKind.SHOPPING && items.none { it.name.isNotBlank() } -> "items"
             title.isBlank() -> "title"
@@ -136,6 +146,13 @@ data class SmartRule(
 /** "You filed this the same way 5 times: make it a rule?" */
 data class RuleSuggestion(val phrase: String, val kind: SmartKind, val categoryId: String?)
 
+/** What the user changed on a card the AI had filled in; shown to it later so the same mistake is not made again. */
+@Serializable
+data class Correction(
+    val title: String, val kind: SmartKind, val categoryId: String? = null,
+    val newTitle: String, val newKind: SmartKind, val newCategoryId: String? = null,
+)
+
 @Serializable
 data class BrainState(
     val kinds: Classifier = Classifier(),
@@ -149,6 +166,12 @@ data class BrainState(
     val filed: Map<String, Int> = emptyMap(),
     /** Per suggested kind: where the user actually put such notes ("default", "project:<id>:IDEA", "medicine"…). */
     val places: Map<String, Classifier> = emptyMap(),
+    /** Where money entries go when the user does not say. */
+    val money: MoneyDefaults = MoneyDefaults(),
+    /** Category id → "account|business" → times the user moved such an entry there. */
+    val moved: Map<String, Map<String, Int>> = emptyMap(),
+    /** The latest corrections of the AI, oldest first. */
+    val corrections: List<Correction> = emptyList(),
 )
 
 /** Rules first, then what this phone has learned; the two are blended by how much has been learned so far. */
@@ -248,6 +271,32 @@ class SmartBrain(var state: BrainState = BrainState()) {
         val (label, prob) = c.predict(text).firstOrNull() ?: return null
         if (label == Destination.DEFAULT || prob < 0.6 || c.count(label) < 2) return null
         return Destination.parse(label)
+    }
+
+    /** The user checked [now] and saved it; [before] is what the AI had made of it. A login is never remembered. */
+    fun learnCheck(before: SmartProposal?, now: SmartProposal) {
+        if (now.kind == SmartKind.SECRET || before?.kind == SmartKind.SECRET) return
+        if (before != null && (before.kind != now.kind || before.title != now.title || before.categoryId != now.categoryId)) {
+            val c = Correction(before.title, before.kind, before.categoryId, now.title, now.kind, now.categoryId)
+            state = state.copy(corrections = (state.corrections - c + c).takeLast(60))
+        }
+        val cat = now.categoryId ?: return
+        if ((now.kind != SmartKind.EXPENSE && now.kind != SmartKind.INCOME) || (now.accountFrom != PlaceFrom.PICKED && now.businessFrom != PlaceFrom.PICKED)) return
+        val k = now.accountId.orEmpty() + "|" + now.businessUnitId.orEmpty()
+        val m = state.moved[cat].orEmpty()
+        state = state.copy(moved = state.moved + (cat to (m + (k to (m[k] ?: 0) + 1))))
+    }
+
+    /** A category the user keeps moving to the same place ([times] or more) and has no rule for yet. */
+    fun placeOffer(times: Int = 3): PlaceOffer? = state.moved.entries.firstNotNullOfOrNull { (cat, m) ->
+        val (k, n) = m.maxByOrNull { it.value } ?: return@firstNotNullOfOrNull null
+        val place = Place(k.substringBefore('|').ifEmpty { null }, k.substringAfter('|').ifEmpty { null })
+        PlaceOffer(cat, place).takeIf { n >= times && place.account != null && state.money.always[cat] != place }
+    }
+
+    /** Yes: [o]'s category always goes there. No: not asked again until it was moved as often once more. */
+    fun answerOffer(o: PlaceOffer, yes: Boolean) {
+        state = state.copy(moved = state.moved - o.categoryId, money = if (yes) state.money.copy(always = state.money.always + (o.categoryId to o.place)) else state.money)
     }
 
     fun countFiled(month: String, ai: Boolean) {

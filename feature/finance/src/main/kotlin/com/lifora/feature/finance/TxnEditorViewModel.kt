@@ -116,12 +116,17 @@ class TxnEditorViewModel @Inject constructor(
         val cash = cat.accounts.map { it.account }.firstOrNull { !it.archived && it.type == com.lifora.core.model.finance.AccountType.CASH }
         // Cash in (money comes into the wallet from cash) starts from cash; cash out goes the other way.
         val given = startAccount?.let { cat.accountById[it] } ?: if (type.isTransfer && startIncoming) cash else byType
+        // What the user set as usual comes before what they happened to use last.
+        smart.loadRules()
+        val usual = smart.moneyDefaults.value
         val business = startBusiness?.takeIf { id -> cat.businessById.containsKey(id) }
             ?: given?.defaultBusinessUnitId
+            ?: usual.business?.takeIf { id -> cat.businessUnits.any { it.id == id && !it.archived } }
             ?: last.businessUnitId?.takeIf { id -> cat.businessUnits.any { it.id == id && !it.archived } }
             ?: cat.businessUnits.firstOrNull { !it.archived }?.id
         val choices = accountsOf(cat, business)
-        val account = given ?: choices.firstOrNull { it.id == last.accountId } ?: choices.firstOrNull()
+        val own = (if (type == TxnType.INCOME) usual.receives else usual.pays)[business.orEmpty()]?.let { cat.accountById[it] }?.takeIf { !it.archived && type.affectsProfit }
+        val account = given ?: own ?: choices.firstOrNull { it.id == last.accountId } ?: choices.firstOrNull()
         val kind = if (type == TxnType.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
         val category = last.categoryId?.takeIf { id -> cat.categoryById[id]?.kind == kind }
         _form.update {

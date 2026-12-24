@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.People
@@ -135,6 +136,7 @@ internal fun AccountsTab(
         }
         item(key = "manage") {
             GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 6.dp)) {
+                ManageRow(Icons.Outlined.AccountBalanceWallet, listOf(Color(0xFF8B5CF6), Color(0xFF6366F1)), stringResource(R.string.md_defaults_title), actions::moneyDefaults)
                 ManageRow(Icons.Outlined.EventRepeat, listOf(Color(0xFFEC4899), Color(0xFFF472B6)), stringResource(R.string.fin_recurring), actions::recurring)
                 ManageRow(Icons.Outlined.Savings, listOf(Color(0xFF22C55E), Color(0xFF84CC16)), stringResource(R.string.fin_budgets), actions::budgets)
                 ManageRow(Icons.Outlined.EventRepeat, listOf(Color(0xFF6366F1), Color(0xFF06B6D4)), stringResource(R.string.cf_title), actions::cashflow)

@@ -100,3 +100,12 @@ day table, the spoken-number check and the "send it back" checks; about $0.0003 
 tuned on these same sentences, so new ones may do a little worse. Still weak: medicine names said without a pause, and
 spelled usernames (always shown for checking before the Vault). A third-party service that answers "rate limit" as normal
 text is now treated as busy, and the next model is tried.
+
+### Where money goes (2026-12-24)
+
+One class decides it, `core/model/.../smart/MoneyPlace.kt`; cards, Inbox, assistant and saving all use it, so what a card
+shows is what is saved. Order: said or picked by the user, their rule for the category, a clear habit (3 or more of the
+latest entries and two thirds of them), their defaults (Finance > Accounts > Default accounts). An account or business that
+was named but is unclear is asked on the card. Three equal moves of a category offer a rule. Corrections of the AI's cards
+are kept (never logins) and given back to it, those about the same words first. The new prompt has not been measured with a
+real AI yet.

@@ -687,4 +687,11 @@
     <string name="ft_del_opening_d">The balance stays; the effect moves into the opening balance and nothing new is added to history.</string>
     <string name="ft_n_entries">%1$d entries</string>
     <string name="ft_n_chosen">%1$d chosen</string>
+    <string name="md_defaults_title">Default accounts</string>
+    <string name="md_intro">When you don’t say which account or business, Lifora uses these. What you say always comes first.</string>
+    <string name="md_main_business">Usual business</string>
+    <string name="md_pays">Spends from</string>
+    <string name="md_receives">Receives into</string>
+    <string name="md_auto">Automatic (%1$s)</string>
+    <string name="md_always">Always booked here</string>
 </resources>

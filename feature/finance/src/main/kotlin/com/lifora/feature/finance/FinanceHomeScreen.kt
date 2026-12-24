@@ -53,6 +53,7 @@ interface FinanceActions {
     fun people()
     fun openBusiness(id: String) {}
     fun exportCsv() {}
+    fun moneyDefaults() {}
     fun recurring() {}
     fun budgets() {}
     fun cashflow() {}

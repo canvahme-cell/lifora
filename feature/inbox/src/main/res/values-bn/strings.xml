@@ -343,5 +343,18 @@
     <string name="cap_f_keep">না করা পর্যন্ত মনে করাবে</string>
     <string name="cap_f_alarm">অ্যালার্ম হিসেবে বাজবে</string>
     <string name="cap_vault_check">বানান মিলিয়ে নিন। এটা শুধু এনক্রিপ্টেড Vault-এ যাবে।</string>
-    <string name="cap_transfer_later">টাকা স্থানান্তরে দুটো অ্যাকাউন্ট লাগে: Inbox-এ থাকবে, সেখান থেকে শেষ করুন।</string>
+    <string name="pl_from">কোথা থেকে</string>
+    <string name="pl_to">কোথায়</string>
+    <string name="pl_which">কোনটা?</string>
+    <string name="pl_said">আপনি বলেছেন</string>
+    <string name="pl_picked">আপনি বেছেছেন</string>
+    <string name="pl_rule">সবসময়</string>
+    <string name="pl_habit">আগের মতো</string>
+    <string name="pl_meant">কথা থেকে বোঝা</string>
+    <string name="pl_default">ডিফল্ট</string>
+    <string name="pl_other_owner">এই অ্যাকাউন্টটা “%1$s”-এর</string>
+    <string name="pl_all">সব এক অ্যাকাউন্টে</string>
+    <string name="pl_offer">এখন থেকে %1$s সবসময় %2$s-এ?</string>
+    <string name="pl_offer_no">না</string>
+    <string name="pl_offer_yes">হ্যাঁ</string>
 </resources>

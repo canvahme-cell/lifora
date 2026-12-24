@@ -57,7 +57,7 @@ class UnderstandingFlowTest {
 
     private val server = MockWebServer()
     private val asked = CopyOnWriteArrayList<String>()
-    private val answer = """{\"actions\":[{\"kind\":\"EXPENSE\",\"title\":\"চিংড়ি মাছ\",\"amount\":450},{\"kind\":\"SHOPPING\",\"title\":\"ওষুধ কেনা\",\"time\":\"20:00\",\"keepReminding\":true,\"items\":[{\"name\":\"নাপা\",\"quantity\":\"১ পাতা\",\"medicine\":true}]}]}"""
+    private var answer = """{\"actions\":[{\"kind\":\"EXPENSE\",\"title\":\"চিংড়ি মাছ\",\"amount\":450},{\"kind\":\"SHOPPING\",\"title\":\"ওষুধ কেনা\",\"time\":\"20:00\",\"keepReminding\":true,\"items\":[{\"name\":\"নাপা\",\"quantity\":\"১ পাতা\",\"medicine\":true}]}]}"""
 
     @Before
     fun setUp() {
@@ -67,7 +67,10 @@ class UnderstandingFlowTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.method != "POST") return MockResponse().setResponseCode(404)
-                asked += request.body.readUtf8()
+                val body = request.body.readUtf8()
+                asked += body
+                // The AI answers with the codes it was given; here @name@ stands for the code of that account or business.
+                val answer = Regex("@(.+?)@").replace(answer) { m -> Regex("([ab]\\d+) = " + Regex.escape(m.groupValues[1]) + "( \\(|;|\\\\n)").find(body)!!.groupValues[1] }
                 return MockResponse().setHeader("Content-Type", "application/json").setBody("""{"choices":[{"message":{"role":"assistant","content":"$answer"}}]}""")
             }
         }
@@ -108,6 +111,39 @@ class UnderstandingFlowTest {
             assertEquals("ওষুধ কেনা", records.observeKind(RecordKind.TASK).first().single().title)
         }
         assertEquals("asked once", 1, asked.size)
+    }
+
+    @Test
+    fun everyCardShowsAndSavesItsOwnAccountAndBusiness() {
+        val (shop, bank) = runBlocking {
+            val shop = finance.saveBusinessUnit(null, "কারখানা", 0xFF10B981, "store", false)
+            val cash = finance.catalog.first().accounts.map { it.account }.first { it.type == com.lifora.core.model.finance.AccountType.CASH }
+            shop to finance.saveAccount(cash.copy(id = "", name = "সিটি", systemKey = null, type = com.lifora.core.model.finance.AccountType.BANK, defaultBusinessUnitId = shop))
+        }
+        answer = """{\"actions\":[{\"kind\":\"EXPENSE\",\"title\":\"সুতা\",\"amount\":8000,\"account\":\"@সিটি@\",\"business\":\"@কারখানা@\",\"said\":[\"account\",\"business\"]},{\"kind\":\"EXPENSE\",\"title\":\"দুধ\",\"amount\":90},{\"kind\":\"EXPENSE\",\"title\":\"চা নাস্তা\",\"amount\":60,\"said\":[\"account\"],\"unsure\":[\"account\"]}]}"""
+        open("কারখানার সিটি ব্যাংক থেকে 8000 টাকার সুতা, দুধ 90 টাকা, আর ব্যাংক থেকে চা নাস্তা 60 টাকা").use {
+            compose.waitUntilAtLeastOneExists(hasText("Which one?"), 20_000)
+            shot("ai_04_places")
+            compose.onNode(hasText("Add all 3")).performClick()
+            Thread.sleep(500)
+            assertTrue("nothing is saved while a bank must be chosen", runBlocking { txns.allActive().isEmpty() })
+            compose.onNode(hasText("Which one?")).performScrollTo().performClick()
+            compose.waitUntilAtLeastOneExists(hasText("Bank"), 5_000)
+            shot("ai_05_pick")
+            compose.onNode(hasText("Bank")).performClick()
+            compose.waitUntilAtLeastOneExists(hasText("You chose"), 5_000)
+            shot("ai_06_ready")
+            compose.onNode(hasText("Add all 3")).performScrollTo().performClick()
+            compose.waitUntilAtLeastOneExists(hasText("3 added"), 10_000)
+        }
+        runBlocking {
+            val t = txns.allActive().associateBy { it.description }
+            val main = smart.moneyPlace().mainBusiness
+            assertEquals(bank to shop, t.getValue("সুতা").let { it.accountId to it.businessUnitId })
+            assertEquals(main, t.getValue("দুধ").businessUnitId)
+            assertTrue(t.getValue("দুধ").accountId != bank)
+            assertEquals(bank, t.getValue("চা নাস্তা").accountId)
+        }
     }
 
     @Test
