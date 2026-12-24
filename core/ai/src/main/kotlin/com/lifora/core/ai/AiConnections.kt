@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 
 /** What the AI is used for; each has its own ordered list of models to try. */
 @Serializable
-enum class AiTask { INBOX, VISION, ASSISTANT }
+enum class AiTask { INBOX, VISION, ASSISTANT, TRANSCRIBE }
 
 /**
  * One saved AI account: a company (or a third-party service speaking its format), an optional base URL, the key

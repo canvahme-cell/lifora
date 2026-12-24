@@ -314,6 +314,39 @@ class AssistantRepository @Inject constructor(
     suspend fun vision(system: String, prompt: String, jpeg: ByteArray): String =
         route(AiTask.VISION) { prov, model, k -> prov.vision(model, k, system, prompt, jpeg) }.result.text
 
+    /** True when speech can be turned into text: a Voice route is set, or any audio-capable account (Gemini / OpenAI) has a key. */
+    suspend fun canTranscribe(): Boolean {
+        val s = setup()
+        if (s.route(AiTask.TRANSCRIBE).any { s.connection(it.connectionId) != null }) return true
+        return s.connections.any { (it.provider == AiProvider.GEMINI || it.provider == AiProvider.OPENAI) && key(it.id) != null }
+    }
+
+    /**
+     * Turns recorded speech into text. Uses the user's Voice route when set; otherwise falls back to any audio-capable
+     * account (Gemini or OpenAI). [language] is a hint (e.g. "Bangla") so mixed Bangla+English is caught. Throws
+     * AiException when no suitable account is set up.
+     */
+    suspend fun transcribe(audio: ByteArray, mimeType: String, language: String? = null): String {
+        val s = setup()
+        if (s.route(AiTask.TRANSCRIBE).any { s.connection(it.connectionId) != null }) {
+            return route(AiTask.TRANSCRIBE) { prov, model, k -> ChatResult(prov.transcribe(model, k, audio, mimeType, language), 0, 0, 0) }.result.text
+        }
+        var last: AiException? = null
+        for (c in s.connections.filter { it.provider == AiProvider.GEMINI || it.provider == AiProvider.OPENAI }) {
+            val k = key(c.id) ?: continue
+            val model = when (c.provider) {
+                AiProvider.OPENAI -> "gpt-4o-transcribe"
+                else -> c.models.firstOrNull { it.contains("flash", ignoreCase = true) } ?: c.models.firstOrNull() ?: "gemini-2.0-flash"
+            }
+            try {
+                return providerFor(c).transcribe(model, k, audio, mimeType, language).trim()
+            } catch (e: AiException) {
+                last = e
+            }
+        }
+        throw last ?: AiException(AiException.Kind.NO_KEY, "")
+    }
+
     private suspend fun recordUsage(connectionId: String, model: String, input: Long, output: Long) {
         val m = monthKey()
         val usd = AiPrices.estimateUsd(model, input, output) ?: 0.0

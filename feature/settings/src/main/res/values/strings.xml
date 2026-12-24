@@ -240,6 +240,8 @@
     <string name="vs_read_back_desc">After a voice command is added (\"Added: Expense\"), with the phone\'s voice</string>
     <string name="vs_ai">AI for unclear commands</string>
     <string name="vs_ai_desc">When Lifora is unsure what a voice command means, ask your AI by itself (uses your AI key; you still confirm)</string>
+    <string name="vs_cloud">Cloud transcription</string>
+    <string name="vs_cloud_desc">Record speech and let the AI turn it into text — far better for mixed Bangla + English. Pick which AI does it under AI settings → Voice. A 🎤 button appears in Quick Capture.</string>
     <string name="vs_auto_lang">Bangla and English together</string>
     <string name="vs_auto_lang_desc">Start in \"Auto\": understands both in one sentence (Android 14+, where the phone supports it)</string>
     <string name="vs_offline">Listen offline</string>

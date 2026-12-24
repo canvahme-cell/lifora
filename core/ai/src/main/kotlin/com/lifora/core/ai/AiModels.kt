@@ -59,6 +59,10 @@ interface ChatProvider {
 
     /** One question about a JPEG image (receipts, Bangla text in photos). */
     suspend fun vision(model: String, apiKey: String, system: String, prompt: String, jpeg: ByteArray): ChatResult
+
+    /** Transcribe recorded speech to text. Not every provider can; the default says so and the caller tries another. */
+    suspend fun transcribe(model: String, apiKey: String, audio: ByteArray, mimeType: String, language: String?): String =
+        throw AiException(AiException.Kind.BAD_MODEL, "This provider cannot transcribe audio")
 }
 
 /** Price per million tokens (input, output) in USD for the Claude models offered, to show an estimate. */

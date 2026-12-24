@@ -33,8 +33,12 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ContentPasteGo
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -112,7 +116,7 @@ class CaptureFlowViewModel @Inject constructor(
     private val links: com.lifora.core.ai.LinkRepository,
     private val sorter: com.lifora.core.ai.InboxSorter,
     private val secrets: com.lifora.core.data.secrets.SecretsRepository,
-    assistant: com.lifora.core.ai.AssistantRepository,
+    private val assistant: com.lifora.core.ai.AssistantRepository,
 ) : ViewModel() {
     val text = MutableStateFlow("")
     /** The text came from the microphone (a voice command): the result can be said aloud. */
@@ -125,6 +129,8 @@ class CaptureFlowViewModel @Inject constructor(
     val aiBusy = MutableStateFlow(false)
     /** [com.lifora.core.ai.AiException.Kind] name when the AI could not answer. */
     val aiError = MutableStateFlow<String?>(null)
+    /** A recording is being turned into text by the AI (cloud dictation). */
+    val cloudBusy = MutableStateFlow(false)
     /** Projects, for "put it straight into a project". */
     val projects: StateFlow<List<com.lifora.core.model.records.Record>> = records.observeKind(com.lifora.core.model.records.RecordKind.PROJECT)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -147,6 +153,32 @@ class CaptureFlowViewModel @Inject constructor(
 
     /** What the text becomes when filed: the AI's reading if the user asked for it (same text), else Lifora's own. */
     private suspend fun proposalFor(t: String): SmartProposal = ai.value?.takeIf { it.first == t.trim() }?.second ?: smart.analyze(t)
+
+    /** True when an AI account that can turn speech into text (Voice route, or a Gemini/OpenAI key) is set up. */
+    suspend fun canCloudTranscribe(): Boolean = runCatching { assistant.canTranscribe() }.getOrDefault(false)
+
+    /** Sends a recording to the AI and puts the text it hears into the field. [mime] e.g. "audio/aac". */
+    fun dictate(audio: ByteArray, mime: String) {
+        if (cloudBusy.value) return
+        cloudBusy.value = true
+        aiError.value = null
+        viewModelScope.launch {
+            runCatching { assistant.transcribe(audio, mime, "Bangla") }.fold(
+                onSuccess = { heard ->
+                    val clean = heard.trim()
+                    if (clean.isNotEmpty()) {
+                        fromVoice = true
+                        text.value = (text.value.trim() + " " + clean).trim()
+                    }
+                    cloudBusy.value = false
+                },
+                onFailure = { e ->
+                    aiError.value = (e as? com.lifora.core.ai.AiException)?.kind?.name ?: "SERVER"
+                    cloudBusy.value = false
+                },
+            )
+        }
+    }
 
     /**
      * ✨ — asks the AI what the text is (for sentences Lifora's own rules are unsure of). Shown as the suggestion;
@@ -329,6 +361,80 @@ internal fun rememberConfirmHaptic(): () -> Unit {
     val view = LocalView.current
     return remember(view) {
         { view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY) }
+    }
+}
+
+/**
+ * A tap-to-record pill shown under the capture box when "Cloud transcription" is on and an audio-capable AI account is
+ * set up. Records the mic, sends it to the Voice route (Gemini/OpenAI), and drops the text it hears into the field —
+ * far better than the phone's own engine for mixed Bangla + English.
+ */
+@Composable
+private fun CloudDictationBar(vm: CaptureFlowViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (!com.lifora.core.ui.VoicePrefs.cloudTranscribe(context)) return
+    var available by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { available = vm.canCloudTranscribe() }
+    if (!available) return
+
+    val busy by vm.cloudBusy.collectAsStateWithLifecycle()
+    val recorder = remember { AudioRecorder(context) }
+    var recording by remember { mutableStateOf(false) }
+    var seconds by remember { mutableIntStateOf(0) }
+
+    fun begin() { if (recorder.start()) { seconds = 0; recording = true } }
+    fun stopAndSend() {
+        if (!recording) return
+        recording = false
+        recorder.stop()?.let { vm.dictate(it, recorder.mimeType) }
+    }
+    val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) begin() }
+
+    LaunchedEffect(recording) {
+        while (recording) {
+            delay(1000)
+            seconds++
+            if (seconds >= 90) { stopAndSend(); break } // safety cap on very long takes
+        }
+    }
+    DisposableEffect(Unit) { onDispose { recorder.cancel() } }
+
+    val active = recording || busy
+    Surface(
+        onClick = {
+            when {
+                busy -> {}
+                recording -> stopAndSend()
+                else -> {
+                    val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+                        android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (granted) begin() else permLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+                }
+            }
+        },
+        shape = RoundedCornerShape(14.dp),
+        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            else Icon(if (recording) Icons.Outlined.Stop else Icons.Outlined.Mic, null, tint = MaterialTheme.colorScheme.primary)
+            Text(
+                when {
+                    busy -> stringResource(R.string.cap_cloud_working)
+                    recording -> stringResource(R.string.cap_cloud_listening, seconds)
+                    else -> stringResource(R.string.cap_cloud_dictate)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -540,6 +646,7 @@ internal fun CaptureReview(
                     modifier = Modifier.fillMaxWidth().height(130.dp),
                     shape = RoundedCornerShape(20.dp),
                 )
+                CloudDictationBar(vm)
                 val people by vm.people.collectAsStateWithLifecycle()
                 CompletionChips(text, categories, people, vm::setText)
                 val parts by vm.parts.collectAsStateWithLifecycle()

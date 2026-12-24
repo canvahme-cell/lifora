@@ -32,6 +32,10 @@ object VoicePrefs {
     fun preferOffline(c: Context) = prefs(c).getBoolean("offline", false)
     fun setPreferOffline(c: Context, v: Boolean) = prefs(c).edit().putBoolean("offline", v).apply()
 
+    /** Record speech and let the AI (your Voice route) turn it into text — far better for mixed Bangla+English. */
+    fun cloudTranscribe(c: Context) = prefs(c).getBoolean("cloud_stt", false)
+    fun setCloudTranscribe(c: Context, v: Boolean) = prefs(c).edit().putBoolean("cloud_stt", v).apply()
+
     /** Android 14+: hear Bangla and English mixed in one sentence ("Auto" in the language switch). */
     fun autoLanguage(c: Context) = prefs(c).getBoolean("auto_lang", false)
     fun setAutoLanguage(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto_lang", v).apply()

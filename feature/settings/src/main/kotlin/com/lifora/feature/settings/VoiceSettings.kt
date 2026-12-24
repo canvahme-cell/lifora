@@ -100,6 +100,12 @@ internal fun VoiceSection(index: Int) {
             Icons.Outlined.AutoAwesome, G_VIOLET, stringResource(R.string.vs_ai), stringResource(R.string.vs_ai_desc), aiAuto,
             { aiAuto = it; VoicePrefs.setAiAuto(context, it) },
         )
+        // Cloud transcription: record speech and let the AI (the Voice route in AI settings) turn it into text.
+        var cloud by remember { mutableStateOf(VoicePrefs.cloudTranscribe(context)) }
+        SwitchRow(
+            Icons.Outlined.RecordVoiceOver, G_PINK, stringResource(R.string.vs_cloud), stringResource(R.string.vs_cloud_desc), cloud,
+            { cloud = it; VoicePrefs.setCloudTranscribe(context, it) },
+        )
         if (VoiceEngine.autoLanguageAvailable) {
             var auto by remember { mutableStateOf(VoicePrefs.autoLanguage(context)) }
             SwitchRow(

@@ -126,6 +126,9 @@
     <string name="cap_save_link">Save to Links</string>
     <string name="cap_save_vault">Save to Vault</string>
     <string name="cap_vault_hint">A login was detected — it goes to the encrypted Vault, not a note.</string>
+    <string name="cap_cloud_dictate">🎤 Cloud dictation (accurate)</string>
+    <string name="cap_cloud_listening">Listening… %1$d s · tap to stop</string>
+    <string name="cap_cloud_working">Transcribing…</string>
     <string name="ln_title">Links</string>
     <string name="ln_back">Back</string>
     <string name="ln_info">Copy or share just a link (WhatsApp, YouTube, Facebook, any site) and Lifora keeps it here instead of the Inbox. The title and description come only from the page itself; nothing is guessed. Open a link to watch videos here, edit the text, or ask the AI for a short summary of the page.</string>

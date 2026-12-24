@@ -50,6 +50,7 @@
     <string name="ai_task_inbox">Inbox sorting</string>
     <string name="ai_task_vision">Photos and receipts</string>
     <string name="ai_task_assistant">Assistant</string>
+    <string name="ai_task_voice">Voice (speech to text)</string>
     <string name="ai_models_found">Saved. %1$d models found.</string>
     <string name="ai_models_unread">Saved, but the model list could not be read. Check the key and address, or type a model name.</string>
     <string name="ai_test_ok">Working.</string>

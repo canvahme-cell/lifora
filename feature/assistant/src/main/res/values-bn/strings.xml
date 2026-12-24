@@ -50,6 +50,7 @@
     <string name="ai_task_inbox">Inbox সাজানো</string>
     <string name="ai_task_vision">ছবি ও রসিদ</string>
     <string name="ai_task_assistant">Assistant</string>
+    <string name="ai_task_voice">ভয়েস (কথা → লেখা)</string>
     <string name="ai_models_found">সেভ হয়েছে। %1$dটি মডেল পাওয়া গেছে।</string>
     <string name="ai_models_unread">সেভ হয়েছে, কিন্তু মডেলের তালিকা পড়া যায়নি। key আর ঠিকানা দেখুন, অথবা মডেলের নাম লিখে দিন।</string>
     <string name="ai_test_ok">কাজ করছে।</string>

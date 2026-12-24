@@ -83,6 +83,7 @@ private fun taskLabel(task: String): String = when (task) {
     AiTask.INBOX.name -> stringResource(R.string.ai_task_inbox)
     AiTask.VISION.name -> stringResource(R.string.ai_task_vision)
     AiTask.ASSISTANT.name -> stringResource(R.string.ai_task_assistant)
+    AiTask.TRANSCRIBE.name -> stringResource(R.string.ai_task_voice)
     else -> stringResource(R.string.ai_test)
 }
 

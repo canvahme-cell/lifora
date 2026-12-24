@@ -209,6 +209,7 @@ private fun AiTask.label(): String = stringResource(
         AiTask.INBOX -> R.string.ai_task_inbox
         AiTask.VISION -> R.string.ai_task_vision
         AiTask.ASSISTANT -> R.string.ai_task_assistant
+        AiTask.TRANSCRIBE -> R.string.ai_task_voice
     },
 )
 

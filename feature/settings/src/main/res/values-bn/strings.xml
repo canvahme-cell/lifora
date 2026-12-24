@@ -240,6 +240,8 @@
     <string name="vs_read_back_desc">ভয়েস কমান্ড যোগ হলে (\"যোগ হয়েছে: খরচ\"), ফোনের নিজের কণ্ঠে</string>
     <string name="vs_ai">অস্পষ্ট কমান্ডে AI</string>
     <string name="vs_ai_desc">ভয়েস কমান্ড Lifora নিশ্চিত বুঝতে না পারলে নিজে থেকেই আপনার AI-কে জিজ্ঞেস করবে (আপনার AI key খরচ হবে; যোগ করার আগে আপনি দেখে নেবেন)</string>
+    <string name="vs_cloud">ক্লাউড ট্রান্সক্রিপশন</string>
+    <string name="vs_cloud_desc">কথা রেকর্ড করে AI দিয়ে লেখায় রূপান্তর — মিশ্র বাংলা+ইংরেজিতে অনেক ভালো। কোন AI করবে তা AI সেটিংস → Voice-এ বেছে নিন। দ্রুত ক্যাপচারে একটা 🎤 বোতাম আসবে।</string>
     <string name="vs_auto_lang">বাংলা ও ইংরেজি একসাথে</string>
     <string name="vs_auto_lang_desc">\"অটো\" দিয়ে শুরু: এক বাক্যে দুটোই বুঝবে (Android 14+, যেখানে ফোন সাপোর্ট করে)</string>
     <string name="vs_offline">অফলাইনে শোনা</string>

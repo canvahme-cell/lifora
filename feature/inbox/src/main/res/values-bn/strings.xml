@@ -126,6 +126,9 @@
     <string name="cap_save_link">লিংকে রাখুন</string>
     <string name="cap_save_vault">Vault-এ সেভ করুন</string>
     <string name="cap_vault_hint">একটা লগইন শনাক্ত হয়েছে — এটা নোট নয়, এনক্রিপ্টেড Vault-এ যাবে।</string>
+    <string name="cap_cloud_dictate">🎤 ক্লাউড ডিকটেশন (নির্ভুল)</string>
+    <string name="cap_cloud_listening">শুনছি… %1$d সে. · থামাতে ট্যাপ</string>
+    <string name="cap_cloud_working">লিখছি…</string>
     <string name="ln_title">লিংক</string>
     <string name="ln_back">ফিরে যান</string>
     <string name="ln_info">শুধু একটা লিংক কপি বা শেয়ার করলে (হোয়াটসঅ্যাপ, ইউটিউব, ফেসবুক, যেকোনো সাইট) সেটা ইনবক্সে না গিয়ে এখানে থাকে। শিরোনাম আর বিবরণ শুধু পেজ থেকেই নেওয়া হয়, কিছুই অনুমান করা হয় না। লিংকে চাপ দিলে ভিডিও এখানেই দেখা যাবে, লেখা বদলানো যাবে, বা AI দিয়ে পেজের ছোট সারাংশ করা যাবে।</string>

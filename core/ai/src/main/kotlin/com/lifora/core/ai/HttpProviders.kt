@@ -195,6 +195,25 @@ class GeminiProvider @Inject constructor() : ChatProvider {
         )
     }
 
+    override suspend fun transcribe(model: String, apiKey: String, audio: ByteArray, mimeType: String, language: String?): String = withContext(Dispatchers.IO) {
+        val hint = language?.takeIf { it.isNotBlank() }?.let { " The speaker is using $it (it may mix in English words)." } ?: ""
+        val prompt = "Transcribe this audio exactly as spoken.$hint Output only the transcription text — no quotes, no notes, no translation."
+        val body = buildJsonObject {
+            put("contents", buildJsonArray {
+                add(buildJsonObject {
+                    put("role", "user")
+                    put("parts", buildJsonArray {
+                        add(buildJsonObject { put("inline_data", buildJsonObject { put("mime_type", mimeType); put("data", java.util.Base64.getEncoder().encodeToString(audio)) }) })
+                        add(buildJsonObject { put("text", prompt) })
+                    })
+                })
+            })
+        }
+        val res = post("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", mapOf("x-goog-api-key" to apiKey), body)
+        val parts = res["candidates"]?.jsonArray?.firstOrNull()?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray.orEmpty()
+        parts.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }.joinToString("").trim()
+    }
+
     override suspend fun chat(
         model: String,
         apiKey: String,
