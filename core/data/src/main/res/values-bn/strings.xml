@@ -160,4 +160,14 @@
     <string name="ln_weekly_title">দেখার জন্য %1$dটি ভিডিও অপেক্ষায়</string>
     <string name="vx_title">%1$dটা ভল্ট আইটেমের মেয়াদ শেষ হচ্ছে</string>
     <string name="vx_text">প্রথমটা %1$s-এ। নবায়নের জন্য Vault খুলুন।</string>
+    <string name="pl_channel">ফোন লকের টাইমার</string>
+    <string name="pl_channel_soon">ফোন লক হওয়ার আগে</string>
+    <string name="pl_running">ফোন লকের টাইমার চলছে</string>
+    <string name="pl_soon">এক মিনিটের মধ্যে ফোন লক হবে</string>
+    <string name="pl_note_text">সময় শেষ হলে স্ক্রিন বন্ধ হয়ে ফোন লক হবে।</string>
+    <string name="pl_later">আরও ১০ মিনিট</string>
+    <string name="pl_cancel">এখন না</string>
+    <string name="pl_failed">ফোন লক করা যায়নি</string>
+    <string name="pl_failed_text">Lifora সহকারী বন্ধ আছে। Lifora → সেটিংস → Accessibility সহকারী থেকে চালু করুন।</string>
+    <string name="pl_old_android">এর জন্য Android 9 বা নতুন লাগে।</string>
 </resources>

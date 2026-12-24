@@ -390,6 +390,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     onOpenAccount = { navController.navigate(com.lifora.feature.settings.AccountRoute) },
                     onOpenClipboard = { navController.navigate(com.lifora.feature.inbox.ClipboardSettingsRoute) },
                     onOpenAccessibility = { navController.navigate(com.lifora.feature.settings.AccessibilityRoute) },
+                    onOpenPhoneLock = { navController.navigate(com.lifora.feature.settings.PhoneLockRoute) },
                 )
                 pinSetupScreen(
                     onDone = { navController.popBackStack() },

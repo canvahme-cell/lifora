@@ -36,6 +36,9 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <receiver
+            android:name=".lock.PhoneLockReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".smart.TriageReceiver"
             android:exported="false" />
     </application>

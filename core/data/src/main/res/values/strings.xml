@@ -160,4 +160,14 @@
     <string name="ln_weekly_title">%1$d videos waiting to be watched</string>
     <string name="vx_title">%1$d vault items expire soon</string>
     <string name="vx_text">The first on %1$s. Open the Vault to renew.</string>
+    <string name="pl_channel">Phone lock timer</string>
+    <string name="pl_channel_soon">Phone about to lock</string>
+    <string name="pl_running">Phone lock timer</string>
+    <string name="pl_soon">The phone locks in a minute</string>
+    <string name="pl_note_text">The screen goes off and the phone locks when the time is up.</string>
+    <string name="pl_later">10 more minutes</string>
+    <string name="pl_cancel">Not now</string>
+    <string name="pl_failed">The phone was not locked</string>
+    <string name="pl_failed_text">Lifora helper is off. Turn it on in Lifora → Settings → Accessibility helper.</string>
+    <string name="pl_old_android">This needs Android 9 or newer.</string>
 </resources>

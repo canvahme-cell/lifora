@@ -115,6 +115,7 @@ class LiforaAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        if (Build.VERSION.SDK_INT >= 28) com.lifora.core.data.lock.PhoneLock.locker = locker
         wm = getSystemService(WindowManager::class.java)
         systemCopy = runCatching { Resources.getSystem().getString(android.R.string.copy) }.getOrNull()
         keyboards = runCatching { getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.map { it.packageName }?.toSet() }.getOrNull().orEmpty()
@@ -583,7 +584,11 @@ class LiforaAccessibilityService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
+    /** Turns the screen off and locks the phone, when a lock the user set is due. */
+    private val locker: () -> Boolean = { Build.VERSION.SDK_INT >= 28 && performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }
+
     override fun onDestroy() {
+        if (com.lifora.core.data.lock.PhoneLock.locker === locker) com.lifora.core.data.lock.PhoneLock.locker = null
         hidePanel(); hideBubble()
         main.removeCallbacks(habitTick)
         main.removeCallbacks(moneyCheck)

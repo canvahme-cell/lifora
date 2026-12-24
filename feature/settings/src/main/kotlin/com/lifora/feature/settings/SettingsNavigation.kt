@@ -18,6 +18,9 @@ data object NotificationsRoute
 @Serializable
 data object AccessibilityRoute
 
+@Serializable
+data object PhoneLockRoute
+
 fun NavController.navigateToNotifications() = navigate(NotificationsRoute)
 
 fun NavController.navigateToSettings() = navigate(SettingsRoute)
@@ -34,15 +37,17 @@ fun NavGraphBuilder.settingsScreen(
     onOpenNotifications: () -> Unit = {},
     onOpenClipboard: () -> Unit = {},
     onOpenAccessibility: () -> Unit = {},
+    onOpenPhoneLock: () -> Unit = {},
 ) {
     composable<SettingsRoute> {
         SettingsScreen(
             onBack = onBack,
             onPinSetup = onPinSetup,
-            links = SettingsLinks(onOpenAccounts, onOpenBusinessUnits, onOpenCategories, onOpenRates, onOpenSecrets, onOpenAccount, notifications = onOpenNotifications, clipboard = onOpenClipboard, accessibility = onOpenAccessibility),
+            links = SettingsLinks(onOpenAccounts, onOpenBusinessUnits, onOpenCategories, onOpenRates, onOpenSecrets, onOpenAccount, notifications = onOpenNotifications, clipboard = onOpenClipboard, accessibility = onOpenAccessibility, phoneLock = onOpenPhoneLock),
         )
     }
     composable<AccountRoute> { AccountScreen(onBack = onBack) }
     composable<NotificationsRoute> { NotificationSettingsScreen(onBack = onBack) }
+    composable<PhoneLockRoute> { PhoneLockScreen(onBack = onBack, onOpenAccessibility = onOpenAccessibility) }
     composable<AccessibilityRoute> { AccessibilityScreen(onBack = onBack) }
 }

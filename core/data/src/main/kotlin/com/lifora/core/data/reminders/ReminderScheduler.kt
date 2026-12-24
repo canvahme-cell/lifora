@@ -219,6 +219,8 @@ class ReminderScheduler @Inject constructor(
     }
 
     suspend fun reschedule() {
+        // The phone's own lock times too: Android drops alarms on a restart or an update.
+        runCatching { com.lifora.core.data.lock.PhoneLock.plan(context) }
         // Automatic prayer location: a fresh GPS reading every few hours, so times follow you when you travel.
         runCatching { prayers.refreshLocation() }
         reschedulePlan()

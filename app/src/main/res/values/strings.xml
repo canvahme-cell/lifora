@@ -122,7 +122,7 @@
     <!-- Accessibility -->
     <string name="a11y_service_label">Lifora helper</string>
     <string name="a11y_service_summary">Clipboard auto-save, 📋 paste button, shortcut and focus blocking — each only when you turn it on in Lifora.</string>
-    <string name="a11y_service_desc">Lifora uses Accessibility only for the features you turn on in Lifora → Settings → Accessibility: saving what you copy into Lifora\'s clipboard, a 📋 button by text fields to paste a saved clip, the Accessibility button shortcut, covering blocked apps during focus and prayer time, ticking habits by app time, bKash / Nagad success screens to the Inbox, summarizing the screen with your AI when you ask, and filling logins from your vault. It never reads password fields, keeps nothing it sees on screen, and sends nothing anywhere except the screen text you ask your own AI about.</string>
+    <string name="a11y_service_desc">Lifora uses Accessibility only for the features you turn on in Lifora → Settings → Accessibility: saving what you copy into Lifora\'s clipboard, a 📋 button by text fields to paste a saved clip, the Accessibility button shortcut, covering blocked apps during focus and prayer time, ticking habits by app time, bKash / Nagad success screens to the Inbox, summarizing the screen with your AI when you ask, filling logins from your vault, and locking the phone at the times you set. It never reads password fields, keeps nothing it sees on screen, and sends nothing anywhere except the screen text you ask your own AI about.</string>
     <string name="a11y_paste_button">Paste from Lifora</string>
     <string name="a11y_paste_title">Lifora clipboard</string>
     <string name="a11y_paste_empty">No clips yet. Copy something and it shows here.</string>

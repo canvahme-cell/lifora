@@ -62,8 +62,8 @@ and calls, continues next morning; buttons Bought / Later / Not today. Ticking a
    chat secret guard. Test set of the user's real sentences.
 2. `feature/ai-reminders`: tasks + bazar from speech, until-done reminders (6).
 3. `feature/ai-memory`: personal memory and corrections (7).
-4. `feature/calc-keypad`: calculator keypad; 61 decimal fields in 23 files, so one shared field replaces them. No AI.
-5. `feature/auto-lock`: timer / daily lock via Accessibility `GLOBAL_ACTION_LOCK_SCREEN` (Android 9+); voice via stage 1.
+4. `feature/calc-keypad` (done 2026-12-24): calculator keypad (`core/ui/CalcKeypad.kt`, sums in `core/common/Calc.kt`) for every decimal field. No AI.
+5. `feature/auto-lock` (done 2026-12-24, on top of 4): timer / set times via Accessibility `GLOBAL_ACTION_LOCK_SCREEN` (Android 9+), `core/data/lock/PhoneLock.kt`. Not yet: starting it by voice.
 6. `feature/ai-everywhere`: health, loans, habits, projects, links, documents; morning / evening check-in; the
    assistant may edit or complete items after a confirmation.
 
