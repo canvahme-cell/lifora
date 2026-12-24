@@ -1,0 +1,77 @@
+# Lifora as a personal assistant: plan
+
+Status: proposed 2026-12-24, nothing implemented. Goal: the user speaks casually; Lifora understands the intent and
+proposes finished entries in the right place, instead of copying the sentence.
+
+## What the code does today (checked by running the user's own sentences)
+
+1. **The sentence becomes the title.** `SmartBrain.analyze` sets `title = lines.first().take(80)`; `accept` writes that
+   title as the transaction note / task title.
+2. **AI is skipped exactly when it is needed.** `AiHelp` calls the AI by itself only for a voice text with
+   `confident == false`. Confidence is about the *kind* only: the shrimp sentence scores 0.95, so no AI.
+3. **The cleaned text is lost again.** `InboxScreen` (OpenEditor) passes `item.text` as the money note; `accept` uses
+   `item.text` as a loan's reason; `AssistantTools.propose` re-analyses a short text on the phone and drops what the
+   model understood.
+4. **The AI's answer format is too small** (`InboxProposal`): one item only, no time, no "keep reminding", no shopping
+   items, no account / business, no "I am not sure".
+5. **Several things in one sentence lose data.** "চিংড়ি ৪৫০ আর রিকশা ৬০ টাকা, আর রাতে নাপা কিনতে হবে" gives ONE expense
+   of 60; 450 and the medicine disappear. `Diary.split` does not split it.
+6. **"Until I buy it" is not possible.** `accept` never sets `TaskData.insist`; insisting stops after `insistFor`
+   (60 min default, 120 max). `ReminderScheduler` knows tasks, medicines, habits and prayers, not bazar items or trips.
+7. **Learning is shallow.** The brain learns word -> kind / category / place. Edits to title, account or time after
+   saving teach nothing, and the AI is told nothing about the user.
+8. **Vault.** "ইউজার নেম" in two words leaks "নেম" into the username (tokens come from the raw text, not the collapsed
+   one); letters said aloud are romanised by sound (এইচএম -> eichem); parsed values are not shown before the Vault opens.
+9. `AiPrices` has no entry for current Sonnet / Gemini / OpenRouter models, so their cost shows as 0.
+
+Safe already: the assistant's tools and search never read the Vault; the database is encrypted.
+Gap: a password typed or said in the *Assistant chat* is kept in chat history (`chat_message`).
+
+## Design
+
+**One understanding core** (`core:ai`, `Understanding`) used by capture, voice, Inbox, bubble and Assistant.
+
+- Input: text + today/time + compact context (accounts, businesses, categories, people, open bazar list, medicines,
+  matching personal examples). Never Vault content.
+- Output: a *list* of typed actions via tool/JSON schema, validated on the phone:
+  EXPENSE, INCOME, TRANSFER, LEND, BORROW, TASK, BAZAR(items, when), MEDICINE, HEALTH, NOTE, IDEA, HABIT_CHECK,
+  DONE(item), LOGIN, QUESTION. Common fields: title, note, amount, date, time, remind{style, every, until},
+  account, business, person, category, `unsure[]`.
+- Phone checks after the AI: every number must occur in the spoken text (or be a stated sum), dates valid, ids exist,
+  title is not the whole sentence. A failed check -> one retry on the stronger model, then ask the user.
+- `accept` takes the typed action; no path may fall back to raw text silently. The original sentence is kept behind
+  "what I said", not in the note.
+- Works without network: the phone rules still run, with better clean-up of filler words.
+- Secrets are detected on the phone first. Not sent to AI unless the user presses Optimize; never logged, never in chat
+  history, never in personal memory.
+
+**Models:** Claude Haiku 5.5 first, Sonnet 5.6 for retries / hard sentences, OpenRouter free model as fallback,
+Gemini for speech. Existing monthly caps stay. Add missing prices.
+
+**Personal memory** (encrypted, on the phone): not model training. Stores corrections as (phrase -> what the user
+changed), frequent choices (shop -> account, person -> relation, usual times) and stated preferences. Only the few
+relevant lines go with a request. Screen "What Lifora knows about me": view, edit, delete, off.
+
+**Reminders:** `remind{every, until: DONE}` for tasks and bazar lists; stops when ticked, pauses in quiet hours, prayer
+and calls, continues next morning; buttons Bought / Later / Not today. Ticking all items ends it and offers the expense.
+
+## Stages (each its own branch, APK and user test)
+
+0. User tests #117 -> merge to main.
+1. `feature/ai-understanding`: core, several actions, clean notes (finding 1-5, 9), review cards, vault fixes (8),
+   chat secret guard. Test set of the user's real sentences.
+2. `feature/ai-reminders`: tasks + bazar from speech, until-done reminders (6).
+3. `feature/ai-memory`: personal memory and corrections (7).
+4. `feature/calc-keypad`: calculator keypad; 61 decimal fields in 23 files, so one shared field replaces them. No AI.
+5. `feature/auto-lock`: timer / daily lock via Accessibility `GLOBAL_ACTION_LOCK_SCREEN` (Android 9+); voice via stage 1.
+6. `feature/ai-everywhere`: health, loans, habits, projects, links, documents; morning / evening check-in; the
+   assistant may edit or complete items after a confirmation.
+
+**Release gate:** a fixed set of about 100 real sentences (anonymised) with expected results. Amounts: no wrong number
+may be saved. Kind and place: at least 95%. Runs against recorded answers in CI; live run by hand (costs money).
+
+## Open decisions
+- AI runs by itself after voice / typed capture (today: Optimize is a manual button by the user's rule).
+- Save straight away with Undo, or always confirm.
+- Medicines to buy: bazar list with a reminder, or a task.
+- Quiet hours for until-done reminders.
