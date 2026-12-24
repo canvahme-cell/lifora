@@ -39,6 +39,8 @@ class LiforaApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var smartInbox: com.lifora.core.data.smart.SmartInboxRepository
 
+    @Inject lateinit var assistant: com.lifora.core.ai.AssistantRepository
+
     @Inject
     @ApplicationScope
     lateinit var appScope: CoroutineScope
@@ -46,12 +48,36 @@ class LiforaApplication : Application(), Configuration.Provider {
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
+    /** Lets every microphone in Lifora use the user's AI (Settings → Voice → Cloud transcription). */
+    private fun connectCloudSpeech() {
+        com.lifora.core.ui.CloudSpeech.writer = { audio, mime, language ->
+            try {
+                assistant.transcribe(audio, mime, language)
+            } catch (e: com.lifora.core.ai.AiException) {
+                throw com.lifora.core.ui.CloudSpeech.Failure(
+                    when (e.kind) {
+                        com.lifora.core.ai.AiException.Kind.NETWORK -> com.lifora.core.ui.CloudSpeech.Problem.NETWORK
+                        com.lifora.core.ai.AiException.Kind.RATE_LIMIT -> com.lifora.core.ui.CloudSpeech.Problem.BUSY
+                        com.lifora.core.ai.AiException.Kind.SERVER -> com.lifora.core.ui.CloudSpeech.Problem.OTHER
+                        else -> com.lifora.core.ui.CloudSpeech.Problem.KEY
+                    },
+                    e,
+                )
+            }
+        }
+        appScope.launch {
+            runCatching { assistant.prepare() }
+            assistant.hears.collect { com.lifora.core.ui.CloudSpeech.ready.value = it }
+        }
+    }
+
     override fun onCreate() {
         // A Drive backup chosen for restore replaces the app data now, before anything opens the database.
         runCatching { com.lifora.core.sync.google.FullBackup.applyIfReady(this) }
         CrashReporter.install(this)
         super.onCreate()
         com.lifora.core.ui.VoicePrefs.bubbleSwitch = { c, on -> com.lifora.app.voice.VoiceBubble.apply(c, on) }
+        connectCloudSpeech()
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {

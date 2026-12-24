@@ -1,4 +1,4 @@
-package com.lifora.feature.inbox
+package com.lifora.core.ui
 
 import android.content.Context
 import android.media.MediaRecorder
@@ -6,14 +6,19 @@ import android.os.Build
 import java.io.File
 
 /**
- * Records the microphone to a small AAC (ADTS) file and hands back the bytes — the format Gemini / OpenAI accept for
+ * Records the microphone to a small AAC (ADTS) file and hands back the bytes — a format Gemini accepts for
  * transcription. Mono, 16 kHz, 64 kbps: tiny files, plenty for speech. One recording at a time.
  */
-class AudioRecorder(private val context: Context) {
+internal class AudioRecorder(private val context: Context) {
     private var recorder: MediaRecorder? = null
     private var file: File? = null
 
     val mimeType: String get() = "audio/aac"
+
+    val recording: Boolean get() = recorder != null
+
+    /** The loudest sound since the last call, 0..32767. */
+    fun amplitude(): Int = runCatching { recorder?.maxAmplitude }.getOrNull() ?: 0
 
     /** Starts recording. Returns false if the microphone could not be opened (no permission, busy). */
     fun start(): Boolean {

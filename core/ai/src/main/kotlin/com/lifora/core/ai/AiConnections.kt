@@ -36,6 +36,20 @@ data class RouteStep(val connectionId: String, val model: String)
 data class AiSetup(val connections: List<AiConnection> = emptyList(), val routes: Map<AiTask, List<RouteStep>> = emptyMap()) {
     fun connection(id: String) = connections.firstOrNull { it.id == id }
     fun route(task: AiTask) = routes[task].orEmpty()
+
+    /**
+     * Models to write down speech with: the Voice list, without companies that cannot hear audio (asking them would
+     * only fail). With none left, every account that can hear, with its suggested model.
+     */
+    fun speechSteps(): List<RouteStep> =
+        route(AiTask.TRANSCRIBE).filter { connection(it.connectionId)?.provider in HEARS }.ifEmpty {
+            connections.filter { it.provider in HEARS }.mapNotNull { c -> ModelCatalog.suggest(c, AiTask.TRANSCRIBE)?.let { RouteStep(c.id, it) } }
+        }
+
+    companion object {
+        /** Companies whose models Lifora can send audio to. */
+        val HEARS = setOf(AiProvider.GEMINI)
+    }
 }
 
 object AiEndpoints {
@@ -100,6 +114,10 @@ object ModelCatalog {
     fun suggest(c: AiConnection, task: AiTask): String? {
         val m = c.models
         fun first(vararg parts: String) = parts.firstNotNullOfOrNull { p -> m.firstOrNull { p in it } }
+        if (task == AiTask.TRANSCRIBE) {
+            // Tried on 2026-12-24 with Bangla speech: the first was fastest, exact, and stays quiet when nobody speaks.
+            return if (c.provider in AiSetup.HEARS) first("gemini-transcribe", "3.1-flash-lite", "flash-lite", "flash") else null
+        }
         return when (c.provider) {
             AiProvider.CLAUDE -> first("haiku-5", "haiku", "sonnet-5-5", "sonnet") ?: AiProvider.CLAUDE.suggestedModels.last()
             AiProvider.OPENROUTER -> when (task) {

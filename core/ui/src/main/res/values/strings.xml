@@ -223,6 +223,17 @@
     <string name="voice_or">Or:</string>
     <string name="voice_undo_last">Remove the last sentence</string>
     <string name="voice_try">Try saying</string>
+    <string name="voice_by_phone">Phone</string>
+    <string name="voice_by_ai">AI (more accurate)</string>
+    <string name="voice_ai_hint">Your AI writes this down. Speak, then tap Stop.</string>
+    <string name="voice_ai_stop">Stop and write it down</string>
+    <string name="voice_ai_writing">AI is writing it down…</string>
+    <string name="voice_ai_retry">Send again</string>
+    <string name="voice_ai_network">No internet — the recording is kept, tap Send again</string>
+    <string name="voice_ai_busy">The AI is busy or over its limit — wait a little, then tap Send again</string>
+    <string name="voice_ai_key">The AI key or model does not work — check AI settings → Voice</string>
+    <string name="voice_ai_failed">The AI could not write this down — tap Send again</string>
+    <string name="voice_err_record">The microphone couldn\'t start — another app may be using it</string>
     <string name="voice_hold_release">Listening — let go when done</string>
     <string-array name="voice_examples">
         <item>Rickshaw 50 taka</item>

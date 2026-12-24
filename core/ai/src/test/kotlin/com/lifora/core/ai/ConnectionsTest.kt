@@ -34,4 +34,16 @@ class ConnectionsTest {
         )
         assertEquals(listOf("gemini-x-flash"), g)
     }
+
+    @Test
+    fun speechGoesOnlyToCompaniesThatHear() {
+        val claude = AiConnection("c", "Claude", AiProvider.CLAUDE, models = listOf("claude-haiku-5-5"))
+        val gemini = AiConnection("g", "Gemini", AiProvider.GEMINI, models = listOf("gemini-3.1-flash-lite", "gemini-3.5-transcribe", "gemini-transcribe-1"))
+        val mine = RouteStep("g", "gemini-3.1-flash-lite")
+        // The user's own choice is kept; Claude in the list is passed over.
+        assertEquals(listOf(mine), AiSetup(listOf(claude, gemini), mapOf(AiTask.TRANSCRIBE to listOf(RouteStep("c", "claude-haiku-5-5"), mine))).speechSteps())
+        assertEquals(listOf(RouteStep("g", "gemini-transcribe-1")), AiSetup(listOf(claude, gemini)).speechSteps())
+        assertEquals(emptyList<RouteStep>(), AiSetup(listOf(claude)).speechSteps())
+        assertEquals(null, ModelCatalog.suggest(claude, AiTask.TRANSCRIBE))
+    }
 }

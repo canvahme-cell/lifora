@@ -83,6 +83,8 @@ fun FloatingVoiceMic(onText: (String) -> Unit, modifier: Modifier = Modifier, pr
         if (finishing && (engine.phase == VoicePhase.STOPPED || engine.phase == VoicePhase.ERROR)) {
             finishing = false
             val words = engine.text
+            // The pill is gone now, so say why no words came.
+            if (words.isBlank()) engine.error?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
             engine.clear()
             engine.dropRecognizer()
             if (words.isNotBlank()) onText(words)

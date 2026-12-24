@@ -46,11 +46,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -61,6 +64,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -132,7 +136,7 @@ fun rememberVoiceInput(preview: (@Composable (String) -> Unit)? = null, onText: 
     if (open) VoiceSheet(onText = { open = false; onText(it) }, onFallback = { open = false; popup() }, onDismiss = { open = false }, preview = preview)
     return remember(popup) {
         {
-            if (android.speech.SpeechRecognizer.isRecognitionAvailable(context)) { open = true; true } else popup()
+            if (VoiceEngine.canListen(context)) { open = true; true } else popup()
         }
     }
 }
@@ -263,6 +267,7 @@ fun VoiceWave(engine: VoiceEngine, modifier: Modifier = Modifier) {
 @Composable
 private fun statusText(engine: VoiceEngine): String = when {
     engine.error != null -> stringResource(engine.error!!)
+    engine.phase == VoicePhase.WRITING -> stringResource(R.string.voice_ai_writing)
     engine.phase == VoicePhase.STARTING -> stringResource(R.string.voice_starting)
     engine.phase == VoicePhase.HEARING -> stringResource(R.string.voice_hearing)
     engine.active -> stringResource(
@@ -356,8 +361,23 @@ fun VoiceSheet(
                         FilterChip(engine.lang == code, { if (allowed) engine.switchLanguage(code) }, label = { Text(label) })
                     }
                 }
-                if (engine.offline) {
+                if (engine.offline && !engine.cloud) {
                     Icon(Icons.Outlined.CloudOff, stringResource(R.string.voice_offline_badge), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 6.dp).size(18.dp))
+                }
+            }
+            // Who listens: the phone or the user's AI, one tap apart (shown once an AI account that hears is set up).
+            val aiReady by CloudSpeech.ready.collectAsState()
+            if (aiReady == true && android.speech.SpeechRecognizer.isRecognitionAvailable(context)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val can = allowed && engine.phase != VoicePhase.WRITING
+                    FilterChip(
+                        !engine.cloud, { engine.switchListener(ai = false) }, label = { Text(stringResource(R.string.voice_by_phone)) }, enabled = can,
+                        leadingIcon = { Icon(Icons.Outlined.PhoneAndroid, null, Modifier.size(16.dp)) },
+                    )
+                    FilterChip(
+                        engine.cloud, { engine.switchListener(ai = true) }, label = { Text(stringResource(R.string.voice_by_ai)) }, enabled = can,
+                        leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp)) },
+                    )
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -390,14 +410,25 @@ fun VoiceSheet(
             Spacer(Modifier.height(12.dp))
 
             // The words: shown live while listening (tap to stop and correct), editable once stopped.
-            AnimatedContent(engine.active, transitionSpec = { fadeIn().togetherWith(fadeOut()) }, label = "words") { listening ->
-                if (listening) {
+            AnimatedContent(if (engine.phase == VoicePhase.WRITING) null else engine.active, transitionSpec = { fadeIn().togetherWith(fadeOut()) }, label = "words") { listening ->
+                if (listening == null) {
+                    // The AI is writing the recording down; what was there before stays visible.
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 76.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(18.dp)).padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                        Text(engine.text.ifBlank { stringResource(R.string.voice_ai_writing) }, style = MaterialTheme.typography.titleMedium)
+                    }
+                } else if (listening) {
                     val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     val editHint = stringResource(R.string.voice_tap_to_edit)
                     Box(
                         Modifier.fillMaxWidth().heightIn(min = 76.dp)
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
                             .clickable(onClickLabel = editHint) {
+                                if (engine.cloud) { engine.stop(); return@clickable }
                                 engine.pause()
                                 editedFrom = engine.text
                                 wantFocus = true
@@ -405,7 +436,10 @@ fun VoiceSheet(
                             .padding(14.dp),
                     ) {
                         if (engine.live.isBlank()) {
-                            ExampleHint()
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (engine.cloud) Text(stringResource(R.string.voice_ai_hint), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                ExampleHint()
+                            }
                         } else {
                             Text(
                                 buildAnnotatedString {
@@ -459,7 +493,7 @@ fun VoiceSheet(
                         Text(stringResource(R.string.voice_stop), color = MaterialTheme.colorScheme.error)
                     }
                 } else {
-                    TextButton(onClick = {
+                    TextButton(enabled = engine.phase != VoicePhase.WRITING, onClick = {
                         if (!allowed) { ask.launch(Manifest.permission.RECORD_AUDIO); return@TextButton }
                         learnEdits()
                         engine.start()
@@ -473,12 +507,17 @@ fun VoiceSheet(
                     ActionIcon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.voice_undo_last), { engine.removeLast() })
                 }
                 if (engine.text.isNotBlank()) TextButton(onClick = { engine.clear(); editedFrom = null }) { Text(stringResource(R.string.voice_clear)) }
+                if (engine.canRetry) TextButton(onClick = engine::retry) { Text(stringResource(R.string.voice_ai_retry)) }
                 Spacer(Modifier.weight(1f))
                 if (engine.error == R.string.voice_err_language || engine.error == R.string.voice_err_other) {
                     TextButton(onClick = { engine.release(); onFallback() }) { Text(stringResource(R.string.voice_google)) }
                 }
             }
-            GradientButton(
+            // Recording for the AI: the words come only after stopping, so that is the main button until then.
+            if (engine.cloud && (engine.active || engine.phase == VoicePhase.WRITING)) GradientButton(
+                stringResource(if (engine.active) R.string.voice_ai_stop else R.string.voice_ai_writing), engine::stop,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), enabled = engine.active,
+            ) else GradientButton(
                 stringResource(R.string.voice_use), {
                     val words = engine.live
                     engine.pause()
@@ -521,8 +560,11 @@ fun VoiceHoldPill(engine: VoiceEngine, modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(if (engine.active) LIVE[0] else IDLE[0]))
             Spacer(Modifier.width(8.dp))
+            if (engine.cloud) {
+                Icon(Icons.Outlined.AutoAwesome, stringResource(R.string.voice_by_ai), tint = LIVE[0], modifier = Modifier.padding(end = 6.dp).size(16.dp))
+            }
             Text(
-                if (engine.error != null) stringResource(engine.error!!) else stringResource(R.string.voice_hold_release),
+                if (engine.error != null) stringResource(engine.error!!) else stringResource(if (engine.phase == VoicePhase.WRITING) R.string.voice_ai_writing else R.string.voice_hold_release),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.inverseOnSurface,
             )
         }

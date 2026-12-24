@@ -222,11 +222,11 @@ class AssistantRepository @Inject constructor(
      * Tries the task's models in order. A busy, failing or over-budget step is skipped (and rests for a while), so the
      * work goes on with the next one. Throws the last error when none could answer.
      */
-    internal suspend fun route(task: AiTask, call: suspend (ChatProvider, String, String) -> ChatResult): Routed {
+    internal suspend fun route(task: AiTask, blankOk: Boolean = false, call: suspend (ChatProvider, String, String) -> ChatResult): Routed {
         val s = setup()
         val usd = settings.first().connectionUsd
         val now = System.currentTimeMillis()
-        val steps = s.route(task).mapNotNull { st -> s.connection(st.connectionId)?.let { it to st.model } }
+        val steps = (if (task == AiTask.TRANSCRIBE) s.speechSteps() else s.route(task)).mapNotNull { st -> s.connection(st.connectionId)?.let { it to st.model } }
             .filter { (c, _) -> c.monthlyCapUsd <= 0 || (usd[c.id] ?: 0.0) < c.monthlyCapUsd }
         if (steps.isEmpty()) throw AiException(AiException.Kind.NO_KEY, "")
         // Resting steps go last instead of being dropped: better a retry than no answer.
@@ -239,7 +239,7 @@ class AssistantRepository @Inject constructor(
             val start = System.currentTimeMillis()
             try {
                 val r = call(providerFor(c), model, k)
-                val bad = r.refused || r.text.isBlank()
+                val bad = r.refused || (r.text.isBlank() && !blankOk)
                 log(task.name, c, model, r, System.currentTimeMillis() - start, if (bad) (if (r.refused) "REFUSED" else "EMPTY") else null, attempt)
                 if (bad) {
                     last = AiException(AiException.Kind.SERVER, "refused or empty")
@@ -314,38 +314,15 @@ class AssistantRepository @Inject constructor(
     suspend fun vision(system: String, prompt: String, jpeg: ByteArray): String =
         route(AiTask.VISION) { prov, model, k -> prov.vision(model, k, system, prompt, jpeg) }.result.text
 
-    /** True when speech can be turned into text: a Voice route is set, or any audio-capable account (Gemini / OpenAI) has a key. */
-    suspend fun canTranscribe(): Boolean {
-        val s = setup()
-        if (s.route(AiTask.TRANSCRIBE).any { s.connection(it.connectionId) != null }) return true
-        return s.connections.any { (it.provider == AiProvider.GEMINI || it.provider == AiProvider.OPENAI) && key(it.id) != null }
-    }
+    /** An account that can write down speech is set up with a key. */
+    val hears: Flow<Boolean> = settings.map { s -> s.setup.speechSteps().any { it.connectionId in s.keySet } }
 
     /**
-     * Turns recorded speech into text. Uses the user's Voice route when set; otherwise falls back to any audio-capable
-     * account (Gemini or OpenAI). [language] is a hint (e.g. "Bangla") so mixed Bangla+English is caught. Throws
-     * AiException when no suitable account is set up.
+     * Writes down recorded speech with the models of the Voice list; empty when nobody spoke. [language] is what the
+     * speaker mostly uses, e.g. "Bangla". Neither the audio nor the words are kept. Throws AiException.
      */
-    suspend fun transcribe(audio: ByteArray, mimeType: String, language: String? = null): String {
-        val s = setup()
-        if (s.route(AiTask.TRANSCRIBE).any { s.connection(it.connectionId) != null }) {
-            return route(AiTask.TRANSCRIBE) { prov, model, k -> ChatResult(prov.transcribe(model, k, audio, mimeType, language), 0, 0, 0) }.result.text
-        }
-        var last: AiException? = null
-        for (c in s.connections.filter { it.provider == AiProvider.GEMINI || it.provider == AiProvider.OPENAI }) {
-            val k = key(c.id) ?: continue
-            val model = when (c.provider) {
-                AiProvider.OPENAI -> "gpt-4o-transcribe"
-                else -> c.models.firstOrNull { it.contains("flash", ignoreCase = true) } ?: c.models.firstOrNull() ?: "gemini-2.0-flash"
-            }
-            try {
-                return providerFor(c).transcribe(model, k, audio, mimeType, language).trim()
-            } catch (e: AiException) {
-                last = e
-            }
-        }
-        throw last ?: AiException(AiException.Kind.NO_KEY, "")
-    }
+    suspend fun transcribe(audio: ByteArray, mimeType: String, language: String): String =
+        route(AiTask.TRANSCRIBE, blankOk = true) { prov, model, k -> prov.transcribe(model, k, audio, mimeType, language) }.result.text
 
     private suspend fun recordUsage(connectionId: String, model: String, input: Long, output: Long) {
         val m = monthKey()

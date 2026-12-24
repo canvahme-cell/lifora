@@ -51,6 +51,22 @@ class ProvidersTest {
     }
 
     @Test
+    fun geminiWritesDownSpeech() = runBlocking {
+        server.enqueue(json("""{"candidates":[{"content":{"parts":[{"text":" আজ ৫৫০ টাকা খরচ "}]}}],"usageMetadata":{"promptTokenCount":204,"candidatesTokenCount":18}}"""))
+        // Nobody spoke: the model answers without any words.
+        server.enqueue(json("""{"candidates":[{"content":{"role":"model"}}],"usageMetadata":{"promptTokenCount":180}}"""))
+        val p = GeminiProvider().apply { base = server.url("/").toString().trimEnd('/') }
+        val r = p.transcribe("gemini-transcribe-1", "key", byteArrayOf(1, 2, 3), "audio/aac", "Bangla")
+        assertEquals("আজ ৫৫০ টাকা খরচ", r.text)
+        assertEquals(204L, r.inputTokens)
+        val req = server.takeRequest()
+        assertEquals("key", req.getHeader("x-goog-api-key"))
+        assertTrue(req.path!!.endsWith("/models/gemini-transcribe-1:generateContent"))
+        assertTrue(req.body.readUtf8().contains(""""mime_type":"audio/aac","data":"AQID""""))
+        assertEquals("", p.transcribe("gemini-transcribe-1", "key", byteArrayOf(1), "audio/aac", "Bangla").text)
+    }
+
+    @Test
     fun openAiCompatibleToolLoop() = runBlocking {
         server.enqueue(json("""{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"search","arguments":"{\"query\":\"milk\"}"}}]}}],"usage":{"prompt_tokens":50,"completion_tokens":10}}"""))
         server.enqueue(json("""{"choices":[{"message":{"role":"assistant","content":"90 BDT"}}],"usage":{"prompt_tokens":60,"completion_tokens":5}}"""))

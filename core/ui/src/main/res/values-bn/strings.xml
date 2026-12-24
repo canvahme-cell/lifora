@@ -223,6 +223,17 @@
     <string name="voice_or">অথবা:</string>
     <string name="voice_undo_last">শেষ বাক্যটা মুছুন</string>
     <string name="voice_try">বলে দেখুন</string>
+    <string name="voice_by_phone">ফোন</string>
+    <string name="voice_by_ai">AI (বেশি নির্ভুল)</string>
+    <string name="voice_ai_hint">আপনার AI শুনে লিখবে। বলুন, শেষ হলে থামান।</string>
+    <string name="voice_ai_stop">থামান ও লিখুন</string>
+    <string name="voice_ai_writing">AI লিখছে…</string>
+    <string name="voice_ai_retry">আবার পাঠান</string>
+    <string name="voice_ai_network">ইন্টারনেট নেই — রেকর্ডিং রাখা আছে, “আবার পাঠান” চাপুন</string>
+    <string name="voice_ai_busy">AI ব্যস্ত বা সীমা শেষ — একটু পরে “আবার পাঠান” চাপুন</string>
+    <string name="voice_ai_key">AI key বা মডেল কাজ করছে না — AI সেটিংস → ভয়েস দেখুন</string>
+    <string name="voice_ai_failed">AI লিখতে পারেনি — “আবার পাঠান” চাপুন</string>
+    <string name="voice_err_record">মাইক চালু করা যায়নি — অন্য অ্যাপ হয়তো ব্যবহার করছে</string>
     <string name="voice_hold_release">শুনছি — শেষ হলে আঙুল ছাড়ুন</string>
     <string-array name="voice_examples">
         <item>রিকশা ভাড়া পঞ্চাশ টাকা</item>

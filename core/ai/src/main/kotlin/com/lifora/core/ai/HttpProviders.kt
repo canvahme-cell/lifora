@@ -31,11 +31,12 @@ internal val http: OkHttpClient by lazy {
     OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
 }
 
-internal fun post(url: String, headers: Map<String, String>, body: JsonObject): JsonObject {
+/** [timeoutSeconds] limits the whole request, for work the user is waiting for; 0 = no such limit. */
+internal fun post(url: String, headers: Map<String, String>, body: JsonObject, timeoutSeconds: Long = 0): JsonObject {
     val req = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }
         .post(body.toString().toRequestBody(MEDIA)).build()
     val res = try {
-        http.newCall(req).execute()
+        http.newCall(req).apply { timeout().timeout(timeoutSeconds, TimeUnit.SECONDS) }.execute()
     } catch (e: IOException) {
         throw AiException(AiException.Kind.NETWORK, e.message.orEmpty())
     }
@@ -173,6 +174,9 @@ class OpenRouterProvider(url: String) : OpenAiCompatibleProvider(url, mapOf("X-T
 
 /** Google Gemini generateContent with function calling. */
 class GeminiProvider @Inject constructor() : ChatProvider {
+    /** Changed only by tests. */
+    internal var base = "https://generativelanguage.googleapis.com"
+
     override suspend fun vision(model: String, apiKey: String, system: String, prompt: String, jpeg: ByteArray): ChatResult = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             put("systemInstruction", buildJsonObject { put("parts", buildJsonArray { add(buildJsonObject { put("text", system) }) }) })
@@ -195,9 +199,10 @@ class GeminiProvider @Inject constructor() : ChatProvider {
         )
     }
 
-    override suspend fun transcribe(model: String, apiKey: String, audio: ByteArray, mimeType: String, language: String?): String = withContext(Dispatchers.IO) {
-        val hint = language?.takeIf { it.isNotBlank() }?.let { " The speaker is using $it (it may mix in English words)." } ?: ""
-        val prompt = "Transcribe this audio exactly as spoken.$hint Output only the transcription text — no quotes, no notes, no translation."
+    override suspend fun transcribe(model: String, apiKey: String, audio: ByteArray, mimeType: String, language: String): ChatResult = withContext(Dispatchers.IO) {
+        val prompt = "Transcribe the speech in this audio exactly as spoken. The speaker uses $language, possibly mixed with English words. " +
+            "Write Bangla words in Bangla script (never Devanagari). Write user names, passwords, email addresses, web addresses and codes in Latin letters and digits. " +
+            "Output only the words spoken: no quotes, notes, timestamps or translation. If nobody speaks, output nothing."
         val body = buildJsonObject {
             put("contents", buildJsonArray {
                 add(buildJsonObject {
@@ -209,9 +214,13 @@ class GeminiProvider @Inject constructor() : ChatProvider {
                 })
             })
         }
-        val res = post("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", mapOf("x-goog-api-key" to apiKey), body)
+        val res = post("$base/v1beta/models/$model:generateContent", mapOf("x-goog-api-key" to apiKey), body, timeoutSeconds = 45)
+        val u = res["usageMetadata"]?.jsonObject
         val parts = res["candidates"]?.jsonArray?.firstOrNull()?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray.orEmpty()
-        parts.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }.joinToString("").trim()
+        ChatResult(
+            parts.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }.joinToString("").trim(),
+            u?.get("promptTokenCount")?.jsonPrimitive?.longOrNull ?: 0, u?.get("candidatesTokenCount")?.jsonPrimitive?.longOrNull ?: 0, 0,
+        )
     }
 
     override suspend fun chat(

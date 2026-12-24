@@ -100,10 +100,11 @@ internal fun VoiceSection(index: Int) {
             Icons.Outlined.AutoAwesome, G_VIOLET, stringResource(R.string.vs_ai), stringResource(R.string.vs_ai_desc), aiAuto,
             { aiAuto = it; VoicePrefs.setAiAuto(context, it) },
         )
-        // Cloud transcription: record speech and let the AI (the Voice route in AI settings) turn it into text.
+        // Cloud transcription: every microphone records and the AI (the Voice list in AI settings) writes it down.
+        val hears by com.lifora.core.ui.CloudSpeech.ready.collectAsState()
         var cloud by remember { mutableStateOf(VoicePrefs.cloudTranscribe(context)) }
         SwitchRow(
-            Icons.Outlined.RecordVoiceOver, G_PINK, stringResource(R.string.vs_cloud), stringResource(R.string.vs_cloud_desc), cloud,
+            Icons.Outlined.RecordVoiceOver, G_PINK, stringResource(R.string.vs_cloud), stringResource(if (hears == false) R.string.vs_cloud_none else R.string.vs_cloud_desc), cloud,
             { cloud = it; VoicePrefs.setCloudTranscribe(context, it) },
         )
         if (VoiceEngine.autoLanguageAvailable) {

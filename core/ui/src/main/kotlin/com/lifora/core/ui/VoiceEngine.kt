@@ -25,6 +25,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.lifora.core.model.smart.SpokenNumbers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.lifora.core.model.smart.VoiceLearning
 
 /** Where listening is. */
@@ -37,6 +46,8 @@ enum class VoicePhase {
     HEARING,
     /** Listening stopped (Stop, Use, a minute of silence, or editing the text). */
     STOPPED,
+    /** Cloud transcription: the recording is with the AI, its words are on the way. */
+    WRITING,
     /** Something went wrong; [VoiceEngine.error] says what. */
     ERROR,
 }
@@ -54,6 +65,9 @@ data class VoiceSegment(val text: String, val alternatives: List<String> = empty
  * - Up to three guesses per sentence, so a wrong word can be swapped with one tap.
  * - Leans towards the user's own names and words (Android 13+), hears Bangla and English mixed (Android 14+, "auto"),
  *   and uses the phone's offline model when the user prefers it.
+ *
+ * With Settings → Voice → Cloud transcription on ([CloudSpeech]), the speech is recorded instead and the user's AI
+ * writes it down when listening stops ([cloud]); the words then arrive all at once.
  *
  * All callbacks run on the main thread; the state is Compose state, so the UI follows it directly.
  */
@@ -78,6 +92,11 @@ class VoiceEngine(context: Context) {
     var detected by mutableStateOf<String?>(null); private set
     /** Listening with the phone's offline model. */
     var offline by mutableStateOf(false); private set
+    /** This listening is recorded for the AI instead of heard by the phone's recognizer. */
+    var cloud by mutableStateOf(CloudSpeech.on(ctx)); private set
+    /** A recording the AI could not write down (no internet, busy): [retry] sends it again. */
+    private var unsent by mutableStateOf<ByteArray?>(null)
+    val canRetry: Boolean get() = unsent != null && phase != VoicePhase.WRITING && !active
     /** When this listening began (for the timer), and when words were last heard (for the one-minute stop). */
     var startedAt by mutableLongStateOf(0L); private set
     var lastHeard by mutableLongStateOf(0L); private set
@@ -99,11 +118,33 @@ class VoiceEngine(context: Context) {
     private val muter = EarconMuter(ctx)
     private var released = false
 
-    val available: Boolean get() = SpeechRecognizer.isRecognitionAvailable(ctx)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val recorder = AudioRecorder(ctx)
+    private val gate = SpeechGate()
+    private var waiting: Job? = null
+
+    val available: Boolean get() = canListen(ctx)
 
     /** Starts (or goes on) listening. Words heard are added after the ones before. */
     fun start() {
-        if (released) return
+        if (released || recorder.recording || phase == VoicePhase.WRITING) return
+        if (CloudSpeech.undecided(ctx)) {
+            // The app was only just opened (e.g. from the bubble): a moment to learn whether an AI account is set up.
+            keepOn = true
+            phase = VoicePhase.STARTING
+            waiting?.cancel()
+            waiting = scope.launch {
+                withTimeoutOrNull(1_500) { CloudSpeech.ready.first { it != null } }
+                if (keepOn && !released) begin()
+            }
+        } else {
+            begin()
+        }
+    }
+
+    private fun begin() {
+        cloud = CloudSpeech.on(ctx)
+        if (cloud) { record(); return }
         // Already listening (e.g. a new language): end that session first.
         if (active) runCatching { recognizer?.cancel() }
         keepOn = true
@@ -118,6 +159,7 @@ class VoiceEngine(context: Context) {
     /** Stops listening; the sentence being spoken is still finished and added. */
     fun stop() {
         keepOn = false
+        if (cloud) { finishRecording(); return }
         if (phase == VoicePhase.LISTENING || phase == VoicePhase.HEARING || phase == VoicePhase.STARTING) {
             runCatching { recognizer?.stopListening() }
             // If the recognizer sends nothing more, end here anyway (keeping the words still on screen).
@@ -136,6 +178,7 @@ class VoiceEngine(context: Context) {
     /** Stops at once (to edit the text): the words still coming are kept as they are. */
     fun pause() {
         keepOn = false
+        if (cloud) { finishRecording(); return }
         main.removeCallbacks(restart)
         main.removeCallbacks(finishStop)
         runCatching { recognizer?.cancel() }
@@ -155,6 +198,38 @@ class VoiceEngine(context: Context) {
         start()
     }
 
+    /**
+     * Changes who listens, the user's AI or the phone, and goes on listening. Remembered for every microphone. Words
+     * already said are kept: the phone's stay as they are, and a recording is written down by the AI first.
+     */
+    fun switchListener(ai: Boolean) {
+        if (ai == cloud || phase == VoicePhase.WRITING) return
+        VoicePrefs.setCloudTranscribe(ctx, ai)
+        if (recorder.recording) {
+            main.removeCallbacks(meter)
+            if (gate.spoke) {
+                startAfterWriting = true
+                finishRecording()
+                return
+            }
+            recorder.cancel()
+        } else if (!cloud) {
+            main.removeCallbacks(restart)
+            main.removeCallbacks(finishStop)
+            runCatching { recognizer?.cancel() }
+            commitPartial()
+            // Let go of the microphone completely, or the recording may be silent.
+            runCatching { recognizer?.destroy() }
+            recognizer = null
+            muter.restore()
+        }
+        phase = VoicePhase.STOPPED
+        start()
+    }
+
+    /** The user switched to the phone while recording: listen on once the recording is written down. */
+    private var startAfterWriting = false
+
     /** The text after editing by hand: it becomes one sentence. */
     fun setText(t: String) {
         segments.clear()
@@ -172,7 +247,7 @@ class VoiceEngine(context: Context) {
         segments[i] = VoiceSegment(alt, (listOf(s.text) + s.alternatives).filter { it != alt })
     }
 
-    fun clear() { segments.clear(); partial = "" }
+    fun clear() { segments.clear(); partial = ""; unsent = null }
 
     /** Lets go of the phone's recognizer until the next start (the engine stays usable). */
     fun dropRecognizer() {
@@ -184,11 +259,99 @@ class VoiceEngine(context: Context) {
     fun release() {
         released = true
         keepOn = false
+        scope.cancel()
+        recorder.cancel()
         main.removeCallbacksAndMessages(null)
         runCatching { recognizer?.cancel() }
         runCatching { recognizer?.destroy() }
         recognizer = null
         muter.restore()
+    }
+
+    // ---- Cloud transcription ----
+
+    private fun record() {
+        runCatching { recognizer?.cancel() }
+        keepOn = true
+        error = null
+        unsent = null
+        gate.reset()
+        val now = SystemClock.elapsedRealtime()
+        startedAt = now
+        lastHeard = now
+        if (!recorder.start()) { fail(R.string.voice_err_record); return }
+        phase = VoicePhase.LISTENING
+        main.postDelayed(meter, METER_MS)
+    }
+
+    /** Follows the loudness while recording: moves the wave, and stops after a minute of silence or a very long take. */
+    private val meter: Runnable = object : Runnable {
+        override fun run() {
+            if (!recorder.recording) return
+            val now = SystemClock.elapsedRealtime()
+            val amp = recorder.amplitude()
+            pushLevel(kotlin.math.sqrt(amp / 32_767f).coerceIn(0f, 1f))
+            if (gate.hear(amp)) {
+                lastHeard = now
+                phase = VoicePhase.HEARING
+            } else if (phase == VoicePhase.HEARING && now - lastHeard > 600) {
+                phase = VoicePhase.LISTENING
+            }
+            when {
+                now - lastHeard > IDLE_LIMIT_MS -> finishRecording(idle = true)
+                now - startedAt > MAX_RECORDING_MS -> finishRecording()
+                else -> main.postDelayed(this, METER_MS)
+            }
+        }
+    }
+
+    private fun finishRecording(idle: Boolean = false) {
+        if (!recorder.recording) return
+        keepOn = false
+        main.removeCallbacks(meter)
+        val audio = recorder.stop()
+        if (audio == null || !gate.spoke) {
+            error = if (idle) R.string.voice_idle_stop else R.string.voice_err_nothing
+            settle(VoicePhase.STOPPED)
+        } else {
+            write(audio)
+        }
+    }
+
+    /** Sends the recording that failed once more. */
+    fun retry() { if (canRetry) unsent?.let(::write) }
+
+    private fun write(audio: ByteArray) {
+        error = null
+        settle(VoicePhase.WRITING)
+        val language = when (lang) { "en" -> "English"; "auto" -> "Bangla and English"; else -> "Bangla" }
+        scope.launch {
+            try {
+                val words = (CloudSpeech.writer ?: throw CloudSpeech.Failure(CloudSpeech.Problem.KEY))(audio, recorder.mimeType, language).trim()
+                unsent = null
+                if (words.isBlank()) error = R.string.voice_err_nothing else segments.add(VoiceSegment(clean(words)))
+                settle(VoicePhase.STOPPED)
+                if (startAfterWriting) { startAfterWriting = false; start() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                unsent = audio
+                startAfterWriting = false
+                error = when ((e as? CloudSpeech.Failure)?.problem) {
+                    CloudSpeech.Problem.NETWORK -> R.string.voice_ai_network
+                    CloudSpeech.Problem.BUSY -> R.string.voice_ai_busy
+                    CloudSpeech.Problem.KEY -> R.string.voice_ai_key
+                    else -> R.string.voice_ai_failed
+                }
+                settle(VoicePhase.ERROR)
+            }
+        }
+    }
+
+    private fun pushLevel(v: Float) {
+        level = level * 0.4f + v * 0.6f
+        if (levels.size >= WAVE_BARS) levels.removeAt(0)
+        levels.add(level)
     }
 
     // ---- Listening ----
@@ -318,10 +481,7 @@ class VoiceEngine(context: Context) {
         }
         override fun onBeginningOfSpeech() { if (keepOn || phase != VoicePhase.STOPPED) phase = VoicePhase.HEARING }
         override fun onRmsChanged(rmsdB: Float) {
-            val v = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
-            level = level * 0.4f + v * 0.6f
-            if (levels.size >= WAVE_BARS) levels.removeAt(0)
-            levels.add(level)
+            pushLevel(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
         }
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() { if (phase == VoicePhase.HEARING) phase = VoicePhase.LISTENING }
@@ -397,6 +557,11 @@ class VoiceEngine(context: Context) {
 
     companion object {
         const val WAVE_BARS = 28
+        internal const val METER_MS = 80L
+        /** The longest single recording sent to the AI. */
+        private const val MAX_RECORDING_MS = 5 * 60_000L
+        /** This phone can listen inside Lifora: with the AI, or with its own recognizer. */
+        fun canListen(c: Context): Boolean = (VoicePrefs.cloudTranscribe(c) && CloudSpeech.ready.value != false) || SpeechRecognizer.isRecognitionAvailable(c)
         /** Listening stops by itself after this long with nothing said (so the mic is never left on by mistake). */
         const val IDLE_LIMIT_MS = 60_000L
         /** A segmented session ends after this much silence (then a new one starts, quietly). */
