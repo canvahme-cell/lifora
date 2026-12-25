@@ -11,8 +11,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class SecretEditorRoute(val id: String = "", val template: String = "", val customTemplateId: String = "")
 
-/** Template sentinel: the editor loads the in-memory staged draft (a captured login) instead of a blank template. */
-const val SECRET_DRAFT_TEMPLATE = "__draft__"
+/** Logins sent here from a capture: where each goes, what it changes, then saved. */
+@Serializable data object VaultIntakeRoute
 
 @Serializable data object VaultSettingsRoute
 
@@ -25,6 +25,13 @@ fun NavGraphBuilder.secretsGraph(nav: NavController) {
             onOpenItem = { nav.navigate(SecretItemRoute(it)) },
             onNewItem = { t, c -> nav.navigate(SecretEditorRoute(template = t, customTemplateId = c)) },
             onSettings = { nav.navigate(VaultSettingsRoute) },
+            onIntake = { nav.navigate(VaultIntakeRoute) },
+        )
+    }
+    composable<VaultIntakeRoute> {
+        VaultIntakeScreen(
+            onBack = { nav.popBackStack() },
+            onSaved = { id -> nav.popBackStack(); if (id != null) nav.navigate(SecretItemRoute(id)) },
         )
     }
     composable<SecretItemRoute> {

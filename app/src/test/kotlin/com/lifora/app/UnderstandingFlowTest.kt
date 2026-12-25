@@ -9,6 +9,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -189,15 +190,51 @@ class UnderstandingFlowTest {
         phone.change(app) { com.lifora.core.model.smart.PhoneLockPlan() }
     }
 
+    @Inject lateinit var secrets: com.lifora.core.data.secrets.SecretsRepository
+
     @Test
-    fun aLoginIsNotSentByItself() {
-        open("gmail password abcd1234").use {
-            compose.waitUntilAtLeastOneExists(hasText("not sent to the AI", substring = true), 10_000)
-            Thread.sleep(2_500)
-            shot("ai_03_login")
-            assertTrue(asked.isEmpty())
-            compose.waitUntilAtLeastOneExists(hasText("Save to Vault"), 5_000)
+    fun aPasswordStaysOnThePhoneAndEveryLoginReachesTheVault() {
+        answer = """{\"actions\":[{\"kind\":\"SECRET\",\"title\":\"Gmail\",\"login\":{\"template\":\"EMAIL_ACCOUNT\",\"fields\":[{\"type\":\"PASSWORD\",\"label\":\"password\",\"value\":\"[[hiddenA]]\"}]}},{\"kind\":\"SECRET\",\"title\":\"GitHub\",\"login\":{\"template\":\"GITHUB\",\"fields\":[{\"type\":\"PASSWORD\",\"label\":\"password\",\"value\":\"[[hiddenB]]\"}]}}]}"""
+        open("gmail password abcd1234 আর github password wxyz9876").use {
+            compose.waitUntilAtLeastOneExists(hasText("Add all 2"), 20_000)
+            compose.waitUntilAtLeastOneExists(hasText("abcd1234"), 5_000)
+            shot("vault_01_two_logins")
             compose.onNode(hasText("Save to Inbox")).assertDoesNotExist()
+            assertTrue("the AI never saw them", asked.none { "abcd1234" in it || "wxyz9876" in it } && "[[hiddenB]]" in asked.single())
+            compose.onNode(hasText("Add all 2").and(hasClickAction())).performScrollTo().performClick()
+            compose.waitUntil(10_000) { secrets.hasDrafts() }
+        }
+        assertEquals(listOf("Gmail" to "abcd1234", "GitHub" to "wxyz9876"), secrets.takeDrafts().map { it.title to it.fields.single().value })
+    }
+
+    @Test
+    fun factsAboutAKeyBecomeAVaultCardAndANameIsLearned() {
+        answer = """{\"actions\":[{\"kind\":\"SECRET\",\"title\":\"Voice API (Gemini)\",\"login\":{\"template\":\"API_KEY\",\"project\":\"Lifora\",\"service\":\"Gemini\",\"purpose\":\"Voice\",\"section\":\"API_KEYS\",\"note\":\"Google AI Studio\",\"fields\":[{\"type\":\"TEXT\",\"label\":\"Google account\",\"value\":\"রহিমা খতুন\"},{\"type\":\"SECRET\",\"label\":\"api_key\",\"value\":\"\"}]},\"names\":[\"রহিমা খতুন\"]}]}"""
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        (app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("", "test-key-000111222333"))
+        open("লাইপোরার ভয়েসের জন্য যে জেমিনাই কি ব্যবহার হয় ওটা রহিমা খতুন নামের গুগল একাউন্ট থেকে আনা, ভল্টে লিখে রাখো").use {
+            compose.waitUntilAtLeastOneExists(hasText("Voice API (Gemini)"), 20_000)
+            shot("vault_02_facts")
+            compose.onNode(hasText("Paste copied key").and(hasClickAction())).performScrollTo().performClick()
+            compose.waitUntilAtLeastOneExists(hasText("test-key-000111222333"), 5_000)
+            compose.onNode(hasText("Correct it").and(hasClickAction())).performScrollTo().performClick()
+            compose.onNode(androidx.compose.ui.test.hasSetTextAction().and(hasText("The right name", substring = true))).performScrollTo().let { n ->
+                n.performTextReplacement("রহিমা খাতুন")
+            }
+            compose.onNode(hasText("Use this").and(hasClickAction())).performScrollTo().performClick()
+            compose.waitUntilAtLeastOneExists(hasText("রহিমা খাতুন"), 5_000)
+            shot("vault_03_ready")
+            compose.onNode(hasText("Save to Vault").and(hasClickAction())).performScrollTo().performClick()
+            // The name is written to the disk first; only an idle main thread goes on after that.
+            compose.waitUntil(10_000) { compose.waitForIdle(); secrets.hasDrafts() }
+        }
+        val d = secrets.takeDrafts().single()
+        assertEquals("Lifora" to "Gemini", d.project to d.service)
+        assertEquals("test-key-000111222333", d.fields.last().value)
+        assertTrue("the pasted key was never sent", asked.none { "test-key-000" in it })
+        runBlocking {
+            assertEquals(mapOf("রহিমা খতুন" to "রহিমা খাতুন"), smart.nameFixes())
+            assertTrue("রহিমা খাতুন" in smart.knownNames())
         }
     }
 }

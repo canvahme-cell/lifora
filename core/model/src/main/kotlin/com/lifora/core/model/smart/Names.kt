@@ -78,6 +78,26 @@ object Names {
         return sa.length >= 2 && sa == sb
     }
 
+    /**
+     * Whether [a] and [b] can be the same name heard differently: 4 the same letters, 3 the same sound, 2 nearly (a
+     * speech recogniser mixes up p/f, b/v, s/ch), 1 only a word in common, 0 no.
+     */
+    fun closeness(a: String, b: String): Int {
+        fun plain(s: String) = s.trim().lowercase().split(Regex("[^\\p{L}\\p{M}\\p{N}]+")).filter { it.isNotEmpty() }
+        val x = plain(a)
+        val y = plain(b)
+        if (x.isEmpty() || y.isEmpty()) return 0
+        if (x.joinToString("") == y.joinToString("")) return 4
+        val sa = skeleton(a)
+        val sb = skeleton(b)
+        if (sa.length >= 2 && sa == sb) return 3
+        fun soft(s: String) = s.replace('f', 'p').replace('q', 'k').replace('c', 's').replace(Regex("(.)\\1+"), "$1")
+        if (soft(sa).length >= 3 && soft(sa) == soft(sb)) return 2
+        val short = if (x.size <= y.size) x else y
+        val long = if (x.size <= y.size) y else x
+        return if (short.any { w -> w.length >= 3 && long.any { v -> v == w || (skeleton(w).length >= 3 && soft(skeleton(v)) == soft(skeleton(w))) } }) 1 else 0
+    }
+
     private val BN_LATIN: Map<Char, String> = mapOf(
         'ক' to "k", 'খ' to "kh", 'গ' to "g", 'ঘ' to "gh", 'চ' to "ch", 'ছ' to "ch", 'জ' to "j", 'ঝ' to "jh", 'ট' to "t", 'ঠ' to "th",
         'ড' to "d", 'ঢ' to "dh", 'ণ' to "n", 'ত' to "t", 'থ' to "th", 'দ' to "d", 'ধ' to "dh", 'ন' to "n", 'প' to "p", 'ফ' to "ph",

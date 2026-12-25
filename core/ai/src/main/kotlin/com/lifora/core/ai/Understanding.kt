@@ -6,6 +6,9 @@ import com.lifora.core.data.finance.TransactionRepository
 import com.lifora.core.data.smart.SmartInboxRepository
 import com.lifora.core.model.finance.CategoryKind
 import com.lifora.core.model.finance.TxnType
+import com.lifora.core.model.secrets.SecretTemplate
+import com.lifora.core.model.secrets.SectionTemplate
+import com.lifora.core.model.secrets.VaultPlacer
 import com.lifora.core.model.smart.AiReading
 import com.lifora.core.model.smart.BanglaLatin
 import com.lifora.core.model.smart.MoneyPlace
@@ -56,9 +59,13 @@ class Understanding @Inject constructor(
         val cat = finance.catalog.first()
         val lists = Lists.of(cat)
         val moment = LocalDateTime.ofInstant(at?.let { Instant.ofEpochMilli(it) } ?: Instant.now(), ZoneId.systemDefault())
-        val system = prompt(moment, lists, habits(lists, text), smart.rules.value.map { rule(it, lists) }, defaults(place, lists), corrections(lists, text), smart.lockState())
+        val known = smart.knownNames()
+        val fixes = smart.nameFixes()
+        val system = prompt(moment, lists, habits(lists, text), smart.rules.value.map { rule(it, lists) }, defaults(place, lists), corrections(lists, text), smart.lockState(), known, fixes.filter { (h, r) -> h != r }.map { (h, r) -> "$h = $r" }.takeLast(60))
 
         val result = interpret(text, lists, moment.toLocalDate()) { prompt, careful -> assistant.complete(system, prompt, careful = careful) }
+            // A name the user has already confirmed is not asked about again.
+            .map { p -> p.copy(names = p.names.filter { n -> known.none { com.lifora.core.model.smart.Names.closeness(it, n) == 4 } }) }
         // An order to the lock depends on the moment and on what is set, so it is read anew each time.
         if (result.none { it.kind == SmartKind.SECRET || it.kind == SmartKind.PHONE_LOCK }) synchronized(recent) { recent[key(text, at)] = result }
         return result.map { place.fill(it, text) }
@@ -131,14 +138,19 @@ class Understanding @Inject constructor(
 
     companion object {
         /** Asks the AI through [ask] and checks its answer; one more try with more thought when its form is wrong. */
-        internal suspend fun interpret(text: String, lists: Lists, today: java.time.LocalDate, ask: suspend (prompt: String, careful: Boolean) -> String): List<SmartProposal> {
+        internal suspend fun interpret(said: String, lists: Lists, today: java.time.LocalDate, ask: suspend (prompt: String, careful: Boolean) -> String): List<SmartProposal> {
+            // Passwords and keys stay on the phone: the AI gets a mark in their place and says where each one belongs.
+            val masked = SecretDetect.mask(said)
+            val text = masked.text
+            fun lost(r: AiReading?) = masked.hidden.keys - r?.actions.orEmpty().filter { it.smartKind == SmartKind.SECRET }.flatMap { a -> a.login?.fields.orEmpty().flatMap { masked.marksIn(it.value) } }.toSet()
+            fun wrong(r: AiReading?) = r?.problems(text, today)?.plus(lost(r).map { "$it must be the value of a field in the login of a SECRET action." })
             // Spoken numbers are also given as digits, so a price is read and not worked out.
             val digits = SpokenNumbers.normalize(text, banglaDigits = false)
             val letters = if (SecretDetect.detect(text) == null) "" else BanglaLatin.saidLetters(text).joinToString(", ") { (said, typed) -> "$said = $typed" }
             val message = text + (if (digits == text) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters)")
             var reply = ask(message, false)
             var reading = AiReading.parse(reply)
-            val problems = reading?.problems(text, today) ?: listOf("It was not one valid JSON object in the asked form.")
+            val problems = wrong(reading) ?: listOf("It was not one valid JSON object in the asked form.")
             if (problems.isNotEmpty()) {
                 // Told exactly what was wrong.
                 reply = ask("$message\n\n---\nYour earlier answer:\n$reply\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", true)
@@ -146,7 +158,33 @@ class Understanding @Inject constructor(
             }
             val good = reading?.takeIf { r -> r.actions.isNotEmpty() && r.actions.all { it.smartKind != null } }
                 ?: throw AiException(AiException.Kind.SERVER, "The AI's answer could not be read")
-            return good.checked(text).actions.map { lists.resolve(it.toProposal()) }
+            val left = lost(good).mapNotNull { masked.hidden[it]?.value }.toSet()
+            return good.checked(text).actions.map { lists.resolve(unmask(it, masked).toProposal()) } +
+                // A password the AI left out is still kept for the Vault, as the phone read it.
+                SecretDetect.detectAll(said).filter { d -> d.fields.any { it.type.hidden && it.value in left } }.map { d ->
+                    SmartProposal(SmartKind.SECRET, 0.5, d.title, "", secret = d, unsure = listOf("title"), reasons = listOf(com.lifora.core.model.smart.Reason(com.lifora.core.model.smart.ReasonCode.AI)))
+                }
+        }
+
+        /** The marks turned back into what they stand for, but only as a value of a login; anywhere else they stay unreadable. */
+        private fun unmask(a: com.lifora.core.model.smart.AiAction, m: SecretDetect.Masked): com.lifora.core.model.smart.AiAction {
+            if (m.hidden.isEmpty()) return a
+            val secret = a.smartKind == SmartKind.SECRET
+            return a.copy(
+                title = m.blank(a.title), note = m.blank(a.note), person = a.person?.let(m::blank), items = a.items.map { it.copy(name = m.blank(it.name), quantity = m.blank(it.quantity)) },
+                names = a.names.filter { m.marksIn(it).isEmpty() },
+                login = a.login?.let { l ->
+                    l.copy(
+                        project = m.blank(l.project), service = m.blank(l.service), purpose = m.blank(l.purpose), note = m.blank(l.note),
+                        fields = l.fields.map { f ->
+                            val type = m.marksIn(f.value).firstNotNullOfOrNull { m.hidden[it]?.type }
+                            if (type == null) f
+                            else if (!secret) f.copy(value = m.blank(f.value))
+                            else f.copy(value = m.restore(f.value), type = f.type.takeIf { t -> com.lifora.core.model.secrets.FieldType.entries.any { it.name == t.trim().uppercase() && it.hidden } } ?: type.name)
+                        },
+                    )
+                },
+            )
         }
 
         /** At most [total] of [list] (newest first): up to [similar] that share a word with [text], best first, then the newest. */
@@ -168,7 +206,7 @@ class Understanding @Inject constructor(
         }
 
         /** Everything the AI is told. The user's words are the message itself. */
-        internal fun prompt(now: LocalDateTime, lists: Lists, habits: List<String>, rules: List<String>, defaults: List<String> = emptyList(), corrections: List<String> = emptyList(), locks: String = "none"): String {
+        internal fun prompt(now: LocalDateTime, lists: Lists, habits: List<String>, rules: List<String>, defaults: List<String> = emptyList(), corrections: List<String> = emptyList(), locks: String = "none", names: List<String> = emptyList(), fixes: List<String> = emptyList()): String {
             fun Map<String, Lists.Named>.lines() = if (isEmpty()) "(none)" else entries.joinToString("; ") { (code, n) -> "$code = ${n.name}" + if (n.info.isBlank()) "" else " (${n.info})" }
             return """
 You are the understanding of Lifora, one person's private life and money app in Bangladesh. The message is what they just said or typed, in Bangla, English or both, often through speech-to-text, so words may be misheard, misspelled or run together. Work out what they really mean, the way a good personal assistant would, and arrange it. Judge by the meaning of the whole message, never by single words: a price inside a plan is not an expense, and "I must buy" is not money already spent.
@@ -176,17 +214,17 @@ You are the understanding of Lifora, one person's private life and money app in 
 It was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}. Days: ${days(now)}. "কাল" with something still to do is tomorrow, with something already done it is yesterday; "পরশু" likewise.
 
 Answer with one JSON object only, no other text:
-{"actions":[{"kind":"","title":"","note":"","amount":null,"date":null,"time":null,"remind":false,"keepReminding":false,"alarm":false,"repeat":null,"account":null,"toAccount":null,"business":null,"said":[],"category":null,"person":null,"items":[],"login":null,"minutes":null,"days":[],"stop":false,"unsure":[]}]}
+{"actions":[{"kind":"","title":"","note":"","amount":null,"date":null,"time":null,"remind":false,"keepReminding":false,"alarm":false,"repeat":null,"account":null,"toAccount":null,"business":null,"said":[],"category":null,"person":null,"items":[],"login":null,"minutes":null,"days":[],"stop":false,"unsure":[],"names":[]}]}
 Leave out fields that do not apply. One action for each separate thing they want; things that belong together stay one action. Miss nothing and invent nothing.
 
 kind, one of:
 - EXPENSE money spent; INCOME money received or earned; TRANSFER money moved between their own accounts, cash taken out or put in included (account is where it leaves, toAccount where it arrives); LEND money given that will come back; BORROW money taken that must be paid back (LEND and BORROW need person). Money someone gives back to them is INCOME, money they give back is EXPENSE.
 - SHOPPING things to get later, also when they only say they need, want or are out of something that is bought ("লাগবে", "শেষ হয়ে গেছে"), medicines and ointments included. It is not a TASK. Put each in items as {"name":"","quantity":"","medicine":true or false}. Every thing they named gets its own item, also a name you do not recognise ("নাপা সেকলো" are two medicines, two items). If they said when, or want reminding, set date/time/remind on this same action.
 - TASK something else to do or be reminded of, a payment that is still to be made included. NOTE something to keep. IDEA an idea or a plan to think about.
-- SECRET a username, password, PIN, API key, card or other login.
+- SECRET something for their encrypted Vault: a username, password, PIN, API key, token, card, server, signing key or other login. Also when they only tell facts to keep about one (whose key it is, which account it came from, what it is used for) and the value itself is not said. You put things into the Vault, you never see what is in it. Changing or finding a password some time later is a TASK.
 - PHONE_LOCK the phone itself should turn its screen off and lock, after a while or at a time, or such a lock should be called off or moved ("আধা ঘণ্টা পর ফোন লক হয়ে যাবে", "রাত ১১টার পর যেন আর ফোন চালাতে না পারি"). Only when the phone is to do it by itself: being reminded to put the phone away is a TASK, a phone's password is a SECRET.
 
-title: only the essence, in a few words, as a tidy person would write it in a notebook. Never the user's sentence, never words said to the app ("add", "write down", "remind me"), never the amount, date or time (they have their own fields). For money it is what it was for: the thing, not the story. Write it in the user's language and script (Bangla speech in Bangla letters, never Bangla in Latin letters) with correct spelling; repair misheard words from context (names of medicines, shops and brands in their usual spelling).
+title: only the essence, in a few words, as a tidy person would write it in a notebook. Never the user's sentence, never words said to the app ("add", "write down", "remind me"), never the amount, date or time (they have their own fields). For money it is what it was for: the thing, not the story. Write it in the user's language and script (Bangla speech in Bangla letters, never Bangla in Latin letters) with correct spelling; repair misheard ordinary words from context, medicines and well-known brands in their usual spelling. Names are different, see names.
 note: extra facts worth keeping that no other field holds; otherwise empty. For NOTE and IDEA it holds the content itself, cleaned up and well arranged, with nothing important lost.
 amount: a number in taka, in Western digits ("সাড়ে চারশ" is 450, "দেড় হাজার" is 1500). Several prices for one purchase are added up; separate purchases are separate actions.
 date: yyyy-MM-dd, time: HH:mm in 24 hours, worked out from the moment above. For money, the date only if it was not that day. "সকাল", "রাত ৮টা" and so on belong to the day meant.
@@ -194,7 +232,13 @@ remind: they want to be told at that time. keepReminding: until it is done ("য
 account, business: the code from the lists below, for each action by itself. When they name one ("ব্যাংক থেকে", "দোকানের হিসাবে"), however loosely or misspelled, use it and put "account" or "business" in said. An account named only by its sort ("ব্যাংক", "বিকাশ") is the one of that sort that belongs to the business they mean; if several still fit, or nothing in the lists fits, leave it null and put "account" in both said and unsure: never take another one instead. The same for a business they name that is not in the list ("business" in said and unsure). A place, shop or work the message is clearly about gives its business even when not named. When they name neither, use what they did for the same sort of thing before, else null: the app then fills in their defaults.
 category: the code that fits the meaning best, using how they filed similar things before. It is only for EXPENSE and INCOME, and must be of that sort; money for or to a family member is family.
 person: the name as in the list below when it is the same person, otherwise as said.
-login (SECRET only): {"template":"LOGIN|EMAIL_ACCOUNT|GITHUB|SERVER|WIFI|DATABASE|API_KEY|BANK_CARD|MOBILE_BANKING|CUSTOM","fields":[{"type":"USERNAME|PASSWORD|EMAIL|URL|PHONE|PIN|OTP|SECRET|TEXT","value":""}]}. Values are what would be typed on a keyboard: Latin letters, letter names spoken in Bangla joined into letters ("এবিসি" is abc), names in their usual English spelling, spoken digits as digits and symbols as symbols ("অ্যাট" is @, "নাইন নাইন" is 99), all of it in the order said, joined without spaces, dots or underscores unless those were said. Lower case unless they said otherwise. Example: "রোদ অ্যাট ওয়ান টু" is rod@12. title is the service or account. Never put a login value in title or note.
+names: a speech recogniser often gets names wrong, and only the user can know them. A word that sounds like one of their names below ("লাইপোরা" for Lifora) is that name: write it as in the list, everywhere. Every other name of a person, shop, app, project or account that you do not surely know stays exactly as heard, word for word and complete, also in title: never put a different word, a shorter form or a translation in its place, and list it in names so they can check it. Do not list well-known brands and places.
+login (SECRET only): {"template":"${SecretTemplate.entries.joinToString("|") { it.name }}","project":"","service":"","purpose":"","section":null,"note":"","fields":[{"type":"USERNAME|PASSWORD|EMAIL|URL|PHONE|PIN|OTP|SECRET|DATE|NUMBER|TEXT","label":"","value":""}]}.
+- template: what sort of login it is. project: their own app, website, business or client that it belongs to, when they say so; empty for a login that stands on its own, such as a bank, an email account or Wi-Fi. service: who gave it out ("Gemini", "Supabase"). purpose: what it is used for there ("Voice"). section: when there is a project, the part of it this goes in: ${SectionTemplate.entries.joinToString("|") { it.name }}. note: other facts worth keeping, cleaned up.
+- title: what it is, short, with its use and service and without the project ("Voice API (Gemini)"); a login on its own has the service or account as title.
+- fields: every fact they gave, each with a label: one of ${VaultPlacer.keyNames.joinToString(", ")} when it fits, else a few words in their language ("Google অ্যাকাউন্ট"). A password or key that was not said is a field with an empty value, so that they can fill it in. DATE is yyyy-MM-dd.
+- [[hiddenA]] and the like stand for a password, PIN or key that the phone keeps from you. Use each mark, unchanged, as the value of its field in the login it belongs to, and nowhere else. Several logins in one message are several actions.
+- Values are what would be typed on a keyboard: Latin letters, letter names spoken in Bangla joined into letters ("এবিসি" is abc), names in their usual English spelling, spoken digits as digits and symbols as symbols ("অ্যাট" is @, "নাইন নাইন" is 99), all of it in the order said, joined without spaces, dots or underscores unless those were said. Lower case unless they said otherwise. Example: "রোদ অ্যাট ওয়ান টু" is rod@12. A person's name in a TEXT field is not typed: it stays as heard. Never put a login value in title or note.
 minutes, days, stop (PHONE_LOCK only; its title may be empty): for "after so long" give minutes (0 is right now), without date and time. For one lock at a clock time give time, with date only when a day was said. For a lock that comes back give time with repeat DAILY, or WEEKLY with days in English (["FRIDAY"]). stop true calls a lock off: without repeat only the next one, with repeat the set times are switched off; add time when they said which. To move or extend the lock that is set, give the new time worked out from the list below. If they did not say when, put "time" in unsure.
 said: which of "account" and "business" the user themself named; otherwise empty.
 unsure: names of the fields (such as "amount", "person", "date", "title") the user should check because the message was unclear. Do not guess silently.
@@ -204,15 +248,18 @@ Before answering, check quietly: is every thing they mentioned there exactly onc
 Examples of the judgement wanted (kinds and fields only; codes come from the lists):
 - "ডিটারজেন্ট শেষ, আর গতকাল মিস্ত্রিরে ৭০০ দিছি" → SHOPPING "ডিটারজেন্ট" with that item; EXPENSE "মিস্ত্রির মজুরি" 700, date yesterday.
 - "কারখানার ব্যাংক থেকে ৮ হাজার সুতার দাম দিলাম, বাসার জন্য দুধ ৯০ নগদে" → EXPENSE "সুতা" 8000, the factory's bank and business, said both; EXPENSE "দুধ" 90, cash, said account.
+- "আমাদের দোকানের অ্যাপের ম্যাপের জন্য যে গুগলের কী লাগে ওটা করিম ভাইয়ের জিমেইল থেকে নেওয়া, লিখে রাখো" → SECRET "Maps API (Google)", template API_KEY, project "দোকানের অ্যাপ", service "Google", purpose "Maps", section API_KEYS, fields TEXT "Google অ্যাকাউন্ট" "করিম ভাই" and SECRET "api_key" "", names ["করিম ভাই"].
 - "ভাবছি সামনের মাসে ফ্রিজটা বদলাবো, ৪০ হাজারের মতো লাগবে" → IDEA, no amount spent.
 
 Accounts: ${lists.accounts.lines()}
 Businesses: ${lists.businesses.lines()}
 Categories: ${lists.categories.lines()}
 People: ${lists.people.joinToString(", ").ifEmpty { "(none)" }}
+Names they use: ${names.joinToString(", ").ifEmpty { "(none)" }}
 Phone locks set now: $locks
 """.trim() +
                 (if (rules.isEmpty()) "" else "\n\nThe user's own standing rules, which come first:\n" + rules.joinToString("\n") { "- $it" }) +
+                (if (fixes.isEmpty()) "" else "\n\nNames as they were misheard before = as they are written:\n" + fixes.joinToString("\n") { "- $it" }) +
                 (if (corrections.isEmpty()) "" else "\n\nThey corrected your earlier answers (what you gave → what they wanted). Learn what they mean and do not repeat such mistakes:\n" + corrections.joinToString("\n") { "- $it" }) +
                 (if (defaults.isEmpty()) "" else "\n\nTheir defaults, filled in by the app when you leave account or business null:\n" + defaults.joinToString("\n") { "- $it" }) +
                 (if (habits.isEmpty()) "" else "\n\nHow they filed earlier entries (also a sign of how they like titles written):\n" + habits.joinToString("\n") { "- $it" })

@@ -57,6 +57,11 @@ import com.lifora.core.model.smart.MoneyPlace
 import com.lifora.core.model.smart.SmartKind
 import com.lifora.core.model.smart.SmartProposal
 import com.lifora.core.model.smart.with
+import com.lifora.core.model.smart.withName
+import com.lifora.core.model.smart.SecretDraft
+import com.lifora.core.model.smart.SecretFieldDraft
+import com.lifora.core.model.secrets.FieldType
+import com.lifora.core.model.secrets.SecretTemplate
 import com.lifora.core.ui.DateRow
 import com.lifora.core.ui.FinanceIcons
 import com.lifora.core.ui.GlassSelect
@@ -76,8 +81,8 @@ private val Violet = Color(0xFF8B5CF6)
 
 /**
  * What the AI understood, under the text: it reads by itself once the user stops speaking or typing, then shows one card
- * per thing. The user can correct any field, drop a card, and add everything with one tap. Words that look like a login
- * are never sent by themselves; only the button does that.
+ * per thing. The user can correct any field, drop a card, and add everything with one tap. A password
+ * or key in the words is taken out before they are sent and put back here on the phone.
  */
 @Composable
 internal fun AiPanel(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?) {
@@ -108,7 +113,7 @@ internal fun AiPanel(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?) {
                 )
             }
         }
-        if (secret && !busy) Text(stringResource(R.string.cap_ai_secret), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (secret) Text(stringResource(R.string.cap_ai_secret), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let {
             Text(
                 stringResource(if (it == com.lifora.core.ai.AiException.Kind.NO_KEY.name) R.string.inbox_ai_no_key else R.string.cap_ai_failed),
@@ -142,6 +147,7 @@ internal fun AiPanel(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?) {
         }
         val lockReady = lockReady()
         val secrets = list.any { it.p.kind == SmartKind.SECRET }
+        if (secrets) Text(stringResource(R.string.cap_vault_next), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         GradientButton(
             if (list.size == 1) stringResource(if (secrets) R.string.cap_save_vault else R.string.cap_add_now) else stringResource(R.string.cap_add_all, list.size),
             onClick = { vm.addCards(onVault = { onOpenVault?.invoke() }) },
@@ -163,7 +169,7 @@ internal fun UnderstoodCard(
     onChange: (SmartProposal) -> Unit,
     onRemove: (() -> Unit)?,
 ) {
-    var open by rememberSaveable { mutableStateOf(needsLook(p) || p.kind == SmartKind.SECRET) }
+    var open by rememberSaveable { mutableStateOf(needsLook(p) && p.kind != SmartKind.SECRET) }
     GlassCard(Modifier.fillMaxWidth().animateContentSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { open = !open }) {
             GradientIcon(kindIcon(p.kind), kindColors(p.kind), size = 36.dp, iconSize = 18.dp, shape = RoundedCornerShape(11.dp))
@@ -171,7 +177,8 @@ internal fun UnderstoodCard(
             Column(Modifier.weight(1f)) {
                 Text(p.lock?.let { com.lifora.core.ui.lockText(it) } ?: p.title.ifBlank { kindLabel(p.kind) }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    (listOfNotNull(kindLabel(p.kind), p.person) + detailsOf(p.copy(lock = null), p.categoryId?.let { categories[it] }?.label()).map { it.second } + listOfNotNull(if (p.keepReminding) stringResource(R.string.cap_f_keep) else null)).joinToString(" · "),
+                    if (p.kind == SmartKind.SECRET) listOfNotNull(kindLabel(p.kind), p.secret?.project?.ifBlank { null }).joinToString(" › ")
+                    else (listOfNotNull(kindLabel(p.kind), p.person) + detailsOf(p.copy(lock = null), p.categoryId?.let { categories[it] }?.label()).map { it.second } + listOfNotNull(if (p.keepReminding) stringResource(R.string.cap_f_keep) else null)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
                 )
                 if (!open && p.items.isNotEmpty()) Text(p.items.joinToString(", ") { (it.name + " " + it.quantity).trim() }, style = MaterialTheme.typography.bodyMedium)
@@ -182,6 +189,8 @@ internal fun UnderstoodCard(
         }
         if (p.isMoney && place != null && accounts.isNotEmpty()) MoneyPlaceBar(p, place, accounts, businesses, onChange, Modifier.padding(top = 10.dp))
         if (p.kind == SmartKind.PHONE_LOCK) LockNotice(p.lock)
+        if (p.kind == SmartKind.SECRET && !open) p.secret?.let { d -> SecretFacts(d) { onChange(p.copy(secret = it)) } }
+        p.names.forEach { n -> key(n) { NameCheck(n) { right -> onChange(p.withName(n, right)) } } }
         if (needsLook(p)) {
             val fields = (listOfNotNull(p.missing) + p.unsure).distinct().filter { it !in ON_CARD }.mapNotNull { fieldName(it) }
             Text(
@@ -203,15 +212,20 @@ private fun Fields(p: SmartProposal, categories: Map<String, Category>, place: M
     fun sure(field: String, next: SmartProposal) = onChange(next.copy(unsure = next.unsure - field))
     /** What was only filled in follows the new kind or category. */
     fun placed(q: SmartProposal) = place?.again(q) ?: q
-    if (p.kind != SmartKind.SECRET) {
+    run {
         GlassSelect(
             label = stringResource(R.string.cap_f_kind),
-            items = SmartKind.entries.filter { it != SmartKind.SECRET }.map { PickItem(it, kindLabel(it), icon = kindIcon(it), colors = kindColors(it)) },
+            items = SmartKind.entries.map { PickItem(it, kindLabel(it), icon = kindIcon(it), colors = kindColors(it)) },
             selected = p.kind,
             onSelect = {
                 // What was already read of the time is kept when the kind changes to or from a phone lock.
                 val lock = if (it != SmartKind.PHONE_LOCK) null else p.lock ?: LockAsk(minutes = 30.takeIf { _ -> p.time == null }, day = p.date, time = p.time)
-                sure("kind", placed(p.copy(kind = it, categoryId = null, lock = lock, date = p.date ?: p.lock?.day, time = p.time ?: p.lock?.time)))
+                // To the Vault, what was read becomes facts of the login; away from it, only what is no secret comes along.
+                val secret = if (it != SmartKind.SECRET) p.secret else p.secret ?: SecretDraft(
+                    SecretTemplate.LOGIN, p.title, listOf(SecretFieldDraft(FieldType.USERNAME, "username", ""), SecretFieldDraft(FieldType.PASSWORD, "password", "")), note = p.body,
+                )
+                val body = if (p.kind == SmartKind.SECRET && it != SmartKind.SECRET) p.body.ifBlank { p.secret?.note.orEmpty() } else p.body
+                sure("kind", placed(p.copy(kind = it, secret = secret, body = body, categoryId = null, lock = lock, date = p.date ?: p.lock?.day, time = p.time ?: p.lock?.time)))
             }, icon = kindIcon(p.kind),
         )
     }
@@ -248,10 +262,12 @@ private fun Fields(p: SmartProposal, categories: Map<String, Category>, place: M
         )
     }
     p.secret?.takeIf { p.kind == SmartKind.SECRET }?.let { d ->
-        Text(stringResource(R.string.cap_vault_check), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        fun set(n: SecretDraft) = onChange(p.copy(unsure = emptyList(), secret = n))
+        LiforaTextField(d.project, { set(d.copy(project = it)) }, stringResource(R.string.cap_v_project), supporting = stringResource(R.string.cap_v_project_hint))
         d.fields.forEachIndexed { i, f ->
-            LiforaTextField(f.value, { v -> onChange(p.copy(unsure = emptyList(), secret = d.copy(fields = d.fields.mapIndexed { j, x -> if (j == i) x.copy(value = v) else x }))) }, f.label)
+            LiforaTextField(f.value, { v -> set(d.withField(i, v)) }, com.lifora.core.ui.secretFieldLabel(f.label))
         }
+        LiforaTextField(d.note, { set(d.copy(note = it)) }, stringResource(R.string.cap_f_note), singleLine = false)
         return
     }
     if (p.kind == SmartKind.TASK || p.kind == SmartKind.SHOPPING || p.isMoney) {
@@ -276,6 +292,46 @@ private fun Fields(p: SmartProposal, categories: Map<String, Category>, place: M
         )
     }
     if (!p.isMoney && p.kind != SmartKind.SHOPPING) LiforaTextField(p.body, { onChange(p.copy(body = it)) }, stringResource(R.string.cap_f_note), singleLine = false, minLines = if (p.kind == SmartKind.TASK) 1 else 3)
+}
+
+private fun SecretDraft.withField(i: Int, value: String) = copy(fields = fields.mapIndexed { j, x -> if (j == i) x.copy(value = value) else x })
+
+/** What goes to the Vault: each fact on its line, and a place to paste a key that was not said. */
+@Composable
+private fun SecretFacts(d: SecretDraft, onChange: (SecretDraft) -> Unit) {
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        @Composable
+        fun line(label: String, value: String) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = soft, modifier = Modifier.weight(0.4f))
+            Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.6f))
+        }
+        if (d.service.isNotBlank() && d.fields.none { it.label == "provider" }) line(com.lifora.core.ui.secretFieldLabel("provider"), d.service)
+        d.fields.forEachIndexed { i, f ->
+            val label = com.lifora.core.ui.secretFieldLabel(f.label)
+            if (f.value.isNotBlank()) line(label, f.value)
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = soft, modifier = Modifier.weight(0.4f))
+                Row(Modifier.weight(0.6f)) { com.lifora.core.ui.PasteSecretButton { onChange(d.withField(i, it)) } }
+            }
+        }
+        if (d.note.isNotBlank()) line(stringResource(R.string.cap_f_note), d.note)
+    }
+}
+
+/** A name the AI did not know: right as heard, or typed by the user once and remembered from then on. */
+@Composable
+private fun NameCheck(heard: String, onRight: (String) -> Unit) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var typed by rememberSaveable { mutableStateOf(heard) }
+    Column(Modifier.padding(top = 8.dp)) {
+        Text(stringResource(R.string.cap_name_check, heard), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        if (editing) LiforaTextField(typed, { typed = it }, stringResource(R.string.cap_name_right), supporting = stringResource(R.string.cap_name_learn))
+        Row {
+            TextButton(onClick = { onRight(if (editing) typed.trim() else heard) }, enabled = !editing || typed.isNotBlank()) { Text(stringResource(if (editing) R.string.cap_name_use else R.string.cap_name_ok)) }
+            if (!editing) TextButton(onClick = { editing = true }) { Text(stringResource(R.string.cap_name_fix)) }
+        }
+    }
 }
 
 /** When the phone locks: after so many minutes, once at a time, or regularly. */

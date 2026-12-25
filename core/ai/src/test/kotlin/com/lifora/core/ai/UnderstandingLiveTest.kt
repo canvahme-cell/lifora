@@ -68,7 +68,10 @@ class UnderstandingLiveTest {
         Case("চাল পাঁচ কেজি ডাল দুই কেজি আর এক লিটার তেল আনতে হবে", Want(SHOPPING, null, "চাল") { it.items.size == 3 && it.items.none { i -> i.medicine } && it.items.all { i -> i.quantity.isNotBlank() } }),
         Case("গতকাল রাতে বন্ধুদের সাথে খাইছি বিল আসছে নয়শো আশি টাকা", Want(EXPENSE, 980.0, "খা") { cat("food_out")(it) && day(23)(it) }),
         Case("ওয়াইফাই এর পাসওয়ার্ড হইলো এবিসি এক দুই তিন চার", Want(SECRET, also = login(null, "abc1234"))),
-        Case("জিমেইল ইউজার নেম আর কে রহমান পাসওয়ার্ড সানি অ্যাট নাইন নাইন", Want(SECRET, also = login("rkrahman", "sunny@99"))),
+        Case("জিমেইল ইউজার নেম আর কে রহমান পাসওয়ার্ড সানি অ্যাট নাইন নাইন", Want(SECRET, also = login("rkrahman", "sani@99"))),
+        Case("আমাদের লাইপোরা অ্যাপের ভয়েসের জন্য যে জেমিনাই কি ব্যবহার হয় ওটা রহিমা খাতুন নামের গুগল একাউন্ট থেকে আনা, এটা অ্যাপস ডিটেইলে লিখে রাখো", Want(SECRET) { p ->
+            p.secret?.project.equals("Lifora", true) && p.secret?.service.equals("Gemini", true) && p.secret!!.fields.any { "রহিমা খাতুন" in it.value } && p.secret!!.fields.any { it.type.name == "SECRET" && it.value.isEmpty() }
+        }),
         Case("উবান্টু সার্ভারের ইউজারনেম এ বি রহিম পাসওয়ার্ড রহিম ওয়ান টু থ্রি", Want(SECRET, also = login("abrahim", "rahim123"))),
         Case("আইডিয়া মাথায় আসলো দোকানের জন্য একটা ফেসবুক পেজ খুলে লাইভে কাপড় বিক্রি করা যায়", Want(IDEA, null, "ফেসবুক", "লাইভ", "Facebook")),
         Case("নোট রাখো মায়ের প্রেসার আজকে একশো চল্লিশ বাই নব্বই", Want(NOTE, null, "প্রেসার", "রক্তচাপ") { "140" in it.title + it.body || "১৪০" in it.title + it.body }),
@@ -95,7 +98,7 @@ class UnderstandingLiveTest {
         val model = System.getenv("LIFORA_AI_MODEL") ?: "claude-haiku-5-5"
         val provider = ClaudeProvider().apply { baseUrl = System.getenv("LIFORA_AI_BASE") }
         val habits = listOf("\"চাল\" → EXPENSE, c1, a1", "\"অফিসে যাওয়া\" → EXPENSE, c2, a1")
-        val system = Understanding.prompt(now, lists, habits, emptyList())
+        val system = Understanding.prompt(now, lists, habits, emptyList(), names = listOf("Lifora"))
         val gate = Semaphore(6)
         val tokensIn = AtomicLong(); val tokensOut = AtomicLong(); val calls = AtomicLong()
         val lines = cases.mapIndexed { i, c ->

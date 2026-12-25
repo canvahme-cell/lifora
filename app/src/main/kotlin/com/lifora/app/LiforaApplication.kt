@@ -52,7 +52,7 @@ class LiforaApplication : Application(), Configuration.Provider {
     private fun connectCloudSpeech() {
         com.lifora.core.ui.CloudSpeech.writer = { audio, mime, language ->
             try {
-                assistant.transcribe(audio, mime, language)
+                assistant.transcribe(audio, mime, language, runCatching { smartInbox.knownNames() }.getOrDefault(emptyList()))
             } catch (e: com.lifora.core.ai.AiException) {
                 throw com.lifora.core.ui.CloudSpeech.Failure(
                     when (e.kind) {

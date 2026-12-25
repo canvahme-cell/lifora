@@ -2,6 +2,7 @@ package com.lifora.core.model.smart
 
 import com.lifora.core.model.secrets.FieldType
 import com.lifora.core.model.secrets.SecretTemplate
+import com.lifora.core.model.secrets.SectionTemplate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -15,11 +16,19 @@ import java.time.LocalTime
 data class BuyItem(val name: String = "", val quantity: String = "", val medicine: Boolean = false)
 
 @Serializable
-data class AiLoginField(val type: String = "TEXT", val value: String = "")
+data class AiLoginField(val type: String = "TEXT", val label: String = "", val value: String = "")
 
-/** A login / key said in the sentence. Only ever kept in memory until it is in the Vault. */
+/** A login / key said in the sentence, or facts about one, and what it belongs to. Only ever kept in memory until it is in the Vault. */
 @Serializable
-data class AiLogin(val template: String = "LOGIN", val fields: List<AiLoginField> = emptyList())
+data class AiLogin(
+    val template: String = "LOGIN",
+    val project: String = "",
+    val service: String = "",
+    val purpose: String = "",
+    val section: String? = null,
+    val note: String = "",
+    val fields: List<AiLoginField> = emptyList(),
+)
 
 /**
  * One thing the AI decided to do with what the user said. The AI chooses everything here (kind, title, amount, when,
@@ -56,6 +65,8 @@ data class AiAction(
     val said: List<String> = emptyList(),
     /** What the user should look at before saving ("amount", "date"…). */
     val unsure: List<String> = emptyList(),
+    /** Names it did not know, as heard: the user is asked whether they are right. */
+    val names: List<String> = emptyList(),
 ) {
     val smartKind: SmartKind? get() = SmartKind.entries.firstOrNull { it.name == kind.trim().uppercase() }
     val day: LocalDate? get() = date?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
@@ -75,7 +86,7 @@ data class AiAction(
     fun toProposal() = if (smartKind == SmartKind.PHONE_LOCK) {
         SmartProposal(
             kind = SmartKind.PHONE_LOCK, confidence = if (unsure.isEmpty()) 0.95 else 0.5, title = title.trim(), body = "",
-            lock = toLock(), unsure = unsure, reasons = listOf(Reason(ReasonCode.AI)),
+            lock = toLock(), unsure = unsure, names = names, reasons = listOf(Reason(ReasonCode.AI)),
         )
     } else SmartProposal(
         kind = smartKind ?: SmartKind.NOTE,
@@ -84,17 +95,23 @@ data class AiAction(
         categoryId = category, accountId = account, businessUnitId = business, person = person?.trim()?.ifEmpty { null },
         remind = remind || keepReminding || alarm, keepReminding = keepReminding, repeat = repeat?.trim()?.uppercase(),
         items = items.filter { it.name.isNotBlank() }, secret = if (smartKind == SmartKind.SECRET) toSecretDraft() else null,
-        alarm = alarm, unsure = unsure, toAccountId = toAccount, said = said.map { it.trim().lowercase() }, reasons = listOf(Reason(ReasonCode.AI)),
+        alarm = alarm, unsure = unsure, names = names.map { it.trim() }.filter { it.isNotEmpty() }.distinct(), toAccountId = toAccount, said = said.map { it.trim().lowercase() }, reasons = listOf(Reason(ReasonCode.AI)),
     )
 
     private fun toSecretDraft(): SecretDraft? {
         val fields = login?.fields.orEmpty().mapNotNull { f ->
             val type = FieldType.entries.firstOrNull { it.name == f.type.trim().uppercase() } ?: FieldType.TEXT
-            f.value.trim().ifEmpty { null }?.let { SecretFieldDraft(type, type.name.lowercase(), it) }
+            // A password that was not said is a place to fill in; any other empty field says nothing.
+            if (f.value.isBlank() && !type.hidden) null else SecretFieldDraft(type, f.label.trim().ifEmpty { type.name.lowercase() }, f.value.trim())
         }
-        if (fields.isEmpty()) return null
         val template = SecretTemplate.entries.firstOrNull { it.name == login?.template?.trim()?.uppercase() } ?: SecretTemplate.LOGIN
-        return SecretDraft(template, title.ifBlank { "Login" }, fields)
+        val l = login ?: return null
+        val section = SectionTemplate.entries.firstOrNull { it.name == l.section?.trim()?.uppercase() }
+        val name = title.ifBlank { listOf(l.purpose, l.service).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Login" } }
+        return SecretDraft(
+            template, name.trim(), fields, project = l.project.trim(), service = l.service.trim(), purpose = l.purpose.trim(), section = section,
+            note = l.note.trim().ifEmpty { note.trim() },
+        ).takeIf { it.hasFacts }
     }
 }
 
@@ -122,7 +139,7 @@ data class AiReading(val actions: List<AiAction> = emptyList()) {
             if ((a.smartKind == SmartKind.NOTE || a.smartKind == SmartKind.IDEA) && (a.remind || a.keepReminding || !a.repeat.isNullOrBlank())) {
                 add("Action $n is only kept, yet it has a reminder. Something to be reminded of is a TASK, or SHOPPING when it is to be bought.")
             }
-            if (a.login?.fields.orEmpty().any { f -> f.value.any { it in '\u0980'..'\u09FF' } }) add("The login of action $n has Bangla letters. Write what is typed on an English keyboard.")
+            if (a.login?.fields.orEmpty().any { f -> f.type.trim().uppercase() in TYPED && f.value.any { it in '\u0980'..'\u09FF' } }) add("The login of action $n has Bangla letters. Write what is typed on an English keyboard.")
             if (actions.take(i).any { it.title.isNotBlank() && it.title.trim() == a.title.trim() && it.smartKind != a.smartKind }) {
                 add("Action $n is the same thing as an earlier one under another kind. Keep only the kind that fits best.")
             }
@@ -156,6 +173,8 @@ data class AiReading(val actions: List<AiAction> = emptyList()) {
     })
 
     companion object {
+        private val TYPED = setOf("USERNAME", "PASSWORD", "EMAIL", "URL", "PHONE", "PIN", "OTP", "SECRET", "NUMBER")
+
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
         /** The reading in an AI's reply (JSON, perhaps with words around it); null when any part of it is unreadable. */

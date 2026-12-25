@@ -198,6 +198,26 @@ class SmartInboxRepository @Inject constructor(
 
     suspend fun setMoneyDefaults(d: com.lifora.core.model.smart.MoneyDefaults) = change { it.state = it.state.copy(money = d) }
     suspend fun answerOffer(o: com.lifora.core.model.smart.PlaceOffer, yes: Boolean) = change { it.answerOffer(o, yes) }
+    /** Names as heard → as the user writes them. */
+    suspend fun nameFixes(): Map<String, String> = brain().state.names
+
+    /** Remembers the names the user confirmed or corrected on the cards they saved. */
+    private suspend fun learnNames(list: List<SmartProposal>) {
+        val said = list.flatMap { it.namesSaid.entries }
+        if (said.isNotEmpty()) change { b -> said.forEach { (heard, right) -> b.learnName(heard, right) } }
+    }
+
+    /**
+     * The names the user lives with (their projects, people, accounts and businesses, and the ones they confirmed), so
+     * that speech and the AI write them right. Nothing from the Vault is ever among them.
+     */
+    suspend fun knownNames(): List<String> {
+        val cat = finance.catalog.first()
+        val projects = records.observeKind(com.lifora.core.model.records.RecordKind.PROJECT).first().map { it.title }
+        return (listOf("Lifora") + nameFixes().values.reversed() + projects + cat.people.map { it.name } + cat.businessUnits.filter { !it.archived }.mapNotNull { it.name } + cat.accounts.map { it.account }.filter { !it.archived }.mapNotNull { it.name })
+            .map { it.trim() }.filter { it.length in 2..50 }.distinctBy { it.lowercase() }.take(120)
+    }
+
     suspend fun corrections(): List<com.lifora.core.model.smart.Correction> = brain().state.corrections
 
     /** Fills in the account and business of a money entry, from the user's accounts, defaults and earlier entries. */
@@ -317,6 +337,7 @@ class SmartInboxRepository @Inject constructor(
     }
 
     suspend fun accept(item: InboxItem, p: SmartProposal, corrected: Boolean, read: SmartProposal? = null): AcceptResult {
+        learnNames(listOf(p))
         val filed = file(p, item.text) ?: return AcceptResult.NEEDS_EDITOR
         learn(item.text, p.kind, filed.categoryId, corrected)
         change {
@@ -335,6 +356,7 @@ class SmartInboxRepository @Inject constructor(
      * looked, in the same order, to learn from the changes. [item] is the Inbox note it came from, if any.
      */
     suspend fun addAll(list: List<SmartProposal>, item: InboxItem? = null, read: List<SmartProposal?> = emptyList()): Pair<Int, Int> {
+        learnNames(list)
         var saved = 0
         var kept = 0
         list.forEachIndexed { i, p ->

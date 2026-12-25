@@ -2,6 +2,7 @@ package com.lifora.core.model
 
 import com.lifora.core.model.secrets.FieldType
 import com.lifora.core.model.smart.AiReading
+import com.lifora.core.model.smart.withName
 import com.lifora.core.model.smart.SmartKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -90,5 +91,27 @@ class AiReadingTest {
         val p = AiReading.parse("""{"actions":[{"kind":"SECRET","title":"Router","login":{"template":"WIFI","fields":[{"type":"PASSWORD","value":"abcd1234"}]}}]}""")!!.actions.single().toProposal()
         assertEquals("abcd1234", p.secret!!.fields.single { it.type == FieldType.PASSWORD }.value)
         assertTrue("abcd1234" !in p.line() && "abcd1234" !in p.title && "abcd1234" !in p.body)
+    }
+
+    @Test fun factsAboutALoginAreEnoughAndAnUnsaidKeyWaits() {
+        val p = AiReading.parse("""{"actions":[{"kind":"SECRET","title":"Voice API (Gemini)","login":{"template":"API_KEY","project":"Lifora","service":"Gemini","section":"API_KEYS","fields":[{"type":"TEXT","label":"Google account","value":"এমডি ইয়াফিস"},{"type":"SECRET","label":"api_key","value":""}]},"names":["এমডি ইয়াফিস"]}]}""")!!
+        assertTrue("a name in Bangla is fine", p.problems("x").isEmpty())
+        val q = p.actions.single().toProposal()
+        assertEquals(null, q.missing)
+        assertEquals(listOf("Google account" to "এমডি ইয়াফিস", "api_key" to ""), q.secret!!.fields.map { it.label to it.value })
+        val r = q.withName("এমডি ইয়াফিস", "Md Yafis")
+        assertEquals("Md Yafis", r.secret!!.fields.first().value)
+        assertTrue(r.names.isEmpty() && r.namesSaid.size == 1)
+    }
+
+    @Test fun aNameIsRememberedButNothingThatCouldBeALogin() {
+        val b = com.lifora.core.model.smart.SmartBrain()
+        b.learnName("লাইপোরা", "Lifora")
+        b.learnName("abc", "abc123")
+        b.learnName("x", "a@b.com")
+        assertEquals(mapOf("লাইপোরা" to "Lifora"), b.state.names)
+        val was = AiReading.parse("""{"actions":[{"kind":"TASK","title":"কারিম স্টোর যাওয়া"}]}""")!!.actions.single().toProposal()
+        b.learnCheck(was, was.copy(title = "করিম স্টোর যাওয়া"))
+        assertEquals("করিম", b.state.names["কারিম"])
     }
 }

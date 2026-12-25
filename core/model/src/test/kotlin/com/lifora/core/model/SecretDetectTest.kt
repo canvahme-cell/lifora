@@ -56,4 +56,55 @@ class SecretDetectTest {
         assertEquals("abc", BanglaLatin.romanize("এ বি সি"))
         assertEquals(listOf("আর কে" to "rk"), BanglaLatin.saidLetters("ইউজার নেম আর কে রহমান"))
     }
+
+    private fun masked(text: String) = SecretDetect.mask(text)
+
+    @Test fun theQuestionWordIsNoKey() {
+        assertNull(SecretDetect.detect("আমাদের লাইপোরা অ্যাপসটির ভয়েসের জন্য যে জেমিনাই কি ব্যবহার হয় সেটা এমডি ইয়াফিস নামে গুগল একাউন্ট থেকে আনা"))
+        assertNull(SecretDetect.detect("পরীক্ষায় পাস করেছে রহিম"))
+        assertNull(SecretDetect.detect("জিমেইলের পাসওয়ার্ড ভুলে গেছি"))
+        assertNull(SecretDetect.detect("কাল পাসওয়ার্ড চেঞ্জ করতে হবে"))
+        assertNull(SecretDetect.detect("পিন দিয়ে ৫০০০ টাকা তুললাম"))
+    }
+
+    @Test fun severalLoginsInOneSentenceAreAllFound() {
+        val l = SecretDetect.detectAll("gmail password abcd1234 আর github password wxyz9876")
+        assertEquals(listOf(SecretTemplate.EMAIL_ACCOUNT to "abcd1234", SecretTemplate.GITHUB to "wxyz9876"), l.map { it.template to it.fields.single().value })
+    }
+
+    @Test fun whatIsSaidAloudIsTyped() {
+        assertEquals("abc1234", value("ওয়াইফাই এর পাসওয়ার্ড হইলো এবিসি এক দুই তিন চার", FieldType.PASSWORD))
+        assertEquals("sani@99", value("জিমেইল পাসওয়ার্ড সানি অ্যাট নাইন নাইন", FieldType.PASSWORD))
+        assertEquals("1234", value("বিকাশের পিন এক দুই তিন চার", FieldType.PIN))
+        assertEquals("aklk5", value("পাসওয়ার্ড এ কে এল কে ফাইভ", FieldType.PASSWORD))
+        assertEquals("abcd1234", value("পাসওয়ার্ডটা হচ্ছে abcd1234 এটা ভল্টে সেভ করে রাখো", FieldType.PASSWORD))
+        assertEquals("abcd1234", value("password: abcd1234", FieldType.PASSWORD))
+        assertEquals("abcd1234", value("password=abcd1234", FieldType.PASSWORD))
+    }
+
+    @Test fun secretsAreTakenOutBeforeTheAiSeesTheText() {
+        val key = "AIzaTestTestTest1234567890"
+        val cases = mapOf(
+            "gmail user rahim password abcd1234 আর github password wxyz9876" to listOf("abcd1234", "wxyz9876"),
+            "লাইফোরার জেমিনাই কী $key ভয়েসের জন্য" to listOf(key),
+            "$key এটা রাখো" to listOf(key),
+            "পাসওয়ার্ডটা রহিম এক দুই তিন, আর কাল ৫০০ টাকা দিতে হবে" to listOf("রহিম", "এক দুই"),
+            "পাসওয়ার্ড বদলে abcd1234 দিলাম" to listOf("abcd1234"),
+            "bkash pin for my number 4321" to listOf("4321"),
+            "password change123" to listOf("change123"),
+            "wifi password abcd1234 abcd1234" to listOf("abcd1234"),
+        )
+        cases.forEach { (text, secrets) ->
+            val m = masked(text)
+            secrets.forEach { assertTrue("$it in ${m.text}", it !in m.text) }
+            assertTrue(m.text, "[[hiddenA]]" in m.text)
+        }
+        val m = masked("gmail user rahim password abcd1234, কাল ৫০০ টাকা দিব")
+        assertTrue("the rest is still there", "rahim" in m.text && "৫০০ টাকা" in m.text)
+        assertEquals("abcd1234", m.restore("[[hiddenA]]"))
+        assertEquals("x •••", m.blank("x [[HIDDENA]]"))
+        val plain = "কাল সকালে বাজার করতে হবে ৫০ টাকা"
+        assertEquals(plain, masked(plain).text)
+        assertTrue(masked("https://drive.google.com/file/d/1aBcD2eFgHiJkLmNoP3qRs/view").hidden.isEmpty())
+    }
 }

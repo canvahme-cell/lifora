@@ -520,32 +520,27 @@ class SecretsRepository @Inject constructor(
     // ---------------------------------------------------------------- staged draft (capture → vault)
 
     /**
-     * A login parsed from a capture, held in memory only until the Vault editor takes it (and encrypts it on save) or
-     * it is discarded. Never written to disk in the clear — the whole point of routing credentials to the Vault.
+     * Logins from a capture, held in memory only until the Vault takes them (and encrypts them on save) or a quarter of
+     * an hour has passed. Never written to disk in the clear — the whole point of routing credentials to the Vault.
      */
-    @Volatile private var pendingDraft: SecretItem? = null
+    private var pending: Pair<Long, List<com.lifora.core.model.smart.SecretDraft>>? = null
 
-    fun stageDraft(draft: com.lifora.core.model.smart.SecretDraft) {
-        pendingDraft = SecretItem(
-            id = "",
-            template = draft.template.name,
-            title = draft.title,
-            fields = draft.fields.map {
-                com.lifora.core.model.secrets.SecretField(Ids.newId(), label = it.label, type = it.type, value = it.value)
-            },
-        )
-    }
+    @Synchronized
+    fun stageDrafts(drafts: List<com.lifora.core.model.smart.SecretDraft>) { if (drafts.isNotEmpty()) pending = clock.millis() to drafts }
 
-    /** The staged draft, cleared as it is read so it is never reused or left in memory. */
-    fun takeDraft(): SecretItem? {
-        val d = pendingDraft
-        pendingDraft = null
+    /** The staged logins, cleared as they are read so they are never reused or left in memory. */
+    @Synchronized
+    fun takeDrafts(): List<com.lifora.core.model.smart.SecretDraft> {
+        val d = if (hasDrafts()) pending?.second.orEmpty() else emptyList()
+        pending = null
         return d
     }
 
-    fun clearDraft() { pendingDraft = null }
-
-    fun hasDraft(): Boolean = pendingDraft != null
+    @Synchronized
+    fun hasDrafts(): Boolean {
+        if (pending?.let { clock.millis() - it.first > 15 * 60_000 } == true) pending = null
+        return pending != null
+    }
 
     // ---------------------------------------------------------------- items
 

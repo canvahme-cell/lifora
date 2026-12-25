@@ -276,7 +276,10 @@ private fun FieldEditor(
                         ActionIcon(Icons.Outlined.AutoAwesome, stringResource(R.string.sec_generate), onGenerate)
                     }) else null,
                 )
-                FieldType.SECRET, FieldType.OTP -> SecretTextField(field.value, onValue, label, singleLine = false)
+                FieldType.SECRET, FieldType.OTP -> Column {
+                    SecretTextField(field.value, onValue, label, singleLine = false)
+                    if (field.value.isEmpty()) com.lifora.core.ui.PasteSecretButton(onPaste = onValue)
+                }
                 FieldType.MULTILINE -> LiforaTextField(field.value, onValue, label, singleLine = false, minLines = 3)
                 FieldType.FILE -> {
                     // A file kept encrypted in the vault: its name and size, choose another, and read a keystore.

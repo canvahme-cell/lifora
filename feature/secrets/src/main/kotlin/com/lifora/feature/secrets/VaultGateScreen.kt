@@ -94,13 +94,14 @@ fun SecretsScreen(
     onOpenItem: (String) -> Unit,
     onNewItem: (template: String, customTemplateId: String) -> Unit,
     onSettings: () -> Unit,
+    onIntake: () -> Unit,
     viewModel: VaultViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pending by viewModel.pendingRecovery.collectAsStateWithLifecycle()
-    // A captured login was staged for the Vault: once unlocked, open the editor pre-filled with it (and it clears).
-    androidx.compose.runtime.LaunchedEffect(state) {
-        if (state == VaultState.UNLOCKED && viewModel.hasStagedDraft()) onNewItem(SECRET_DRAFT_TEMPLATE, "")
+    // Captured logins were staged for the Vault: once unlocked, find their place (and they are cleared).
+    androidx.compose.runtime.LaunchedEffect(state, pending == null) {
+        if (state == VaultState.UNLOCKED && pending == null && viewModel.hasStagedDrafts()) onIntake()
     }
     Column(Modifier.fillMaxSize().imePadding()) {
         when {

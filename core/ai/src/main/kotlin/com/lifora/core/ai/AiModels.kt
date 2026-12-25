@@ -61,7 +61,7 @@ interface ChatProvider {
     suspend fun vision(model: String, apiKey: String, system: String, prompt: String, jpeg: ByteArray): ChatResult
 
     /** Writes down recorded speech (empty text: nobody spoke). Only providers in [AiSetup.HEARS] can. */
-    suspend fun transcribe(model: String, apiKey: String, audio: ByteArray, mimeType: String, language: String): ChatResult =
+    suspend fun transcribe(model: String, apiKey: String, audio: ByteArray, mimeType: String, language: String, names: List<String> = emptyList()): ChatResult =
         throw AiException(AiException.Kind.BAD_MODEL, "This provider cannot transcribe audio")
 }
 

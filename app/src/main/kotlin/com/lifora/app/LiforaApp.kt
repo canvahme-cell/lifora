@@ -132,6 +132,7 @@ import com.lifora.feature.more.trashScreen
 import com.lifora.feature.settings.WelcomeScreen
 import com.lifora.feature.settings.navigateToSettings
 import com.lifora.feature.settings.settingsScreen
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.lifora.feature.inbox.R as InboxR
 
@@ -225,6 +226,8 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
         SharedIntake.pending.value = null
         // Its own coroutine: clearing pending restarts this effect, which must not cancel the work or the snackbar.
         scope.launch {
+            // Opened from outside while the app was closed: the screens may not be set up yet.
+            navController.currentBackStackEntryFlow.first()
             when (item) {
                 is Shared.Text -> {
                     // Just a link goes to Links (with its title), anything else to the Inbox.

@@ -325,7 +325,7 @@
     <string name="inbox_undecided">এখনো সাজানো হয়নি</string>
     <string name="inbox_n_things">%1$dটা কাজ</string>
     <string name="cap_ai_again">আবার চেষ্টা</string>
-    <string name="cap_ai_secret">এটা লগইন বা পাসওয়ার্ড মনে হচ্ছে, তাই AI-তে পাঠানো হয়নি। AI দিয়ে গোছাতে চাইলে তবেই বোতামটা চাপুন।</string>
+    <string name="cap_ai_secret">এখানে পাসওয়ার্ড বা কী আছে। সেটা ফোনেই থাকবে, AI তার জায়গায় শুধু একটা চিহ্ন পাবে।</string>
     <string name="cap_ai_failed">AI-তে পৌঁছানো যায়নি। আবার চেষ্টা করুন, অথবা Inbox-এ রেখে পরে সাজান।</string>
     <string name="cap_add_all">%1$dটা একসাথে যোগ করুন</string>
     <string name="cap_added_all">%1$dটা যোগ হয়েছে</string>
@@ -342,7 +342,6 @@
     <string name="cap_f_note">বিস্তারিত</string>
     <string name="cap_f_keep">না করা পর্যন্ত মনে করাবে</string>
     <string name="cap_f_alarm">অ্যালার্ম হিসেবে বাজবে</string>
-    <string name="cap_vault_check">বানান মিলিয়ে নিন। এটা শুধু এনক্রিপ্টেড Vault-এ যাবে।</string>
     <string name="pl_from">কোথা থেকে</string>
     <string name="pl_to">কোথায়</string>
     <string name="pl_which">কোনটা?</string>
@@ -364,4 +363,13 @@
     <string name="cap_lock_turn_on">চালু করুন</string>
     <string name="cap_lock_none">এমন কোনো লক চালু নেই।</string>
     <string name="cap_lock_instead">%1$s-এর লকের বদলে এটা হবে</string>
+    <string name="cap_vault_next">এরপর ভল্ট খুলবেন, ফোন নিজে ঠিক প্রজেক্ট আর সেকশন খুঁজে দেবে। AI ভল্টের কিছুই দেখে না।</string>
+    <string name="cap_v_project">কোন প্রজেক্টের</string>
+    <string name="cap_v_project_hint">আলাদা লগইন হলে খালি রাখুন</string>
+    <string name="cap_name_check">⚠️ নামটা ঠিক আছে তো: %1$s?</string>
+    <string name="cap_name_ok">ঠিক আছে</string>
+    <string name="cap_name_fix">ঠিক করে দিন</string>
+    <string name="cap_name_right">সঠিক নাম</string>
+    <string name="cap_name_learn">Lifora এটা মনে রাখবে</string>
+    <string name="cap_name_use">এটাই নিন</string>
 </resources>

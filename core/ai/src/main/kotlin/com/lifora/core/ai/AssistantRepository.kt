@@ -334,8 +334,8 @@ class AssistantRepository @Inject constructor(
      * Writes down recorded speech with the models of the Voice list; empty when nobody spoke. [language] is what the
      * speaker mostly uses, e.g. "Bangla". Neither the audio nor the words are kept. Throws AiException.
      */
-    suspend fun transcribe(audio: ByteArray, mimeType: String, language: String): String =
-        route(AiTask.TRANSCRIBE, blankOk = true) { prov, model, k -> prov.transcribe(model, k, audio, mimeType, language) }.result.text
+    suspend fun transcribe(audio: ByteArray, mimeType: String, language: String, names: List<String> = emptyList()): String =
+        route(AiTask.TRANSCRIBE, blankOk = true) { prov, model, k -> prov.transcribe(model, k, audio, mimeType, language, names) }.result.text
 
     private suspend fun recordUsage(connectionId: String, model: String, input: Long, output: Long) {
         val m = monthKey()

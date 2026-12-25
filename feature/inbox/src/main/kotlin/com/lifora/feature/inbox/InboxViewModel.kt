@@ -154,10 +154,10 @@ class InboxViewModel @Inject constructor(
             val all = listOf(card.proposal) + card.more
             val (saved, _) = smart.addAll(all, card.item, read)
             // A login said along with other things is all that is left of the note; it is finished in the Vault.
-            val login = all.firstOrNull { it.kind == SmartKind.SECRET }
-            overrides.update { m -> if (login == null) m - card.item.id else m + (card.item.id to CardChoice(ai = listOf(login))) }
-            login?.secret?.let {
-                secrets.stageDraft(it)
+            val logins = all.filter { it.kind == SmartKind.SECRET }
+            overrides.update { m -> if (logins.isEmpty()) m - card.item.id else m + (card.item.id to CardChoice(ai = logins)) }
+            if (logins.isNotEmpty()) {
+                secrets.stageDrafts(logins.mapNotNull { l -> l.secret?.copy(title = l.title) })
                 _events.emit(InboxEvent.OpenVault)
                 return@launch
             }
@@ -187,7 +187,7 @@ class InboxViewModel @Inject constructor(
     fun edit(card: InboxCardState) = viewModelScope.launch {
         // A login is finished in the Vault's editor, never in a plain one.
         card.proposal.secret?.takeIf { card.proposal.kind == SmartKind.SECRET }?.let {
-            secrets.stageDraft(it)
+            secrets.stageDrafts(listOf(it.copy(title = card.proposal.title)))
             _events.emit(InboxEvent.OpenVault)
             return@launch
         }

@@ -83,7 +83,7 @@ prompt (`core/ai/Understanding.kt`), filled with the user's own accounts, busine
 entries. The phone only checks the form of the answer, shows it, and saves what the user confirms.
 
 What the phone still recognises itself, on purpose:
-- a login or password, so that it is not sent to the AI without a tap, and never lands in the Inbox;
+- a password, PIN or key, which is replaced by a mark before the text goes to the AI, and never lands in the Inbox;
 - a bank or wallet message (fixed format), the user's own rules, and a bare link;
 - everything, by word rules, only when no AI account is set up.
 
@@ -109,3 +109,18 @@ latest entries and two thirds of them), their defaults (Finance > Accounts > Def
 was named but is unclear is asked on the card. Three equal moves of a category offer a rule. Corrections of the AI's cards
 are kept (never logins) and given back to it, those about the same words first. The new prompt has not been measured with a
 real AI yet.
+
+### Into the Vault, never out of it (2026-12-25)
+
+- **What the AI sees:** the words with every password, PIN and key replaced by a mark (`SecretDetect.mask`). The phone puts
+  the values back, only into a login. A mark the AI leaves out still becomes a Vault card. A password said aloud is turned
+  into typed letters by the phone (`BanglaLatin.typed`), which is rougher than the AI was ("সানি" is sani, not sunny).
+- **What the AI says:** kind SECRET also covers facts about a key that was not said. It names the project, service, purpose
+  and section; it knows nothing of what is in the Vault, and is not told.
+- **Where it goes:** `core/model/.../secrets/VaultPlacer.kt`, on the phone, after unlocking. Same project and section: added
+  there, old and new value side by side. Project only: a new section. No project: a new one. Several fit: the user chooses.
+  `VaultIntakeScreen` shows it before anything is saved. Staged logins live in memory for at most 15 minutes.
+- **Names:** the user's projects, people, accounts and businesses, and names they confirmed, are given to the speech AI and to
+  the understanding (never anything from the Vault). An unknown name stays as heard and is asked about on the card; the answer
+  is kept in the encrypted brain file (`BrainState.names`), never when it has digits or signs in it.
+- The new prompt has not been measured with a real AI yet.

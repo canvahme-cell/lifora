@@ -52,4 +52,27 @@ class UnderstandingTest {
         assertTrue("ids are never typed by the AI", "id-cash" !in t)
         SmartKind.entries.forEach { assertTrue(it.name, it.name in t) }
     }
+
+    @Test
+    fun aHiddenPasswordComesBackOnlyInsideItsLogin() = kotlinx.coroutines.runBlocking {
+        val asked = ArrayList<String>()
+        val today = java.time.LocalDate.of(2026, 12, 25)
+        fun answer(json: String): List<SmartProposal> = kotlinx.coroutines.runBlocking { Understanding.interpret("gmail password abcd1234 আর দুধ ৯০ টাকা", lists, today) { p, _ -> asked += p; json } }
+        val good = answer("""{"actions":[{"kind":"SECRET","title":"Gmail","login":{"template":"EMAIL_ACCOUNT","fields":[{"type":"PASSWORD","label":"password","value":"[[hiddenA]]"}]}},{"kind":"EXPENSE","title":"দুধ","amount":90}]}""")
+        assertEquals("asked once", 1, asked.size)
+        assertEquals("abcd1234", good.first().secret!!.fields.single().value)
+        // Put in a note, or left out: it stays unreadable there and goes to the Vault all the same.
+        val bad = answer("""{"actions":[{"kind":"NOTE","title":"Gmail [[hiddenA]]","note":"[[hiddenA]]"}]}""")
+        assertEquals(listOf(SmartKind.NOTE, SmartKind.SECRET), bad.map { it.kind })
+        assertTrue("abcd1234" !in bad.first().title + bad.first().body && "hidden" !in bad.first().title + bad.first().body)
+        assertEquals("abcd1234", bad.last().secret!!.fields.single().value)
+        assertEquals("told what was wrong and asked again", 3, asked.size)
+        assertTrue(asked.none { "abcd1234" in it })
+    }
+
+    @Test
+    fun namesAndTheVaultsWordsAreInThePrompt() {
+        val t = Understanding.prompt(LocalDateTime.of(2026, 12, 25, 9, 5), lists, emptyList(), emptyList(), names = listOf("Lifora", "করিম স্টোর"), fixes = listOf("লাইপোরা = Lifora"))
+        listOf("Lifora, করিম স্টোর", "- লাইপোরা = Lifora", "APP_PROJECT", "UPLOAD_KEY", "api_key", "[[hiddenA]]").forEach { assertTrue(it, it in t) }
+    }
 }

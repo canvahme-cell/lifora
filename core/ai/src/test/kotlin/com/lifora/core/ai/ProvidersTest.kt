@@ -56,13 +56,15 @@ class ProvidersTest {
         // Nobody spoke: the model answers without any words.
         server.enqueue(json("""{"candidates":[{"content":{"role":"model"}}],"usageMetadata":{"promptTokenCount":180}}"""))
         val p = GeminiProvider().apply { base = server.url("/").toString().trimEnd('/') }
-        val r = p.transcribe("gemini-transcribe-1", "key", byteArrayOf(1, 2, 3), "audio/aac", "Bangla")
+        val r = p.transcribe("gemini-transcribe-1", "key", byteArrayOf(1, 2, 3), "audio/aac", "Bangla", listOf("Lifora", "করিম স্টোর"))
         assertEquals("আজ ৫৫০ টাকা খরচ", r.text)
         assertEquals(204L, r.inputTokens)
         val req = server.takeRequest()
         assertEquals("key", req.getHeader("x-goog-api-key"))
         assertTrue(req.path!!.endsWith("/models/gemini-transcribe-1:generateContent"))
-        assertTrue(req.body.readUtf8().contains(""""mime_type":"audio/aac","data":"AQID""""))
+        val sent = req.body.readUtf8()
+        assertTrue(sent.contains(""""mime_type":"audio/aac","data":"AQID""""))
+        assertTrue("the user's own names are given", "Lifora, করিম স্টোর" in sent)
         assertEquals("", p.transcribe("gemini-transcribe-1", "key", byteArrayOf(1), "audio/aac", "Bangla").text)
     }
 

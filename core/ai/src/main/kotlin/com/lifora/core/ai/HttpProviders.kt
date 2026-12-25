@@ -199,9 +199,10 @@ class GeminiProvider @Inject constructor() : ChatProvider {
         )
     }
 
-    override suspend fun transcribe(model: String, apiKey: String, audio: ByteArray, mimeType: String, language: String): ChatResult = withContext(Dispatchers.IO) {
+    override suspend fun transcribe(model: String, apiKey: String, audio: ByteArray, mimeType: String, language: String, names: List<String>): ChatResult = withContext(Dispatchers.IO) {
         val prompt = "Transcribe the speech in this audio exactly as spoken. The speaker uses $language, possibly mixed with English words. " +
             "Write Bangla words in Bangla script (never Devanagari). Write user names, passwords, email addresses, web addresses and codes in Latin letters and digits. " +
+            (if (names.isEmpty()) "" else "Names this speaker uses, spelled as they want them: ${names.joinToString(", ")}. When a spoken word is one of these, write it that way; write every other name exactly as it sounds, and never add a name that was not spoken. ") +
             "Output only the words spoken: no quotes, notes, timestamps or translation. If nobody speaks, output nothing."
         val body = buildJsonObject {
             put("contents", buildJsonArray {

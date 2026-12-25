@@ -73,6 +73,7 @@ import com.lifora.core.designsystem.theme.LiforaThemeExtras
 import com.lifora.core.model.InboxItem
 import com.lifora.core.model.finance.Category
 import com.lifora.core.model.smart.SmartKind
+import com.lifora.core.model.smart.withName
 import com.lifora.core.model.smart.SmartProposal
 import com.lifora.core.ui.label
 import androidx.compose.foundation.horizontalScroll
@@ -158,7 +159,7 @@ class CaptureFlowViewModel @Inject constructor(
     val cards: StateFlow<List<Understood>?> = kotlinx.coroutines.flow.combine(text, ai) { t, a -> a?.takeIf { it.first == t.trim() }?.second }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** The text looks like a login: it is not sent to the AI unless the user taps the button. */
+    /** The text has a password or key in it: that part never leaves the phone, and the text is never kept in the clear. */
     val looksSecret: StateFlow<Boolean> = text.map { com.lifora.core.model.smart.SecretDetect.detect(it) != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** What the text becomes when filed: the AI's reading (same text), else what the phone recognises. */
@@ -166,10 +167,10 @@ class CaptureFlowViewModel @Inject constructor(
 
     fun hasReading() = ai.value?.first == text.value.trim()
 
-    /** Reads the text without being asked, except when it looks like a login or is a pasted batch of messages. */
+    /** Reads the text without being asked, except when it is a pasted batch of messages. Passwords in it stay on the phone. */
     fun readByItself() {
         val t = text.value
-        if (com.lifora.core.model.smart.SecretDetect.detect(t) == null && com.lifora.core.model.smart.Batch.split(t).size <= 1) arrangeWithAi()
+        if (com.lifora.core.model.smart.Batch.split(t).size <= 1) arrangeWithAi()
     }
 
     private var reading: kotlinx.coroutines.Job? = null
@@ -194,7 +195,14 @@ class CaptureFlowViewModel @Inject constructor(
         }
     }
 
-    fun changeCard(id: Int, p: SmartProposal) { ai.value = ai.value?.let { (t, l) -> t to l.map { if (it.id == id) it.copy(p = p) else it } } }
+    /** The user changed a card; a name they put right there is put right on the others too. */
+    fun changeCard(id: Int, p: SmartProposal) {
+        ai.value = ai.value?.let { (t, l) ->
+            val before = l.firstOrNull { it.id == id }?.p?.namesSaid.orEmpty()
+            val said = p.namesSaid.filter { (heard, right) -> before[heard] != right }
+            t to l.map { c -> if (c.id == id) c.copy(p = p) else c.copy(p = said.entries.fold(c.p) { q, (heard, right) -> if (heard in q.names) q.withName(heard, right) else q }) }
+        }
+    }
 
     /** Fills in accounts and businesses; made anew when the user's lists or defaults change. */
     val place = MutableStateFlow<com.lifora.core.model.smart.MoneyPlace?>(null)
@@ -230,10 +238,10 @@ class CaptureFlowViewModel @Inject constructor(
         phase.value = CapturePhase.Saving
         viewModelScope.launch {
             try {
-                val login = list.firstOrNull { it.kind == SmartKind.SECRET }
+                val logins = list.filter { it.kind == SmartKind.SECRET }
                 val (saved, kept) = smart.addAll(list, read = shown.map { it.read })
-                if (login != null) {
-                    login.secret?.let { secrets.stageDraft(it.copy(title = login.title)) }
+                if (logins.isNotEmpty()) {
+                    secrets.stageDrafts(logins.mapNotNull { l -> l.secret?.copy(title = l.title) })
                     reset()
                     onVault()
                 } else {
@@ -285,13 +293,13 @@ class CaptureFlowViewModel @Inject constructor(
     }
 
     /**
-     * The current capture is a login / key → stage its parsed fields in memory for the Vault editor. Returns true when
-     * there is one. The raw text is never written to the Inbox in the clear for a secret.
+     * The current capture has logins / keys in it → stage their fields in memory for the Vault. Returns true when there
+     * is one. The raw text is never written to the Inbox in the clear for a secret.
      */
     fun stageSecret(): Boolean {
-        val draft = com.lifora.core.model.smart.SecretDetect.detect(text.value) ?: return false
-        secrets.stageDraft(draft)
-        return true
+        val drafts = com.lifora.core.model.smart.SecretDetect.detectAll(text.value)
+        secrets.stageDrafts(drafts)
+        return drafts.isNotEmpty()
     }
 
     /** One sentence with several things in it, as separate parts (voice diary). Empty when it is one thing. */
@@ -630,7 +638,8 @@ internal fun CaptureReview(
                 // With an AI, it tells several things apart by itself.
                 if (!aiReady) SplitHint(parts) { vm.saveParts(parts) }
                 LinkHint(text)
-                if (cards == null && (!aiReady || suggestion != null)) LiveSuggestion(suggestion, categories)
+                // With an AI there is one opinion on what it is: the AI's.
+                if (cards == null && (!aiReady || (suggestion != null && suggestion?.kind != SmartKind.SECRET))) LiveSuggestion(suggestion, categories)
                 if (canAddNow) AiPanel(vm, onOpenVault)
                 val projects by vm.projects.collectAsStateWithLifecycle()
                 val chosen by vm.chosen.collectAsStateWithLifecycle()
@@ -638,7 +647,7 @@ internal fun CaptureReview(
                 if (canAddNow && cards == null && !vm.looksSecret.collectAsStateWithLifecycle().value && text.isNotBlank() && com.lifora.core.model.records.LinkTools.onlyLink(text) == null) PlaceChip(chosen ?: place, projects) { vm.chosen.value = it }
                 if (lockedHint) Text(stringResource(R.string.cap_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val isSecret = cards == null && vm.looksSecret.collectAsStateWithLifecycle().value
-                if (isSecret) Text(stringResource(R.string.cap_vault_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (isSecret && !(aiReady && canAddNow)) Text(stringResource(R.string.cap_vault_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onOpenApp != null) com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.Inbox, stringResource(R.string.cap_open_app), onOpenApp)
                     Spacer(Modifier.weight(1f))
