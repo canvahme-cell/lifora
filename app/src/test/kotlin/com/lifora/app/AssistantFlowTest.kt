@@ -143,6 +143,8 @@ class AssistantFlowTest {
         val due = java.time.Instant.ofEpochMilli(task(bill).dueAt!!).atZone(ZoneId.systemDefault())
         assertEquals("tomorrow at the same time", LocalDate.now().plusDays(1) to 11, due.toLocalDate() to due.hour)
         assertEquals(3, asked.size)
+        println("sent: " + asked.map { it.length })
+        assertTrue("an answer goes without the rules for adding", "EXPENSE money spent" in asked[0] && "EXPENSE money spent" !in asked[1])
         eventually("in the history") { talks.threads.first().singleOrNull()?.let { t -> talks.open(t.id)!!.lines.size == 5 } == true }
     }
 

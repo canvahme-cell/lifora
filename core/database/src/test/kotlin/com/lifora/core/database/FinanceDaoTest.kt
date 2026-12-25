@@ -102,6 +102,18 @@ class FinanceDaoTest {
     }
 
     @Test
+    fun upgradeFrom11KeepsTheUsage() {
+        migrations.createDatabase("mig11.db", 11).apply {
+            execSQL("INSERT INTO ai_usage (id, at, task, connection_id, connection_name, model, tokens_in, tokens_out, usd_micro, duration_ms, ok, error, attempt) VALUES ('u',1,'INBOX','c','C','m',900,20,5,100,1,'',1)")
+            close()
+        }
+        migrations.runMigrationsAndValidate("mig11.db", 12, true).query("SELECT tokens_in, tokens_kept FROM ai_usage").use {
+            it.moveToFirst()
+            assertEquals(900 to 0, it.getInt(0) to it.getInt(1))
+        }
+    }
+
+    @Test
     fun upgradeFrom1AKeepsInboxData() {
         migrations.createDatabase("mig.db", 1).apply {
             execSQL("INSERT INTO space (id, name, is_personal, owner_id, created_at, updated_at, deleted_at, server_rev, dirty) VALUES ('s','Personal',1,NULL,0,0,NULL,0,1)")

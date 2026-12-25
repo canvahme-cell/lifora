@@ -210,6 +210,8 @@ data class AiUsageEntity(
     val error: String = "",
     /** 1 = first choice; 2+ = used because earlier ones failed. */
     val attempt: Int = 1,
+    /** Of [tokensIn]: read from the provider's cache, at a fraction of the price. */
+    @ColumnInfo(name = "tokens_kept", defaultValue = "0") val tokensKept: Long = 0,
 )
 
 /** Totals for one model in one job. */
@@ -224,4 +226,5 @@ data class AiUsageTotals(
     val tokensOut: Long,
     val usdMicro: Long,
     val lastAt: Long,
+    val tokensKept: Long = 0,
 )

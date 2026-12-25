@@ -70,6 +70,14 @@ class Understanding @Inject constructor(
         val looked: Boolean = false,
     )
 
+    /** Which rules go along: long ones are only sent when they are needed. The talk with the AI ([hear]) changes it on the way. */
+    internal class Told(var adding: Boolean = true, var logins: Boolean = true) {
+        companion object {
+            /** The rules for logins are long and seldom needed: they go along when the phone sees a login, or once the AI finds one. */
+            fun of(text: String, talk: Talk?) = Told(logins = SecretDetect.mask(text).hidden.isNotEmpty() || SecretDetect.detect(text) != null || talk?.cards.orEmpty().any { it.second.kind == SmartKind.SECRET })
+        }
+    }
+
     /** What the phone does for the AI while it works out an answer. */
     internal interface Hands {
         /** What was found, with [[type:id]] before each item. */
@@ -116,8 +124,15 @@ class Understanding @Inject constructor(
         val skills = if (talk == null) emptyMap() else agent.usable().mapIndexed { i, s -> "s${i + 1}" to s }.toMap()
         // The same sort of request again and again: worth a skill, if the user has not said no to it.
         val alike = if (talk == null) emptyList() else similar(earlier, text).takeIf { l -> l.size >= 2 && similar(agent.skillsDeclined(), text).isEmpty() }.orEmpty()
-        val system = prompt(moment, lists, habits(lists, text), smart.rules.value.map { rule(it, lists) }, defaults(place, lists), corrections(lists, text), smart.lockState(), known, fixes.filter { (h, r) -> h != r }.map { (h, r) -> "$h = $r" }.takeLast(60), vault, talk != null, secrets.namesWaiting(),
-            memories = memories.mapValues { it.value.text }, skills = skills.mapValues { it.value.name + ": " + it.value.whenTo }, tools = if (talk == null) null else tools.guide + "\n" + PastTalk.GUIDE, alike = alike, remembering = remembering)
+        val told = Told.of(text, talk)
+        val habits = habits(lists, text)
+        val rules = smart.rules.value.map { rule(it, lists) }
+        val defaults = defaults(place, lists)
+        val corrections = corrections(lists, text)
+        val locks = smart.lockState()
+        val waiting = secrets.namesWaiting()
+        fun system() = prompt(moment, lists, habits, rules, defaults, corrections, locks, known, fixes.filter { (h, r) -> h != r }.map { (h, r) -> "$h = $r" }.takeLast(60), vault, talk != null, waiting,
+            memories = memories.mapValues { it.value.text }, skills = skills.mapValues { it.value.name + ": " + it.value.whenTo }, tools = if (talk == null) null else tools.guide + "\n" + PastTalk.GUIDE, alike = alike, remembering = remembering, told = told)
         var looked = false
         val used = LinkedHashSet<String>()
         val hands = object : Hands {
@@ -126,14 +141,17 @@ class Understanding @Inject constructor(
             override suspend fun problem(f: Found, act: com.lifora.core.model.smart.AiChange.Act) = items.problem(f, act)
         }
         // Answers from what was looked up go to the models the user chose for the assistant.
-        suspend fun complete(prompt: String, careful: Boolean): String = if (!looked) assistant.complete(system.text, prompt, careful = careful || !first, same = system.same) else try {
-            assistant.complete(system.text, prompt, AiTask.ASSISTANT, careful = true, same = system.same)
-        } catch (e: AiException) {
-            if (e.kind != AiException.Kind.NO_KEY) throw e
-            assistant.complete(system.text, prompt, careful = true, same = system.same)
+        suspend fun complete(prompt: String, careful: Boolean): String {
+            val system = system()
+            return if (!looked) assistant.complete(system.text, prompt, careful = careful || !first, same = system.same) else try {
+                assistant.complete(system.text, prompt, AiTask.ASSISTANT, careful = true, same = system.same)
+            } catch (e: AiException) {
+                if (e.kind != AiException.Kind.NO_KEY) throw e
+                assistant.complete(system.text, prompt, careful = true, same = system.same)
+            }
         }
 
-        val result = hear(text, lists, moment.toLocalDate(), talk ?: Talk(), vault, talk != null, if (talk == null) null else hands, skills.entries.firstOrNull { it.value.id == skillId }?.key) { prompt, careful -> complete(prompt, careful) }
+        val result = hear(text, lists, moment.toLocalDate(), talk ?: Talk(), vault, talk != null, if (talk == null) null else hands, skills.entries.firstOrNull { it.value.id == skillId }?.key, told) { prompt, careful -> complete(prompt, careful) }
             // A name the user has already confirmed is not asked about again.
             .let { h -> h.copy(cards = h.cards.map { (id, p) -> id to p.copy(names = p.names.filter { n -> known.none { com.lifora.core.model.smart.Names.closeness(it, n) == 4 } }, secret = p.secret?.let { VaultPlacer.complete(it) }) }) }
         // An order to the lock depends on the moment and on what is set, so it is read anew each time.
@@ -236,7 +254,10 @@ class Understanding @Inject constructor(
 This is a talk. You are a calm, able assistant who works things out, shows them as cards, and asks when something matters.
 say: one short, natural sentence in their language about what you found or changed, such as where it will go. Simple everyday words, every word in one script. Do not read the card out. Nothing is saved until they press the button, so never say it "is saved" or "has been added"; say what is ready ("কার্ডটা তৈরি, দেখে নিন").
 When they ask whether something is there (in the Vault, a project, an account, a person), look in the lists below and answer plainly in say, with what you found: "হ্যাঁ, ভল্টে LifOra আছে। ভেতরে Voice API আর Database অংশ আছে।" Then put the card right to match it, if it is about the same thing.
-ask: only what you cannot settle yourself and that changes what is saved. At most two questions, each short, with 2 to 4 options in the words they would answer with. Always give the cards too, as good as you can make them. Ask
+ask: only what you cannot settle yourself and that matters. At most two questions, each short, with 2 to 4 options in the words they would answer with."""
+
+        /** How a talk goes when there are cards in it. */
+        private const val CARDS = """With a question, always give the cards too, as good as you can make them. Ask
 - when a project, person, account or business they name is in none of the lists: whether to open it under that name, or whether it is one of the like-sounding ones that are there (name those). Do not ask when they already told you to open it.
 - when the Vault already has a part of the same service and use with its key or password filled: whether this is one more or takes the old one's place.
 - when two readings would be kept quite differently and nothing tells which.
@@ -252,7 +273,7 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
         /** The same in a [talk]: the AI gets what was said before and the cards as they are now, with their secrets masked. */
         internal suspend fun hear(
             said: String, lists: Lists, today: java.time.LocalDate, talk: Talk = Talk(), vault: VaultOutline? = null, talking: Boolean = false,
-            hands: Hands? = null, /** Code of a skill to follow. */ follow: String? = null,
+            hands: Hands? = null, /** Code of a skill to follow. */ follow: String? = null, /** The rules that [ask] sends. */ told: Told = Told(),
             ask: suspend (prompt: String, careful: Boolean) -> String,
         ): Heard {
             val held = LinkedHashMap<String, SecretFieldDraft>()
@@ -309,8 +330,10 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
             var reading = AiReading.parse(reply)
             var doubted = false
             var fixed = false
+            var adds = talk.cards.isNotEmpty()
             while (true) {
                 val r = reading
+                if (r != null && (r.adds || r.actions.isNotEmpty())) adds = true
                 val skill = r?.skill?.trim()?.takeIf { it.isNotEmpty() && it !in opened }
                 if (hands != null && r != null && (r.look.isNotEmpty() || skill != null) && looks <= LOOKS) {
                     looks++
@@ -319,13 +342,25 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
                         val result = runCatching { hands.look(l) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else "This could not be looked up." }
                         findings.append("\n\n${l.tool} ${l.args}:\n").append(ITEM.replace(result.take(12_000)) { m -> "[[${code(Found(m.groupValues[1], m.groupValues[2], label(m.groupValues[1], m.groupValues[3])))}]]${m.groupValues[3]}" })
                     }
+                    // From here on it answers: the rules for adding only go along when something is added too.
+                    told.adding = adds
                     reply = ask(withFindings(if (looks > LOOKS) "You cannot look up more. Answer now, and say so if something is missing." else GO_ON), false)
+                    reading = AiReading.parse(reply)
+                    continue
+                }
+                // It turns out to need rules that were left out: once more, with them.
+                val secret = r?.actions.orEmpty().any { it.smartKind == SmartKind.SECRET }
+                if (adds && !told.adding || secret && !told.logins) {
+                    told.adding = true
+                    if (secret) told.logins = true
+                    reply = ask(withFindings(GO_ON), false)
                     reading = AiReading.parse(reply)
                     continue
                 }
                 // An answer about their data without having looked is a guess.
                 if (hands != null && r != null && r.onlyTalks && looks == 0 && named == null && !doubted) {
                     doubted = true
+                    told.adding = adds
                     reply = ask("$message\n\n---\nYour earlier answer:\n$reply\n\nYou have looked nothing up. If this answer says anything about what is in the app (tasks, money, a day, what was or was not done…) or about something said earlier that you do not have, or they asked for it, give a look now. If it does not, give the same answer again.", true)
                     AiReading.parse(reply)?.let { reading = it }
                     continue
@@ -405,7 +440,7 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
         }
 
         private const val ASSIST = """You are also their personal assistant: beside adding things you find things out, change what is there, remember, and learn. The object may also have "look":[], "skill":null, "show":null, "change":[], "remember":[], "mayRemember":[], "forget":[], "newSkill":null. Work out what they want: to add something (actions), to know something, to change something that is there, or to teach you something; one message can want several.
-look: of their data you see only the lists below. Whenever the answer depends on anything else in the app (tasks, money, dues, a day, prayers, habits, notes, a person…), first give only {"look":[{"tool":"","args":{}}]} with everything you need at once. The phone looks and gives you the results; then you answer. Never state or hint what is there, not even that there is nothing, without having looked. Tools:
+look: of their data you see only the lists below. Whenever the answer depends on anything else in the app (tasks, money, dues, a day, prayers, habits, notes, a person…), first give only {"look":[{"tool":"","args":{}}]} with everything you need at once, and "adds":true beside it when they also want something added. The phone looks and gives you the results; then you answer. Never state or hint what is there, not even that there is nothing, without having looked. Tools:
 @TOOLS@
 Of the talk you get only the last lines. When they mean something said before those ("যেটা বললাম", "আগের আইডিয়াটা", "গত সপ্তাহে কী বলেছিলে"), look with past_talk, once, with telling words or a time. What is saved in the app (tasks, money, notes, a day) you look up with the other tools, not in old talks. When an answer rests only on an old talk, say that it was said then, and when: it may have changed since.
 A question is never an entry: do not make a TASK or NOTE out of it.
@@ -480,25 +515,29 @@ newSkill: {"name":"","when":"","how":"","replaces":null} when they teach you a w
         }
 
         /** What the AI is told, from what never changes to what changes each time. */
-        internal class Brief(rulesOfWork: String, theirs: String, today: String) {
-            val text = rulesOfWork + theirs + today
+        internal class Brief(lasting: List<String>, today: String) {
+            val text = lasting.joinToString("") + today
             /** Where the parts end that are the same next time. */
-            val same = listOf(rulesOfWork.length, rulesOfWork.length + theirs.length)
+            val same = lasting.runningFold(0) { n, p -> n + p.length }.drop(1)
         }
 
         /** Everything the AI is told. The user's words are the message itself. */
         internal fun prompt(now: LocalDateTime, lists: Lists, habits: List<String>, rules: List<String>, defaults: List<String> = emptyList(), corrections: List<String> = emptyList(), locks: String = "none", names: List<String> = emptyList(), fixes: List<String> = emptyList(), vault: VaultOutline? = null, talking: Boolean = false, vaultWaiting: Boolean = false,
-            memories: Map<String, String> = emptyMap(), skills: Map<String, String> = emptyMap(), /** The tools in words; null when it may look nothing up. */ tools: String? = null, alike: List<String> = emptyList(), remembering: Boolean = true): Brief {
+            memories: Map<String, String> = emptyMap(), skills: Map<String, String> = emptyMap(), /** The tools in words; null when it may look nothing up. */ tools: String? = null, alike: List<String> = emptyList(), remembering: Boolean = true, told: Told = Told()): Brief {
             fun Map<String, Lists.Named>.lines() = if (isEmpty()) "(none)" else entries.joinToString("; ") { (code, n) -> "$code = ${n.name}" + if (n.info.isBlank()) "" else " (${n.info})" }
-            // Always the same, so that it need not be paid in full each time: nothing of the user's or of the moment in here.
-            val rulesOfWork = """
+            // The first three are always the same, so that they need not be paid in full each time: nothing of the user's or of the moment in them.
+            val core = """
 You are the understanding of Lifora, one person's private life and money app in Bangladesh. The message is what they just said or typed, in Bangla, English or both, often through speech-to-text, so words may be misheard, misspelled or run together. Work out what they really mean, the way a good personal assistant would, and arrange it. Judge by the meaning of the whole message, never by single words: a price inside a plan is not an expense, and "I must buy" is not money already spent.
 
 When it was said, and the days around it, stand at the very end. "কাল" with something still to do is tomorrow, with something already done it is yesterday; "পরশু" likewise.
 
-Answer with one JSON object only, no other text:
+Answer with one JSON object only, no other text. "actions" in it is for what they want to add, and for cards on the screen that change.
+""".trim() + (if (talking) "\n\n" + TALK else "") + (if (tools == null) "" else "\n\n" + ASSIST.replace("@TOOLS@", tools))
+            val entries = """
+
+The rules for actions. The form:
 {"actions":[{"kind":"","title":"","note":"","amount":null,"date":null,"time":null,"remind":false,"keepReminding":false,"alarm":false,"repeat":null,"account":null,"toAccount":null,"business":null,"said":[],"category":null,"person":null,"items":[],"login":null,"minutes":null,"days":[],"stop":false,"project":null,"newProject":null,"newAccount":null,"newAccountType":null,"newBusiness":null,"unsure":[],"names":[]}]}
-${if (talking) TALK else "They cannot answer you now: never ask, give your best reading and mark what is unclear in unsure."}
+${if (talking) CARDS else "They cannot answer you now: never ask, give your best reading and mark what is unclear in unsure."}
 Leave out fields that do not apply. One action for each separate thing they want; things that belong together stay one action. Miss nothing and invent nothing.
 
 kind, one of:
@@ -519,12 +558,7 @@ person: the name as in the list below when it is the same person, otherwise as s
 project (TASK, NOTE, IDEA): the code of the project it is for, when they say so or it is clearly about it.
 newProject, newAccount (with newAccountType ${com.lifora.core.model.finance.AccountType.entries.joinToString("|") { it.name }}), newBusiness: the name of one to open, only when they told you to open or add it, or agreed to it. It is opened when they save. Then leave project, account or business null.
 names: a speech recogniser often gets names wrong, and only the user can know them. A word that sounds like one of their names below ("লাইপোরা" for Lifora) is that name: write it as in the list, everywhere. Every other name of a person, shop, app, project or account that you do not surely know stays exactly as heard, word for word and complete, also in title: never put a different word, a shorter form or a translation in its place, and list it in names so they can check it. A name runs over all its words, also what comes before it ("এমডি", "মোঃ", "Md") and a part that was written half in Latin letters: "এমডি রাকিব hasan" is "এমডি রাকিব হাসান", not "হাসান". Do not list well-known brands and places.
-login (SECRET only): {"template":"${SecretTemplate.entries.joinToString("|") { it.name }}","project":"","service":"","purpose":"","section":null,"into":"","separate":false,"note":"","fields":[{"type":"USERNAME|PASSWORD|EMAIL|URL|PHONE|PIN|OTP|SECRET|DATE|NUMBER|TEXT","label":"","value":""}]}.
-- template: what sort of login it is. project: their own app, website, business or client that it belongs to, when they say so, written exactly as in the Vault below when it is there under a like-sounding name; empty for a login that stands on its own, such as a bank, an email account or Wi-Fi. Never leave out a project they named, and never only put it in title. service: who gave it out ("Gemini", "Supabase"). purpose: what it is used for there ("Voice"). section: when there is a project, the part of it this goes in: ${SectionTemplate.entries.joinToString("|") { it.name }}. into: the name of the part in the Vault it goes in, exactly as below, when it is about that one. separate: true when they want one more next to a like one that is there; its title then tells the two apart. note: other facts worth keeping, cleaned up.
-- title: what it is, short, with its use and service and without the project ("Voice API (Gemini)"); a login on its own has the service or account as title.
-- fields: every fact they gave, each with a label: one of ${VaultPlacer.keyNames.joinToString(", ")} when it fits, else a few words in their language ("Google অ্যাকাউন্ট"). A password or key that was not said is a field with an empty value, so that they can fill it in. DATE is yyyy-MM-dd.
-- [[hiddenA]] and the like stand for a password, PIN or key that the phone keeps from you. Use each mark, unchanged, as the value of its field in the login it belongs to, and nowhere else. Several logins in one message are several actions.
-- Values are what would be typed on a keyboard: Latin letters, letter names spoken in Bangla joined into letters ("এবিসি" is abc), names in their usual English spelling, spoken digits as digits and symbols as symbols ("অ্যাট" is @, "নাইন নাইন" is 99), all of it in the order said, joined without spaces, dots or underscores unless those were said. Lower case unless they said otherwise. Example: "রোদ অ্যাট ওয়ান টু" is rod@12. A person's name in a TEXT field is not typed: it stays as heard. Never put a login value in title or note.
+login (SECRET only): the values themselves and where they belong. It has rules of its own; when they do not stand below, give the SECRET with its title only, and the phone gives you the rules.
 minutes, days, stop (PHONE_LOCK only; its title may be empty): for "after so long" give minutes (0 is right now), without date and time. For one lock at a clock time give time, with date only when a day was said. For a lock that comes back give time with repeat DAILY, or WEEKLY with days in English (["FRIDAY"]). stop true calls a lock off: without repeat only the next one, with repeat the set times are switched off; add time when they said which. To move or extend the lock that is set, give the new time worked out from the list below. If they did not say when, put "time" in unsure.
 said: which of "account" and "business" the user themself named; otherwise empty.
 unsure: names of the fields (such as "amount", "person", "date", "title") the user should check because the message was unclear. Do not guess silently.
@@ -534,33 +568,43 @@ Before answering, check quietly: is every thing they mentioned there exactly onc
 Examples of the judgement wanted (kinds and fields only; codes come from the lists):
 - "ডিটারজেন্ট শেষ, আর গতকাল মিস্ত্রিরে ৭০০ দিছি" → SHOPPING "ডিটারজেন্ট" with that item; EXPENSE "মিস্ত্রির মজুরি" 700, date yesterday.
 - "কারখানার ব্যাংক থেকে ৮ হাজার সুতার দাম দিলাম, বাসার জন্য দুধ ৯০ নগদে" → EXPENSE "সুতা" 8000, the factory's bank and business, said both; EXPENSE "দুধ" 90, cash, said account.
-- "আমাদের দোকানের অ্যাপের ম্যাপের জন্য যে গুগলের কী লাগে ওটা করিম ভাইয়ের জিমেইল থেকে নেওয়া, লিখে রাখো" → SECRET "Maps API (Google)", template API_KEY, project "দোকানের অ্যাপ", service "Google", purpose "Maps", section API_KEYS, fields TEXT "Google অ্যাকাউন্ট" "করিম ভাই" and SECRET "api_key" "", names ["করিম ভাই"].
 - "ভাবছি সামনের মাসে ফ্রিজটা বদলাবো, ৪০ হাজারের মতো লাগবে" → IDEA, no amount spent.
-""".trim() + (if (tools == null) "" else "\n\n" + ASSIST.replace("@TOOLS@", tools))
+""".trimEnd()
+            val logins = """
+
+The rules for a SECRET.
+login (SECRET only): {"template":"${SecretTemplate.entries.joinToString("|") { it.name }}","project":"","service":"","purpose":"","section":null,"into":"","separate":false,"note":"","fields":[{"type":"USERNAME|PASSWORD|EMAIL|URL|PHONE|PIN|OTP|SECRET|DATE|NUMBER|TEXT","label":"","value":""}]}.
+- template: what sort of login it is. project: their own app, website, business or client that it belongs to, when they say so, written exactly as in the Vault below when it is there under a like-sounding name; empty for a login that stands on its own, such as a bank, an email account or Wi-Fi. Never leave out a project they named, and never only put it in title. service: who gave it out ("Gemini", "Supabase"). purpose: what it is used for there ("Voice"). section: when there is a project, the part of it this goes in: ${SectionTemplate.entries.joinToString("|") { it.name }}. into: the name of the part in the Vault it goes in, exactly as below, when it is about that one. separate: true when they want one more next to a like one that is there; its title then tells the two apart. note: other facts worth keeping, cleaned up.
+- title: what it is, short, with its use and service and without the project ("Voice API (Gemini)"); a login on its own has the service or account as title.
+- fields: every fact they gave, each with a label: one of ${VaultPlacer.keyNames.joinToString(", ")} when it fits, else a few words in their language ("Google অ্যাকাউন্ট"). A password or key that was not said is a field with an empty value, so that they can fill it in. DATE is yyyy-MM-dd.
+- [[hiddenA]] and the like stand for a password, PIN or key that the phone keeps from you. Use each mark, unchanged, as the value of its field in the login it belongs to, and nowhere else. Several logins in one message are several actions.
+- Values are what would be typed on a keyboard: Latin letters, letter names spoken in Bangla joined into letters ("এবিসি" is abc), names in their usual English spelling, spoken digits as digits and symbols as symbols ("অ্যাট" is @, "নাইন নাইন" is 99), all of it in the order said, joined without spaces, dots or underscores unless those were said. Lower case unless they said otherwise. Example: "রোদ অ্যাট ওয়ান টু" is rod@12. A person's name in a TEXT field is not typed: it stays as heard. Never put a login value in title or note.
+Example: "আমাদের দোকানের অ্যাপের ম্যাপের জন্য যে গুগলের কী লাগে ওটা করিম ভাইয়ের জিমেইল থেকে নেওয়া, লিখে রাখো" → SECRET "Maps API (Google)", template API_KEY, project "দোকানের অ্যাপ", service "Google", purpose "Maps", section API_KEYS, fields TEXT "Google অ্যাকাউন্ট" "করিম ভাই" and SECRET "api_key" "", names ["করিম ভাই"].
+""".trimEnd()
+            val left = "\n\nThe rules for actions are left out now, because this is an answer. If they also want something added, or a card changed, give only {\"adds\":true} and you get them."
             // The user's own; changes only now and then.
             val theirs = """
 
 Accounts: ${lists.accounts.lines()}
 Businesses: ${lists.businesses.lines()}
-Categories: ${lists.categories.lines()}
-People: ${lists.people.joinToString(", ").ifEmpty { "(none)" }}
+${if (told.adding) "Categories: ${lists.categories.lines()}\n" else ""}People: ${lists.people.joinToString(", ").ifEmpty { "(none)" }}
 Projects: ${lists.projects.lines()}
 What is in the Vault (names and open facts; filled places hold something you may not see): ${vault?.lines()?.joinToString("\n") { "- $it" }?.let { if (it.isEmpty()) "(empty)" else "\n" + it } ?: if (vaultWaiting) "(not read yet. The app shows them a button to let you see the names. Do not say you cannot see it, and do not guess what is there)" else "(they keep this from you, so do not ask or say anything about what is there)"}
 Names they use: ${names.joinToString(", ").ifEmpty { "(none)" }}
 """.trimEnd() +
-                (if (rules.isEmpty()) "" else "\n\nThe user's own standing rules, which come first:\n" + rules.joinToString("\n") { "- $it" }) +
+                (if (rules.isEmpty() || !told.adding) "" else "\n\nThe user's own standing rules, which come first:\n" + rules.joinToString("\n") { "- $it" }) +
                 (if (fixes.isEmpty()) "" else "\n\nNames as they were misheard before = as they are written:\n" + fixes.joinToString("\n") { "- $it" }) +
-                (if (defaults.isEmpty()) "" else "\n\nTheir defaults, filled in by the app when you leave account or business null:\n" + defaults.joinToString("\n") { "- $it" }) +
+                (if (defaults.isEmpty() || !told.adding) "" else "\n\nTheir defaults, filled in by the app when you leave account or business null:\n" + defaults.joinToString("\n") { "- $it" }) +
                 (if (tools == null) "" else "\n\nTheir skills:\n" + skills.entries.joinToString("\n") { (c, t) -> "$c = $t" }.ifEmpty { "(none)" }) +
                 (if (tools == null || remembering) "" else "\n\nTheir memory for you is switched off: give no remember and no mayRemember. If they ask you to remember something, say it can be switched on under Memory in the AI section.")
             // Chosen for these words, or true only now.
             val today =
-                (if (corrections.isEmpty()) "" else "\n\nThey corrected your earlier answers (what you gave → what they wanted). Learn what they mean and do not repeat such mistakes:\n" + corrections.joinToString("\n") { "- $it" }) +
-                (if (habits.isEmpty()) "" else "\n\nHow they filed earlier entries (also a sign of how they like titles written):\n" + habits.joinToString("\n") { "- $it" }) +
+                (if (corrections.isEmpty() || !told.adding) "" else "\n\nThey corrected your earlier answers (what you gave → what they wanted). Learn what they mean and do not repeat such mistakes:\n" + corrections.joinToString("\n") { "- $it" }) +
+                (if (habits.isEmpty() || !told.adding) "" else "\n\nHow they filed earlier entries (also a sign of how they like titles written):\n" + habits.joinToString("\n") { "- $it" }) +
                 (if (memories.isEmpty()) "" else "\n\nWhat you remember about them, because they said so (use it when it helps, without reciting it):\n" + memories.entries.joinToString("\n") { (c, t) -> "$c = $t" }) +
                 (if (alike.isEmpty()) "" else "\n\nThey asked much the same before:\n" + alike.joinToString("\n") { "- ${it.take(200)}" } + "\nIf this is a way of working that comes back and none of the skills covers it, finish what they ask now and also give a newSkill for it; they decide whether to keep it.") +
                 "\n\nPhone locks set now: $locks\n\nIt was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}. Days: ${days(now)}."
-            return Brief(rulesOfWork, theirs, today)
+            return Brief(listOfNotNull(core, entries.takeIf { told.adding }, logins.takeIf { told.adding && told.logins }, (if (told.adding) "" else left) + theirs), today)
         }
     }
 }

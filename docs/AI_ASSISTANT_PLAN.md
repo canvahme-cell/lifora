@@ -178,4 +178,10 @@ offer cards are gone.
   lists and skills, then what fits these words and the clock. Claude is asked to keep the first two for five minutes
   (`cache_control`); reading them back costs 1/20 of the price (Haiku 1/10), keeping them 1/4 more once. The usage page counts it so.
   Never put the time or anything of the message in the first two parts.
+- **Only the rules that are needed go along (0.37.2,** `Understanding.Told`**):** the core first, then the rules for adding, then those
+  for logins. Once the AI has looked something up, the answer goes without the rules for adding, the categories, habits and
+  corrections, unless there is a card on the screen or the AI said `"adds":true`. If it still wants to add something, it is asked once
+  more with the rules. The rules for logins go along when the phone sees a login, or once the AI gives a SECRET. The core comes first
+  in every case, so what Claude keeps of it serves both.
+- The usage page shows how many tokens were read from the provider's cache (`ai_usage.tokens_kept`, database version 12).
 - Not measured with a real AI yet.

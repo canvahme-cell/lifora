@@ -172,7 +172,7 @@ class AssistantRepository @Inject constructor(
                 com.lifora.core.database.entity.AiUsageEntity(
                     id = Ids.newId(now), at = now, task = task, connectionId = c.id, connectionName = c.name, model = model,
                     tokensIn = r?.inputTokens ?: 0, tokensOut = r?.outputTokens ?: 0, usdMicro = (usd * 1_000_000).toLong(),
-                    durationMs = ms, ok = error == null, error = error.orEmpty(), attempt = attempt,
+                    durationMs = ms, ok = error == null, error = error.orEmpty(), attempt = attempt, tokensKept = r?.keptTokens ?: 0,
                 ),
             )
             if (now % 50 == 0L) usage.prune(5000)

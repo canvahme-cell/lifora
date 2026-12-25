@@ -20,25 +20,25 @@ interface AiUsageDao {
 
     @Query(
         "SELECT connection_id AS `key`, COUNT(*) AS requests, SUM(ok) AS okCount, SUM(tokens_in) AS tokensIn, SUM(tokens_out) AS tokensOut, " +
-            "SUM(usd_micro) AS usdMicro, MAX(at) AS lastAt FROM ai_usage WHERE at >= :since GROUP BY connection_id",
+            "SUM(usd_micro) AS usdMicro, MAX(at) AS lastAt, SUM(tokens_kept) AS tokensKept FROM ai_usage WHERE at >= :since GROUP BY connection_id",
     )
     fun observeByConnection(since: Long): Flow<List<AiUsageTotals>>
 
     @Query(
         "SELECT task AS `key`, COUNT(*) AS requests, SUM(ok) AS okCount, SUM(tokens_in) AS tokensIn, SUM(tokens_out) AS tokensOut, " +
-            "SUM(usd_micro) AS usdMicro, MAX(at) AS lastAt FROM ai_usage WHERE connection_id = :id GROUP BY task",
+            "SUM(usd_micro) AS usdMicro, MAX(at) AS lastAt, SUM(tokens_kept) AS tokensKept FROM ai_usage WHERE connection_id = :id GROUP BY task",
     )
     fun observeTasksFor(id: String): Flow<List<AiUsageTotals>>
 
     @Query(
         "SELECT model AS `key`, COUNT(*) AS requests, SUM(ok) AS okCount, SUM(tokens_in) AS tokensIn, SUM(tokens_out) AS tokensOut, " +
-            "SUM(usd_micro) AS usdMicro, MAX(at) AS lastAt FROM ai_usage WHERE connection_id = :id GROUP BY model ORDER BY requests DESC",
+            "SUM(usd_micro) AS usdMicro, MAX(at) AS lastAt, SUM(tokens_kept) AS tokensKept FROM ai_usage WHERE connection_id = :id GROUP BY model ORDER BY requests DESC",
     )
     fun observeModelsFor(id: String): Flow<List<AiUsageTotals>>
 
     @Query(
         "SELECT 'all' AS `key`, COUNT(*) AS requests, COALESCE(SUM(ok), 0) AS okCount, COALESCE(SUM(tokens_in), 0) AS tokensIn, " +
-            "COALESCE(SUM(tokens_out), 0) AS tokensOut, COALESCE(SUM(usd_micro), 0) AS usdMicro, COALESCE(MAX(at), 0) AS lastAt FROM ai_usage WHERE at >= :since",
+            "COALESCE(SUM(tokens_out), 0) AS tokensOut, COALESCE(SUM(usd_micro), 0) AS usdMicro, COALESCE(MAX(at), 0) AS lastAt, COALESCE(SUM(tokens_kept), 0) AS tokensKept FROM ai_usage WHERE at >= :since",
     )
     fun observeTotal(since: Long): Flow<AiUsageTotals>
 

@@ -108,7 +108,10 @@ private fun StatsGrid(t: AiUsageTotals) {
             Stat(stringResource(R.string.ai_s_tokens_in), f.number(t.tokensIn), Modifier.weight(1f))
             Stat(stringResource(R.string.ai_s_tokens_out), f.number(t.tokensOut), Modifier.weight(1f))
         }
-        if (t.usdMicro > 0) Stat(stringResource(R.string.ai_s_cost), "$" + String.format(java.util.Locale.US, "%.4f", t.usdMicro / 1_000_000.0))
+        if (t.usdMicro > 0 || t.tokensKept > 0) Row(Modifier.fillMaxWidth()) {
+            if (t.tokensKept > 0) Stat(stringResource(R.string.ai_s_kept), f.number(t.tokensKept), Modifier.weight(1f))
+            if (t.usdMicro > 0) Stat(stringResource(R.string.ai_s_cost), "$" + String.format(java.util.Locale.US, "%.4f", t.usdMicro / 1_000_000.0), Modifier.weight(1f))
+        }
     }
 }
 
@@ -134,6 +137,7 @@ private fun UsageRow(u: AiUsageEntity, showConnection: Boolean) {
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
             )
+            if (u.tokensKept > 0) Text(stringResource(R.string.ai_kept_n, f.number(u.tokensKept)), style = MaterialTheme.typography.labelSmall, color = ext.income, maxLines = 1)
         }
         Column(horizontalAlignment = Alignment.End) {
             if (u.ok) {

@@ -66,6 +66,8 @@
     <string name="ai_s_success">সফল</string>
     <string name="ai_s_tokens_in">পাঠানো টোকেন</string>
     <string name="ai_s_tokens_out">পাওয়া টোকেন</string>
+    <string name="ai_s_kept">কম দামে পাঠানো (ক্যাশ)</string>
+    <string name="ai_kept_n">এর %1$s টোকেন কম দামে (ক্যাশ)</string>
     <string name="ai_s_cost">আনুমানিক খরচ</string>
     <string name="ai_fallback_n">%1$dয় চেষ্টা</string>
     <string name="ai_tokens_short">টোকেন</string>

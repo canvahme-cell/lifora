@@ -158,6 +158,8 @@ data class AiReading(
     val mayRemember: List<String> = emptyList(),
     val forget: List<String> = emptyList(),
     val newSkill: AiSkillDraft? = null,
+    /** They also want something added or a card changed, and it needs the rules for that. */
+    val adds: Boolean = false,
 ) {
     /** It says or does something, though there may be no action in it. */
     val answers: Boolean

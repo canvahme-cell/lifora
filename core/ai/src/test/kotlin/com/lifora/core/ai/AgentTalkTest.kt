@@ -31,9 +31,13 @@ class AgentTalkTest {
         override suspend fun problem(f: Found, act: AiChange.Act) = if (f.type == "record") null else "no"
     }
 
-    private fun hear(said: String, vararg replies: String, talk: Understanding.Talk = Understanding.Talk(), follow: String? = null) = runBlocking {
+    /** Which rules went with each call: A for adding, L for logins. */
+    private val rules = ArrayList<String>()
+
+    private fun hear(said: String, vararg replies: String, talk: Understanding.Talk = Understanding.Talk(), follow: String? = null, told: Understanding.Told = Understanding.Told.of(said, talk)) = runBlocking {
         val r = replies.iterator()
-        Understanding.hear(said, lists, today, talk, null, talking = true, hands = hands, follow = follow) { p, _ -> sent += p; r.next() }.also { assertFalse("every reply was used", r.hasNext()) }
+        rules.clear()
+        Understanding.hear(said, lists, today, talk, null, talking = true, hands = hands, follow = follow, told = told) { p, _ -> sent += p; rules += (if (told.adding) "A" else "") + (if (told.adding && told.logins) "L" else ""); r.next() }.also { assertFalse("every reply was used", r.hasNext()) }
     }
 
     @Test
@@ -52,6 +56,45 @@ class AgentTalkTest {
         assertTrue("[[r1]] বিল দেওয়া\n[[r2]] দোকান ভাড়া" in sent.last())
         assertEquals(listOf("t-2" to AiChange.Act.DONE, "t-1" to AiChange.Act.MOVE), next.changes.map { it.item.id to it.act })
         assertEquals("2026-12-26", next.changes[1].date)
+    }
+
+    @Test
+    fun onlyTheRulesThatAreNeededGoAlong() {
+        val look = """{"look":[{"tool":"list_tasks","args":{"filter":"overdue"}}]}"""
+        val tea = """{"say":"দুটো বাকি, চা-ও লিখলাম।","actions":[{"kind":"EXPENSE","title":"চা","amount":20}]}"""
+        hear("আজ কী বাকি?", look, """{"say":"দুটো কাজ বাকি।"}""")
+        assertEquals("an answer goes without the rules for adding", listOf("A", ""), rules)
+
+        val both = hear("আজ কী বাকি? আর চা ২০ টাকা", look.dropLast(1) + ""","adds":true}""", tea)
+        assertEquals("said beforehand: they stay", listOf("A", "A"), rules)
+        assertEquals(1, both.cards.size)
+
+        assertEquals(1, hear("আজ কী বাকি? আর চা ২০ টাকা", look, """{"adds":true}""", tea).cards.size)
+        assertEquals("noticed late: they come back", listOf("A", "", "A"), rules)
+        assertEquals(1, hear("আজ কী বাকি? আর চা ২০ টাকা", look, tea, tea).cards.size)
+        assertEquals("a card made without the rules is made again with them", listOf("A", "", "A"), rules)
+
+        val card = Understanding.Talk(cards = listOf(1 to both.cards.single().second))
+        hear("আজ কী বাকি?", look, """{"say":"দুটো কাজ বাকি।"}""", talk = card)
+        assertEquals("a card on the screen may change", listOf("A", "A"), rules)
+
+        val key = """{"say":"কার্ড তৈরি","actions":[{"kind":"SECRET","title":"Maps API","login":{"template":"API_KEY","service":"Google","fields":[{"type":"SECRET","label":"api_key","value":""}]}}]}"""
+        val h = hear("গুগল ম্যাপের কী-টা ভল্টে রাখব", """{"actions":[{"kind":"SECRET","title":"Maps API"}]}""", key)
+        assertEquals("a login that only the AI recognised", listOf("A", "AL"), rules)
+        assertEquals("Google", h.cards.single().second.secret!!.service)
+    }
+
+    @Test
+    fun anAnswersInstructionsAreShortAndBeginTheSame() {
+        fun brief(told: Understanding.Told) = Understanding.prompt(java.time.LocalDateTime.of(2026, 12, 25, 9, 0), lists, listOf("habit"), listOf("rule"), talking = true, tools = "- list_tasks()", told = told)
+        val all = brief(Understanding.Told())
+        val add = brief(Understanding.Told(logins = false))
+        val answer = brief(Understanding.Told(adding = false))
+        assertTrue("${answer.text.length} of ${all.text.length}", answer.text.length < all.text.length / 2)
+        assertEquals("the kept beginning serves both", all.text.take(all.same[0]), answer.text.take(answer.same[0]))
+        assertEquals(all.text.take(all.same[1]), add.text.take(add.same[1]))
+        assertTrue("UPLOAD_KEY" in all.text && "UPLOAD_KEY" !in add.text && "SECRET" in add.text)
+        assertTrue("\"adds\":true} and you get them" in answer.text && "EXPENSE money" !in answer.text && "- habit" !in answer.text && "- habit" in all.text && "- list_tasks()" in answer.text)
     }
 
     @Test

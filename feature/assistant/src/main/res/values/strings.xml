@@ -66,6 +66,8 @@
     <string name="ai_s_success">Success</string>
     <string name="ai_s_tokens_in">Tokens sent</string>
     <string name="ai_s_tokens_out">Tokens received</string>
+    <string name="ai_s_kept">Sent at the low cache price</string>
+    <string name="ai_kept_n">%1$s of them at the low cache price</string>
     <string name="ai_s_cost">Estimated cost</string>
     <string name="ai_fallback_n">try %1$d</string>
     <string name="ai_tokens_short">tokens</string>

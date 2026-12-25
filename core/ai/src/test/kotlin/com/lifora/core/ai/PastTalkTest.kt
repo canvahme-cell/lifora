@@ -67,10 +67,10 @@ class PastTalkTest {
         val a = brief(1, "দোকান", "এক")
         val b = brief(2, "দোকান", "দুই")
         val other = brief(1, "কারখানা", "এক")
-        assertEquals("the same user, another moment and other words", a.text.take(a.same[1]), b.text.take(b.same[1]))
-        assertEquals("another user", a.text.take(a.same[0]), other.text.take(other.same[0]))
-        assertTrue("most of it", a.same[0] > a.text.length * 3 / 4)
-        assertTrue("রহিম" in a.text.substring(a.same[0], a.same[1]) && "2026-12-25 09:01" in a.text.substring(a.same[1]))
+        assertEquals("the same user, another moment and other words", a.text.take(a.same.last()), b.text.take(b.same.last()))
+        assertEquals("another user", a.text.take(a.same[2]), other.text.take(other.same[2]))
+        assertTrue("most of it", a.same[2] > a.text.length * 3 / 4)
+        assertTrue("রহিম" in a.text.substring(a.same[2], a.same[3]) && "2026-12-25 09:01" in a.text.substring(a.same[3]))
         listOf("- list_tasks()", "s1 = সকাল", "m1 = এক memory", "এক fix", "এক habit").forEach { assertTrue(it, it in a.text) }
     }
 }

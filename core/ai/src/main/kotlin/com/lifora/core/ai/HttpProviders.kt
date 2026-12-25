@@ -101,6 +101,7 @@ open class OpenAiCompatibleProvider(private val url: String, private val extraHe
         }
         var inT = 0L
         var outT = 0L
+        var kept = 0L
         var calls = 0
         repeat(maxSteps) {
             val body = buildJsonObject {
@@ -111,13 +112,14 @@ open class OpenAiCompatibleProvider(private val url: String, private val extraHe
             val res = retryBusy { post(url, mapOf("Authorization" to "Bearer $apiKey") + extraHeaders, body) }
             res["usage"]?.jsonObject?.let { u ->
                 inT += u["prompt_tokens"]?.jsonPrimitive?.longOrNull ?: 0
+                kept += (u["prompt_tokens_details"] as? JsonObject)?.get("cached_tokens")?.jsonPrimitive?.longOrNull ?: 0
                 outT += u["completion_tokens"]?.jsonPrimitive?.longOrNull ?: 0
             }
             val msg = res["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("message")?.jsonObject
                 ?: throw AiException(AiException.Kind.SERVER, "Empty reply")
             val toolCalls = msg["tool_calls"] as? JsonArray
             if (toolCalls.isNullOrEmpty()) {
-                return@withContext ChatResult(msg["content"]?.jsonPrimitive?.contentOrNull.orEmpty().trim(), inT, outT, calls)
+                return@withContext ChatResult(msg["content"]?.jsonPrimitive?.contentOrNull.orEmpty().trim(), inT, outT, calls, keptTokens = kept)
             }
             messages += msg
             toolCalls.forEach { c ->
@@ -132,7 +134,7 @@ open class OpenAiCompatibleProvider(private val url: String, private val extraHe
                 }
             }
         }
-        ChatResult("", inT, outT, calls)
+        ChatResult("", inT, outT, calls, keptTokens = kept)
     }
 }
 
@@ -252,6 +254,7 @@ class GeminiProvider @Inject constructor() : ChatProvider {
         }
         var inT = 0L
         var outT = 0L
+        var kept = 0L
         var calls = 0
         repeat(maxSteps) {
             val body = buildJsonObject {
@@ -263,6 +266,7 @@ class GeminiProvider @Inject constructor() : ChatProvider {
             val res = post(url, mapOf("x-goog-api-key" to apiKey), body)
             res["usageMetadata"]?.jsonObject?.let { u ->
                 inT += u["promptTokenCount"]?.jsonPrimitive?.longOrNull ?: 0
+                kept += u["cachedContentTokenCount"]?.jsonPrimitive?.longOrNull ?: 0
                 outT += u["candidatesTokenCount"]?.jsonPrimitive?.longOrNull ?: 0
             }
             val cand = res["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
@@ -271,7 +275,7 @@ class GeminiProvider @Inject constructor() : ChatProvider {
             val parts = content["parts"]?.jsonArray.orEmpty().map { it.jsonObject }
             val fnCalls = parts.mapNotNull { it["functionCall"]?.jsonObject }
             if (fnCalls.isEmpty()) {
-                return@withContext ChatResult(parts.mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("").trim(), inT, outT, calls)
+                return@withContext ChatResult(parts.mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }.joinToString("").trim(), inT, outT, calls, keptTokens = kept)
             }
             contents += content
             contents += buildJsonObject {
@@ -291,6 +295,6 @@ class GeminiProvider @Inject constructor() : ChatProvider {
                 })
             }
         }
-        ChatResult("", inT, outT, calls)
+        ChatResult("", inT, outT, calls, keptTokens = kept)
     }
 }
