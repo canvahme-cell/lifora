@@ -9,11 +9,13 @@ import com.anthropic.errors.NotFoundException
 import com.anthropic.errors.PermissionDeniedException
 import com.anthropic.errors.RateLimitException
 import com.anthropic.errors.UnauthorizedException
+import com.anthropic.models.messages.CacheControlEphemeral
 import com.anthropic.models.messages.ContentBlockParam
 import com.anthropic.models.messages.MessageCreateParams
 import com.anthropic.models.messages.MessageParam
 import com.anthropic.models.messages.OutputConfig
 import com.anthropic.models.messages.StopReason
+import com.anthropic.models.messages.TextBlockParam
 import com.anthropic.models.messages.Tool
 import com.anthropic.models.messages.ToolResultBlockParam
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +50,7 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
         executor: ToolExecutor,
         maxSteps: Int,
         lowEffort: Boolean,
+        same: List<Int>,
     ): ChatResult = withContext(Dispatchers.IO) {
         val client = client(apiKey)
         val messages = ArrayList<MessageParam>()
@@ -57,12 +60,14 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
         val sdkTools = tools.map { it.toSdk() }
         var inTokens = 0L
         var outTokens = 0L
+        var kept = 0L
+        var newlyKept = 0L
         var calls = 0
         repeat(maxSteps) {
             val params = MessageCreateParams.builder()
                 .model(model)
                 .maxTokens(16000L)
-                .system(system)
+                .systemOfTextBlockParams(blocks(system, same))
                 .messages(messages)
                 .apply { if (sdkTools.isNotEmpty()) tools(sdkTools.map { com.anthropic.models.messages.ToolUnion.ofTool(it) }) }
                 .outputConfig(OutputConfig.builder().effort(if (lowEffort) OutputConfig.Effort.LOW else OutputConfig.Effort.MEDIUM).build())
@@ -85,16 +90,21 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
             } catch (e: AnthropicIoException) {
                 throw AiException(AiException.Kind.NETWORK, e.message.orEmpty())
             }
-            inTokens += response.usage().inputTokens()
+            // What the cache had or took is counted apart by Claude; here "in" is all that was sent.
+            val fromCache = response.usage().cacheReadInputTokens().orElse(0L)
+            val toCache = response.usage().cacheCreationInputTokens().orElse(0L)
+            kept += fromCache
+            newlyKept += toCache
+            inTokens += response.usage().inputTokens() + fromCache + toCache
             outTokens += response.usage().outputTokens()
             val stop = response.stopReason().orElse(null)
-            if (stop == StopReason.REFUSAL) return@withContext ChatResult("", inTokens, outTokens, calls, refused = true)
+            if (stop == StopReason.REFUSAL) return@withContext ChatResult("", inTokens, outTokens, calls, refused = true, keptTokens = kept, newlyKeptTokens = newlyKept)
             val toolUses = response.content().mapNotNull { it.toolUse().orElse(null) }
             if (stop != StopReason.TOOL_USE || toolUses.isEmpty()) {
                 val text = response.content().mapNotNull { it.text().orElse(null)?.text() }.joinToString("\n").trim()
                 // Some third-party services report their limit as an ordinary answer that cost nothing. It is not one.
                 if (text.isNotEmpty() && response.usage().outputTokens() == 0L) throw AiException(AiException.Kind.RATE_LIMIT, text.take(200))
-                return@withContext ChatResult(text, inTokens, outTokens, calls)
+                return@withContext ChatResult(text, inTokens, outTokens, calls, keptTokens = kept, newlyKeptTokens = newlyKept)
             }
             messages += response.toParam()
             val results = toolUses.map { use ->
@@ -110,7 +120,7 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
             }
             messages += MessageParam.ofUserOfContentBlockParams(results)
         }
-        ChatResult("", inTokens, outTokens, calls)
+        ChatResult("", inTokens, outTokens, calls, keptTokens = kept, newlyKeptTokens = newlyKept)
     }
 
     override suspend fun vision(model: String, apiKey: String, system: String, prompt: String, jpeg: ByteArray): ChatResult = withContext(Dispatchers.IO) {
@@ -143,6 +153,14 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
         val refused = response.stopReason().orElse(null) == StopReason.REFUSAL
         val text = if (refused) "" else response.content().mapNotNull { it.text().orElse(null)?.text() }.joinToString("\n").trim()
         ChatResult(text, response.usage().inputTokens(), response.usage().outputTokens(), 0, refused)
+    }
+
+    /** [system] cut at the lengths in [same]; Claude keeps everything up to each of those cuts for five minutes. */
+    private fun blocks(system: String, same: List<Int>): List<TextBlockParam> {
+        val cuts = same.filter { it in 1..system.length }.distinct().sorted().takeLast(4)
+        return (listOf(0) + cuts).zip(cuts + system.length).filter { (a, b) -> b > a }.map { (a, b) ->
+            TextBlockParam.builder().text(system.substring(a, b)).apply { if (b in cuts) cacheControl(CacheControlEphemeral.builder().build()) }.build()
+        }
     }
 
     private fun ToolSpec.toSdk(): Tool {

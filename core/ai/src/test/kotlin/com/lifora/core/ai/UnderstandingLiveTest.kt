@@ -98,7 +98,7 @@ class UnderstandingLiveTest {
         val model = System.getenv("LIFORA_AI_MODEL") ?: "claude-haiku-5-5"
         val provider = ClaudeProvider().apply { baseUrl = System.getenv("LIFORA_AI_BASE") }
         val habits = listOf("\"চাল\" → EXPENSE, c1, a1", "\"অফিসে যাওয়া\" → EXPENSE, c2, a1")
-        val system = Understanding.prompt(now, lists, habits, emptyList(), names = listOf("Lifora"))
+        val system = Understanding.prompt(now, lists, habits, emptyList(), names = listOf("Lifora")).text
         val gate = Semaphore(6)
         val tokensIn = AtomicLong(); val tokensOut = AtomicLong(); val calls = AtomicLong()
         val lines = cases.mapIndexed { i, c ->

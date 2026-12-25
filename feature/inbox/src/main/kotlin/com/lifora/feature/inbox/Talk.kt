@@ -64,8 +64,8 @@ data class Talk(val lines: List<TalkLine> = emptyList(), val cards: List<Underst
 
     /** For the AI: the questions are part of what was said. */
     fun forAi(before: List<String>) = Understanding.Talk(
-        lines.map { l -> Understanding.Talk.Line(l.mine, listOf(l.text, l.event?.let { "(${it.name.lowercase()}: ${l.items.joinToString("; ")})" }.orEmpty()).filter { it.isNotBlank() }.joinToString(" ")) },
-        cards.map { it.id to it.p }, before, seen, waiting(),
+        lines.map { l -> Understanding.Talk.Line(l.mine, listOf(l.text, l.event?.let { "(${it.name.lowercase()}: ${l.items.joinToString("; ")})" }.orEmpty()).filter { it.isNotBlank() }.joinToString(" "), l.at) },
+        cards.map { it.id to it.p }, before, seen, waiting(), thread,
     )
 
     /** For the history. */

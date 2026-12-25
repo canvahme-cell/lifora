@@ -32,6 +32,9 @@ data class ChatResult(
     val toolCalls: Int,
     /** Set when the provider declined to answer (safety refusal). */
     val refused: Boolean = false,
+    /** Of [inputTokens]: read from what the provider had kept, and newly kept by it. Both have their own price. */
+    val keptTokens: Long = 0,
+    val newlyKeptTokens: Long = 0,
 )
 
 class AiException(val kind: Kind, message: String) : Exception(message) {
@@ -55,6 +58,11 @@ interface ChatProvider {
         maxSteps: Int = 8,
         /** Short, simple jobs (sorting a note): think less, cost less. */
         lowEffort: Boolean = false,
+        /**
+         * Lengths of the beginnings of [system] that stay the same from one message to the next, shortest first. Claude is
+         * asked to keep them for a few minutes, so that they cost a fraction when sent again; others do that by themselves.
+         */
+        same: List<Int> = emptyList(),
     ): ChatResult
 
     /** One question about a JPEG image (receipts, Bangla text in photos). */
@@ -75,6 +83,10 @@ object AiPrices {
         "claude-haiku-5-5" to (0.10 to 0.50),
     )
 
-    fun estimateUsd(model: String, input: Long, output: Long): Double? =
-        prices[model]?.let { (i, o) -> input / 1_000_000.0 * i + output / 1_000_000.0 * o }
+    /** [input] is everything that was sent; [kept] of it was read from the provider's cache and [newlyKept] written to it. */
+    fun estimateUsd(model: String, input: Long, output: Long, kept: Long = 0, newlyKept: Long = 0): Double? =
+        prices[model]?.let { (i, o) ->
+            val read = if ("haiku" in model) 0.1 else 0.05
+            ((input - kept - newlyKept) + kept * read + newlyKept * 1.25) / 1_000_000.0 * i + output / 1_000_000.0 * o
+        }
 }

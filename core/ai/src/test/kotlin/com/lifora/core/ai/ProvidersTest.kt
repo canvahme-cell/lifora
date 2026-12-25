@@ -44,6 +44,19 @@ class ProvidersTest {
     }
 
     @Test
+    fun claudeKeepsThePartsThatStayTheSame() = runBlocking {
+        server.enqueue(json("""{"id":"m1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":100,"cache_read_input_tokens":6000,"cache_creation_input_tokens":900,"output_tokens":20}}"""))
+        val p = ClaudeProvider().apply { baseUrl = server.url("/").toString().trimEnd('/') }
+        val r = p.chat("claude-opus-5-5", "k", "rules lists now", listOf(ChatTurn("user", "x")), emptyList(), executor, 1, false, listOf(5, 11))
+        assertEquals("all that was sent", 7000L, r.inputTokens)
+        assertEquals(6000L to 900L, r.keptTokens to r.newlyKeptTokens)
+        val system = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject["system"].toString()
+        assertEquals("""[{"text":"rules","type":"text","cache_control":{"type":"ephemeral"}},{"text":" lists","type":"text","cache_control":{"type":"ephemeral"}},{"text":" now","type":"text"}]""", system)
+        // 100 at the full price, 6000 at a twentieth, 900 at a quarter more; $4 a million.
+        assertEquals((100 + 300 + 1125) * 4 / 1e6, AiPrices.estimateUsd("claude-opus-5-5", 7000, 0, 6000, 900)!!, 1e-9)
+    }
+
+    @Test
     fun claudeRefusalIsReported() = runBlocking {
         server.enqueue(json("""{"id":"m1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":"refusal","stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":0}}"""))
         val p = ClaudeProvider().apply { baseUrl = server.url("/").toString().trimEnd('/') }

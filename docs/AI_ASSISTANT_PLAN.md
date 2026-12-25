@@ -166,3 +166,16 @@ offer cards are gone.
   requests in the last 30 days. Skills cannot reach the Vault, and what they change still needs a yes.
 - **Locked app:** the popup shows nothing of the talk and offers the fingerprint first. Notes the user locked are named, never read.
 - Not measured with a real AI yet.
+
+### What goes to the AI, and what it costs (0.37.1)
+
+- **The last four lines** of the talk go with a message (`PastTalk.SENT`), with the open cards and the items last shown. For
+  anything earlier the AI uses `past_talk` once, with words or a time; the phone looks in this talk first, then in the kept ones
+  (`TalkStore.past`), and gives only the lines that fit, each with its answer. Going back four by four would send the long
+  instructions again at every step, which costs far more than the lines. Nothing about a login is in what is found.
+- **The app's data comes from the app,** not from old talks; an answer that rests only on an old talk says so.
+- **The instructions go from what never changes to what changes each time** (`Understanding.Brief`): rules and tools, the user's
+  lists and skills, then what fits these words and the clock. Claude is asked to keep the first two for five minutes
+  (`cache_control`); reading them back costs 1/20 of the price (Haiku 1/10), keeping them 1/4 more once. The usage page counts it so.
+  Never put the time or anything of the message in the first two parts.
+- Not measured with a real AI yet.

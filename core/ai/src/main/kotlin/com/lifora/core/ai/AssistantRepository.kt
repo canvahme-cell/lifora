@@ -166,7 +166,7 @@ class AssistantRepository @Inject constructor(
     /** Saves one request in the usage history (this phone only) and the month's totals. */
     private suspend fun log(task: String, c: AiConnection, model: String, r: ChatResult?, ms: Long, error: String?, attempt: Int) {
         val now = System.currentTimeMillis()
-        val usd = r?.let { AiPrices.estimateUsd(model, it.inputTokens, it.outputTokens) } ?: 0.0
+        val usd = r?.let { AiPrices.estimateUsd(model, it.inputTokens, it.outputTokens, it.keptTokens, it.newlyKeptTokens) } ?: 0.0
         runCatching {
             usage.insert(
                 com.lifora.core.database.entity.AiUsageEntity(
@@ -177,7 +177,7 @@ class AssistantRepository @Inject constructor(
             )
             if (now % 50 == 0L) usage.prune(5000)
         }
-        if (r != null) recordUsage(c.id, model, r.inputTokens, r.outputTokens)
+        if (r != null) recordUsage(c.id, usd, r.inputTokens, r.outputTokens)
     }
 
     fun recentUsage(limit: Int = 300): Flow<List<com.lifora.core.database.entity.AiUsageEntity>> = usage.observeRecent(limit)
@@ -249,8 +249,8 @@ class AssistantRepository @Inject constructor(
     }
 
     /** One question without tools or history (used to sort the Inbox), at low effort unless [careful]. Throws AiException when not set up. */
-    suspend fun complete(system: String, prompt: String, task: AiTask = AiTask.INBOX, careful: Boolean = false): String =
-        route(task) { prov, model, k -> prov.chat(model, k, system, listOf(ChatTurn("user", prompt)), emptyList(), ToolExecutor { _, _ -> "" }, 1, !careful) }.result.text
+    suspend fun complete(system: String, prompt: String, task: AiTask = AiTask.INBOX, careful: Boolean = false, /** See [ChatProvider.chat]. */ same: List<Int> = emptyList()): String =
+        route(task) { prov, model, k -> prov.chat(model, k, system, listOf(ChatTurn("user", prompt)), emptyList(), ToolExecutor { _, _ -> "" }, 1, !careful, same) }.result.text
 
     /** True when the photo route has a connection with a key, so photo features can use AI. */
     suspend fun ready(): Boolean = setup().route(AiTask.VISION).isNotEmpty() && settings.first().ready
@@ -269,9 +269,8 @@ class AssistantRepository @Inject constructor(
     suspend fun transcribe(audio: ByteArray, mimeType: String, language: String, names: List<String> = emptyList()): String =
         route(AiTask.TRANSCRIBE, blankOk = true) { prov, model, k -> prov.transcribe(model, k, audio, mimeType, language, names) }.result.text
 
-    private suspend fun recordUsage(connectionId: String, model: String, input: Long, output: Long) {
+    private suspend fun recordUsage(connectionId: String, usd: Double, input: Long, output: Long) {
         val m = monthKey()
-        val usd = AiPrices.estimateUsd(model, input, output) ?: 0.0
         var spent = 0L
         prefs.edit {
             val ck = longPreferencesKey("usd_micro_${connectionId}_$m")

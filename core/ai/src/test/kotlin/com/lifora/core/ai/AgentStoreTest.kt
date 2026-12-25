@@ -68,6 +68,15 @@ class AgentStoreTest {
     }
 
     @Test
+    fun olderTalksAreGivenWithoutLogins() = runBlocking<Unit> {
+        store.keep("a", listOf(TalkMessage(true, "ফ্রিজ কিনব", now - 5000), TalkMessage(false, "৪০ হাজার", now - 4000, KeptLine(Shown("ফ্রিজ", listOf(com.lifora.core.model.smart.AiFact("দাম", "৳40000"))))), TalkMessage(true, "gmail password abcd1234", now - 3000), TalkMessage(false, "ভল্টে", now - 2000, private = true)), emptyList())
+        store.keep("b", listOf(TalkMessage(true, "এই চ্যাট", now)), emptyList())
+        eventually("kept") { store.threads.first().size == 2 }
+        assertEquals(listOf(listOf("ফ্রিজ কিনব", "৪০ হাজার [card: ফ্রিজ; দাম: ৳40000]")), store.past(0, Long.MAX_VALUE, "b").map { t -> t.map { it.text } })
+        assertTrue("another time", store.past(now + 1, Long.MAX_VALUE, "x").isEmpty())
+    }
+
+    @Test
     fun oldTalksGoUnlessPinned() = runBlocking<Unit> {
         val day = 86_400_000L
         listOf("old" to 100, "pinned" to 100, "new" to 10).forEach { (id, days) -> store.keep(id, listOf(TalkMessage(true, id, now - days * day)), emptyList()) }

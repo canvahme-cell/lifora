@@ -36,6 +36,10 @@ interface ChatDao {
     @Query("SELECT * FROM chat_message WHERE role = 'user' AND error = 0 AND at >= :since AND thread_id != :besides ORDER BY at DESC LIMIT :limit")
     suspend fun said(since: Long, besides: String, limit: Int): List<ChatMessageEntity>
 
+    /** What was said in other talks between two moments, newest first. */
+    @Query("SELECT * FROM chat_message WHERE error = 0 AND at >= :from AND at < :until AND thread_id != :besides ORDER BY at DESC, id DESC LIMIT :limit")
+    suspend fun between(from: Long, until: Long, besides: String, limit: Int): List<ChatMessageEntity>
+
     @Query("DELETE FROM chat_message WHERE thread_id = :threadId")
     suspend fun deleteMessages(threadId: String)
 

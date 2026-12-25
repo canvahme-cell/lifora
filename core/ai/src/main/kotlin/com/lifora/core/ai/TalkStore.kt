@@ -53,6 +53,16 @@ enum class TalkEvent { SAVED, REMEMBERED, FORGOT, CHANGED, SKILL, VAULT }
 
 data class TalkMessage(val mine: Boolean, val text: String, val at: Long, val kept: KeptLine = KeptLine(), /** About a login: only that it was so is kept. */ val private: Boolean = false)
 
+/** A line as the AI reads it: what was said, what the card said, and what was done. */
+internal fun TalkMessage.forAi() = Understanding.Talk.Line(
+    mine,
+    listOf(
+        text, kept.shown?.let { s -> (listOf(s.title) + s.facts.map { "${it.label}: ${it.value}" } + s.items.take(6).map { it.label }).filter { it.isNotBlank() }.joinToString("; ").let { if (it.isEmpty()) "" else "[card: $it]" } }.orEmpty(),
+        kept.event?.let { "(${it.name.lowercase()}: ${kept.items.joinToString("; ")})" }.orEmpty(),
+    ).filter { it.isNotBlank() }.joinToString(" "),
+    at,
+)
+
 data class TalkThread(val id: String, val title: String, val at: Long, val pinned: Boolean)
 
 /** A talk brought back: what was said, and the cards that were not saved. */
@@ -112,15 +122,23 @@ class TalkStore @Inject constructor(
 
     suspend fun open(id: String): KeptTalk? = writing.withLock {
         val t = dao.getThread(id) ?: return null
-        val lines = dao.messages(id).filter { !it.error }.map { m ->
-            val kept = m.data.takeIf { it.isNotEmpty() }?.let { runCatching { json.decodeFromString(KeptLine.serializer(), it) }.getOrNull() } ?: KeptLine()
-            // Answers of the assistant before 0.37 name their items inside the text.
-            val old = MARKER.findAll(m.text).map { Found(it.groupValues[1], it.groupValues[2]) }.distinct().toList()
-            TalkMessage(m.role == "user", MARKER.replace(m.text, "").trim(), m.at, if (old.isEmpty()) kept else kept.copy(shown = Shown(items = old)))
-        }
+        val lines = dao.messages(id).filter { !it.error }.map { it.toMessage() }
         val cards = t.cards.takeIf { it.isNotEmpty() }?.let { runCatching { json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(AiAction.serializer()), it) }.getOrNull() }.orEmpty()
         KeptTalk(id, lines, cards.map { it.toProposal() })
     }
+
+    private fun ChatMessageEntity.toMessage(): TalkMessage {
+        val kept = data.takeIf { it.isNotEmpty() }?.let { runCatching { json.decodeFromString(KeptLine.serializer(), it) }.getOrNull() } ?: KeptLine()
+        // Answers of the assistant before 0.37 name their items inside the text.
+        val old = MARKER.findAll(text).map { Found(it.groupValues[1], it.groupValues[2]) }.distinct().toList()
+        return TalkMessage(role == "user", MARKER.replace(text, "").trim(), at, if (old.isEmpty()) kept else kept.copy(shown = Shown(items = old)))
+    }
+
+    /** What was said in the talks other than [besides] between two moments, each talk in its order. Nothing about a login is in it. */
+    suspend fun past(from: Long, until: Long, besides: String): List<List<Understanding.Talk.Line>> =
+        dao.between(from, until, besides, 3000).groupBy { it.threadId }.values.map { l ->
+            l.asReversed().map { it.toMessage() }.filter { it.kept.event != TalkEvent.VAULT }.map { it.forAi() }.filter { it.text.isNotBlank() && "•••" !in it.text }
+        }.filter { it.isNotEmpty() }
 
     suspend fun pin(id: String, pinned: Boolean) = writing.withLock { dao.setPinned(id, pinned) }
 

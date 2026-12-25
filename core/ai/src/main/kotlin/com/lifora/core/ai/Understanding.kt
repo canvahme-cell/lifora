@@ -46,14 +46,16 @@ class Understanding @Inject constructor(
     private val tools: AssistantTools,
     private val agent: AgentRepository,
     private val items: FoundItems,
+    private val store: TalkStore,
 ) {
     /** A talk as it stands: what was said (with its secrets taken out), and the cards on the screen as the user left them. */
     data class Talk(val lines: List<Line> = emptyList(), val cards: List<Pair<Int, SmartProposal>> = emptyList(), /** Saved a moment ago. */ val before: List<String> = emptyList(),
         /** What the last answers showed, in that order, so that "the first one" means something. */
         val seen: List<Found> = emptyList(),
         /** What waits for their yes, in words. */ val waiting: List<String> = emptyList(),
+        /** The id it is kept under. */ val id: String = "",
     ) {
-        data class Line(val mine: Boolean, val text: String)
+        data class Line(val mine: Boolean, val text: String, val at: Long? = null)
     }
 
     /** What the AI answers in a talk. A card with an id takes the place of that one; the others stay as they are. */
@@ -114,22 +116,21 @@ class Understanding @Inject constructor(
         val skills = if (talk == null) emptyMap() else agent.usable().mapIndexed { i, s -> "s${i + 1}" to s }.toMap()
         // The same sort of request again and again: worth a skill, if the user has not said no to it.
         val alike = if (talk == null) emptyList() else similar(earlier, text).takeIf { l -> l.size >= 2 && similar(agent.skillsDeclined(), text).isEmpty() }.orEmpty()
-        val system = prompt(moment, lists, habits(lists, text), smart.rules.value.map { rule(it, lists) }, defaults(place, lists), corrections(lists, text), smart.lockState(), known, fixes.filter { (h, r) -> h != r }.map { (h, r) -> "$h = $r" }.takeLast(60), vault, talk != null, secrets.namesWaiting()) +
-            about(memories.mapValues { it.value.text }, if (talk == null) null else skills.mapValues { it.value.name + ": " + it.value.whenTo }, if (talk == null) null else tools.guide, alike) +
-            (if (talk == null || remembering) "" else "\n\nTheir memory for you is switched off: give no remember and no mayRemember. If they ask you to remember something, say it can be switched on under Memory in the AI section.")
+        val system = prompt(moment, lists, habits(lists, text), smart.rules.value.map { rule(it, lists) }, defaults(place, lists), corrections(lists, text), smart.lockState(), known, fixes.filter { (h, r) -> h != r }.map { (h, r) -> "$h = $r" }.takeLast(60), vault, talk != null, secrets.namesWaiting(),
+            memories = memories.mapValues { it.value.text }, skills = skills.mapValues { it.value.name + ": " + it.value.whenTo }, tools = if (talk == null) null else tools.guide + "\n" + PastTalk.GUIDE, alike = alike, remembering = remembering)
         var looked = false
         val used = LinkedHashSet<String>()
         val hands = object : Hands {
-            override suspend fun look(l: com.lifora.core.model.smart.AiLook): String { looked = true; return tools.run(l.tool.trim(), l.args.toString()) }
+            override suspend fun look(l: com.lifora.core.model.smart.AiLook): String { looked = true; return if (l.tool.trim() == PastTalk.TOOL) past(talk ?: Talk(), l.args) else tools.run(l.tool.trim(), l.args.toString()) }
             override suspend fun skill(code: String): String? = skills[code]?.let { s -> looked = true; if (used.add(s.id)) agent.used(s.id); "${s.name}\n${s.how}" }
             override suspend fun problem(f: Found, act: com.lifora.core.model.smart.AiChange.Act) = items.problem(f, act)
         }
         // Answers from what was looked up go to the models the user chose for the assistant.
-        suspend fun complete(prompt: String, careful: Boolean): String = if (!looked) assistant.complete(system, prompt, careful = careful || !first) else try {
-            assistant.complete(system, prompt, AiTask.ASSISTANT, careful = true)
+        suspend fun complete(prompt: String, careful: Boolean): String = if (!looked) assistant.complete(system.text, prompt, careful = careful || !first, same = system.same) else try {
+            assistant.complete(system.text, prompt, AiTask.ASSISTANT, careful = true, same = system.same)
         } catch (e: AiException) {
             if (e.kind != AiException.Kind.NO_KEY) throw e
-            assistant.complete(system, prompt, careful = true)
+            assistant.complete(system.text, prompt, careful = true, same = system.same)
         }
 
         val result = hear(text, lists, moment.toLocalDate(), talk ?: Talk(), vault, talk != null, if (talk == null) null else hands, skills.entries.firstOrNull { it.value.id == skillId }?.key) { prompt, careful -> complete(prompt, careful) }
@@ -145,6 +146,18 @@ class Understanding @Inject constructor(
         )
         if (first && skillId == null && out.cards.isNotEmpty() && out.copy(say = "", ask = emptyList(), cards = emptyList()) == Heard() && result.cards.none { (_, p) -> p.kind == SmartKind.SECRET || p.kind == SmartKind.PHONE_LOCK } && SecretDetect.mask(text).hidden.isEmpty()) synchronized(recent) { recent[key(mark + text, at)] = result }
         return out.placed()
+    }
+
+    /** Earlier words of [talk] and of the other talks that are kept, as the AI asked for them. */
+    private suspend fun past(talk: Talk, args: kotlinx.serialization.json.JsonObject): String {
+        fun arg(k: String) = (args[k] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim().orEmpty()
+        fun day(k: String) = runCatching { java.time.LocalDate.parse(arg(k)) }.getOrNull()
+        val zone = ZoneId.systemDefault()
+        val from = day("from")
+        val to = day("to")
+        return PastTalk.find(talk.lines, arg("words").takeIf { it != "null" }.orEmpty(), from, to, zone) {
+            store.past(from?.atStartOfDay(zone)?.toInstant()?.toEpochMilli() ?: 0, to?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli() ?: Long.MAX_VALUE, talk.id)
+        }
     }
 
     /** What the user set for money whose account or business is not said. */
@@ -277,7 +290,11 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
             val letters = if (SecretDetect.detect(text) == null) "" else BanglaLatin.saidLetters(text).joinToString(", ") { (said, typed) -> "$said = $typed" }
             val before = if (talk.lines.isEmpty() && talk.cards.isEmpty() && talk.before.isEmpty() && talk.seen.isEmpty() && talk.waiting.isEmpty()) "" else buildString {
                 if (talk.before.isNotEmpty()) append("Saved a moment ago (only so that you know what they refer to):\n").append(talk.before.joinToString("\n") { "- $it" }).append("\n\n")
-                if (talk.lines.isNotEmpty()) append("The talk so far:\n").append(talk.lines.takeLast(14).joinToString("\n") { (if (it.mine) "They: " else "You: ") + it.text.take(600) }).append("\n\n")
+                if (talk.lines.isNotEmpty()) {
+                    val more = talk.lines.size - PastTalk.SENT
+                    append(if (more > 0) "The last lines of the talk ($more earlier ones are not here):\n" else "The talk so far:\n")
+                    append(talk.lines.takeLast(PastTalk.SENT).joinToString("\n") { (if (it.mine) "They: " else "You: ") + it.text.take(600) }).append("\n\n")
+                }
                 if (onScreen.isNotEmpty()) append("The cards on the screen now, with their own changes in them:\n").append(onScreen.joinToString("\n")).append("\n\n")
                 if (talk.seen.isNotEmpty()) append("What you showed them, in this order:\n").append(talk.seen.joinToString("\n") { "[[${code(it)}]] ${it.label}" }).append("\n\n")
                 if (talk.waiting.isNotEmpty()) append("Waiting for their yes (give it again, changed, if they correct it; \"save\":true when they agree):\n").append(talk.waiting.joinToString("\n") { "- $it" }).append("\n\n")
@@ -309,7 +326,7 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
                 // An answer about their data without having looked is a guess.
                 if (hands != null && r != null && r.onlyTalks && looks == 0 && named == null && !doubted) {
                     doubted = true
-                    reply = ask("$message\n\n---\nYour earlier answer:\n$reply\n\nYou have looked nothing up. If this answer says anything about what is in the app (tasks, money, a day, what was or was not done…), or they asked for it, give a look now. If it does not, give the same answer again.", true)
+                    reply = ask("$message\n\n---\nYour earlier answer:\n$reply\n\nYou have looked nothing up. If this answer says anything about what is in the app (tasks, money, a day, what was or was not done…) or about something said earlier that you do not have, or they asked for it, give a look now. If it does not, give the same answer again.", true)
                     AiReading.parse(reply)?.let { reading = it }
                     continue
                 }
@@ -387,22 +404,16 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
             return list.filter { l -> words(l).let { w -> w.isNotEmpty() && w.count { it in said } * 2 >= minOf(w.size, said.size).coerceAtLeast(3) } }.distinct().take(6)
         }
 
-        /** What the AI is told beside the instructions on entries: what it remembers, and in a talk its skills and tools. */
-        internal fun about(memories: Map<String, String>, skills: Map<String, String>?, tools: String?, alike: List<String> = emptyList()): String =
-            (if (memories.isEmpty()) "" else "\n\nWhat you remember about them, because they said so (use it when it helps, without reciting it):\n" + memories.entries.joinToString("\n") { (c, t) -> "$c = $t" }) +
-                (if (tools == null) "" else "\n\n" + ASSIST.replace("@TOOLS@", tools).replace("@SKILLS@", skills.orEmpty().entries.joinToString("\n") { (c, t) -> "$c = $t" }.ifEmpty { "(none)" })) +
-                (if (alike.isEmpty()) "" else "\n\nThey asked much the same before:\n" + alike.joinToString("\n") { "- ${it.take(200)}" } + "\nIf this is a way of working that comes back and none of the skills covers it, finish what they ask now and also give a newSkill for it; they decide whether to keep it.")
-
         private const val ASSIST = """You are also their personal assistant: beside adding things you find things out, change what is there, remember, and learn. The object may also have "look":[], "skill":null, "show":null, "change":[], "remember":[], "mayRemember":[], "forget":[], "newSkill":null. Work out what they want: to add something (actions), to know something, to change something that is there, or to teach you something; one message can want several.
-look: of their data you see only the lists above. Whenever the answer depends on anything else in the app (tasks, money, dues, a day, prayers, habits, notes, a person…), first give only {"look":[{"tool":"","args":{}}]} with everything you need at once. The phone looks and gives you the results; then you answer. Never state or hint what is there, not even that there is nothing, without having looked. Tools:
+look: of their data you see only the lists below. Whenever the answer depends on anything else in the app (tasks, money, dues, a day, prayers, habits, notes, a person…), first give only {"look":[{"tool":"","args":{}}]} with everything you need at once. The phone looks and gives you the results; then you answer. Never state or hint what is there, not even that there is nothing, without having looked. Tools:
 @TOOLS@
+Of the talk you get only the last lines. When they mean something said before those ("যেটা বললাম", "আগের আইডিয়াটা", "গত সপ্তাহে কী বলেছিলে"), look with past_talk, once, with telling words or a time. What is saved in the app (tasks, money, notes, a day) you look up with the other tools, not in old talks. When an answer rests only on an old talk, say that it was said then, and when: it may have changed since.
 A question is never an entry: do not make a TASK or NOTE out of it.
 After looking, say answers the question itself first, truthfully and completely: what is done, what is not, what is late. When nothing fits the question but something near it does (nothing due today, yet something overdue), say that too. It may be a few short sentences, or a short Markdown list when they asked for an analysis or a text. Do not list in say what show lists. Amounts as "৳450", times as people say them ("সন্ধ্যা ৭টা"). No codes in say.
 show: {"title":"","facts":[{"label":"","value":""}],"items":["r1"],"next":[""]}, the answer as a card. facts: up to four figures that matter, exactly as found ("শেষ" "৩টা"; "খরচ" "৳450"). items: the codes, from [[r1]] in the results, of the things the answer is about, in a useful order, each one once; the app shows their names, times and buttons. next: up to three short things they may well say next, in their words. Leave show out when one sentence says it all.
 change: [{"ref":"r1","act":"DONE|REOPEN|MOVE|REMIND","date":null,"time":null}] for tasks that are there: done, not done after all, moved to another day or time, or to be reminded of then. A habit can be DONE for today. "The first one" and the like is by the order shown. If you do not have its code, look first; if several fit, ask. They agree on the screen before it happens, so say what will change, not that it has. Something else that is there you cannot change or delete: say where in the app they can.
 remember: facts about them that they told you to remember ("এটা মনে রেখো"), each one short sentence that still makes sense alone. It is kept at once. mayRemember: at most one lasting fact that would clearly help later and that they did not ask you to keep; they are asked. Rarely, never about a passing thing, never about health, religion, politics or another person's private life. forget: codes (m1) of what they told you to forget, or that a new fact replaces. Never a password or key in any of them.
-Skills are ways of working they keep; each has a name and when it is meant. When one fits, first give {"skill":"s1"}, with look if you already know what you need; you then get how it goes, and follow it within these rules. Skills:
-@SKILLS@
+Skills are ways of working they keep; each has a name and when it is meant. When one fits, first give {"skill":"s1"}, with look if you already know what you need; you then get how it goes, and follow it within these rules. They are listed below.
 newSkill: {"name":"","when":"","how":"","replaces":null} when they teach you a way of working ("যখন বলব দোকান বন্ধ, তখন…") or want one changed (replaces is its code; give it whole). how: numbered steps in their language, naming the tools where something must be looked up. They look at it before it is kept."""
 
         /** [new] is card [old] after the talk went on: what the AI cannot know, or left out without a reason, stays. */
@@ -468,13 +479,22 @@ newSkill: {"name":"","when":"","how":"","replaces":null} when they teach you a w
             } + "; next month starts " + d.plusMonths(1).withDayOfMonth(1)
         }
 
+        /** What the AI is told, from what never changes to what changes each time. */
+        internal class Brief(rulesOfWork: String, theirs: String, today: String) {
+            val text = rulesOfWork + theirs + today
+            /** Where the parts end that are the same next time. */
+            val same = listOf(rulesOfWork.length, rulesOfWork.length + theirs.length)
+        }
+
         /** Everything the AI is told. The user's words are the message itself. */
-        internal fun prompt(now: LocalDateTime, lists: Lists, habits: List<String>, rules: List<String>, defaults: List<String> = emptyList(), corrections: List<String> = emptyList(), locks: String = "none", names: List<String> = emptyList(), fixes: List<String> = emptyList(), vault: VaultOutline? = null, talking: Boolean = false, vaultWaiting: Boolean = false): String {
+        internal fun prompt(now: LocalDateTime, lists: Lists, habits: List<String>, rules: List<String>, defaults: List<String> = emptyList(), corrections: List<String> = emptyList(), locks: String = "none", names: List<String> = emptyList(), fixes: List<String> = emptyList(), vault: VaultOutline? = null, talking: Boolean = false, vaultWaiting: Boolean = false,
+            memories: Map<String, String> = emptyMap(), skills: Map<String, String> = emptyMap(), /** The tools in words; null when it may look nothing up. */ tools: String? = null, alike: List<String> = emptyList(), remembering: Boolean = true): Brief {
             fun Map<String, Lists.Named>.lines() = if (isEmpty()) "(none)" else entries.joinToString("; ") { (code, n) -> "$code = ${n.name}" + if (n.info.isBlank()) "" else " (${n.info})" }
-            return """
+            // Always the same, so that it need not be paid in full each time: nothing of the user's or of the moment in here.
+            val rulesOfWork = """
 You are the understanding of Lifora, one person's private life and money app in Bangladesh. The message is what they just said or typed, in Bangla, English or both, often through speech-to-text, so words may be misheard, misspelled or run together. Work out what they really mean, the way a good personal assistant would, and arrange it. Judge by the meaning of the whole message, never by single words: a price inside a plan is not an expense, and "I must buy" is not money already spent.
 
-It was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}. Days: ${days(now)}. "কাল" with something still to do is tomorrow, with something already done it is yesterday; "পরশু" likewise.
+When it was said, and the days around it, stand at the very end. "কাল" with something still to do is tomorrow, with something already done it is yesterday; "পরশু" likewise.
 
 Answer with one JSON object only, no other text:
 {"actions":[{"kind":"","title":"","note":"","amount":null,"date":null,"time":null,"remind":false,"keepReminding":false,"alarm":false,"repeat":null,"account":null,"toAccount":null,"business":null,"said":[],"category":null,"person":null,"items":[],"login":null,"minutes":null,"days":[],"stop":false,"project":null,"newProject":null,"newAccount":null,"newAccountType":null,"newBusiness":null,"unsure":[],"names":[]}]}
@@ -491,7 +511,7 @@ kind, one of:
 title: only the essence, in a few words, as a tidy person would write it in a notebook. Never the user's sentence, never words said to the app ("add", "write down", "remind me"), never the amount, date or time (they have their own fields). For money it is what it was for: the thing, not the story. Write it in the user's language and script (Bangla speech in Bangla letters, never Bangla in Latin letters) with correct spelling; repair misheard ordinary words from context, medicines and well-known brands in their usual spelling. Names are different, see names.
 note: extra facts worth keeping that no other field holds; otherwise empty. For NOTE and IDEA it holds the content itself, cleaned up and well arranged, with nothing important lost.
 amount: a number in taka, in Western digits ("সাড়ে চারশ" is 450, "দেড় হাজার" is 1500). Several prices for one purchase are added up; separate purchases are separate actions.
-date: yyyy-MM-dd, time: HH:mm in 24 hours, worked out from the moment above. For money, the date only if it was not that day. "সকাল", "রাত ৮টা" and so on belong to the day meant.
+date: yyyy-MM-dd, time: HH:mm in 24 hours, worked out from the moment given at the end. For money, the date only if it was not that day. "সকাল", "রাত ৮টা" and so on belong to the day meant.
 remind: they want to be told at that time. keepReminding: until it is done ("যতক্ষণ না…", "বারবার"). alarm: they asked for an alarm rather than a plain reminder. repeat: DAILY, WEEKLY, MONTHLY or YEARLY when it comes back; date is then the first day it falls on.
 account, business: the code from the lists below, for each action by itself. When they name one ("ব্যাংক থেকে", "দোকানের হিসাবে"), however loosely or misspelled, use it and put "account" or "business" in said. An account named only by its sort ("ব্যাংক", "বিকাশ") is the one of that sort that belongs to the business they mean; if several still fit, or nothing in the lists fits, leave it null and put "account" in both said and unsure: never take another one instead. The same for a business they name that is not in the list ("business" in said and unsure). A place, shop or work the message is clearly about gives its business even when not named. When they name neither, use what they did for the same sort of thing before, else null: the app then fills in their defaults.
 category: the code that fits the meaning best, using how they filed similar things before. It is only for EXPENSE and INCOME, and must be of that sort; money for or to a family member is family.
@@ -516,6 +536,9 @@ Examples of the judgement wanted (kinds and fields only; codes come from the lis
 - "কারখানার ব্যাংক থেকে ৮ হাজার সুতার দাম দিলাম, বাসার জন্য দুধ ৯০ নগদে" → EXPENSE "সুতা" 8000, the factory's bank and business, said both; EXPENSE "দুধ" 90, cash, said account.
 - "আমাদের দোকানের অ্যাপের ম্যাপের জন্য যে গুগলের কী লাগে ওটা করিম ভাইয়ের জিমেইল থেকে নেওয়া, লিখে রাখো" → SECRET "Maps API (Google)", template API_KEY, project "দোকানের অ্যাপ", service "Google", purpose "Maps", section API_KEYS, fields TEXT "Google অ্যাকাউন্ট" "করিম ভাই" and SECRET "api_key" "", names ["করিম ভাই"].
 - "ভাবছি সামনের মাসে ফ্রিজটা বদলাবো, ৪০ হাজারের মতো লাগবে" → IDEA, no amount spent.
+""".trim() + (if (tools == null) "" else "\n\n" + ASSIST.replace("@TOOLS@", tools))
+            // The user's own; changes only now and then.
+            val theirs = """
 
 Accounts: ${lists.accounts.lines()}
 Businesses: ${lists.businesses.lines()}
@@ -524,13 +547,20 @@ People: ${lists.people.joinToString(", ").ifEmpty { "(none)" }}
 Projects: ${lists.projects.lines()}
 What is in the Vault (names and open facts; filled places hold something you may not see): ${vault?.lines()?.joinToString("\n") { "- $it" }?.let { if (it.isEmpty()) "(empty)" else "\n" + it } ?: if (vaultWaiting) "(not read yet. The app shows them a button to let you see the names. Do not say you cannot see it, and do not guess what is there)" else "(they keep this from you, so do not ask or say anything about what is there)"}
 Names they use: ${names.joinToString(", ").ifEmpty { "(none)" }}
-Phone locks set now: $locks
-""".trim() +
+""".trimEnd() +
                 (if (rules.isEmpty()) "" else "\n\nThe user's own standing rules, which come first:\n" + rules.joinToString("\n") { "- $it" }) +
                 (if (fixes.isEmpty()) "" else "\n\nNames as they were misheard before = as they are written:\n" + fixes.joinToString("\n") { "- $it" }) +
-                (if (corrections.isEmpty()) "" else "\n\nThey corrected your earlier answers (what you gave → what they wanted). Learn what they mean and do not repeat such mistakes:\n" + corrections.joinToString("\n") { "- $it" }) +
                 (if (defaults.isEmpty()) "" else "\n\nTheir defaults, filled in by the app when you leave account or business null:\n" + defaults.joinToString("\n") { "- $it" }) +
-                (if (habits.isEmpty()) "" else "\n\nHow they filed earlier entries (also a sign of how they like titles written):\n" + habits.joinToString("\n") { "- $it" })
+                (if (tools == null) "" else "\n\nTheir skills:\n" + skills.entries.joinToString("\n") { (c, t) -> "$c = $t" }.ifEmpty { "(none)" }) +
+                (if (tools == null || remembering) "" else "\n\nTheir memory for you is switched off: give no remember and no mayRemember. If they ask you to remember something, say it can be switched on under Memory in the AI section.")
+            // Chosen for these words, or true only now.
+            val today =
+                (if (corrections.isEmpty()) "" else "\n\nThey corrected your earlier answers (what you gave → what they wanted). Learn what they mean and do not repeat such mistakes:\n" + corrections.joinToString("\n") { "- $it" }) +
+                (if (habits.isEmpty()) "" else "\n\nHow they filed earlier entries (also a sign of how they like titles written):\n" + habits.joinToString("\n") { "- $it" }) +
+                (if (memories.isEmpty()) "" else "\n\nWhat you remember about them, because they said so (use it when it helps, without reciting it):\n" + memories.entries.joinToString("\n") { (c, t) -> "$c = $t" }) +
+                (if (alike.isEmpty()) "" else "\n\nThey asked much the same before:\n" + alike.joinToString("\n") { "- ${it.take(200)}" } + "\nIf this is a way of working that comes back and none of the skills covers it, finish what they ask now and also give a newSkill for it; they decide whether to keep it.") +
+                "\n\nPhone locks set now: $locks\n\nIt was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}. Days: ${days(now)}."
+            return Brief(rulesOfWork, theirs, today)
         }
     }
 }
