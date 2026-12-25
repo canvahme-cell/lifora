@@ -237,7 +237,37 @@ class UnderstandingFlowTest {
         }
         val d = secrets.takeDrafts().single()
         assertTrue(d.separate)
-        assertEquals("রহিমা খাতুন", d.fields.first().value)
+        assertTrue(d.fields.any { it.value == "রহিমা খাতুন" })
+        runBlocking { secrets.resetVault() }
+    }
+
+    @Test
+    fun theNamesInTheVaultAreReadFromTheTalk() {
+        runBlocking {
+            if (secrets.state.value != com.lifora.core.data.secrets.VaultState.NOT_SET_UP) secrets.resetVault()
+            secrets.setUp("master pass 1".toCharArray())
+            secrets.save(com.lifora.core.model.secrets.SecretItem("", template = "APP_PROJECT", title = "LifOra"))
+            secrets.lock()
+            // As after an update: the Vault was not opened since.
+            secrets.setSharesNames(false)
+            secrets.setSharesNames(true)
+        }
+        val card = """{\"card\":CARD,\"kind\":\"SECRET\",\"title\":\"Voice API (Gemini)\",\"login\":{\"template\":\"API_KEY\",\"project\":\"LifOra\",\"service\":\"Gemini\",\"section\":\"API_KEYS\",\"fields\":[]}}"""
+        answers += """{\"say\":\"কার্ডটা তৈরি।\",\"actions\":[${card.replace("CARD", "null")}]}"""
+        answers += """{\"say\":\"হ্যাঁ, ভল্টে LifOra আছে।\",\"actions\":[${card.replace("CARD", "1")}]}"""
+        open("লাইফ ওরা অ্যাপের জন্য জেমিনির নতুন একটা এপিআই কী নেওয়া হয়েছে, ভল্টে রাখো").use {
+            compose.waitUntilAtLeastOneExists(hasText("Let me see the names in your Vault"), 20_000)
+            shot("talk_05_names")
+            compose.onNode(androidx.compose.ui.test.hasSetTextAction().and(hasText("Master password"))).performScrollTo().performTextReplacement("master pass 1")
+            compose.onNode(hasText("Show the names").and(hasClickAction())).performScrollTo().performClick()
+            compose.waitUntilAtLeastOneExists(hasText("Found in your Vault: LifOra. A new part is opened in it."), 30_000)
+            compose.waitUntilAtLeastOneExists(hasText("হ্যাঁ, ভল্টে LifOra আছে।"), 20_000)
+            compose.onNode(hasText("Let me see the names in your Vault")).assertDoesNotExist()
+            compose.onNode(hasText("Paste copied key")).assertExists()
+            shot("talk_06_found")
+        }
+        assertEquals(com.lifora.core.data.secrets.VaultState.LOCKED, secrets.state.value)
+        assertTrue(asked.none { "master pass" in it } && "\\\"LifOra\\\" APP_PROJECT" in asked.last())
         runBlocking { secrets.resetVault() }
     }
 

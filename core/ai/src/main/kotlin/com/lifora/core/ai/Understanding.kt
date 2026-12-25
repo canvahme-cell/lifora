@@ -83,11 +83,11 @@ class Understanding @Inject constructor(
         val vault = secrets.outline()
         val known = (smart.knownNames() + vault?.names.orEmpty()).distinct()
         val fixes = smart.nameFixes()
-        val system = prompt(moment, lists, habits(lists, text), smart.rules.value.map { rule(it, lists) }, defaults(place, lists), corrections(lists, text), smart.lockState(), known, fixes.filter { (h, r) -> h != r }.map { (h, r) -> "$h = $r" }.takeLast(60), vault, talk != null)
+        val system = prompt(moment, lists, habits(lists, text), smart.rules.value.map { rule(it, lists) }, defaults(place, lists), corrections(lists, text), smart.lockState(), known, fixes.filter { (h, r) -> h != r }.map { (h, r) -> "$h = $r" }.takeLast(60), vault, talk != null, secrets.namesWaiting())
 
-        val result = hear(text, lists, moment.toLocalDate(), talk ?: Talk(), vault, talk != null) { prompt, careful -> assistant.complete(system, prompt, careful = careful) }
+        val result = hear(text, lists, moment.toLocalDate(), talk ?: Talk(), vault, talk != null) { prompt, careful -> assistant.complete(system, prompt, careful = careful || !first) }
             // A name the user has already confirmed is not asked about again.
-            .let { h -> h.copy(cards = h.cards.map { (id, p) -> id to p.copy(names = p.names.filter { n -> known.none { com.lifora.core.model.smart.Names.closeness(it, n) == 4 } }) }) }
+            .let { h -> h.copy(cards = h.cards.map { (id, p) -> id to p.copy(names = p.names.filter { n -> known.none { com.lifora.core.model.smart.Names.closeness(it, n) == 4 } }, secret = p.secret?.let { VaultPlacer.complete(it) }) }) }
         // An order to the lock depends on the moment and on what is set, so it is read anew each time.
         if (first && result.cards.none { (_, p) -> p.kind == SmartKind.SECRET || p.kind == SmartKind.PHONE_LOCK } && SecretDetect.mask(text).hidden.isEmpty()) synchronized(recent) { recent[key(mark + text, at)] = result }
         return result.placed()
@@ -167,13 +167,16 @@ class Understanding @Inject constructor(
         /** How a talk goes. */
         private const val TALK = """Beside "actions" the object may have "say":"", "ask":[{"text":"","options":["",""]}], and in a talk that goes on "remove":[] and "save":false.
 This is a talk. You are a calm, able assistant who works things out, shows them as cards, and asks when something matters.
-say: one short, natural sentence in their language about what you found or changed, such as where it will go. Do not read the card out, and never say that something is saved: nothing is until they press the button.
+say: one short, natural sentence in their language about what you found or changed, such as where it will go. Simple everyday words, every word in one script. Do not read the card out. Nothing is saved until they press the button, so never say it "is saved" or "has been added"; say what is ready ("কার্ডটা তৈরি, দেখে নিন").
+When they ask whether something is there (in the Vault, a project, an account, a person), look in the lists below and answer plainly in say, with what you found: "হ্যাঁ, ভল্টে LifOra আছে। ভেতরে Voice API আর Database অংশ আছে।" Then put the card right to match it, if it is about the same thing.
 ask: only what you cannot settle yourself and that changes what is saved. At most two questions, each short, with 2 to 4 options in the words they would answer with. Always give the cards too, as good as you can make them. Ask
 - when a project, person, account or business they name is in none of the lists: whether to open it under that name, or whether it is one of the like-sounding ones that are there (name those). Do not ask when they already told you to open it.
 - when the Vault already has a part of the same service and use with its key or password filled: whether this is one more or takes the old one's place.
 - when two readings would be kept quite differently and nothing tells which.
-Ask nothing about an everyday entry that is clear, nothing twice, nothing about how a name is written (names does that) and nothing about a password or key that was not said (the card has a place for it).
-When the talk goes on, the message has what was said before and the cards on the screen. Work out whether they answer, correct, add something or take something away. For every card that changes, give the whole action again with "card" as its number; for something new give an action without card; cards you do not give stay as they are. remove: the numbers of cards they do not want. corrected (in an action): names they put right, {"as heard":"as they want it"}. save: true only when they plainly tell you to save what is on the screen as it is. When they only ask or say something that changes no card, answer in say with "actions":[]."""
+Before you ask, think whether the lists, the talk or common sense already answer it. Never ask where a key should be kept, for a link, a panel, an address or other extras they did not mention. Ask nothing about an everyday entry that is clear, nothing twice, nothing about how a name is written (names does that) and nothing about a password or key that was not said (the card has a place for it).
+When the talk goes on, the message has what was said before and the cards on the screen. Work out whether they answer, correct, add something or take something away. For every card that changes, give the whole action again with "card" as its number; for something new give an action without card; cards you do not give stay as they are. remove: the numbers of cards they do not want. corrected (in an action): names they put right, {"as heard":"as they want it"}. save: true only when they plainly tell you to save what is on the screen as it is. When they only ask or say something that changes no card, answer in say with "actions":[].
+Examples: "দোকান অ্যাপের জন্য রাকিবের একাউন্ট থেকে গুগলের আরেকটা কী নেওয়া হয়েছে", and the Vault has "দোকান" with part "Maps API (Google)" (provider = Google; filled: api_key) → say "ভল্টে দোকান পেয়েছি। কার্ডটা তৈরি, কী-টা বসিয়ে দিন।", ask "এখানে আগে থেকেই একটা Google কী আছে। নতুনটা কোথায় রাখব?" options "আলাদা করে", "আগেরটার বদলে". Then "আলাদা করে" → say "ঠিক আছে, আলাদা অংশে রাখছি।" and the whole action with its card number and separate true.
+"চা ২০ টাকা" → say "চায়ের খরচ, ২০ টাকা।", no question."""
 
         /** Asks the AI through [ask] and checks its answer; one more try with more thought when its form is wrong. */
         internal suspend fun interpret(said: String, lists: Lists, today: java.time.LocalDate, ask: suspend (prompt: String, careful: Boolean) -> String): List<SmartProposal> =
@@ -199,8 +202,9 @@ When the talk goes on, the message has what was said before and the cards on the
             val text = masked.text
             // What an amount may come from: these words, what is on the cards, and what was said before.
             val known = (listOf(text) + talk.cards.mapNotNull { (_, p) -> p.amountMinor?.let { BigDecimal.valueOf(it).movePointLeft(2).stripTrailingZeros().toPlainString() } } + talk.lines.filter { it.mine }.map { it.text }).joinToString("\n")
-            val named = vault?.namedIn(text)
+            val named = vault?.namedIn(text) ?: vault?.namedIn(talk.lines.filter { it.mine }.joinToString("\n") { it.text })
             fun lost(r: AiReading?) = new.hidden.keys - r?.actions.orEmpty().filter { it.smartKind == SmartKind.SECRET }.flatMap { a -> a.login?.fields.orEmpty().flatMap { masked.marksIn(it.value) } }.toSet()
+            val found = named?.let { "\n\n(The phone looked in the Vault. This is there: ${VaultOutline(listOf(it)).lines().single()})" }.orEmpty()
             fun wrong(r: AiReading?) = r?.problems(known, today, talking)?.plus(lost(r).map { "$it must be the value of a field in the login of a SECRET action." })
                 ?.plus(r.actions.mapIndexedNotNull { i, a -> "The message names \"${named?.title}\", a project in the Vault, but the login of action ${i + 1} has no project. If it belongs to that project, give it.".takeIf { named != null && a.smartKind == SmartKind.SECRET && a.login?.project.isNullOrBlank() } })
                 ?.plus(r.actions.mapNotNull { a -> a.card?.takeIf { c -> talk.cards.none { it.first == c } }?.let { "There is no card $it. Leave card out for something new." } })
@@ -213,7 +217,7 @@ When the talk goes on, the message has what was said before and the cards on the
                 if (onScreen.isNotEmpty()) append("The cards on the screen now, with their own changes in them:\n").append(onScreen.joinToString("\n")).append("\n\n")
                 append("Now they say:\n")
             }
-            val message = before + text + (if (digits == text) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters)")
+            val message = before + text + found + (if (digits == text) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters)")
             var reply = ask(message, false)
             var reading = AiReading.parse(reply)
             val problems = wrong(reading) ?: listOf("It was not one valid JSON object in the asked form.")
@@ -236,7 +240,8 @@ When the talk goes on, the message has what was said before and the cards on the
                 }.map { null to it }
             val removed = good.remove.filter { n -> talk.cards.any { it.first == n } && cards.none { it.first == n } }.toSet()
             return Heard(
-                say = masked.blank(good.say.trim()), ask = good.ask.take(3).map { q -> AiAsk(masked.blank(q.text.trim()), q.options.map { masked.blank(it.trim()) }.filter { it.isNotEmpty() }.distinct().take(5)) },
+                say = masked.blank(good.say.trim()), // A question without answers to choose from, beside a card that already shows what is missing, only gets in the way.
+                ask = good.ask.filter { it.options.size >= 2 || cards.isEmpty() && talk.cards.isEmpty() }.take(2).map { q -> AiAsk(masked.blank(q.text.trim()), q.options.map { masked.blank(it.trim()) }.filter { it.isNotEmpty() }.distinct().take(5)) },
                 cards = cards.distinctBy { it.first ?: it }, removed = removed,
                 // Only cards that they have seen exactly like this are saved by a word.
                 save = good.save && cards.isEmpty() && removed.isEmpty() && good.ask.isEmpty() && talk.cards.isNotEmpty(),
@@ -307,7 +312,7 @@ When the talk goes on, the message has what was said before and the cards on the
         }
 
         /** Everything the AI is told. The user's words are the message itself. */
-        internal fun prompt(now: LocalDateTime, lists: Lists, habits: List<String>, rules: List<String>, defaults: List<String> = emptyList(), corrections: List<String> = emptyList(), locks: String = "none", names: List<String> = emptyList(), fixes: List<String> = emptyList(), vault: VaultOutline? = null, talking: Boolean = false): String {
+        internal fun prompt(now: LocalDateTime, lists: Lists, habits: List<String>, rules: List<String>, defaults: List<String> = emptyList(), corrections: List<String> = emptyList(), locks: String = "none", names: List<String> = emptyList(), fixes: List<String> = emptyList(), vault: VaultOutline? = null, talking: Boolean = false, vaultWaiting: Boolean = false): String {
             fun Map<String, Lists.Named>.lines() = if (isEmpty()) "(none)" else entries.joinToString("; ") { (code, n) -> "$code = ${n.name}" + if (n.info.isBlank()) "" else " (${n.info})" }
             return """
 You are the understanding of Lifora, one person's private life and money app in Bangladesh. The message is what they just said or typed, in Bangla, English or both, often through speech-to-text, so words may be misheard, misspelled or run together. Work out what they really mean, the way a good personal assistant would, and arrange it. Judge by the meaning of the whole message, never by single words: a price inside a plan is not an expense, and "I must buy" is not money already spent.
@@ -323,7 +328,7 @@ kind, one of:
 - EXPENSE money spent; INCOME money received or earned; TRANSFER money moved between their own accounts, cash taken out or put in included (account is where it leaves, toAccount where it arrives); LEND money given that will come back; BORROW money taken that must be paid back (LEND and BORROW need person). Money someone gives back to them is INCOME, money they give back is EXPENSE.
 - SHOPPING things to get later, also when they only say they need, want or are out of something that is bought ("লাগবে", "শেষ হয়ে গেছে"), medicines and ointments included. It is not a TASK. Put each in items as {"name":"","quantity":"","medicine":true or false}. Every thing they named gets its own item, also a name you do not recognise ("নাপা সেকলো" are two medicines, two items). If they said when, or want reminding, set date/time/remind on this same action.
 - TASK something else to do or be reminded of, a payment that is still to be made included. NOTE something to keep. IDEA an idea or a plan to think about.
-- SECRET something for their encrypted Vault: a username, password, PIN, API key, token, card, server, signing key or other login. Also when they only tell facts to keep about one (whose key it is, which account it came from, what it is used for) and the value itself is not said. You put things into the Vault; of what is in it you only know the names listed below, never a value. Changing or finding a password some time later is a TASK.
+- SECRET something for their encrypted Vault: a username, password, PIN, API key, token, card, server, signing key or other login. Also when they only tell facts to keep about one (whose key it is, which account it came from, what it is used for) and the value itself is not said. You put things into the Vault; of what is in it you know the names and open facts listed below, never a password, key or user name. Changing or finding a password some time later is a TASK.
 - PHONE_LOCK the phone itself should turn its screen off and lock, after a while or at a time, or such a lock should be called off or moved ("আধা ঘণ্টা পর ফোন লক হয়ে যাবে", "রাত ১১টার পর যেন আর ফোন চালাতে না পারি"). Only when the phone is to do it by itself: being reminded to put the phone away is a TASK, a phone's password is a SECRET.
 
 title: only the essence, in a few words, as a tidy person would write it in a notebook. Never the user's sentence, never words said to the app ("add", "write down", "remind me"), never the amount, date or time (they have their own fields). For money it is what it was for: the thing, not the story. Write it in the user's language and script (Bangla speech in Bangla letters, never Bangla in Latin letters) with correct spelling; repair misheard ordinary words from context, medicines and well-known brands in their usual spelling. Names are different, see names.
@@ -360,7 +365,7 @@ Businesses: ${lists.businesses.lines()}
 Categories: ${lists.categories.lines()}
 People: ${lists.people.joinToString(", ").ifEmpty { "(none)" }}
 Projects: ${lists.projects.lines()}
-In the Vault (names only; places are named by what they hold): ${vault?.lines()?.joinToString("\n") { "- $it" }?.let { if (it.isEmpty()) "(empty)" else "\n" + it } ?: "(not known, so do not ask or say anything about what is there)"}
+What is in the Vault (names and open facts; filled places hold something you may not see): ${vault?.lines()?.joinToString("\n") { "- $it" }?.let { if (it.isEmpty()) "(empty)" else "\n" + it } ?: if (vaultWaiting) "(not read yet. The app shows them a button to let you see the names. Do not say you cannot see it, and do not guess what is there)" else "(they keep this from you, so do not ask or say anything about what is there)"}
 Names they use: ${names.joinToString(", ").ifEmpty { "(none)" }}
 Phone locks set now: $locks
 """.trim() +

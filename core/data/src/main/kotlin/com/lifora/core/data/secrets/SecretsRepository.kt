@@ -180,13 +180,44 @@ class SecretsRepository @Inject constructor(
         runCatching { outlineFile.writeBytes(cipher.encrypt(json.encodeToString(VaultOutline.serializer(), o).toByteArray(), OUTLINE)) }
     }
 
+    /** The Vault has something in it to know, may be known, and has not been read yet. */
+    suspend fun namesWaiting(): Boolean = state.value != VaultState.NOT_SET_UP && sharesNames.first() && outline() == null
+
+    /**
+     * Reads only the names, right after a successful fingerprint: the Vault itself stays locked. The key is wiped at once.
+     * False when fingerprints are not set up for the Vault (any more).
+     */
+    suspend fun readNamesWithBiometric(): Boolean = withContext(io) {
+        val wrapped = readMeta()?.wrappedByBiometric ?: return@withContext false
+        val key = runCatching { biometricKey.unwrap(b64d.decode(wrapped)) }.getOrNull() ?: return@withContext false
+        readNames(key)
+        key.fill(0)
+        true
+    }
+
+    /** The same with the master password; wrong ones count as when unlocking. A Vault that was locked is locked again. */
+    suspend fun readNamesWithPassword(password: CharArray): UnlockResult = withContext(io) {
+        val open = vaultKey.value != null
+        val r = unlock(password)
+        if (r is UnlockResult.Success) {
+            vaultKey.value?.let { readNames(it) }
+            if (!open) lock()
+        }
+        r
+    }
+
+    private suspend fun readNames(key: ByteArray) = keepOutline(VaultOutline.of(dao.observeActive().first().mapNotNull { decryptOrNull(key, it) }))
+
     private fun forgetOutline() { outline = null; outlineFile.delete() }
 
     init {
         // While unlocked: keep the list of expiry dates (item id and date only, never a title or value), so the
         // daily check can remind about them while the vault is locked.
         scope.launch {
-            combine(dao.observeActive(), vaultKey, sharesNames) { rows, key, on -> if (key == null || !on) null else VaultOutline.of(rows.mapNotNull { decryptOrNull(key, it) }) }
+            combine(dao.observeActive(), vaultKey, sharesNames) { rows, key, on -> if (key == null || !on) null else {
+                    // Locking wipes the key: what was read with a wiped one is not the Vault.
+                    VaultOutline.of(rows.mapNotNull { decryptOrNull(key, it) }).takeIf { key.any { b -> b != 0.toByte() } }
+                } }
                 .flowOn(io).collect { o -> if (o != null) keepOutline(o) }
         }
         scope.launch { combine(items, vaultKey) { l, k -> l to k }.collect { (l, k) -> if (k != null) VaultExpiryIndex.update(context, l) } }

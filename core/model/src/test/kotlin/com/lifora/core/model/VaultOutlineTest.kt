@@ -19,8 +19,8 @@ import org.junit.Test
 class VaultOutlineTest {
     private val app = SecretItem(
         "1", template = SecretTemplate.APP_PROJECT.name, title = "Lifora", notes = "private-note", updatedAt = 2,
-        fields = listOf(SecretField("a", labelKey = "username", type = FieldType.USERNAME, value = "secret-user"), SecretField("b", label = "own-label", type = FieldType.TEXT, value = "own-value")),
-        sections = listOf(SecretSection("s", "Voice API (Gemini)", SectionTemplate.API_KEYS.name, listOf(SecretField("c", labelKey = "api_key", type = FieldType.SECRET, value = "secret-key-1"), SecretField("d", labelKey = "note", type = FieldType.MULTILINE)))),
+        fields = listOf(SecretField("a", labelKey = "username", type = FieldType.USERNAME, value = "secret-user"), SecretField("b", label = "own-label", type = FieldType.TEXT, value = "own-value"), SecretField("r", labelKey = "repository", type = FieldType.URL, value = "https://github.com/me/app?token=hidden-token"), SecretField("w", labelKey = "website", type = FieldType.URL, value = "https://user:hidden-pass@example.com"), SecretField("h", labelKey = "hosting", type = FieldType.TEXT, value = "key abcd1234efgh5678ijkl9012")),
+        sections = listOf(SecretSection("s", "Voice API (Gemini)", SectionTemplate.API_KEYS.name, listOf(SecretField("p", labelKey = "provider", value = "Gemini"), SecretField("c", labelKey = "api_key", type = FieldType.SECRET, value = "secret-key-1"), SecretField("d", labelKey = "note", type = FieldType.MULTILINE)))),
     )
     private val outline = VaultOutline.of(listOf(app, SecretItem("2", title = "someone@example.com", updatedAt = 1), SecretItem("3", title = "Card 4111 1111 1111", updatedAt = 1), SecretItem("4", template = "LOGIN", title = "Gmail")))
 
@@ -28,14 +28,16 @@ class VaultOutlineTest {
     fun onlyNamesLeaveTheVault() {
         val text = outline.lines().joinToString("\n")
         assertEquals(listOf("Lifora", "Gmail"), outline.names)
-        assertTrue(text, "\"Voice API (Gemini)\" API_KEYS (filled: api_key; empty: note)" in text)
-        listOf("secret-user", "secret-key-1", "own-label", "own-value", "private-note").forEach { assertFalse(it, it in text) }
+        assertTrue(text, "\"Voice API (Gemini)\" API_KEYS (provider = Gemini; filled: api_key; empty: note)" in text)
+        assertTrue(text, "repository = https://github.com/me/app" in text)
+        listOf("hidden-token", "hidden-pass", "abcd1234", "secret-user", "secret-key-1", "own-label", "own-value", "private-note").forEach { assertFalse(it, it in text) }
     }
 
     @Test
     fun aProjectIsHeardInASentence() {
         assertEquals("Lifora", outline.namedIn("আমাদের লাইফোরার ভয়েসের জন্য আরেকটা কী")?.title)
         assertEquals("Lifora", outline.namedIn("লাইপোরা অ্যাপে রাখো")?.title)
+        assertEquals("one name written as two words", "Lifora", outline.namedIn("আচ্ছা আমাদের লাইফ ওরা অ্যাপস এর প্রজেক্টের জন্য")?.title)
         assertNull(outline.namedIn("জিমেইলের পাসওয়ার্ড লিখে রাখো"))
     }
 

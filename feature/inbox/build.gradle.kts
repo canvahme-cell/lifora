@@ -8,6 +8,8 @@ android {
 
 dependencies {
     implementation(projects.core.ai)
+    implementation(projects.feature.lock)
+    implementation(libs.androidx.appcompat)
     implementation(projects.core.scan)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)

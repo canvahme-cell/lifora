@@ -201,6 +201,7 @@ class CaptureFlowViewModel @Inject constructor(
         reading = viewModelScope.launch {
             try {
                 vault.value = secrets.outline()
+                namesWaiting.value = secrets.namesWaiting()
                 val h = understanding.talk(t, before.forAi(memory.justSaved()))
                 place.value = smart.moneyPlace()
                 unanswered = null
@@ -215,6 +216,24 @@ class CaptureFlowViewModel @Inject constructor(
                 aiError.value = (e as? com.lifora.core.ai.AiException)?.kind?.name ?: com.lifora.core.ai.AiException.Kind.NETWORK.name
             }
             aiBusy.value = false
+        }
+    }
+
+    /** The names in the Vault are not known yet: the screen offers to read them. */
+    val namesWaiting = MutableStateFlow(false)
+    val vaultFingerprint: Boolean get() = secrets.biometricEnabled()
+    /** Why the names could not be read: "wrong", or until when it is locked. */
+    val namesError = MutableStateFlow<String?>(null)
+
+    /** Lets Lifora know the names in the Vault, after a fingerprint ([password] null) or with the master password; then it looks again with [again]. */
+    fun readNames(password: String?, again: String) {
+        viewModelScope.launch {
+            namesError.value = null
+            val ok = if (password == null) secrets.readNamesWithBiometric()
+            else secrets.readNamesWithPassword(password.toCharArray()) is com.lifora.core.data.secrets.UnlockResult.Success
+            vault.value = secrets.outline()
+            namesWaiting.value = secrets.namesWaiting()
+            if (ok && vault.value != null) send(again) else namesError.value = "wrong"
         }
     }
 
@@ -823,6 +842,8 @@ fun FloatingCapture(
         androidx.compose.animation.AnimatedVisibility(shown, enter = slideInVertically { it } + fadeIn()) {
             Column(
                 Modifier.fillMaxWidth()
+                    // A long talk stays below the clock and the camera.
+                    .statusBarsPadding()
                     .background(LiforaThemeExtras.colors.glassFillStrong.copy(alpha = 1f).compositeOver(MaterialTheme.colorScheme.surface), RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .padding(horizontal = 20.dp, vertical = 18.dp)

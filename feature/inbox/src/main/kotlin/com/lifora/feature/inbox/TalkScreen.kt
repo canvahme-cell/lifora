@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -63,6 +65,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,9 +78,13 @@ import com.lifora.core.model.records.LinkTools
 import com.lifora.core.model.smart.AiAsk
 import com.lifora.core.model.smart.Batch
 import com.lifora.core.model.smart.SmartKind
+import com.lifora.core.ui.LiforaTextField
 import com.lifora.core.ui.VoicePrefs
 import com.lifora.core.ui.VoiceSpeaker
 import com.lifora.core.ui.rememberVoiceInput
+import com.lifora.feature.lock.canUseStrongBiometric
+import com.lifora.feature.lock.findFragmentActivity
+import com.lifora.feature.lock.showStrongBiometricPrompt
 import kotlinx.coroutines.delay
 
 private val Pink = Color(0xFFEC4899)
@@ -179,12 +187,49 @@ internal fun TalkScreen(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?) {
                     TextButton(onClick = vm::retry, modifier = Modifier.padding(start = 26.dp)) { Text(stringResource(R.string.cap_ai_again)) }
                 }
             }
+            val waiting by vm.namesWaiting.collectAsStateWithLifecycle()
+            if (waiting && !busy && (talk.cards.any { it.p.kind == SmartKind.SECRET } || VAULT.any { talk.words.contains(it, ignoreCase = true) })) VaultNames(vm)
             TalkCards(vm, onOpenVault) { if (!busy) talk.asks.forEach { Question(it) { a -> vm.send(a) } } }
             if (!busy && talk.cards.none { it.p.kind == SmartKind.SECRET } && "•••" !in talk.words) {
                 TextButton(onClick = vm::keepWords, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.cap_keep_inbox)) }
             }
         }
         Composer(vm, busy)
+    }
+}
+
+/** Only decides whether the offer below is shown. */
+private val VAULT = listOf("ভল্ট", "ভোল্ট", "vault")
+
+/** Lets Lifora read the names in the Vault, once: a fingerprint, or the master password. The Vault stays locked. */
+@Composable
+private fun VaultNames(vm: CaptureFlowViewModel) {
+    val context = LocalContext.current
+    val activity = remember(context) { context.findFragmentActivity() }
+    val finger = remember { vm.vaultFingerprint && activity != null && canUseStrongBiometric(context) }
+    val problem by vm.namesError.collectAsStateWithLifecycle()
+    var typing by rememberSaveable { mutableStateOf(false) }
+    // Never saved with the screen.
+    var password by remember { mutableStateOf("") }
+    val again = stringResource(R.string.talk_names_again)
+    val title = stringResource(R.string.talk_names_title)
+    val sub = stringResource(R.string.talk_names_desc)
+    val usePassword = stringResource(R.string.talk_names_password)
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().background(Violet.copy(alpha = 0.09f), shape).border(1.dp, Violet.copy(alpha = 0.28f), shape).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (typing || !finger) {
+            LiforaTextField(password, { password = it }, stringResource(R.string.talk_names_master), keyboardType = KeyboardType.Password, visualTransformation = PasswordVisualTransformation(), isError = problem != null)
+            GradientButton(stringResource(R.string.talk_names_ok), { val p = password; password = ""; vm.readNames(p, again) }, enabled = password.isNotEmpty(), modifier = Modifier.fillMaxWidth())
+        } else {
+            GradientButton(stringResource(R.string.talk_names_finger), { showStrongBiometricPrompt(activity!!, title, sub, usePassword) { vm.readNames(null, again) } }, icon = Icons.Outlined.Fingerprint, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = { typing = true }) { Text(usePassword) }
+        }
+        if (problem != null) Text(stringResource(R.string.talk_names_wrong), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
 

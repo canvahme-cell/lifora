@@ -67,6 +67,15 @@ class TalkTest {
     }
 
     @Test
+    fun aCarelessAnswerIsSentBack() {
+        val action = """"actions":[{"kind":"SECRET","title":"Voice API (Gemini)","login":{"template":"API_KEY","service":"Gemini","fields":[]}}]"""
+        val h = hear("জেমিনির নতুন একটা এপিআই কী নিয়েছি", Understanding.Talk(), """{"say":"কী সAVE-এর জন্য প্রস্তুত","ask":[{"text":"কোথায় রাখতে চান? লিঙ্ক আছে?","options":[]}],$action}""", """{"say":"কার্ডটা তৈরি।","ask":[{"text":"লিঙ্ক আছে?","options":[]}],$action}""")
+        assertTrue(listOf("half Latin letters", "asks two things", "has no options").all { it in sent.last() })
+        assertEquals("কার্ডটা তৈরি।", h.say)
+        assertTrue("a question that leads nowhere is not shown", h.ask.isEmpty())
+    }
+
+    @Test
     fun aProjectOfTheVaultIsNotForgotten() {
         val vault = VaultOutline(listOf(VaultOutline.Entry("Lifora", "APP_PROJECT")))
         val h = hear(
@@ -75,6 +84,7 @@ class TalkTest {
             """{"actions":[{"kind":"SECRET","title":"Voice API (Gemini)","login":{"template":"API_KEY","project":"Lifora","service":"Gemini","fields":[]}}]}""", vault = vault,
         )
         assertTrue("told what was wrong", "names \"Lifora\"" in sent.last())
+        assertTrue("told what the phone found", "The phone looked in the Vault. This is there: \"Lifora\"" in sent.first())
         assertEquals("Lifora", h.cards.single().second.secret!!.project)
         assertEquals(SmartKind.SECRET, h.cards.single().second.kind)
     }

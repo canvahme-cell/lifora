@@ -133,10 +133,14 @@ real AI yet.
 - **What the AI gets each time:** the talk so far, the cards as they are now (own changes included), what was saved in the last
   half hour, and the new words. It gives back only what changes; the phone merges it (`Understanding.merge`): an account the user
   picked, a password on a card and names they put right stay. "Save it" only works when that answer changes nothing.
-- **Names in the Vault:** `VaultOutline`, titles of entries and parts and which built-in places are filled. Never a value, user
+- **Names in the Vault:** `VaultOutline`, titles of entries and parts and which built-in places are filled. Never a secret, user
   name, note or a field's own name; titles that look like an address, a number or a key are left out. Made while the Vault is
   open, kept encrypted on the phone, switched off in the Vault's settings. If a project of the Vault is named and the AI leaves
-  it out, it is asked once more. The user agreed to this on 2026-12-25; websites, package names and repositories are not given.
+  it out, it is asked once more. The user asked for more on 2026-12-25: open facts in built-in
+  places (`VaultOutline.OPEN`: website, package, repository, provider…) are given too, without log-in or question parts. If the
+  names were never read, the talk offers it: a fingerprint or the master password reads them and the Vault stays locked. The
+  Vault's key itself is never kept open for the talk.
+- **Careless answers are sent back once:** half Bangla, half Latin words, two questions in one, a question without options.
 - **New things:** a project, account or business is opened when the card is saved, and only if the user wanted it.
 - **Memory:** the talk is in the app's memory only (`TalkMemory`, 30 minutes) and never when a login is in it.
 - Not measured with a real AI yet.

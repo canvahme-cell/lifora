@@ -390,4 +390,12 @@
     <string name="talk_vault_part">Found in your Vault: %1$s. A new part is opened in it.</string>
     <string name="talk_vault_new">Not in your Vault yet: %1$s is opened as new.</string>
     <string name="talk_speak">Speak</string>
+    <string name="talk_names_title">Let me see the names in your Vault</string>
+    <string name="talk_names_desc">Needed once. I only get names and open facts such as a website. Passwords and keys stay hidden, and the Vault stays locked.</string>
+    <string name="talk_names_finger">Use fingerprint</string>
+    <string name="talk_names_password">Use the master password</string>
+    <string name="talk_names_master">Master password</string>
+    <string name="talk_names_ok">Show the names</string>
+    <string name="talk_names_wrong">That did not work. Check the password. After several wrong tries the Vault waits a while.</string>
+    <string name="talk_names_again">You can see the names in the Vault now. Look again.</string>
 </resources>

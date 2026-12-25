@@ -154,6 +154,11 @@ data class AiReading(
      */
     fun problems(said: String, today: LocalDate? = null, talking: Boolean = false): List<String> = buildList {
         if (actions.isEmpty() && !(talking && (say.isNotBlank() || ask.isNotEmpty() || remove.isNotEmpty() || save))) add("\"actions\" is empty; give at least one action.")
+        if (talking) {
+            if ((listOf(say) + ask.map { it.text } + ask.flatMap { it.options }).any { BROKEN.containsMatchIn(it) }) add("say or ask has a word that is half Bangla, half Latin letters. Write each word in one script, in clean everyday language.")
+            if (ask.any { it.text.count { c -> c == '?' } > 1 }) add("One question asks two things. Ask only the one that decides what is saved.")
+            if (ask.any { it.options.count { o -> o.isNotBlank() } < 2 }) add("A question has no options. Give 2 to 4 answers to choose from, or leave the question out: what is only missing has its own place on the card.")
+        }
         actions.forEachIndexed { i, a ->
             val n = i + 1
             if (a.smartKind == null) add("Action $n has the unknown kind \"${a.kind}\".")
@@ -203,6 +208,7 @@ data class AiReading(
     })
 
     companion object {
+        private val BROKEN = Regex("[\\u0980-\\u09FF][A-Za-z]")
         private val TYPED = setOf("USERNAME", "PASSWORD", "EMAIL", "URL", "PHONE", "PIN", "OTP", "SECRET", "NUMBER")
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }

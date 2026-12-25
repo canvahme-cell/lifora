@@ -390,4 +390,12 @@
     <string name="talk_vault_part">ভল্টে পেয়েছি: %1$s। এর ভেতরে নতুন অংশ খোলা হবে।</string>
     <string name="talk_vault_new">ভল্টে নেই: %1$s নতুন করে খোলা হবে।</string>
     <string name="talk_speak">মুখে বলুন</string>
+    <string name="talk_names_title">ভল্টের নামগুলো দেখতে দিন</string>
+    <string name="talk_names_desc">একবারই লাগবে। আমি শুধু নাম আর ওয়েবসাইটের মতো সাধারণ তথ্য পাব। পাসওয়ার্ড ও কী দেখব না, ভল্টও বন্ধই থাকবে।</string>
+    <string name="talk_names_finger">আঙুলের ছাপ দিন</string>
+    <string name="talk_names_password">মাস্টার পাসওয়ার্ড দেব</string>
+    <string name="talk_names_master">মাস্টার পাসওয়ার্ড</string>
+    <string name="talk_names_ok">নামগুলো দেখাও</string>
+    <string name="talk_names_wrong">হয়নি। পাসওয়ার্ড মিলিয়ে দেখুন। কয়েকবার ভুল হলে ভল্ট কিছুক্ষণ অপেক্ষা করায়।</string>
+    <string name="talk_names_again">এবার ভল্টের নামগুলো দেখতে পাচ্ছ। আবার মিলিয়ে দেখো।</string>
 </resources>

@@ -31,7 +31,7 @@ const val VOICE_ACTION = "com.lifora.app.VOICE"
  * widget's note button. Lifora itself does not open; the user returns to where they were.
  */
 @AndroidEntryPoint
-class QuickCaptureActivity : ComponentActivity() {
+class QuickCaptureActivity : androidx.fragment.app.FragmentActivity() { // the fingerprint window needs one
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var lock: AppLockManager
 
