@@ -160,7 +160,10 @@ class AssistantFlowTest {
             answers += listOf(look, found, """{"say":"চা যোগ করি?","actions":[{"kind":"EXPENSE","title":"চা","amount":20}]}""")
             click("আজ কী কী কাজ বাকি আছে?")
             wait("দোকান ভাড়া দেওয়া")
-            compose.onNode(hasContentDescription("শেষ হয়েছে: দোকান ভাড়া দেওয়া")).performClick()
+            // The name comes with the answer; the button once the task itself is read.
+            val tick = hasContentDescription("শেষ হয়েছে: দোকান ভাড়া দেওয়া")
+            compose.waitUntilAtLeastOneExists(tick, 20_000)
+            compose.onNode(tick).performClick()
             eventually("ticked on the card") { records.get(rent)!!.doneAt != null }
             shot("agent_11_answer")
             say("চা ২০ টাকা")
