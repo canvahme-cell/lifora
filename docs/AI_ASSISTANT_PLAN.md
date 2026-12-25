@@ -116,7 +116,7 @@ real AI yet.
   the values back, only into a login. A mark the AI leaves out still becomes a Vault card. A password said aloud is turned
   into typed letters by the phone (`BanglaLatin.typed`), which is rougher than the AI was ("সানি" is sani, not sunny).
 - **What the AI says:** kind SECRET also covers facts about a key that was not said. It names the project, service, purpose
-  and section; it knows nothing of what is in the Vault, and is not told.
+  and section; of the Vault it only knows names (next part).
 - **Where it goes:** `core/model/.../secrets/VaultPlacer.kt`, on the phone, after unlocking. Same project and section: added
   there, old and new value side by side. Project only: a new section. No project: a new one. Several fit: the user chooses.
   `VaultIntakeScreen` shows it before anything is saved. Staged logins live in memory for at most 15 minutes.
@@ -124,3 +124,19 @@ real AI yet.
   the understanding (never anything from the Vault). An unknown name stays as heard and is asked about on the card; the answer
   is kept in the encrypted brain file (`BrainState.names`), never when it has digits or signs in it.
 - The new prompt has not been measured with a real AI yet.
+
+### A talk instead of one answer (2026-12-25)
+
+- **Screen:** `feature/inbox/TalkScreen.kt` (state in `Talk.kt`). The first words become a message, Lifora answers with a line,
+  cards, and at most two questions with answers to tap. Answers and corrections are tapped, typed, spoken or made on the card.
+  Spoken, shared and copied words are sent by themselves; typed words wait for Send. Without an AI the old screen stays.
+- **What the AI gets each time:** the talk so far, the cards as they are now (own changes included), what was saved in the last
+  half hour, and the new words. It gives back only what changes; the phone merges it (`Understanding.merge`): an account the user
+  picked, a password on a card and names they put right stay. "Save it" only works when that answer changes nothing.
+- **Names in the Vault:** `VaultOutline`, titles of entries and parts and which built-in places are filled. Never a value, user
+  name, note or a field's own name; titles that look like an address, a number or a key are left out. Made while the Vault is
+  open, kept encrypted on the phone, switched off in the Vault's settings. If a project of the Vault is named and the AI leaves
+  it out, it is asked once more. The user agreed to this on 2026-12-25; websites, package names and repositories are not given.
+- **New things:** a project, account or business is opened when the card is saved, and only if the user wanted it.
+- **Memory:** the talk is in the app's memory only (`TalkMemory`, 30 minutes) and never when a login is in it.
+- Not measured with a real AI yet.

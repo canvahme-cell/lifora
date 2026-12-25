@@ -23,6 +23,7 @@ import com.lifora.core.database.entity.SecretLogEntity
 import com.lifora.core.database.entity.SpaceEntity.Companion.PERSONAL_SPACE_ID
 import com.lifora.core.model.TrashedItem
 import com.lifora.core.model.secrets.SecretItem
+import com.lifora.core.model.secrets.VaultOutline
 import com.lifora.core.model.secrets.SecretTemplate
 import com.lifora.core.security.vault.BiometricVaultKey
 import com.lifora.core.security.vault.VaultCrypto
@@ -126,6 +127,7 @@ class SecretsRepository @Inject constructor(
     private val clock: Clock,
     @IoDispatcher private val io: CoroutineDispatcher,
     @ApplicationScope private val scope: CoroutineScope,
+    private val cipher: com.lifora.core.security.FileCipher,
 ) : TrashSource {
     private val json = Json { ignoreUnknownKeys = true }
     private val metaFile = File(context.noBackupFilesDir, "vault_meta.json")
@@ -150,9 +152,43 @@ class SecretsRepository @Inject constructor(
         if (key == null) emptyList() else rows.mapNotNull { decryptOrNull(key, it) }
     }.flowOn(io)
 
+    // ---------------------------------------------------------------- what the AI may know: names only
+
+    private val outlineFile = File(context.noBackupFilesDir, "vault_names.bin")
+    private var outline: VaultOutline? = null
+
+    /** The names of the entries and their parts may be given to the AI, so it knows where something belongs. */
+    val sharesNames: Flow<Boolean> get() = context.vaultPrefs.data.map { it[SHARE_NAMES] ?: true }
+
+    suspend fun setSharesNames(on: Boolean) = withContext(io) {
+        context.vaultPrefs.edit { it[SHARE_NAMES] = on }
+        if (!on) forgetOutline()
+    }
+
+    /**
+     * The names in the Vault as they were when it was last open; null when that is not known or not allowed. It has no
+     * value in it, and is kept encrypted on this phone so that it can be used while the Vault is locked.
+     */
+    suspend fun outline(): VaultOutline? = withContext(io) {
+        if (!sharesNames.first()) return@withContext null
+        outline ?: runCatching { json.decodeFromString(VaultOutline.serializer(), String(cipher.decrypt(outlineFile.readBytes(), OUTLINE))) }.getOrNull()?.also { outline = it }
+    }
+
+    private fun keepOutline(o: VaultOutline) {
+        if (o == outline) return
+        outline = o
+        runCatching { outlineFile.writeBytes(cipher.encrypt(json.encodeToString(VaultOutline.serializer(), o).toByteArray(), OUTLINE)) }
+    }
+
+    private fun forgetOutline() { outline = null; outlineFile.delete() }
+
     init {
         // While unlocked: keep the list of expiry dates (item id and date only, never a title or value), so the
         // daily check can remind about them while the vault is locked.
+        scope.launch {
+            combine(dao.observeActive(), vaultKey, sharesNames) { rows, key, on -> if (key == null || !on) null else VaultOutline.of(rows.mapNotNull { decryptOrNull(key, it) }) }
+                .flowOn(io).collect { o -> if (o != null) keepOutline(o) }
+        }
         scope.launch { combine(items, vaultKey) { l, k -> l to k }.collect { (l, k) -> if (k != null) VaultExpiryIndex.update(context, l) } }
     }
 
@@ -610,6 +646,7 @@ class SecretsRepository @Inject constructor(
         dao.clearLog()
         biometricKey.delete()
         metaFile.delete()
+        forgetOutline()
         context.vaultPrefs.edit { it.clear() }
         setUp.value = false
     }
@@ -675,6 +712,8 @@ class SecretsRepository @Inject constructor(
     private companion object {
         const val MAX_ATTEMPTS = 5
         val AUTO_LOCK = stringPreferencesKey("auto_lock")
+        val SHARE_NAMES = androidx.datastore.preferences.core.booleanPreferencesKey("share_names")
+        const val OUTLINE = "vault_names"
         val FAILED = intPreferencesKey("failed")
         val ROUND = intPreferencesKey("round")
         val LOCKOUT_UNTIL = longPreferencesKey("lockout_until")

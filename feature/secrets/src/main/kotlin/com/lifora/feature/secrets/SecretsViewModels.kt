@@ -390,6 +390,8 @@ class VaultSettingsViewModel @Inject constructor(private val repo: SecretsReposi
     private val _newCode = MutableStateFlow<String?>(null)
     val newCode: StateFlow<String?> = _newCode.asStateFlow()
 
+    val sharesNames: StateFlow<Boolean> = repo.sharesNames.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    fun setSharesNames(on: Boolean) = viewModelScope.launch { repo.setSharesNames(on) }
     fun setAutoLock(v: VaultAutoLock) = viewModelScope.launch { repo.setAutoLock(v) }
     fun enableBiometricAfterPrompt() = viewModelScope.launch { _bio.value = repo.enableBiometric() }
     fun disableBiometric() = viewModelScope.launch {

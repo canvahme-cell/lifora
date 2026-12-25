@@ -76,6 +76,7 @@ fun CaptureSheet(
         flow.reset()
         runCatching { focus.requestFocus() }
     }
+    val talking = flow.talk.collectAsStateWithLifecycle().value.started && phase == CapturePhase.Editing
     // Animate the sheet away, then remove it.
     val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }
 
@@ -91,7 +92,8 @@ fun CaptureSheet(
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
                 .imePadding()
-                .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                // The talk scrolls by itself, above the place to answer.
+                .then(if (talking) Modifier else Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())),
         ) {
             androidx.compose.animation.AnimatedContent(
                 targetState = phase is CapturePhase.Saved || phase is CapturePhase.Added || phase is CapturePhase.Many || phase is CapturePhase.LinkSaved || phase is CapturePhase.AddedAll,
@@ -111,8 +113,10 @@ fun CaptureSheet(
                         accounts = accounts, businesses = businesses, place = flow.place.collectAsStateWithLifecycle().value,
                     )
                 } else {
-                    Column {
-                        Text(stringResource(R.string.capture_title), style = MaterialTheme.typography.headlineSmall)
+                    if (talking) TalkScreen(flow, onOpenVault = { onOpenVault(); close() })
+                    else Column {
+                        val asks by flow.aiReady.collectAsStateWithLifecycle()
+                        if (asks) TalkGreeting(flow) else Text(stringResource(R.string.capture_title), style = MaterialTheme.typography.headlineSmall)
                         Spacer(Modifier.size(12.dp))
                         OutlinedTextField(
                             value = text,
@@ -130,13 +134,15 @@ fun CaptureSheet(
                         CompletionChips(text, categories, people, flow::setText)
                         val parts by flow.parts.collectAsStateWithLifecycle()
                         val aiReady by flow.aiReady.collectAsStateWithLifecycle()
-                        val cards by flow.cards.collectAsStateWithLifecycle()
                         if (!aiReady) SplitHint(parts) { flow.saveParts(parts) }
                         LinkHint(text)
-                        if (cards == null && (!aiReady || suggestion != null)) LiveSuggestion(suggestion, categories)
-                        AiPanel(flow, onOpenVault = { onOpenVault(); close() })
+                        if (!aiReady || (suggestion != null && suggestion?.kind != com.lifora.core.model.smart.SmartKind.SECRET)) LiveSuggestion(suggestion, categories)
+                        if (asks) AskButton(flow)
                         Spacer(Modifier.size(6.dp))
-                        val voice = com.lifora.core.ui.rememberVoiceInput { heard -> flow.setText(if (text.isBlank()) heard else "$text $heard") }
+                        val voice = com.lifora.core.ui.rememberVoiceInput { heard ->
+                            val all = if (text.isBlank()) heard else "$text $heard"
+                            if (asks) { flow.fromVoice = true; flow.give(all) } else flow.setText(all)
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AssistChip(
                                 onClick = { voice() },
@@ -173,18 +179,17 @@ fun CaptureSheet(
                                 Spacer(Modifier.size(12.dp))
                             }
                             // A login / key goes to the encrypted Vault, never saved to the Inbox in the clear.
-                            if (cards == null && flow.looksSecret.collectAsStateWithLifecycle().value) {
+                            val secret = flow.looksSecret.collectAsStateWithLifecycle().value
+                            if (asks) {
+                                val link = com.lifora.core.model.records.LinkTools.onlyLink(text) != null
+                                if (!secret && text.isNotBlank()) com.lifora.core.designsystem.component.GlassButton(stringResource(if (link) R.string.cap_save_link else R.string.cap_keep_inbox), flow::save)
+                            } else if (secret) {
                                 GradientButton(
                                     stringResource(R.string.cap_save_vault),
                                     onClick = { if (flow.stageSecret()) { onOpenVault(); close() } },
                                     icon = Icons.Outlined.Lock,
                                     enabled = text.isNotBlank(),
                                 )
-                            } else if (cards != null) {
-                                // The cards have their own "Add"; keeping the words for later is the second choice.
-                                if (cards?.any { it.p.kind == com.lifora.core.model.smart.SmartKind.SECRET } != true) {
-                                    com.lifora.core.designsystem.component.GlassButton(stringResource(R.string.cap_keep_inbox), flow::save)
-                                }
                             } else {
                                 GradientButton(
                                     stringResource(if (com.lifora.core.model.records.LinkTools.onlyLink(text) != null) R.string.cap_save_link else R.string.capture_save),

@@ -95,7 +95,7 @@ class LedgerAndVaultTest {
 
     @Test
     fun vaultSetupUnlockRecover() = runBlocking {
-        val vault = SecretsRepository(context, db.secretDao(), BiometricVaultKey(), clock, Dispatchers.IO, scope)
+        val vault = SecretsRepository(context, db.secretDao(), BiometricVaultKey(), clock, Dispatchers.IO, scope, com.lifora.core.security.FileCipher(context, com.lifora.core.security.KeystoreCipher()))
         if (vault.state.value != VaultState.NOT_SET_UP) vault.resetVault()
         val code = vault.setUp("master pass 1".toCharArray())
         assertEquals(VaultState.UNLOCKED, vault.state.first { it == VaultState.UNLOCKED })
@@ -127,7 +127,7 @@ class LedgerAndVaultTest {
 
     @Test
     fun encryptedBackupMovesToANewPhone() = runBlocking {
-        val vault = SecretsRepository(context, db.secretDao(), BiometricVaultKey(), clock, Dispatchers.IO, scope)
+        val vault = SecretsRepository(context, db.secretDao(), BiometricVaultKey(), clock, Dispatchers.IO, scope, com.lifora.core.security.FileCipher(context, com.lifora.core.security.KeystoreCipher()))
         if (vault.state.value != VaultState.NOT_SET_UP) vault.resetVault()
         vault.setUp("master pass 1".toCharArray())
         vault.save(SecretItem(id = "", title = "GitHub", fields = listOf(SecretField("p", type = FieldType.PASSWORD, value = "s3cret"))))
@@ -136,7 +136,7 @@ class LedgerAndVaultTest {
 
         // A second phone: its own database, no vault yet.
         val db2 = Room.inMemoryDatabaseBuilder(context, LiforaDatabase::class.java).allowMainThreadQueries().build()
-        val phone2 = SecretsRepository(context, db2.secretDao(), BiometricVaultKey(), clock, Dispatchers.IO, scope)
+        val phone2 = SecretsRepository(context, db2.secretDao(), BiometricVaultKey(), clock, Dispatchers.IO, scope, com.lifora.core.security.FileCipher(context, com.lifora.core.security.KeystoreCipher()))
         phone2.resetVault()
         assertEquals(null, phone2.importPackage(pkg, "wrong password".toCharArray()))
         val r = phone2.importPackage(pkg, "master pass 1".toCharArray())!!
@@ -150,7 +150,7 @@ class LedgerAndVaultTest {
 
     @Test
     fun googlePasswordsImportWithoutDuplicates() = runBlocking {
-        val vault = SecretsRepository(context, db.secretDao(), BiometricVaultKey(), clock, Dispatchers.IO, scope)
+        val vault = SecretsRepository(context, db.secretDao(), BiometricVaultKey(), clock, Dispatchers.IO, scope, com.lifora.core.security.FileCipher(context, com.lifora.core.security.KeystoreCipher()))
         if (vault.state.value != VaultState.NOT_SET_UP) vault.resetVault()
         vault.setUp("master pass 1".toCharArray())
         val csv = "name,url,username,password,note\ngithub.com,https://github.com/login,me,pw1,\nbKash,android://x@com.bkash.customerapp/,017,1234,\n"

@@ -85,6 +85,8 @@ object VaultPlacer {
     }
 
     fun suggest(d: SecretDraft, items: List<SecretItem>): Suggestion {
+        // "Another one": never put into the one that is there.
+        if (d.separate && !inProject(d)) return Suggestion(VaultSpot(null, VaultSpot.Part.Own), false)
         val c = candidates(d, items)
         val best = c.filter { it.second == c.first().second }
         if (best.isEmpty()) return Suggestion(VaultSpot(null, if (inProject(d)) VaultSpot.Part.New else VaultSpot.Part.Own), false)
@@ -94,6 +96,8 @@ object VaultPlacer {
     /** The part of [item] that [d] goes in, and whether the user should confirm it. */
     fun part(d: SecretDraft, item: SecretItem): Pair<VaultSpot.Part, Boolean> {
         if (!inProject(d)) return VaultSpot.Part.Own to false
+        if (d.separate) return VaultSpot.Part.New to false
+        d.into.takeIf { it.isNotBlank() }?.let { name -> item.sections.filter { Names.closeness(name, it.title) == 4 } }?.singleOrNull()?.let { return VaultSpot.Part.Existing(it.id) to false }
         val t = sectionFor(d)
         fun about(word: String, s: SecretSection) = word.isNotBlank() && (Names.closeness(word, s.title) > 0 || s.fields.any { it.labelKey == "provider" && Names.closeness(word, it.value) > 0 })
         val sort = item.sections.filter { it.templateEnum == t && !someoneElse(d, it.fields) }

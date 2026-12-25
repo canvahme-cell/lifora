@@ -105,6 +105,14 @@ data class SmartProposal(
     val names: List<String> = emptyList(),
     /** What the user said about such names (as heard → as written), remembered when the card is saved. */
     val namesSaid: Map<String, String> = emptyMap(),
+    /** The project a task, note or idea belongs to. */
+    val projectId: String? = null,
+    /** Things that are not there yet and are opened when this is saved, because the user wants them. */
+    val newProject: String? = null,
+    val newAccount: String? = null,
+    /** [com.lifora.core.model.finance.AccountType] name for [newAccount]. */
+    val newAccountType: String? = null,
+    val newBusiness: String? = null,
     /** Nobody has decided what this is yet (the AI does; the phone does not guess). */
     val undecided: Boolean = false,
     val reasons: List<Reason> = emptyList(),
@@ -119,9 +127,10 @@ data class SmartProposal(
             kind == SmartKind.SECRET -> "login".takeIf { secret?.hasFacts != true } ?: "title".takeIf { title.isBlank() }
             kind == SmartKind.PHONE_LOCK -> if (lock == null) "time" else lock.missing()
             kind.isMoney && (amountMinor ?: 0) <= 0 -> "amount"
-            isMoney && accountId == null && ("account" in unsure || kind == SmartKind.TRANSFER) -> "account"
-            isMoney && kind != SmartKind.TRANSFER && businessUnitId == null && businessFrom == null && "business" in unsure && "business" in said -> "business"
-            kind == SmartKind.TRANSFER && toAccountId == null -> "toAccount"
+            isMoney && accountId == null && newAccount == null && ("account" in unsure || kind == SmartKind.TRANSFER) -> "account"
+            isMoney && kind != SmartKind.TRANSFER && businessUnitId == null && newBusiness == null && businessFrom == null && "business" in unsure && "business" in said -> "business"
+            // A new account can only be one side of it.
+            kind == SmartKind.TRANSFER && toAccountId == null && (newAccount == null || accountId == null) -> "toAccount"
             (kind == SmartKind.LEND || kind == SmartKind.BORROW) && person.isNullOrBlank() -> "person"
             kind == SmartKind.SHOPPING && items.none { it.name.isNotBlank() } -> "items"
             title.isBlank() -> "title"

@@ -4,6 +4,12 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -79,59 +85,26 @@ import java.time.ZoneId
 
 private val Violet = Color(0xFF8B5CF6)
 
+/** The user's own names a card can show and offer: projects (id → name) and what the Vault has. */
+internal class CardLists(val projects: Map<String, String> = emptyMap(), val vault: com.lifora.core.model.secrets.VaultOutline? = null)
+
 /**
- * What the AI understood, under the text: it reads by itself once the user stops speaking or typing, then shows one card
- * per thing. The user can correct any field, drop a card, and add everything with one tap. A password
- * or key in the words is taken out before they are sent and put back here on the phone.
+ * What came of the talk: one card per thing. The user can correct any field by hand or by saying it, drop a card, and add
+ * everything with one tap. A password or key was put back into its card here on the phone.
  */
 @Composable
-internal fun AiPanel(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?) {
-    val ready by vm.aiReady.collectAsStateWithLifecycle()
-    val text by vm.text.collectAsStateWithLifecycle()
-    val busy by vm.aiBusy.collectAsStateWithLifecycle()
-    val error by vm.aiError.collectAsStateWithLifecycle()
-    val cards by vm.cards.collectAsStateWithLifecycle()
-    val secret by vm.looksSecret.collectAsStateWithLifecycle()
-    if (!ready || text.isBlank() || LinkTools.onlyLink(text) != null) return
-    val context = LocalContext.current
-    LaunchedEffect(text) {
-        if (!VoicePrefs.aiAuto(context) || text.trim().length < 3 || vm.hasReading()) return@LaunchedEffect
-        delay(if (vm.fromVoice) 350 else 1_500)
-        vm.readByItself()
-    }
-    val list = cards
-    if (list == null) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(min = 40.dp)) {
-            if (busy) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text(stringResource(R.string.cap_ai_busy), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                androidx.compose.material3.AssistChip(
-                    onClick = vm::arrangeWithAi,
-                    label = { Text(stringResource(if (error != null) R.string.cap_ai_again else R.string.inbox_act_ai)) },
-                    leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null, tint = Violet, modifier = Modifier.size(18.dp)) },
-                )
-            }
-        }
-        if (secret) Text(stringResource(R.string.cap_ai_secret), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        error?.let {
-            Text(
-                stringResource(if (it == com.lifora.core.ai.AiException.Kind.NO_KEY.name) R.string.inbox_ai_no_key else R.string.cap_ai_failed),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-            )
-        }
-        return
-    }
+internal fun TalkCards(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?, ask: @Composable () -> Unit = {}) {
+    val list = vm.cards.collectAsStateWithLifecycle().value
+    if (list == null) { ask(); return }
+    val projects by vm.projects.collectAsStateWithLifecycle()
+    val vault by vm.vault.collectAsStateWithLifecycle()
+    val lists = remember(projects, vault) { CardLists(projects.associate { it.id to it.title }, vault) }
     val categories by vm.categories.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val businesses by vm.businesses.collectAsStateWithLifecycle()
     val place by vm.place.collectAsStateWithLifecycle()
     val offer by vm.placeOffer.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Outlined.AutoAwesome, null, tint = Violet, modifier = Modifier.size(16.dp))
-            Text(stringResource(R.string.cap_ai_done), style = MaterialTheme.typography.labelLarge, color = Violet)
-        }
         if (accounts.size > 1 && list.count { it.p.isMoney && it.p.kind != SmartKind.TRANSFER } > 1) SameAccountForAll(accounts, vm::sameAccount)
         offer?.takeIf { o -> list.any { it.p.isMoney && it.p.categoryId == o.categoryId } }?.let { o ->
             val account = accounts.firstOrNull { it.id == o.place.account }?.label()
@@ -141,18 +114,25 @@ internal fun AiPanel(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             list.forEach { c ->
                 key(c.id) {
-                    UnderstoodCard(c.p, categories, accounts, businesses, place, onChange = { vm.changeCard(c.id, it) }, onRemove = { vm.removeCard(c.id) })
+                    UnderstoodCard(c.p, categories, accounts, businesses, place, onChange = { vm.changeCard(c.id, it) }, onRemove = { vm.removeCard(c.id) }, lists = lists)
                 }
             }
         }
+        ask()
         val lockReady = lockReady()
         val secrets = list.any { it.p.kind == SmartKind.SECRET }
         if (secrets) Text(stringResource(R.string.cap_vault_next), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val busy by vm.aiBusy.collectAsStateWithLifecycle()
+        val ready = !busy && list.all { it.p.missing == null } && (lockReady || list.none { it.p.lock?.off == false })
+        fun add() = vm.addCards(onVault = { onOpenVault?.invoke() })
+        // "Save it", said aloud, is the same as pressing the button.
+        val told by vm.saveAsked.collectAsStateWithLifecycle()
+        LaunchedEffect(told, busy) { if (told && !busy) { vm.saveAsked.value = false; if (ready) add() } }
         GradientButton(
             if (list.size == 1) stringResource(if (secrets) R.string.cap_save_vault else R.string.cap_add_now) else stringResource(R.string.cap_add_all, list.size),
-            onClick = { vm.addCards(onVault = { onOpenVault?.invoke() }) },
+            onClick = { add() },
             icon = if (list.size == 1 && secrets) Icons.Outlined.Lock else Icons.Outlined.Check,
-            enabled = list.isNotEmpty() && list.all { it.p.missing == null } && (lockReady || list.none { it.p.lock?.off == false }),
+            enabled = ready,
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -168,6 +148,7 @@ internal fun UnderstoodCard(
     place: MoneyPlace?,
     onChange: (SmartProposal) -> Unit,
     onRemove: (() -> Unit)?,
+    lists: CardLists = CardLists(),
 ) {
     var open by rememberSaveable { mutableStateOf(needsLook(p) && p.kind != SmartKind.SECRET) }
     GlassCard(Modifier.fillMaxWidth().animateContentSize()) {
@@ -178,7 +159,7 @@ internal fun UnderstoodCard(
                 Text(p.lock?.let { com.lifora.core.ui.lockText(it) } ?: p.title.ifBlank { kindLabel(p.kind) }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     if (p.kind == SmartKind.SECRET) listOfNotNull(kindLabel(p.kind), p.secret?.project?.ifBlank { null }).joinToString(" › ")
-                    else (listOfNotNull(kindLabel(p.kind), p.person) + detailsOf(p.copy(lock = null), p.categoryId?.let { categories[it] }?.label()).map { it.second } + listOfNotNull(if (p.keepReminding) stringResource(R.string.cap_f_keep) else null)).joinToString(" · "),
+                    else (listOfNotNull(kindLabel(p.kind), p.person, p.projectId?.let { lists.projects[it] }) + detailsOf(p.copy(lock = null), p.categoryId?.let { categories[it] }?.label()).map { it.second } + listOfNotNull(if (p.keepReminding) stringResource(R.string.cap_f_keep) else null)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
                 )
                 if (!open && p.items.isNotEmpty()) Text(p.items.joinToString(", ") { (it.name + " " + it.quantity).trim() }, style = MaterialTheme.typography.bodyMedium)
@@ -188,7 +169,9 @@ internal fun UnderstoodCard(
             if (onRemove != null) ActionIcon(Icons.Outlined.Close, stringResource(R.string.cap_card_remove), onRemove)
         }
         if (p.isMoney && place != null && accounts.isNotEmpty()) MoneyPlaceBar(p, place, accounts, businesses, onChange, Modifier.padding(top = 10.dp))
+        NewThings(p, onChange)
         if (p.kind == SmartKind.PHONE_LOCK) LockNotice(p.lock)
+        if (p.kind == SmartKind.SECRET) p.secret?.let { VaultPlace(it, lists.vault) }
         if (p.kind == SmartKind.SECRET && !open) p.secret?.let { d -> SecretFacts(d) { onChange(p.copy(secret = it)) } }
         p.names.forEach { n -> key(n) { NameCheck(n) { right -> onChange(p.withName(n, right)) } } }
         if (needsLook(p)) {
@@ -198,7 +181,7 @@ internal fun UnderstoodCard(
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp),
             )
         }
-        if (open) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Fields(p, categories, place, onChange) }
+        if (open) Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Fields(p, categories, place, lists, onChange) }
     }
 }
 
@@ -207,7 +190,7 @@ private val ON_CARD = setOf("account", "toaccount", "toAccount", "business")
 private fun needsLook(p: SmartProposal) = (listOfNotNull(p.missing) + p.unsure).any { it !in ON_CARD }
 
 @Composable
-private fun Fields(p: SmartProposal, categories: Map<String, Category>, place: MoneyPlace?, onChange: (SmartProposal) -> Unit) {
+private fun Fields(p: SmartProposal, categories: Map<String, Category>, place: MoneyPlace?, lists: CardLists, onChange: (SmartProposal) -> Unit) {
     /** The user put it right: nothing left to warn about for [field]. */
     fun sure(field: String, next: SmartProposal) = onChange(next.copy(unsure = next.unsure - field))
     /** What was only filled in follows the new kind or category. */
@@ -264,12 +247,17 @@ private fun Fields(p: SmartProposal, categories: Map<String, Category>, place: M
     p.secret?.takeIf { p.kind == SmartKind.SECRET }?.let { d ->
         fun set(n: SecretDraft) = onChange(p.copy(unsure = emptyList(), secret = n))
         LiforaTextField(d.project, { set(d.copy(project = it)) }, stringResource(R.string.cap_v_project), supporting = stringResource(R.string.cap_v_project_hint))
+        val there = lists.vault?.entries.orEmpty().filter { it.project && !it.title.equals(d.project.trim(), ignoreCase = true) }.take(8)
+        if (there.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            there.forEach { e -> androidx.compose.material3.AssistChip(onClick = { set(d.copy(project = e.title, into = "")) }, label = { Text(e.title) }, leadingIcon = { Icon(Icons.Outlined.Lock, null, Modifier.size(16.dp)) }) }
+        }
         d.fields.forEachIndexed { i, f ->
             LiforaTextField(f.value, { v -> set(d.withField(i, v)) }, com.lifora.core.ui.secretFieldLabel(f.label))
         }
         LiforaTextField(d.note, { set(d.copy(note = it)) }, stringResource(R.string.cap_f_note), singleLine = false)
         return
     }
+    if (p.kind == SmartKind.TASK || p.kind == SmartKind.NOTE || p.kind == SmartKind.IDEA) ProjectField(p, lists.projects, onChange)
     if (p.kind == SmartKind.TASK || p.kind == SmartKind.SHOPPING || p.isMoney) {
         val zone = ZoneId.systemDefault()
         DateRow(
@@ -295,6 +283,60 @@ private fun Fields(p: SmartProposal, categories: Map<String, Category>, place: M
 }
 
 private fun SecretDraft.withField(i: Int, value: String) = copy(fields = fields.mapIndexed { j, x -> if (j == i) x.copy(value = value) else x })
+
+/** The project it belongs to: one that is there, or a new one with the name typed here. */
+@Composable
+private fun ProjectField(p: SmartProposal, projects: Map<String, String>, onChange: (SmartProposal) -> Unit) {
+    var naming by rememberSaveable { mutableStateOf(false) }
+    val new = naming || p.newProject != null
+    GlassSelect(
+        label = stringResource(R.string.talk_project),
+        items = listOf(PickItem("", stringResource(R.string.talk_project_none)), PickItem("+", stringResource(R.string.talk_project_new), icon = Icons.Outlined.Add)) + projects.map { (id, name) -> PickItem(id, name, icon = Icons.Outlined.Folder) },
+        selected = if (new) "+" else p.projectId.orEmpty(),
+        onSelect = { v ->
+            naming = v == "+"
+            onChange(p.copy(projectId = v.takeIf { it.isNotEmpty() && it != "+" }, newProject = p.newProject.takeIf { v == "+" }, unsure = p.unsure - "project"))
+        },
+        icon = Icons.Outlined.Folder,
+    )
+    if (new) LiforaTextField(p.newProject.orEmpty(), { v -> naming = true; onChange(p.copy(newProject = v.ifBlank { null })) }, stringResource(R.string.talk_project_name))
+}
+
+/** What will be opened together with this entry, each with a way to leave it out. */
+@Composable
+private fun NewThings(p: SmartProposal, onChange: (SmartProposal) -> Unit) {
+    val things = listOfNotNull(
+        p.newProject?.let { stringResource(R.string.talk_new_project, it) to p.copy(newProject = null) },
+        p.newAccount?.let { stringResource(R.string.talk_new_account, it) to p.copy(newAccount = null, newAccountType = null) },
+        p.newBusiness?.let { stringResource(R.string.talk_new_business, it) to p.copy(newBusiness = null) },
+    )
+    if (things.isNotEmpty()) Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        things.forEach { (label, without) ->
+            androidx.compose.material3.InputChip(
+                selected = true, onClick = { onChange(without) }, label = { Text(label) },
+                leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)) }, trailingIcon = { Icon(Icons.Outlined.Close, stringResource(R.string.cap_card_remove), Modifier.size(16.dp)) },
+            )
+        }
+    }
+}
+
+/** Where in the Vault it will go, as far as the names tell. */
+@Composable
+private fun VaultPlace(d: SecretDraft, vault: com.lifora.core.model.secrets.VaultOutline?) {
+    if (vault == null || vault.entries.isEmpty()) return
+    val found = remember(d, vault) { vault.find(d) }
+    val part = com.lifora.core.model.secrets.VaultPlacer.inProject(d)
+    val text = when {
+        found == null -> if (d.project.isBlank()) return else stringResource(R.string.talk_vault_new, d.project)
+        found.part != null -> stringResource(R.string.talk_vault_in, found.entry + " › " + found.part)
+        part -> stringResource(R.string.talk_vault_part, found.entry)
+        else -> stringResource(R.string.talk_vault_in, found.entry)
+    }
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(if (found == null) Icons.Outlined.Add else Icons.Outlined.Search, null, tint = Violet, modifier = Modifier.size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = Violet)
+    }
+}
 
 /** What goes to the Vault: each fact on its line, and a place to paste a key that was not said. */
 @Composable

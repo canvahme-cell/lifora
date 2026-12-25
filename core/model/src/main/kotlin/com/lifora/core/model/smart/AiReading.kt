@@ -26,6 +26,9 @@ data class AiLogin(
     val service: String = "",
     val purpose: String = "",
     val section: String? = null,
+    /** The name of the part in the Vault it goes in, or that it is one more beside what is there. */
+    val into: String = "",
+    val separate: Boolean = false,
     val note: String = "",
     val fields: List<AiLoginField> = emptyList(),
 )
@@ -67,6 +70,16 @@ data class AiAction(
     val unsure: List<String> = emptyList(),
     /** Names it did not know, as heard: the user is asked whether they are right. */
     val names: List<String> = emptyList(),
+    /** In a talk: the card on the screen that this changes. */
+    val card: Int? = null,
+    /** Names the user put right while talking (as heard → as they want it). */
+    val corrected: Map<String, String> = emptyMap(),
+    /** For TASK, NOTE and IDEA: the project it belongs to. */
+    val project: String? = null,
+    val newProject: String? = null,
+    val newAccount: String? = null,
+    val newAccountType: String? = null,
+    val newBusiness: String? = null,
 ) {
     val smartKind: SmartKind? get() = SmartKind.entries.firstOrNull { it.name == kind.trim().uppercase() }
     val day: LocalDate? get() = date?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
@@ -96,7 +109,12 @@ data class AiAction(
         remind = remind || keepReminding || alarm, keepReminding = keepReminding, repeat = repeat?.trim()?.uppercase(),
         items = items.filter { it.name.isNotBlank() }, secret = if (smartKind == SmartKind.SECRET) toSecretDraft() else null,
         alarm = alarm, unsure = unsure, names = names.map { it.trim() }.filter { it.isNotEmpty() }.distinct(), toAccountId = toAccount, said = said.map { it.trim().lowercase() }, reasons = listOf(Reason(ReasonCode.AI)),
+        projectId = project.takeIf { inProject }, newProject = newProject.name().takeIf { inProject },
+        newAccount = newAccount.name(), newAccountType = newAccountType?.trim()?.uppercase(), newBusiness = newBusiness.name(),
     )
+
+    private val inProject get() = smartKind == SmartKind.TASK || smartKind == SmartKind.NOTE || smartKind == SmartKind.IDEA
+    private fun String?.name() = this?.trim()?.take(60)?.ifEmpty { null }
 
     private fun toSecretDraft(): SecretDraft? {
         val fields = login?.fields.orEmpty().mapNotNull { f ->
@@ -110,26 +128,38 @@ data class AiAction(
         val name = title.ifBlank { listOf(l.purpose, l.service).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { "Login" } }
         return SecretDraft(
             template, name.trim(), fields, project = l.project.trim(), service = l.service.trim(), purpose = l.purpose.trim(), section = section,
-            note = l.note.trim().ifEmpty { note.trim() },
+            note = l.note.trim().ifEmpty { note.trim() }, into = l.into.trim(), separate = l.separate,
         ).takeIf { it.hasFacts }
     }
 }
 
+/** Something the AI has to know before it can finish, with likely answers to tap. */
+@Serializable
+data class AiAsk(val text: String = "", val options: List<String> = emptyList())
+
 /** Everything the AI understood from one text. */
 @Serializable
-data class AiReading(val actions: List<AiAction> = emptyList()) {
+data class AiReading(
+    val actions: List<AiAction> = emptyList(),
+    /** A short word to the user about what it found or did. */
+    val say: String = "",
+    val ask: List<AiAsk> = emptyList(),
+    /** In a talk: cards the user does not want any more, and that they told to save them all. */
+    val remove: List<Int> = emptyList(),
+    val save: Boolean = false,
+) {
     /**
      * What is wrong with this answer, in words the AI can act on; empty when it is fine. Only its form is judged here:
      * what the sentence means stays the AI's decision.
      */
-    fun problems(said: String, today: LocalDate? = null): List<String> = buildList {
-        if (actions.isEmpty()) add("\"actions\" is empty; give at least one action.")
+    fun problems(said: String, today: LocalDate? = null, talking: Boolean = false): List<String> = buildList {
+        if (actions.isEmpty() && !(talking && (say.isNotBlank() || ask.isNotEmpty() || remove.isNotEmpty() || save))) add("\"actions\" is empty; give at least one action.")
         actions.forEachIndexed { i, a ->
             val n = i + 1
             if (a.smartKind == null) add("Action $n has the unknown kind \"${a.kind}\".")
             if (a.title.isBlank() && a.smartKind != SmartKind.PHONE_LOCK) add("Action $n has no title.")
-            if (copies(a.title, said)) add("The title of action $n repeats the user's sentence. Write only what the thing is, in a few words.")
-            if (a.smartKind?.isMoney == true && copies(a.note, said)) add("The note of action $n repeats the user's sentence. Leave it empty.")
+            if (copied(a.title, said)) add("The title of action $n repeats the user's sentence. Write only what the thing is, in a few words.")
+            if (a.smartKind?.isMoney == true && copied(a.note, said)) add("The note of action $n repeats the user's sentence. Leave it empty.")
             if (today != null && (a.smartKind == SmartKind.TASK || a.smartKind == SmartKind.SHOPPING) && a.day?.isBefore(today) == true) {
                 add("Action $n is still to be done, but its date ${a.date} is already past.")
             }
@@ -168,7 +198,7 @@ data class AiReading(val actions: List<AiAction> = emptyList()) {
         val m = a.amount
         val sure = m == null || comesFrom(m, said)
         val marks = (if (sure) a.unsure - "amount" else a.unsure + "amount") +
-            listOfNotNull("title".takeIf { copies(a.title, said) }, "date".takeIf { !a.date.isNullOrBlank() && a.day == null }, "time".takeIf { !a.time.isNullOrBlank() && a.clock == null })
+            listOfNotNull("title".takeIf { copied(a.title, said) }, "date".takeIf { !a.date.isNullOrBlank() && a.day == null }, "time".takeIf { !a.time.isNullOrBlank() && a.clock == null })
         a.copy(unsure = marks.distinct())
     })
 
@@ -185,9 +215,27 @@ data class AiReading(val actions: List<AiAction> = emptyList()) {
             return runCatching {
                 val o = json.parseToJsonElement(reply.substring(start, end + 1)).jsonObject
                 val list = o["actions"]?.jsonArray?.toList() ?: listOf(o)
-                AiReading(list.map { json.decodeFromJsonElement(AiAction.serializer(), it) })
+                val talk = json.decodeFromJsonElement(serializer(), kotlinx.serialization.json.JsonObject(o - "actions"))
+                talk.copy(actions = if ("actions" !in o && "kind" !in o) emptyList() else list.map { json.decodeFromJsonElement(AiAction.serializer(), it) }, ask = talk.ask.filter { it.text.isNotBlank() })
             }.getOrNull()
         }
+
+        fun write(a: AiAction): String {
+            val o = json.encodeToJsonElement(AiAction.serializer(), a).jsonObject
+            return kotlinx.serialization.json.JsonObject(mapOf("kind" to kotlinx.serialization.json.JsonPrimitive(a.kind)) + o).toString()
+        }
+
+        /** [p] as the AI would have given it; ids stay ids. */
+        fun of(p: SmartProposal, card: Int): AiAction = AiAction(
+            kind = p.kind.name, title = p.title, note = p.body, amount = p.amountMinor?.let { BigDecimal.valueOf(it).movePointLeft(2).toDouble() },
+            date = (p.date ?: p.lock?.day)?.toString(), time = (p.time ?: p.lock?.time)?.toString(), remind = p.remind, keepReminding = p.keepReminding, alarm = p.alarm,
+            repeat = p.repeat ?: p.lock?.takeIf { it.regular }?.let { if (it.days.isEmpty()) "DAILY" else "WEEKLY" }, account = p.accountId, toAccount = p.toAccountId, business = p.businessUnitId, category = p.categoryId,
+            person = p.person, items = p.items, minutes = p.lock?.minutes?.toDouble(), days = p.lock?.days.orEmpty().sorted().map { java.time.DayOfWeek.of(it).name }, stop = p.lock?.off == true,
+            said = p.said, unsure = p.unsure, names = p.names, card = card, project = p.projectId, newProject = p.newProject, newAccount = p.newAccount, newAccountType = p.newAccountType, newBusiness = p.newBusiness,
+            login = p.secret?.takeIf { p.kind == SmartKind.SECRET }?.let { d ->
+                AiLogin(d.template.name, d.project, d.service, d.purpose, d.section?.name, d.into, d.separate, d.note, d.fields.map { AiLoginField(it.type.name, it.label, it.value) })
+            },
+        )
 
         /** A long sentence taken over nearly whole. */
         internal fun copies(part: String, said: String): Boolean {
@@ -197,11 +245,16 @@ data class AiReading(val actions: List<AiAction> = emptyList()) {
             return b.size >= 7 && a.size >= b.size * 0.8 && a.count { it in b } >= a.size * 0.9
         }
 
+        /** The same for any one line of [said]: in a talk each is something said by itself. */
+        private fun copied(part: String, said: String) = copies(part, said) || said.lines().let { l -> l.size > 1 && l.any { copies(part, it) } }
+
         /** [amount] was said, or is a sum of numbers that were, or a price times how many. */
         internal fun comesFrom(amount: Double, said: String): Boolean {
             val target = BigDecimal.valueOf(amount)
-            val n = numbers(said).take(10)
-            if (n.any { a -> a.compareTo(target) == 0 || n.any { b -> (a * b).compareTo(target) == 0 } }) return true
+            val all = numbers(said)
+            if (all.any { it.compareTo(target) == 0 }) return true
+            val n = all.take(10)
+            if (n.any { a -> n.any { b -> (a * b).compareTo(target) == 0 } }) return true
             return (1 until (1 shl n.size)).any { set -> n.filterIndexed { i, _ -> set and (1 shl i) != 0 }.fold(BigDecimal.ZERO, BigDecimal::add).compareTo(target) == 0 }
         }
 

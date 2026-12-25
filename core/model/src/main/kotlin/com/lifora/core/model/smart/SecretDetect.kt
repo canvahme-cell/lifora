@@ -29,6 +29,10 @@ data class SecretDraft(
     /** Which part of the project it goes in, when that was clear. */
     val section: SectionTemplate? = null,
     val note: String = "",
+    /** The part of the project it goes in, by its name in the Vault, when the user chose one that is there. */
+    val into: String = "",
+    /** The user wants it next to the one that is already there, not in its place. */
+    val separate: Boolean = false,
 ) {
     /** Something is known besides the title: a value, whose it is, or a note. */
     val hasFacts: Boolean get() = fields.any { it.value.isNotBlank() } || project.isNotBlank() || service.isNotBlank() || purpose.isNotBlank() || note.isNotBlank()
@@ -247,7 +251,8 @@ object SecretDetect {
         fun marksIn(s: String): List<String> = hidden.keys.filter { s.contains(it, ignoreCase = true) }
     }
 
-    fun mask(text: String): Masked {
+    /** [from]: marks already in use, so the new ones get other names. */
+    fun mask(text: String, from: Int = 0): Masked {
         val t = tidy(text)
         val found = hits(t).filter { it.key.type in strongTypes }
         if (found.isEmpty()) return Masked(text, emptyMap())
@@ -256,7 +261,7 @@ object SecretDetect {
         var at = 0
         found.forEachIndexed { i, h ->
             // Letters, not a number: a digit would be read as an amount.
-            val mark = "[[hidden" + (if (i < 26) "" else ('A' + i / 26 - 1).toString()) + ('A' + i % 26) + "]]"
+            val mark = mark(from + i)
             hidden[mark] = SecretFieldDraft(h.key.type, h.key.label, BanglaLatin.typed(h.said))
             out.append(t, at, h.range.first).append(mark)
             at = h.range.last + 1
@@ -266,6 +271,11 @@ object SecretDetect {
         found.forEachIndexed { i, h -> if (h.said.length >= 4) rest = rest.replace(h.said, hidden.keys.elementAt(i)) }
         return Masked(rest, hidden)
     }
+
+    fun mark(i: Int): String = "[[hidden" + (if (i < 26) "" else ('A' + i / 26 - 1).toString()) + ('A' + i % 26) + "]]"
+
+    /** [text] as it may be shown and kept while a talk goes on: what is secret in it is gone for good. */
+    fun veil(text: String): String = mask(text).let { it.blank(it.text) }
 }
 
 /** A small, on-device Bangla→Latin romaniser for login values. Rough by design — the user reviews the result. */

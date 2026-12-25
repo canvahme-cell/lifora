@@ -380,16 +380,43 @@ class SmartInboxRepository @Inject constructor(
 
     private class Filed(val categoryId: String?)
 
+    /** Opens the project, business and account the user wants for this entry; one of that name that is there is used. */
+    private suspend fun opened(p: SmartProposal): SmartProposal {
+        if (p.newProject == null && p.newAccount == null && p.newBusiness == null) return p
+        // Nothing is opened for an entry that cannot be saved.
+        if (p.missing != null) return p
+        fun same(a: String, b: String?) = b != null && com.lifora.core.model.smart.Names.closeness(a, b) == 4
+        val cat = finance.catalog.first()
+        val project = p.newProject?.let { n ->
+            records.observeKind(RecordKind.PROJECT).first().firstOrNull { same(n, it.title) }?.id ?: records.save(Record("", RecordKind.PROJECT, title = n, status = com.lifora.core.model.records.ProjectStatus.IDEA.name))
+        } ?: p.projectId
+        val business = p.newBusiness?.let { n ->
+            cat.businessUnits.firstOrNull { !it.archived && same(n, it.name) }?.id ?: finance.saveBusinessUnit(null, n, 0xFF6366F1, "store", false)
+        } ?: p.businessUnitId
+        val account = p.newAccount?.let { n ->
+            val type = com.lifora.core.model.finance.AccountType.entries.firstOrNull { it.name == p.newAccountType } ?: com.lifora.core.model.finance.AccountType.OTHER
+            cat.accounts.map { it.account }.firstOrNull { !it.archived && same(n, it.name) }?.id
+                ?: finance.saveAccount(com.lifora.core.model.finance.Account("", n, null, type, cat.baseCurrency, 0, defaultBusinessUnitId = business))
+        }
+        val second = p.kind == SmartKind.TRANSFER && p.accountId != null
+        return p.copy(
+            newProject = null, newAccount = null, newAccountType = null, newBusiness = null, projectId = project,
+            businessUnitId = business, businessFrom = if (p.newBusiness != null) com.lifora.core.model.smart.PlaceFrom.PICKED else p.businessFrom,
+            accountId = if (second) p.accountId else account ?: p.accountId, accountFrom = if (account != null && !second) com.lifora.core.model.smart.PlaceFrom.PICKED else p.accountFrom,
+            toAccountId = if (second) account ?: p.toAccountId else p.toAccountId,
+        )
+    }
+
     /** Creates the entry for [p]; null when it needs the full editor. [said] is only a last resort for an empty title. */
     private suspend fun file(asked: SmartProposal, said: String): Filed? {
-        val p = if (asked.isMoney) moneyPlace().fill(asked, mustHave = true) else asked
+        val p = opened(asked).let { if (it.isMoney) moneyPlace().fill(it, mustHave = true) else it }
         val zone = ZoneId.systemDefault()
         var categoryId: String? = null
         when (p.kind) {
             SmartKind.TASK, SmartKind.NOTE, SmartKind.IDEA -> {
                 val kind = when (p.kind) { SmartKind.TASK -> RecordKind.TASK; SmartKind.IDEA -> RecordKind.IDEA; else -> RecordKind.NOTE }
                 val due = if (p.kind == SmartKind.TASK) dueOf(p, zone) else null
-                var r = Record(id = "", kind = kind, title = p.title.take(120), body = p.body, status = if (kind == RecordKind.TASK) "TODO" else "", dueAt = due)
+                var r = Record(id = "", kind = kind, title = p.title.take(120), body = p.body, status = if (kind == RecordKind.TASK) "TODO" else "", dueAt = due, projectId = p.projectId)
                 if (kind == RecordKind.TASK && due != null) reminder(p)?.let { r = r.withData(TaskData.serializer(), it) }
                 lastCreated = "record" to records.save(r)
             }

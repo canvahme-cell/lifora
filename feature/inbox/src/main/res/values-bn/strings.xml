@@ -363,7 +363,7 @@
     <string name="cap_lock_turn_on">চালু করুন</string>
     <string name="cap_lock_none">এমন কোনো লক চালু নেই।</string>
     <string name="cap_lock_instead">%1$s-এর লকের বদলে এটা হবে</string>
-    <string name="cap_vault_next">এরপর ভল্ট খুলবেন, ফোন নিজে ঠিক প্রজেক্ট আর সেকশন খুঁজে দেবে। AI ভল্টের কিছুই দেখে না।</string>
+    <string name="cap_vault_next">এরপর ভল্ট খুলবেন, ফোন নিজে ঠিক প্রজেক্ট আর সেকশন খুঁজে দেবে। ভল্টের কোনো পাসওয়ার্ড বা কী AI দেখে না।</string>
     <string name="cap_v_project">কোন প্রজেক্টের</string>
     <string name="cap_v_project_hint">আলাদা লগইন হলে খালি রাখুন</string>
     <string name="cap_name_check">⚠️ নামটা ঠিক আছে তো: %1$s?</string>
@@ -372,4 +372,22 @@
     <string name="cap_name_right">সঠিক নাম</string>
     <string name="cap_name_learn">Lifora এটা মনে রাখবে</string>
     <string name="cap_name_use">এটাই নিন</string>
+    <string name="talk_hello">বলুন, কী করব?</string>
+    <string name="talk_hello_desc">নিজের ভাষায় বলুন। আমি গুছিয়ে দেব, কিছু না বুঝলে জিজ্ঞেস করব।</string>
+    <string name="talk_go_on">আগেরটা চালিয়ে যান: %1$s</string>
+    <string name="talk_send">পাঠান</string>
+    <string name="talk_hint">উত্তর দিন বা ঠিক করতে বলুন…</string>
+    <string name="talk_looking">বুঝে নিচ্ছি, আপনার তালিকাগুলো দেখছি…</string>
+    <string name="talk_changing">ঠিক করে নিচ্ছি…</string>
+    <string name="talk_project">প্রজেক্ট</string>
+    <string name="talk_project_none">কোনো প্রজেক্ট নয়</string>
+    <string name="talk_project_new">নতুন প্রজেক্ট</string>
+    <string name="talk_project_name">নতুন প্রজেক্টের নাম</string>
+    <string name="talk_new_project">নতুন প্রজেক্ট: %1$s</string>
+    <string name="talk_new_account">নতুন অ্যাকাউন্ট: %1$s</string>
+    <string name="talk_new_business">নতুন ব্যবসা: %1$s</string>
+    <string name="talk_vault_in">ভল্টে পেয়েছি: %1$s</string>
+    <string name="talk_vault_part">ভল্টে পেয়েছি: %1$s। এর ভেতরে নতুন অংশ খোলা হবে।</string>
+    <string name="talk_vault_new">ভল্টে নেই: %1$s নতুন করে খোলা হবে।</string>
+    <string name="talk_speak">মুখে বলুন</string>
 </resources>

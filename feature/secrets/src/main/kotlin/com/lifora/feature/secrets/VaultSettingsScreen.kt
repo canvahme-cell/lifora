@@ -103,6 +103,16 @@ fun VaultSettingsScreen(onBack: () -> Unit, viewModel: VaultSettingsViewModel = 
                         }, enabled = strongBio)
                     }
                 }
+                val names by viewModel.sharesNames.collectAsStateWithLifecycle()
+                GlassCard(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.sec_ai_names), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.sec_ai_names_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(names, { viewModel.setSharesNames(it) })
+                    }
+                }
                 Row(Modifier.padding(top = 4.dp)) {
                     TextButton(onClick = { changePw = true }) { Text(stringResource(R.string.sec_change_pw)) }
                     TextButton(onClick = { confirmCode = true }) { Text(stringResource(R.string.sec_new_recovery)) }

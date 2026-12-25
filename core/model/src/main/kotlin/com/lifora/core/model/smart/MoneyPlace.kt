@@ -82,6 +82,16 @@ class MoneyPlace(accounts: List<Account>, businesses: List<BusinessUnit>, val de
      * be told apart ("the bank", with two banks), or a business that is not in the list, stays empty for them to choose, unless [mustHave].
      */
     fun fill(p: SmartProposal, said: String = "", mustHave: Boolean = false): SmartProposal {
+        // Something the user wants opened for this entry: nothing else is put in its place.
+        if (p.isMoney && p.kind != SmartKind.TRANSFER && (p.newAccount != null || p.newBusiness != null)) {
+            val rest = fill(p.copy(newAccount = null, newBusiness = null), said, mustHave)
+            return rest.copy(
+                newAccount = p.newAccount, newBusiness = p.newBusiness,
+                accountId = rest.accountId.takeIf { p.newAccount == null }, accountFrom = rest.accountFrom.takeIf { p.newAccount == null },
+                businessUnitId = rest.businessUnitId.takeIf { p.newBusiness == null }, businessFrom = rest.businessFrom.takeIf { p.newBusiness == null },
+                unsure = rest.unsure.filterNot { (it == "account" && p.newAccount != null) || (it == "business" && p.newBusiness != null) },
+            )
+        }
         if (p.kind == SmartKind.TRANSFER) {
             return p.copy(accountId = account(p.accountId)?.id ?: accounts.firstOrNull { it.type.name == p.accountType }?.id, toAccountId = account(p.toAccountId)?.id?.takeIf { it != p.accountId })
         }
@@ -156,10 +166,10 @@ class MoneyPlace(accounts: List<Account>, businesses: List<BusinessUnit>, val de
     }
 
     fun pickAccount(p: SmartProposal, id: String): SmartProposal =
-        again(p.copy(accountId = id, accountFrom = PlaceFrom.PICKED, unsure = p.unsure - "account"))
+        again(p.copy(accountId = id, accountFrom = PlaceFrom.PICKED, newAccount = null, unsure = p.unsure - "account"))
 
     /** Null means "no business". */
-    fun pickBusiness(p: SmartProposal, id: String?): SmartProposal = again(p.copy(businessUnitId = id, businessFrom = PlaceFrom.PICKED, unsure = p.unsure - "business"))
+    fun pickBusiness(p: SmartProposal, id: String?): SmartProposal = again(p.copy(businessUnitId = id, businessFrom = PlaceFrom.PICKED, newBusiness = null, unsure = p.unsure - "business"))
 
     /** The business the chosen account really belongs to, when that is another one. */
     fun otherOwner(p: SmartProposal): BusinessUnit? = account(p.accountId)?.defaultBusinessUnitId?.takeIf { it != p.businessUnitId }?.let { business(it) }

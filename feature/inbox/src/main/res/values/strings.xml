@@ -363,7 +363,7 @@
     <string name="cap_lock_turn_on">Turn on</string>
     <string name="cap_lock_none">No such lock is set.</string>
     <string name="cap_lock_instead">Takes the place of the lock at %1$s</string>
-    <string name="cap_vault_next">Next you unlock the Vault, and the phone finds the right project and section there. The AI never sees the Vault.</string>
+    <string name="cap_vault_next">Next you unlock the Vault, and the phone finds the right project and section there. The AI never sees a password or key in it.</string>
     <string name="cap_v_project">Belongs to (project)</string>
     <string name="cap_v_project_hint">Leave empty when it stands on its own</string>
     <string name="cap_name_check">⚠️ Is this name right: %1$s?</string>
@@ -372,4 +372,22 @@
     <string name="cap_name_right">The right name</string>
     <string name="cap_name_learn">Lifora will remember it</string>
     <string name="cap_name_use">Use this</string>
+    <string name="talk_hello">What shall I do?</string>
+    <string name="talk_hello_desc">Say it in your own words. I arrange it, and ask when something is unclear.</string>
+    <string name="talk_go_on">Go on: %1$s</string>
+    <string name="talk_send">Send</string>
+    <string name="talk_hint">Answer or correct it…</string>
+    <string name="talk_looking">Understanding and looking through your lists…</string>
+    <string name="talk_changing">Putting it right…</string>
+    <string name="talk_project">Project</string>
+    <string name="talk_project_none">No project</string>
+    <string name="talk_project_new">New project</string>
+    <string name="talk_project_name">Name of the new project</string>
+    <string name="talk_new_project">New project: %1$s</string>
+    <string name="talk_new_account">New account: %1$s</string>
+    <string name="talk_new_business">New business: %1$s</string>
+    <string name="talk_vault_in">Found in your Vault: %1$s</string>
+    <string name="talk_vault_part">Found in your Vault: %1$s. A new part is opened in it.</string>
+    <string name="talk_vault_new">Not in your Vault yet: %1$s is opened as new.</string>
+    <string name="talk_speak">Speak</string>
 </resources>

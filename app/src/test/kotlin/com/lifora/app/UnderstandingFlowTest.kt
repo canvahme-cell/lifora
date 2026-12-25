@@ -10,6 +10,8 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -59,6 +61,8 @@ class UnderstandingFlowTest {
 
     private val server = MockWebServer()
     private val asked = CopyOnWriteArrayList<String>()
+    /** Answers given one after another, before [answer]. */
+    private val answers = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private var answer = """{\"actions\":[{\"kind\":\"EXPENSE\",\"title\":\"চিংড়ি মাছ\",\"amount\":450},{\"kind\":\"SHOPPING\",\"title\":\"ওষুধ কেনা\",\"time\":\"20:00\",\"keepReminding\":true,\"items\":[{\"name\":\"নাপা\",\"quantity\":\"১ পাতা\",\"medicine\":true}]}]}"""
 
     @Before
@@ -72,7 +76,7 @@ class UnderstandingFlowTest {
                 val body = request.body.readUtf8()
                 asked += body
                 // The AI answers with the codes it was given; here @name@ stands for the code of that account or business.
-                val answer = Regex("@(.+?)@").replace(answer) { m -> Regex("([ab]\\d+) = " + Regex.escape(m.groupValues[1]) + "( \\(|;|\\\\n)").find(body)!!.groupValues[1] }
+                val answer = Regex("@(.+?)@").replace(answers.poll() ?: answer) { m -> Regex("([ab]\\d+) = " + Regex.escape(m.groupValues[1]) + "( \\(|;|\\\\n)").find(body)!!.groupValues[1] }
                 return MockResponse().setHeader("Content-Type", "application/json").setBody("""{"choices":[{"message":{"role":"assistant","content":"$answer"}}]}""")
             }
         }
@@ -104,7 +108,9 @@ class UnderstandingFlowTest {
             shot("ai_01_cards")
             compose.onNode(hasText("ওষুধ কেনা").and(hasClickAction())).performScrollTo().performClick()
             shot("ai_02_edit")
-            compose.onNode(hasText("Add all 2").and(hasClickAction())).performScrollTo().performClick()
+            // As a finger does it: the button must be reachable above the place to answer.
+            compose.onNode(hasText("What to buy").and(androidx.compose.ui.test.hasSetTextAction())).performTouchInput { swipe(center, center.copy(y = center.y - 2_000f), 400) }
+            compose.onNode(hasText("Add all 2").and(hasClickAction())).performClick()
             compose.waitUntilAtLeastOneExists(hasText("2 added"), 10_000)
         }
         runBlocking {
@@ -191,6 +197,92 @@ class UnderstandingFlowTest {
     }
 
     @Inject lateinit var secrets: com.lifora.core.data.secrets.SecretsRepository
+
+    private fun type(words: String) {
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction().and(androidx.compose.ui.test.hasContentDescription("Answer or correct it…"))).performTextReplacement(words)
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Send")).performClick()
+    }
+
+    @Test
+    fun aTalkFindsTheVaultProjectAsksAndIsCorrected() {
+        runBlocking {
+            if (secrets.state.value != com.lifora.core.data.secrets.VaultState.NOT_SET_UP) secrets.resetVault()
+            secrets.setUp("master pass 1".toCharArray())
+            fun field(k: String, t: com.lifora.core.model.secrets.FieldType, v: String) = com.lifora.core.model.secrets.SecretField(k, labelKey = k, type = t, value = v)
+            secrets.save(
+                com.lifora.core.model.secrets.SecretItem(
+                    "", template = "APP_PROJECT", title = "Lifora",
+                    sections = listOf(com.lifora.core.model.secrets.SecretSection("s", "Voice API (Gemini)", "API_KEYS", listOf(field("api_key", com.lifora.core.model.secrets.FieldType.SECRET, "never-to-be-seen-1")))),
+                ),
+            )
+            kotlinx.coroutines.withTimeout(10_000) { while (secrets.outline()?.names != listOf("Lifora")) kotlinx.coroutines.delay(50) }
+            secrets.lock()
+        }
+        fun card(extra: String, who: String, card: String) = """{\"kind\":\"SECRET\",$card\"title\":\"Voice API 2 (Gemini)\",\"login\":{\"template\":\"API_KEY\",\"project\":\"Lifora\",\"service\":\"Gemini\",\"purpose\":\"Voice\",\"section\":\"API_KEYS\",$extra\"fields\":[{\"type\":\"TEXT\",\"label\":\"Google অ্যাকাউন্ট\",\"value\":\"$who\"},{\"type\":\"SECRET\",\"label\":\"api_key\",\"value\":\"\"}]}}"""
+        answers += """{\"say\":\"ভল্টে Lifora পেয়েছি।\",\"ask\":[{\"text\":\"এখানে আগে থেকেই একটা Gemini কী আছে। এটা কি আরেকটা, নাকি আগেরটার বদলে?\",\"options\":[\"আরেকটা\",\"আগেরটার বদলে\"]}],\"actions\":[${card("", "রহিমা", "")}]}"""
+        answers += """{\"say\":\"আলাদা করে রাখছি।\",\"actions\":[${card("\\\"separate\\\":true,", "রহিমা", "\\\"card\\\":1,")}]}"""
+        answers += """{\"say\":\"নামটা ঠিক করে দিলাম।\",\"actions\":[${card("\\\"separate\\\":true,", "রহিমা খাতুন", "\\\"card\\\":1,")}]}"""
+        open("লাইফোরার ভয়েসের জন্য রহিমার আইডি থেকে আরেকটা জেমিনি এপিআই নেওয়া হয়েছে, ভল্টে রাখো").use {
+            compose.waitUntilAtLeastOneExists(hasText("আরেকটা").and(hasClickAction()), 20_000)
+            compose.waitUntilAtLeastOneExists(hasText("Found in your Vault: Lifora › Voice API (Gemini)"), 5_000)
+            shot("talk_01_question")
+            assertTrue("names only", "Voice API (Gemini)" in asked.last() && asked.none { "never-to-be-seen" in it })
+            compose.onNode(hasText("আরেকটা").and(hasClickAction())).performScrollTo().performClick()
+            compose.waitUntilAtLeastOneExists(hasText("Found in your Vault: Lifora. A new part is opened in it."), 20_000)
+            type("নামটা রহিমা খাতুন হবে")
+            compose.waitUntilAtLeastOneExists(hasText("রহিমা খাতুন"), 20_000)
+            shot("talk_02_corrected")
+            compose.onNode(hasText("Save to Vault").and(hasClickAction())).performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.waitForIdle(); secrets.hasDrafts() }
+        }
+        val d = secrets.takeDrafts().single()
+        assertTrue(d.separate)
+        assertEquals("রহিমা খাতুন", d.fields.first().value)
+        runBlocking { secrets.resetVault() }
+    }
+
+    @Test
+    fun typedWordsWaitForSendAndAClosedTalkGoesOn() {
+        open("").use {
+            compose.waitUntilAtLeastOneExists(hasText("What shall I do?"), 20_000)
+            shot("talk_04_hello")
+            compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextReplacement("চিংড়ি 450 টাকা, রাতে নাপা কিনতে হবে")
+            compose.waitUntilAtLeastOneExists(hasText("Send").and(hasClickAction()), 5_000)
+            Thread.sleep(1_500)
+            compose.waitForIdle()
+            assertTrue("typing is not sent by itself", asked.isEmpty())
+            compose.onNode(hasText("Send").and(hasClickAction())).performScrollTo().performClick()
+            compose.waitUntilAtLeastOneExists(hasText("Add all 2"), 20_000)
+        }
+        assertTrue(runBlocking { txns.allActive().isEmpty() })
+        open("").use {
+            compose.waitUntilAtLeastOneExists(hasText("Go on: চিংড়ি মাছ"), 20_000)
+            compose.onNode(hasText("Go on: চিংড়ি মাছ")).performClick()
+            compose.waitUntilAtLeastOneExists(hasText("Add all 2"), 5_000)
+        }
+        assertEquals(1, asked.size)
+    }
+
+    @Test
+    fun aMissingProjectIsOpenedAndSavedByWord() {
+        answers += """{\"say\":\"আইডিয়াটা বুঝেছি।\",\"ask\":[{\"text\":\"পাখি নামে কোনো প্রজেক্ট নেই। খুলব?\",\"options\":[\"হ্যাঁ, খোলো\",\"প্রজেক্ট ছাড়া রাখো\"]}],\"actions\":[{\"kind\":\"IDEA\",\"title\":\"রাতের থিম\"}]}"""
+        answers += """{\"say\":\"পাখি নামে প্রজেক্ট খুলব।\",\"actions\":[{\"card\":1,\"kind\":\"IDEA\",\"title\":\"রাতের থিম\",\"newProject\":\"পাখি\"}]}"""
+        answers += """{\"actions\":[],\"save\":true}"""
+        open("পাখি প্রজেক্টে একটা আইডিয়া রাখো, রাতের থিম").use {
+            compose.waitUntilAtLeastOneExists(hasText("হ্যাঁ, খোলো"), 20_000)
+            compose.onNode(hasText("হ্যাঁ, খোলো")).performScrollTo().performClick()
+            compose.waitUntilAtLeastOneExists(hasText("New project: পাখি"), 20_000)
+            shot("talk_03_new_project")
+            assertTrue("nothing is opened before it is saved", runBlocking { records.observeKind(RecordKind.PROJECT).first().isEmpty() })
+            type("ঠিক আছে, সেভ করো")
+            compose.waitUntil(15_000) { compose.waitForIdle(); runBlocking { records.observeKind(RecordKind.IDEA).first().isNotEmpty() } }
+        }
+        runBlocking {
+            val project = records.observeKind(RecordKind.PROJECT).first().single()
+            assertEquals("পাখি", project.title)
+            assertEquals(project.id, records.observeKind(RecordKind.IDEA).first().single().projectId)
+        }
+    }
 
     @Test
     fun aPasswordStaysOnThePhoneAndEveryLoginReachesTheVault() {
