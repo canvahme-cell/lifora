@@ -163,4 +163,6 @@
     <string name="pop_less">Less</string>
     <string name="pop_more">More</string>
     <string name="pop_custom">Another time</string>
+    <string name="talk_unlock_title">Unlock Lifora</string>
+    <string name="talk_unlock_desc">To look things up and add them</string>
 </resources>

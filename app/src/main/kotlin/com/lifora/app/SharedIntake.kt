@@ -11,6 +11,10 @@ sealed interface Shared {
     data class Image(val uri: Uri) : Shared
     /** A home-screen widget button: expense, income, note or scan. */
     data class Quick(val what: String) : Shared
+    /** One of the user's things, tapped in the floating chat. */
+    data class Open(val ref: com.lifora.core.ui.EntityRef) : Shared
+    /** The AI section, at this talk ("" = a new one). */
+    data class Talk(val thread: String) : Shared
     /** New text was copied in another app: ask whether to bring it to the Inbox (not read yet). */
     data object ClipOffer : Shared
 }
@@ -29,7 +33,13 @@ object SharedIntake {
 
     fun accept(intent: Intent?) {
         if (intent?.action == com.lifora.app.widget.QUICK_ACTION) {
-            intent.data?.lastPathSegment?.let { pending.value = Shared.Quick(it) }
+            val uri = intent.data ?: return
+            val last = uri.lastPathSegment ?: return
+            pending.value = when {
+                uri.host == "open" && uri.pathSegments.size == 2 -> Shared.Open(com.lifora.core.ui.EntityRef(uri.pathSegments[0], last, uri.getQueryParameter("kind").orEmpty()))
+                last == "assistant" -> Shared.Talk(uri.getQueryParameter("thread").orEmpty())
+                else -> Shared.Quick(last)
+            }
             return
         }
         if (intent?.action != Intent.ACTION_SEND) return

@@ -147,18 +147,43 @@ data class AiReading(
     /** In a talk: cards the user does not want any more, and that they told to save them all. */
     val remove: List<Int> = emptyList(),
     val save: Boolean = false,
+    /** What it must look up first, and the skill (by its code) it wants to follow. Then this is not the answer yet. */
+    val look: List<AiLook> = emptyList(),
+    val skill: String? = null,
+    /** The answer to a question about their data. */
+    val show: AiShow? = null,
+    val change: List<AiChange> = emptyList(),
+    /** Facts about the user: told to keep, worth asking about, and (codes) told to forget. */
+    val remember: List<String> = emptyList(),
+    val mayRemember: List<String> = emptyList(),
+    val forget: List<String> = emptyList(),
+    val newSkill: AiSkillDraft? = null,
 ) {
+    /** It says or does something, though there may be no action in it. */
+    val answers: Boolean
+        get() = say.isNotBlank() || ask.isNotEmpty() || remove.isNotEmpty() || save || show != null || change.isNotEmpty() || remember.isNotEmpty() || mayRemember.isNotEmpty() || forget.isNotEmpty() || newSkill != null
+
+    /** Nothing but words. */
+    val onlyTalks: Boolean
+        get() = actions.isEmpty() && ask.isEmpty() && remove.isEmpty() && !save && change.isEmpty() && remember.isEmpty() && forget.isEmpty() && newSkill == null
+
     /**
      * What is wrong with this answer, in words the AI can act on; empty when it is fine. Only its form is judged here:
      * what the sentence means stays the AI's decision.
      */
-    fun problems(said: String, today: LocalDate? = null, talking: Boolean = false): List<String> = buildList {
-        if (actions.isEmpty() && !(talking && (say.isNotBlank() || ask.isNotEmpty() || remove.isNotEmpty() || save))) add("\"actions\" is empty; give at least one action.")
+    fun problems(said: String, today: LocalDate? = null, talking: Boolean = false, found: String = ""): List<String> = buildList {
+        if (actions.isEmpty() && !(talking && answers)) add("\"actions\" is empty; give at least one action.")
         if (talking) {
             if ((listOf(say) + ask.map { it.text } + ask.flatMap { it.options }).any { BROKEN.containsMatchIn(it) }) add("say or ask has a word that is half Bangla, half Latin letters. Write each word in one script, in clean everyday language.")
             if (ask.any { it.text.count { c -> c == '?' } > 1 }) add("One question asks two things. Ask only the one that decides what is saved.")
             if (ask.any { it.options.count { o -> o.isNotBlank() } < 2 }) add("A question has no options. Give 2 to 4 answers to choose from, or leave the question out: what is only missing has its own place on the card.")
         }
+        change.forEachIndexed { i, c ->
+            if (c.kind == null) add("Change ${i + 1} has the unknown act \"${c.act}\".")
+            if ((c.kind == AiChange.Act.MOVE || c.kind == AiChange.Act.REMIND) && c.day == null && c.clock == null) add("Change ${i + 1} needs a date (yyyy-MM-dd) or a time (HH:mm). If they did not say when, ask them instead.")
+            if (today != null && c.day?.isBefore(today) == true) add("Change ${i + 1} moves something to ${c.date}, which is already past.")
+        }
+        if (newSkill != null && !newSkill.complete) add("newSkill needs a name and how.")
         actions.forEachIndexed { i, a ->
             val n = i + 1
             if (a.smartKind == null) add("Action $n has the unknown kind \"${a.kind}\".")
@@ -179,7 +204,7 @@ data class AiReading(
                 add("Action $n is the same thing as an earlier one under another kind. Keep only the kind that fits best.")
             }
             val m = a.amount
-            if (m != null && !comesFrom(m, said)) {
+            if (m != null && !comesFrom(m, said) && !stands(m, found)) {
                 add("The amount ${BigDecimal.valueOf(m).toPlainString()} of action $n is not in the message, which has these numbers: ${numbers(said).joinToString { it.toPlainString() }}. Read it again.")
             }
             if (a.smartKind == SmartKind.TRANSFER && a.account != null && a.account == a.toAccount) add("Action $n moves money from an account to the same account. Leave out the one that was not said.")
@@ -199,9 +224,9 @@ data class AiReading(
      * Marks what the user must look at because the phone could not confirm it. An amount that was really said (as digits,
      * in words, or the sum of what was said) needs no second look, whatever the AI felt about it.
      */
-    fun checked(said: String): AiReading = copy(actions = actions.map { a ->
+    fun checked(said: String, found: String = ""): AiReading = copy(actions = actions.map { a ->
         val m = a.amount
-        val sure = m == null || comesFrom(m, said)
+        val sure = m == null || comesFrom(m, said) || stands(m, found)
         val marks = (if (sure) a.unsure - "amount" else a.unsure + "amount") +
             listOfNotNull("title".takeIf { copied(a.title, said) }, "date".takeIf { !a.date.isNullOrBlank() && a.day == null }, "time".takeIf { !a.time.isNullOrBlank() && a.clock == null })
         a.copy(unsure = marks.distinct())
@@ -264,8 +289,10 @@ data class AiReading(
             return (1 until (1 shl n.size)).any { set -> n.filterIndexed { i, _ -> set and (1 shl i) != 0 }.fold(BigDecimal.ZERO, BigDecimal::add).compareTo(target) == 0 }
         }
 
+        private fun stands(amount: Double, found: String) = found.isNotEmpty() && BigDecimal.valueOf(amount).let { a -> numbers(found).any { it.compareTo(a) == 0 } }
+
         /** The numbers in the text, spoken ones too ("বাইশশো" is 2200). */
-        internal fun numbers(said: String): List<BigDecimal> =
+        fun numbers(said: String): List<BigDecimal> =
             Regex("\\d[\\d,]*(\\.\\d+)?").findAll(SpokenNumbers.normalize(BanglaLatin.digitsToAscii(said), banglaDigits = false)).mapNotNull { it.value.replace(",", "").toBigDecimalOrNull() }.toList()
     }
 }

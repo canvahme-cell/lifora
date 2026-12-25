@@ -84,6 +84,24 @@ class FinanceDaoTest {
     }
 
     @Test
+    fun upgradeFrom10KeepsTheOldChats() {
+        migrations.createDatabase("mig10.db", 10).apply {
+            execSQL("INSERT INTO chat_thread (id, title, created_at, updated_at, deleted_at) VALUES ('t','Old',1,2,NULL)")
+            execSQL("INSERT INTO chat_message (id, thread_id, role, text, provider, model, tokens_in, tokens_out, error, at) VALUES ('m','t','user','hello','','',0,0,0,2)")
+            close()
+        }
+        val upgraded = migrations.runMigrationsAndValidate("mig10.db", 11, true)
+        upgraded.query("SELECT t.pinned, t.cards, m.text, m.data FROM chat_thread t JOIN chat_message m ON m.thread_id = t.id").use {
+            it.moveToFirst()
+            assertEquals(listOf("0", "", "hello", ""), (0..3).map { c -> it.getString(c) })
+        }
+        upgraded.query("SELECT (SELECT COUNT(*) FROM ai_memory) + (SELECT COUNT(*) FROM ai_skill) + (SELECT COUNT(*) FROM ai_skill_version)").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
+    }
+
+    @Test
     fun upgradeFrom1AKeepsInboxData() {
         migrations.createDatabase("mig.db", 1).apply {
             execSQL("INSERT INTO space (id, name, is_personal, owner_id, created_at, updated_at, deleted_at, server_rev, dirty) VALUES ('s','Personal',1,NULL,0,0,NULL,0,1)")

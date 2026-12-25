@@ -121,6 +121,46 @@ data class ChatThreadEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+    /** Kept whatever its age. */
+    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
+    /** Cards that were not saved yet, as JSON; never a login. */
+    @ColumnInfo(defaultValue = "") val cards: String = "",
+)
+
+/** Something the assistant knows about the user, because they said so. */
+@Entity(tableName = "ai_memory", indices = [Index("updated_at")])
+data class AiMemoryEntity(
+    @PrimaryKey val id: String,
+    val text: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)
+
+/** How the assistant should do one kind of work, in the user's words. [builtIn] names the one that came with Lifora. */
+@Entity(tableName = "ai_skill")
+data class AiSkillEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    @ColumnInfo(name = "when_to") val whenTo: String,
+    val how: String,
+    @ColumnInfo(name = "built_in") val builtIn: String = "",
+    val enabled: Boolean = true,
+    val archived: Boolean = false,
+    val uses: Int = 0,
+    @ColumnInfo(name = "used_at") val usedAt: Long = 0,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)
+
+/** How a skill was before it was changed. */
+@Entity(tableName = "ai_skill_version", indices = [Index("skill_id")])
+data class AiSkillVersionEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "skill_id") val skillId: String,
+    val name: String,
+    @ColumnInfo(name = "when_to") val whenTo: String,
+    val how: String,
+    val at: Long,
 )
 
 /** One message; assistant messages keep which provider/model answered and the tokens used. */
@@ -136,6 +176,8 @@ data class ChatMessageEntity(
     @ColumnInfo(name = "tokens_out") val tokensOut: Long = 0,
     val error: Boolean = false,
     val at: Long,
+    /** What was shown or done with it, as JSON (figures, found items, saved entries). */
+    @ColumnInfo(defaultValue = "") val data: String = "",
 )
 
 /** One day a habit was done. [day] is the epoch day. */

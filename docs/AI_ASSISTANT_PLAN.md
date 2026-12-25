@@ -142,5 +142,27 @@ real AI yet.
   Vault's key itself is never kept open for the talk.
 - **Careless answers are sent back once:** half Bangla, half Latin words, two questions in one, a question without options.
 - **New things:** a project, account or business is opened when the card is saved, and only if the user wanted it.
-- **Memory:** the talk is in the app's memory only (`TalkMemory`, 30 minutes) and never when a login is in it.
+- **Memory:** `TalkMemory` keeps an unfinished talk for 30 minutes, in the app's memory only and never with a login in it. The
+  history is described in the next part.
+- Not measured with a real AI yet.
+
+### A personal assistant: answers, history, memory, skills (2026-12-25)
+
+One engine (`Understanding.hear`) and one screen (`TalkScreen`) serve the popup and the AI section. The old `ask` loop and its
+offer cards are gone.
+
+- **Answers:** the AI may give `look` (tools of `AssistantTools`, which only read). The phone runs them, replaces every
+  `[[type:id]]` with a short code (r1, r2…) and asks again, five rounds at most. An answer in plain words without having looked
+  is sent back once. Figures in `show` that are not in what was found are dropped; rows show the live record, not the AI's words.
+  After a look the models chosen for "Assistant" answer. A plain entry is still one call to the "Inbox" models.
+- **Changes:** `change` (DONE, REOPEN, MOVE, REMIND) is for tasks, and ticks for habits, always after the user's yes.
+- **History:** `TalkStore`, tables `chat_thread` and `chat_message` (database version 11), on this phone only and in the full
+  Drive backup. 90 days by default (30, 365, always); pinned talks stay. What was said about a login becomes one mark. Talks from
+  before this version are read too, and go by the same rule.
+- **Memory:** `ai_memory`. "Remember this" is kept at once; something the AI noticed is asked first, and not again after a no.
+  Up to 20 that fit go with a message. Nothing that `SecretDetect` finds is kept. It can be switched off.
+- **Skills:** `ai_skill` and `ai_skill_version` (last 20). The AI sees name and when; the full text is sent when it picks one or the
+  user runs it. Six come with the app (`BuiltInSkills`); a deleted one stays away. The AI offers one when the phone finds similar
+  requests in the last 30 days. Skills cannot reach the Vault, and what they change still needs a yes.
+- **Locked app:** the popup shows nothing of the talk and offers the fingerprint first. Notes the user locked are named, never read.
 - Not measured with a real AI yet.

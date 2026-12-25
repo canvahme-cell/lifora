@@ -56,6 +56,9 @@ object DatabaseModule {
     fun providePlanningDao(db: LiforaDatabase): com.lifora.core.database.dao.PlanningDao = db.planningDao()
 
     @Provides
+    fun provideAgentDao(db: LiforaDatabase): com.lifora.core.database.dao.AgentDao = db.agentDao()
+
+    @Provides
     fun provideSalesDao(db: LiforaDatabase): com.lifora.core.database.dao.SalesDao = db.salesDao()
 
     @Provides

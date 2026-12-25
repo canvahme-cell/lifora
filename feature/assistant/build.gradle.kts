@@ -9,4 +9,5 @@ android {
 dependencies {
     implementation(projects.core.ai)
     implementation(projects.core.database)
+    implementation(projects.feature.inbox)
 }

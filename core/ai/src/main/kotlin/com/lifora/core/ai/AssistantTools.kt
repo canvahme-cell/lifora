@@ -5,14 +5,13 @@ import com.lifora.core.data.finance.LedgerRepository
 import com.lifora.core.data.finance.TransactionRepository
 import com.lifora.core.data.records.RecordRepository
 import com.lifora.core.data.records.SearchRepository
-import com.lifora.core.model.finance.CategoryKind
 import com.lifora.core.model.finance.DueDirection
 import com.lifora.core.model.finance.Reports
 import com.lifora.core.model.finance.TxnType
 import com.lifora.core.model.records.EntityTypes
+import com.lifora.core.model.records.Record
 import com.lifora.core.model.records.RecordKind
-import com.lifora.core.model.smart.AiAction
-import com.lifora.core.model.smart.BuyItem
+import com.lifora.core.model.smart.SecretDetect
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -30,20 +29,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Something the assistant offers to add. Nothing is saved until the user taps Add on its card in the chat.
- * [hint] is a short, display-only line of where a money entry will land ("দোকানের বিকাশ · কাপড়ের ব্যবসা").
- */
-data class WriteProposal(
-    val id: String,
-    val kind: com.lifora.core.model.smart.SmartKind,
-    val text: String,
-    val proposal: com.lifora.core.model.smart.SmartProposal,
-    val hint: String? = null,
-)
-
-/**
- * What the assistant may look at. Every tool only reads; "propose_entry" only offers a card the user confirms.
- * Results cite items as [[type:id]] so answers can link back to them. Secrets and document numbers are never shared.
+ * What the assistant may look at. Every tool only reads. Results mark items as [[type:id]] so
+ * answers can point back to them ([Understanding] turns these into short codes). Secrets and document numbers are never shared.
  */
 @Singleton
 class AssistantTools @Inject constructor(
@@ -53,9 +40,11 @@ class AssistantTools @Inject constructor(
     private val ledger: LedgerRepository,
     private val records: RecordRepository,
     private val smart: com.lifora.core.data.smart.SmartInboxRepository,
+    private val habits: com.lifora.core.data.records.HabitRepository,
+    private val daily: com.lifora.core.data.records.DailyLogRepository,
+    private val planning: com.lifora.core.data.finance.PlanningRepository,
+    private val prayers: com.lifora.core.data.reminders.PrayerSettings,
 ) : ToolExecutor {
-    /** Offers waiting for the user's Add / Cancel, newest last. */
-    val proposals = kotlinx.coroutines.flow.MutableStateFlow<List<WriteProposal>>(emptyList())
     private val zone: ZoneId = ZoneId.systemDefault()
 
     val specs: List<ToolSpec> = listOf(
@@ -69,40 +58,32 @@ class AssistantTools @Inject constructor(
             "from" to "string", "to" to "string", "type" to "string?",
         ),
         spec("list_dues", "Open dues: who owes the user (RECEIVABLE) and whom the user owes (PAYABLE), with reasons and due dates.", "direction" to "string?:RECEIVABLE|PAYABLE"),
-        spec("list_tasks", "The user's open tasks. filter: today, overdue, upcoming or all.", "filter" to "string:today|overdue|upcoming|all"),
+        spec(
+            "day_report", "Everything about one day (yyyy-mm-dd, today when left out): tasks done and still open, overdue ones, money spent and received, prayers and habits ticked, medicines, what was written down.",
+            "date" to "string?",
+        ),
+        spec(
+            "list_tasks", "The user's tasks. today: open ones due today; overdue: open ones whose time has passed; upcoming; all: every open one, also without a date; done: finished between from and to (yyyy-mm-dd, today when left out).",
+            "filter" to "string:today|overdue|upcoming|all|done", "from" to "string?", "to" to "string?",
+        ),
+        spec("list_habits", "Habits: ticked today or not, days in a row, and how often in the last 7 and 30 days."),
+        spec("list_prayers", "Which prayers the user ticked on each day from from to to (yyyy-mm-dd, today when left out), and today's prayer times.", "from" to "string?", "to" to "string?"),
+        spec("list_records", "The latest things of one kind, for one project when project (its name) is given.", "kind" to "string:NOTE|IDEA|PROJECT|GOAL|JOURNAL|LINK|TASK|DOCUMENT|ASSET", "project" to "string?"),
+        spec("list_bills", "Recurring bills and income with the next date and amount, and the monthly budgets with what is spent of each."),
         spec("list_medicines", "The family's medicines now being taken: who takes each, dose and times, stock left and the day it runs out.", "person" to "string?"),
         spec("list_bazar", "What is on the bazar (shopping) list now, with quantities and rough prices, and the shopping trips under way.", "scope" to "string?:list|trips"),
         spec("get_item", "Full details of one item found by another tool, by its type and id.", "type" to "string", "id" to "string"),
-        spec(
-            "finance_catalog",
-            "The user's money setup, to route a transaction to the right place: every account (id, name, type, and the business it " +
-                "defaults to), every business / asset (id, name), and the income and expense categories (id, name). Call this before " +
-                "propose_entry for EXPENSE, INCOME, LEND or BORROW whenever the user has more than one account or business, so the entry " +
-                "lands under the account and business the user meant.",
-        ),
-        spec(
-            "propose_entry",
-            "Offer to add one entry for the user: it shows a card they confirm; nothing is saved by this call. You decide every field from " +
-                "what the user meant. title is only the essence in a few words (what it is or was for), never the user's sentence, amount or date. " +
-                "note holds extra facts, or the content of a NOTE / IDEA. amount is a number in taka, required for money. date is yyyy-MM-dd and " +
-                "time HH:mm (24 hours). keep_reminding rings until it is done. SHOPPING is for things to buy: list them in items as " +
-                "'name: quantity' separated by ';'. LEND and BORROW need person. For EXPENSE, INCOME, LEND or BORROW call finance_catalog first and pass " +
-                "account, business and category as ids from it; leave one out only when you cannot tell, then the user picks on the card. " +
-                "Never offer a password, PIN or key here.",
-            "kind" to "string:TASK|NOTE|IDEA|SHOPPING|EXPENSE|INCOME|LEND|BORROW", "title" to "string", "note" to "string?", "amount" to "number?",
-            "date" to "string?", "time" to "string?", "remind" to "boolean?", "keep_reminding" to "boolean?", "person" to "string?", "items" to "string?",
-            "account" to "string?", "business" to "string?", "category" to "string?",
-        ),
         spec("list_phone_locks", "When the phone will turn its screen off and lock by itself: the one-time lock and the set times."),
-        spec(
-            "propose_phone_lock",
-            "Offer to make the user's phone turn its screen off and lock by itself, or to call such a lock off: it shows a card they confirm. " +
-                "minutes: after so long (0 is now). Or time (HH:mm, 24 hours), with date (yyyy-MM-dd) only when a day was said. For a lock that " +
-                "comes back give time with repeat DAILY, or WEEKLY with days as FRIDAY,SATURDAY. stop calls off the next lock; with repeat it " +
-                "switches the set times off. To move a lock call list_phone_locks first and give the new time.",
-            "minutes" to "number?", "time" to "string?", "date" to "string?", "repeat" to "string?:DAILY|WEEKLY", "days" to "string?", "stop" to "boolean?",
-        ),
     )
+
+    /** The tools in words, for the instructions of the AI. */
+    val guide: String = specs.joinToString("\n") { t ->
+        val required = t.schema["required"].toString()
+        val args = (t.schema["properties"] as JsonObject).entries.joinToString(", ") { (k, v) ->
+            k + (if ("\"$k\"" in required) "" else "?") + ((v as JsonObject)["enum"] as? kotlinx.serialization.json.JsonArray)?.joinToString("|", ": ") { it.jsonPrimitive.content }.orEmpty()
+        }
+        "- ${t.name}($args): ${t.description}"
+    }
 
     private fun spec(name: String, description: String, vararg params: Pair<String, String>): ToolSpec {
         val props = buildJsonObject {
@@ -125,126 +106,25 @@ class AssistantTools @Inject constructor(
 
     override suspend fun run(name: String, argumentsJson: String): String {
         val args = runCatching { Json.parseToJsonElement(argumentsJson).jsonObject }.getOrDefault(JsonObject(emptyMap()))
-        fun arg(k: String) = args[k]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        fun arg(k: String) = (args[k] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
         return when (name) {
             "search" -> searchTool(arg("query").orEmpty())
             "finance_overview" -> overview(arg("period") ?: "this_month")
             "list_transactions" -> transactions(arg("from"), arg("to"), arg("type"))
             "list_dues" -> dues(arg("direction"))
-            "list_tasks" -> tasks(arg("filter") ?: "today")
+            "day_report" -> dayReport(date(arg("date")) ?: today())
+            "list_tasks" -> tasks(arg("filter") ?: "today", date(arg("from")), date(arg("to")))
+            "list_habits" -> habitList()
+            "list_prayers" -> prayerList(date(arg("from")), date(arg("to")))
+            "list_records" -> recordList(arg("kind").orEmpty(), arg("project"))
+            "list_bills" -> bills()
             "list_medicines" -> medicines(arg("person"))
             "list_bazar" -> bazar()
             "get_item" -> item(arg("type").orEmpty(), arg("id").orEmpty())
-            "finance_catalog" -> financeCatalog()
-            "propose_entry" -> propose(::arg)
             "list_phone_locks" -> smart.lockState()
-            "propose_phone_lock" -> proposeLock(::arg)
             else -> "Unknown tool $name"
         }
     }
-
-    private suspend fun propose(arg: (String) -> String?): String {
-        val kind = arg("kind")
-        val action = AiAction(
-            kind = kind.orEmpty(), title = arg("title").orEmpty().take(120), note = arg("note").orEmpty(), amount = arg("amount")?.replace(",", "")?.toDoubleOrNull(),
-            date = arg("date"), time = arg("time"), remind = arg("remind") == "true", keepReminding = arg("keep_reminding") == "true", person = arg("person"),
-            items = arg("items").orEmpty().split(';', '\n').filter { it.isNotBlank() }.map { BuyItem(it.substringBefore(':').trim(), it.substringAfter(':', "").trim()) },
-        )
-        val k = action.smartKind ?: return "Unknown kind"
-        if (k == com.lifora.core.model.smart.SmartKind.SECRET) return "Logins are not added here; tell the user to add it from Capture, which puts it in the Vault."
-        if (action.date != null && action.day == null) return "date must be yyyy-MM-dd."
-        if (action.time != null && action.clock == null) return "time must be HH:mm in 24 hours."
-        var p = action.toProposal()
-        p.missing?.let { return "Missing: $it. Ask the user for it if they did not say it." }
-        val account = arg("account")
-        val business = arg("business")
-        val category = arg("category")
-        var hint: String? = null
-        if (k.isMoney && (account != null || business != null || category != null)) {
-            val cat = finance.catalog.first()
-            val accounts = cat.accounts.map { it.account }.filter { !it.archived }
-            // Match the account by id first, then exact name, then a name that contains it, then the provider type.
-            val acc = account?.trim()?.takeIf { it.isNotEmpty() }?.let { q ->
-                accounts.firstOrNull { it.id == q }
-                    ?: accounts.firstOrNull { it.name?.equals(q, ignoreCase = true) == true }
-                    ?: accounts.firstOrNull { it.name?.contains(q, ignoreCase = true) == true }
-                    ?: accounts.firstOrNull { it.type.name.equals(q, ignoreCase = true) }
-            }
-            val biz = business?.trim()?.takeIf { it.isNotEmpty() }?.let { q ->
-                cat.businessUnits.filter { !it.archived }.let { units ->
-                    units.firstOrNull { it.id == q }
-                        ?: units.firstOrNull { it.name?.equals(q, ignoreCase = true) == true }
-                        ?: units.firstOrNull { it.name?.contains(q, ignoreCase = true) == true }
-                }
-            }
-            val catId = category?.trim()?.let { q -> cat.categories.firstOrNull { it.id == q } ?: cat.categories.firstOrNull { (it.name ?: it.systemKey).equals(q, ignoreCase = true) } }?.id
-            p = p.copy(accountId = acc?.id, businessUnitId = biz?.id, categoryId = catId, said = listOfNotNull("account".takeIf { acc != null }, "business".takeIf { biz != null }))
-        }
-        if (k.isMoney) {
-            // What was not said comes from the user's habits and defaults, so the card shows where it lands.
-            p = smart.moneyPlace().fill(p)
-            val cat = finance.catalog.first()
-            val accName = p.accountId?.let { cat.accountById[it] }?.let { it.name ?: it.type.name }
-            val bizName = p.businessUnitId?.let { cat.businessById[it] }?.let { it.name ?: it.systemKey }
-            hint = listOfNotNull(accName, bizName).joinToString(" · ").ifBlank { null }
-        }
-        proposals.value = (proposals.value + WriteProposal(java.util.UUID.randomUUID().toString(), k, listOf(p.title, p.body, p.items.joinToString { (it.name + " " + it.quantity).trim() }).filter { it.isNotBlank() }.joinToString("\n").take(400), p, hint)).takeLast(5)
-        return if (hint != null) "Shown to the user as a card to confirm (will go to: $hint). Not saved yet; do not say it was saved."
-        else "Shown to the user as a card to confirm. Not saved yet; do not say it was saved."
-    }
-
-    private fun proposeLock(arg: (String) -> String?): String {
-        if (!smart.lockReady()) return "The phone cannot be locked yet: Lifora helper (Accessibility) is off, or Android is older than 9. Tell the user to turn it on in Lifora, Settings, Phone lock."
-        val action = AiAction(
-            kind = com.lifora.core.model.smart.SmartKind.PHONE_LOCK.name, minutes = arg("minutes")?.toDoubleOrNull(), date = arg("date"), time = arg("time"),
-            repeat = arg("repeat"), days = arg("days").orEmpty().split(',', ' ').filter { it.isNotBlank() }, stop = arg("stop") == "true",
-        )
-        val p = action.toProposal()
-        val wrong = com.lifora.core.model.smart.AiReading(listOf(action)).problems("") + listOfNotNull(p.missing?.let { "The time is not said or already past." })
-        if (wrong.isNotEmpty()) return wrong.joinToString(" ") + " Ask the user when, if they did not say it."
-        proposals.value = (proposals.value + WriteProposal(java.util.UUID.randomUUID().toString(), p.kind, "", p)).takeLast(5)
-        return "Shown to the user as a card to confirm. Not set yet; do not say it was set."
-    }
-
-    /** The accounts, businesses and categories the user set up, so the assistant can route a transaction to the right one. */
-    private suspend fun financeCatalog(): String {
-        val cat = finance.catalog.first()
-        val accounts = cat.accounts.map { it.account }.filter { !it.archived }
-        val businesses = cat.businessUnits.filter { !it.archived }
-        val sb = StringBuilder()
-        sb.append("Accounts (use the id as propose_entry's account) — id · name · type · default business:\n")
-        if (accounts.isEmpty()) sb.append("(none set up yet)\n")
-        accounts.forEach { a ->
-            val biz = a.defaultBusinessUnitId?.let { cat.businessById[it] }?.let { it.name ?: it.systemKey } ?: "—"
-            sb.append("[[account:${a.id}]] ${a.name ?: a.systemKey ?: a.type.name} · ${a.type.name} · $biz\n")
-        }
-        sb.append("Businesses / assets (use the id as propose_entry's business) — id · name:\n")
-        if (businesses.isEmpty()) sb.append("(only the personal/default unit)\n")
-        businesses.forEach { b -> sb.append("[[business:${b.id}]] ${b.name ?: b.systemKey ?: "Personal"}\n") }
-        val inc = cat.categories.filter { it.kind == CategoryKind.INCOME && !it.archived }.joinToString(", ") { "${it.name ?: it.systemKey} (${it.id})" }
-        val exp = cat.categories.filter { it.kind == CategoryKind.EXPENSE && !it.archived }.joinToString(", ") { "${it.name ?: it.systemKey} (${it.id})" }
-        if (inc.isNotBlank()) sb.append("Income categories: $inc\n")
-        if (exp.isNotBlank()) sb.append("Expense categories: $exp")
-        return sb.toString().trimEnd()
-    }
-
-    /**
-     * The user tapped Add: saved exactly as the card shows it. For a money entry the account,
-     * business and category the user picked on the card are applied here, so nothing lands in an account by guesswork.
-     * False when it needs the editor (kept in Inbox).
-     */
-    suspend fun confirm(id: String, accountId: String? = null, businessUnitId: String? = null, categoryId: String? = null): Boolean {
-        val w = proposals.value.firstOrNull { it.id == id } ?: return false
-        proposals.value = proposals.value.filter { it.id != id }
-        val p = w.proposal.copy(
-            accountId = accountId ?: w.proposal.accountId,
-            businessUnitId = businessUnitId ?: w.proposal.businessUnitId,
-            categoryId = categoryId ?: w.proposal.categoryId,
-        )
-        return smart.addAll(listOf(p)).first == 1
-    }
-
-    fun cancel(id: String) { proposals.value = proposals.value.filter { it.id != id } }
 
     private fun money(minor: Long, currency: String = "BDT"): String =
         BigDecimal.valueOf(minor).movePointLeft(2).stripTrailingZeros().toPlainString() + " " + currency
@@ -254,7 +134,7 @@ class AssistantTools @Inject constructor(
     private suspend fun searchTool(q: String): String {
         val hits = search.search(q, 30)
         if (hits.isEmpty()) return "Nothing found for \"$q\"."
-        return hits.joinToString("\n") { h -> "[[${h.entityType}:${h.entityId}]] ${h.kind} · ${h.title}" + (h.snippet.takeIf { it.isNotBlank() && h.kind != RecordKind.DOCUMENT.name }?.let { " · ${it.take(140)}" } ?: "") }
+        return hits.map { h -> "[[${h.entityType}:${h.entityId}]] ${h.kind} · ${h.title}" + (h.snippet.takeIf { it.isNotBlank() && h.kind != RecordKind.DOCUMENT.name && !(h.entityType == EntityTypes.RECORD && records.get(h.entityId)?.hidden != false) }?.let { " · ${SecretDetect.veil(it.take(140))}" } ?: "") }.joinToString("\n")
     }
 
     private fun range(period: String): Pair<Long, Long> {
@@ -299,17 +179,18 @@ class AssistantTools @Inject constructor(
         val rows = txns.observeRange(a.atStartOfDay(zone).toInstant().toEpochMilli(), b.atStartOfDay(zone).toInstant().toEpochMilli()).first()
             .filter { t -> type == null || t.type.name == type || (type == "TRANSFER" && t.type.isTransfer) }
         if (rows.isEmpty()) return "No transactions in that range."
-        return rows.take(60).joinToString("\n") { t ->
-            val parts = listOfNotNull(
-                day(t.occurredAt), t.type.name, money(t.amountMinor, t.currency),
-                t.categoryId?.let { cat.categoryById[it] }?.let { it.name ?: it.systemKey },
-                t.businessUnitId?.let { cat.businessById[it] }?.let { it.name ?: it.systemKey },
-                t.personId?.let { cat.personById[it]?.name },
-                t.description.takeIf { it.isNotBlank() },
-            )
-            "[[${EntityTypes.TXN}:${t.id}]] " + parts.joinToString(" · ")
+        return "${rows.size} entries.\n" + rows.take(60).joinToString("\n") { t ->
+            txn(t, cat)
         } + if (rows.size > 60) "\n(${rows.size - 60} more not shown)" else ""
     }
+
+    private fun txn(t: com.lifora.core.model.finance.Transaction, cat: com.lifora.core.data.finance.FinanceCatalog): String = "[[${EntityTypes.TXN}:${t.id}]] " + listOfNotNull(
+        t.description.takeIf { it.isNotBlank() }, money(t.amountMinor, t.currency), t.type.name, day(t.occurredAt),
+        t.categoryId?.let { cat.categoryById[it] }?.let { it.name ?: it.systemKey },
+        t.accountId?.let { cat.accountById[it] }?.let { it.name ?: it.type.name },
+        t.businessUnitId?.let { cat.businessById[it] }?.let { it.name ?: it.systemKey },
+        t.personId?.let { cat.personById[it]?.name },
+    ).joinToString(" · ")
 
     private suspend fun dues(direction: String?): String {
         val cat = finance.catalog.first()
@@ -324,20 +205,140 @@ class AssistantTools @Inject constructor(
         }
     }
 
-    private suspend fun tasks(filter: String): String {
+    private fun today(): LocalDate = LocalDate.now(zone)
+    private fun date(s: String?): LocalDate? = s?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
+    private fun start(d: LocalDate): Long = d.atStartOfDay(zone).toInstant().toEpochMilli()
+    private fun moment(millis: Long): String = Instant.ofEpochMilli(millis).atZone(zone).toLocalDateTime().let { "${it.toLocalDate()} ${it.toLocalTime().toString().take(5)}" }
+
+    /** A note the user locked. */
+    private val Record.hidden: Boolean get() = "🔒" in tags
+
+    private fun Record.line(): String = "[[${EntityTypes.RECORD}:$id]] $title"
+
+    private fun task(t: Record, now: Long, projects: Map<String, String>): String = t.line() +
+        (t.doneAt?.let { " · done ${moment(it)}" } ?: "") + (t.dueAt?.let { " · due ${moment(it)}" + if (t.doneAt == null && it < now) " (time passed)" else "" } ?: " · no date") +
+        (t.projectId?.let { projects[it] }?.let { " · project $it" } ?: "") + (if (t.priority > 0) " · priority ${t.priority}" else "")
+
+    private suspend fun projects(): Map<String, String> = records.observeKind(RecordKind.PROJECT).first().associate { it.id to it.title }
+
+    private fun Record.finished() = doneAt != null || status == "DONE"
+
+    private suspend fun tasks(filter: String, from: LocalDate?, to: LocalDate?): String {
         val now = System.currentTimeMillis()
-        val endToday = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        val open = records.observeKind(RecordKind.TASK).first().filter { it.doneAt == null && it.status != "DONE" }
-        val list = when (filter) {
-            "overdue" -> open.filter { (it.dueAt ?: Long.MAX_VALUE) < now }
-            "upcoming" -> open.filter { (it.dueAt ?: 0) >= endToday }
-            "all" -> open
-            else -> open.filter { (it.dueAt ?: Long.MAX_VALUE) < endToday }
-        }.sortedBy { it.dueAt ?: Long.MAX_VALUE }
-        if (list.isEmpty()) return "No tasks."
-        return list.take(50).joinToString("\n") { t ->
-            "[[${EntityTypes.RECORD}:${t.id}]] ${t.title}" + (t.dueAt?.let { " · due ${day(it)}" } ?: "") + (if (t.priority > 0) " · priority ${t.priority}" else "")
+        val all = records.observeKind(RecordKind.TASK).first()
+        val names = projects()
+        if (filter == "done") {
+            val a = from ?: to ?: today()
+            val b = to ?: from ?: today()
+            val done = all.filter { (it.doneAt ?: -1) in start(a) until start(b.plusDays(1)) }.sortedByDescending { it.doneAt }
+            return "${done.size} tasks finished from $a to $b." + done.take(50).joinToString("") { "\n" + task(it, now, names) }
         }
+        val open = all.filter { !it.finished() }
+        val late = open.filter { (it.dueAt ?: Long.MAX_VALUE) < now }
+        val list = when (filter) {
+            "overdue" -> late
+            "upcoming" -> open.filter { (it.dueAt ?: 0) >= start(today().plusDays(1)) }
+            "all" -> open
+            else -> open.filter { (it.dueAt ?: -1) in start(today()) until start(today().plusDays(1)) }
+        }.sortedBy { it.dueAt ?: Long.MAX_VALUE }
+        val what = when (filter) { "overdue" -> "open tasks whose time has passed"; "upcoming" -> "open tasks from tomorrow on"; "all" -> "open tasks in all"; else -> "open tasks due today" }
+        val more = if (filter == "today") {
+            val before = late.count { it.dueAt!! < start(today()) }
+            val done = all.count { (it.doneAt ?: -1) >= start(today()) }
+            " $done finished today. $before more open from earlier days (filter overdue). ${open.count { it.dueAt == null }} open without a date (filter all)."
+        } else ""
+        return "${list.size} $what.$more" + list.take(50).joinToString("") { "\n" + task(it, now, names) } + if (list.size > 50) "\n(${list.size - 50} more not shown)" else ""
+    }
+
+    private suspend fun dayReport(d: LocalDate): String {
+        val now = System.currentTimeMillis()
+        val (a, b) = start(d) to start(d.plusDays(1))
+        val names = projects()
+        val all = records.observeKind(RecordKind.TASK).first()
+        val done = all.filter { (it.doneAt ?: -1) in a until b }
+        val open = all.filter { !it.finished() && (it.dueAt ?: -1) in a until b }
+        val sb = StringBuilder("Day $d (${d.dayOfWeek})${if (d == today()) ", today, now ${moment(now).takeLast(5)}" else ""}\n")
+        fun part(title: String, l: List<String>) { sb.append("$title: ${l.size}\n"); l.take(30).forEach { sb.append(it).append('\n') } }
+        part("Tasks finished that day", done.map { task(it, now, names) })
+        part("Tasks of that day still open", open.map { task(it, now, names) })
+        if (d == today()) part("Open from earlier days", all.filter { !it.finished() && (it.dueAt ?: Long.MAX_VALUE) < a }.sortedByDescending { it.dueAt }.map { task(it, now, names) })
+        val cat = finance.catalog.first()
+        val rows = txns.observeRange(a, b).first()
+        val sum = Reports.summary(rows) { cat.toBase(it.amountMinor, it.currency) ?: 0 }
+        sb.append("Money that day: spent ${money(sum.expenseMinor, cat.baseCurrency)}, received ${money(sum.incomeMinor, cat.baseCurrency)}, ${rows.size} entries\n")
+        rows.take(30).forEach { sb.append(txn(it, cat)).append('\n') }
+        sb.append(prayed(d)).append('\n')
+        val list = records.observeKind(RecordKind.HABIT).first()
+        if (list.isNotEmpty()) part("Habits", list.map { it.line() + if (habits.isDone(it.id, d.toEpochDay())) " · done" else " · not done" })
+        val doses = daily.doseLogs.first().filter { (at, _) -> at in a until b }
+        if (doses.isNotEmpty()) sb.append("Medicines: ").append(doses.joinToString(", ") { (_, x) -> x.medicine + if (x.skipped) " (skipped)" else " (taken)" }).append('\n')
+        val written = listOf(RecordKind.NOTE, RecordKind.IDEA, RecordKind.JOURNAL, RecordKind.LINK).flatMap { k -> records.observeKind(k).first().filter { it.createdAt in a until b } }
+        if (written.isNotEmpty()) part("Written down or kept", written.map { it.line() + " · ${it.kind}" })
+        return sb.toString().trim()
+    }
+
+    private suspend fun prayed(d: LocalDate): String {
+        val ticked = daily.prayersOn(d).first().keys.map { it.uppercase() }
+        val five = FIVE.map { it.name }
+        val yes = five.filter { it in ticked }
+        val passed = if (d == today()) prayers.times(d).let { t -> FIVE.filter { t[it]?.isBefore(java.time.LocalDateTime.now(zone)) == true }.map { it.name } } else five
+        return "Prayers ticked on $d: ${yes.size} of 5 (${yes.joinToString().ifEmpty { "none" }})" + (passed - yes.toSet()).takeIf { it.isNotEmpty() }?.let { "; not ticked though the time has begun: ${it.joinToString()} (they may have prayed without ticking)" }.orEmpty()
+    }
+
+    private suspend fun prayerList(from: LocalDate?, to: LocalDate?): String {
+        val b = minOf(to ?: today(), today())
+        val a = maxOf(from ?: b, b.minusDays(30))
+        val days = generateSequence(b) { it.minusDays(1) }.takeWhile { !it.isBefore(a) }.toList()
+        val times = prayers.times(today()).entries.joinToString(", ") { (p, t) -> "${p.name} ${t.toLocalTime().toString().take(5)}" }
+        return days.map { prayed(it) }.joinToString("\n") + "\nToday's times: $times"
+    }
+
+    private suspend fun habitList(): String {
+        val list = records.observeKind(RecordKind.HABIT).first()
+        if (list.isEmpty()) return "No habits set up."
+        val checks = habits.checks(60).first()
+        val t = habits.today()
+        return list.joinToString("\n") { h ->
+            val on = checks[h.id].orEmpty()
+            val row = generateSequence(if (t in on) t else t - 1) { it - 1 }.takeWhile { it in on }.count()
+            h.line() + (if (t in on) " · done today" else " · not done today") + " · $row days in a row · ${on.count { it > t - 7 }} of the last 7 days · ${on.count { it > t - 30 }} of the last 30"
+        }
+    }
+
+    private suspend fun recordList(kind: String, project: String?): String {
+        val k = RecordKind.entries.firstOrNull { it.name == kind.trim().uppercase() } ?: return "Unknown kind."
+        val now = System.currentTimeMillis()
+        val names = projects()
+        val ids = project?.let { q -> names.filterValues { it.equals(q.trim(), true) || it.contains(q.trim(), true) }.keys }
+        if (ids != null && ids.isEmpty()) return "No project called \"$project\"."
+        val list = records.observeKind(k).first().filter { ids == null || it.projectId in ids }.sortedByDescending { it.updatedAt }
+        return "${list.size} found." + list.take(30).joinToString("") { r ->
+            "\n" + when (k) {
+                RecordKind.TASK -> task(r, now, names)
+                RecordKind.DOCUMENT -> r.line() + (r.dueAt?.let { " · expires ${day(it)}" } ?: "")
+                else -> r.line() + (if (r.status.isNotBlank()) " · ${r.status}" else "") + (r.projectId?.let { names[it] }?.let { " · project $it" } ?: "") + (r.dueAt?.let { " · due ${day(it)}" } ?: "") + " · ${day(r.createdAt)}" +
+                    (if (k != RecordKind.JOURNAL && !r.hidden && r.body.isNotBlank()) " · " + SecretDetect.veil(r.body.replace('\n', ' ').take(120)) else "")
+            }
+        }
+    }
+
+    private suspend fun bills(): String {
+        val cat = finance.catalog.first()
+        val list = planning.activeRecurring().sortedBy { it.nextDueAt }
+        val out = StringBuilder("Recurring: ${list.size}")
+        list.take(40).forEach { r -> out.append("\n${r.name} · ${r.type.name} · ${money(r.amountMinor, r.currency)} · ${r.rule.name} · next ${day(r.nextDueAt)}") }
+        val budgets = planning.budgets.first()
+        if (budgets.isNotEmpty()) {
+            val (from, to) = range("this_month")
+            val rows = txns.observeRange(from, to).first().filter { it.type == TxnType.EXPENSE }
+            out.append("\nBudgets this month:")
+            budgets.forEach { b ->
+                val spent = rows.filter { t -> (b.categoryId == null || t.categoryId == b.categoryId || t.categoryId?.let { cat.topCategoryOf(it) } == b.categoryId) && (b.businessUnitId == null || t.businessUnitId == b.businessUnitId) }.sumOf { cat.toBase(it.amountMinor, it.currency) ?: 0 }
+                val name = b.categoryId?.let { cat.categoryById[it] }?.let { it.name ?: it.systemKey } ?: "all spending"
+                out.append("\n$name: ${money(spent, cat.baseCurrency)} of ${money(b.amountMinor, cat.baseCurrency)}")
+            }
+        }
+        return out.toString()
     }
 
     private suspend fun medicines(person: String?): String {
@@ -369,16 +370,21 @@ class AssistantTools @Inject constructor(
         if (type == EntityTypes.RECORD) {
             val r = records.get(id) ?: return "Not found."
             if (r.kind == RecordKind.DOCUMENT) return "Document \"${r.title}\"" + (r.dueAt?.let { ", expires ${day(it)}" } ?: "") + ". Its number and files are private."
+            if (r.hidden) return "${r.kind} \"${r.title}\" is locked by the user; what is in it is private."
             return buildString {
                 append("${r.kind} \"${r.title}\"")
                 r.dueAt?.let { append(", due ${day(it)}") }
                 r.amountMinor?.let { append(", amount ${money(it, r.currency ?: "BDT")}") }
                 if (r.tags.isNotEmpty()) append(", tags ${r.tags.joinToString()}")
-                if (r.body.isNotBlank()) append("\n").append(r.body.take(3000))
-                if (r.data.length > 2) append("\nDetails: ").append(r.data.take(1500))
+                if (r.body.isNotBlank()) append("\n").append(SecretDetect.veil(r.body.take(3000)))
+                if (r.data.length > 2) append("\nDetails: ").append(SecretDetect.veil(r.data.take(1500)))
             }
         }
         val d = search.describe(type, id) ?: return "Not found."
         return "${d.kind} \"${d.title}\"" + (d.subtitle?.let { " · $it" } ?: "") + (d.amountMinor?.let { " · ${money(it, d.currency ?: "BDT")}" } ?: "")
+    }
+
+    private companion object {
+        val FIVE = with(com.lifora.core.model.prayer.Prayer.entries) { filter { it != com.lifora.core.model.prayer.Prayer.SUNRISE } }
     }
 }

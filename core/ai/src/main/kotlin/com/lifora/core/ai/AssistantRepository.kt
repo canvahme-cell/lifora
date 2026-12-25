@@ -8,16 +8,12 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lifora.core.common.Ids
-import com.lifora.core.database.dao.ChatDao
-import com.lifora.core.database.entity.ChatMessageEntity
-import com.lifora.core.database.entity.ChatThreadEntity
 import com.lifora.core.security.FileCipher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,27 +39,12 @@ data class TestResult(val ok: Boolean, val ms: Long, val tokensIn: Long, val tok
 /** Which connection and model answered, for the "answered by" line. */
 data class Routed(val result: ChatResult, val connection: AiConnection, val model: String)
 
-data class ChatMessage(
-    val id: String,
-    val role: String,
-    val text: String,
-    val model: String,
-    val tokensIn: Long,
-    val tokensOut: Long,
-    val error: Boolean,
-    val at: Long,
-)
-
-data class ChatThread(val id: String, val title: String, val updatedAt: Long)
-
-/** Keys (encrypted with a phone-bound key), model choices, usage, conversations, and the ask loop. */
+/** Keys (encrypted with a phone-bound key), model choices, usage, and asking the chosen models in turn. */
 @Singleton
 class AssistantRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val cipher: FileCipher,
-    private val dao: ChatDao,
     private val usage: com.lifora.core.database.dao.AiUsageDao,
-    private val tools: AssistantTools,
     private val claude: ClaudeProvider,
     private val openAi: OpenAiProvider,
     private val gemini: GeminiProvider,
@@ -267,55 +248,6 @@ class AssistantRepository @Inject constructor(
         throw last ?: AiException(AiException.Kind.NO_KEY, "")
     }
 
-    val threads: Flow<List<ChatThread>> = dao.observeThreads().map { l -> l.map { ChatThread(it.id, it.title, it.updatedAt) } }
-
-    fun messages(threadId: String): Flow<List<ChatMessage>> = dao.observeMessages(threadId).map { l ->
-        l.map { ChatMessage(it.id, it.role, it.text, it.model, it.tokensIn, it.tokensOut, it.error, it.at) }
-    }
-
-    suspend fun deleteThread(id: String) {
-        dao.deleteMessages(id)
-        dao.deleteThread(id)
-    }
-
-    /**
-     * Saves the question, asks the chosen provider (it may call the local read-only tools), saves the answer and
-     * returns the thread id. Errors are saved as an error message the UI can show.
-     */
-    suspend fun ask(threadId: String?, question: String): String {
-        val now = System.currentTimeMillis()
-        val id = threadId ?: Ids.newId(now)
-        val existing = dao.getThread(id)
-        // A password said in the chat is neither sent nor kept: only the reminder to use the Vault is.
-        if (com.lifora.core.model.smart.SecretDetect.detect(question) != null) {
-            dao.upsertThread(ChatThreadEntity(id, existing?.title ?: "🔒", existing?.createdAt ?: now, now))
-            dao.insertMessage(ChatMessageEntity(Ids.newId(now), id, "user", "🔒 •••", error = true, at = now))
-            dao.insertMessage(ChatMessageEntity(Ids.newId(now + 1), id, "assistant", SECRET, "", "", error = true, at = now + 1))
-            return id
-        }
-        dao.upsertThread(ChatThreadEntity(id, existing?.title ?: question.take(60), existing?.createdAt ?: now, now))
-        val history = dao.messages(id).filter { !it.error }.takeLast(20).map { ChatTurn(it.role, it.text) }
-        dao.insertMessage(ChatMessageEntity(Ids.newId(now), id, "user", question, at = now))
-        val result = runCatching {
-            route(AiTask.ASSISTANT) { prov, model, k -> prov.chat(model, k, systemPrompt(), history + ChatTurn("user", question), tools.specs, tools) }
-        }
-        val at = System.currentTimeMillis()
-        result.onSuccess { routed ->
-            val r = routed.result
-            val text = when {
-                r.refused -> REFUSED
-                r.text.isBlank() -> EMPTY
-                else -> r.text
-            }
-            dao.insertMessage(ChatMessageEntity(Ids.newId(at), id, "assistant", text, routed.connection.name, routed.model, r.inputTokens, r.outputTokens, error = r.refused || r.text.isBlank(), at = at))
-        }.onFailure { e ->
-            val kind = (e as? AiException)?.kind?.name ?: AiException.Kind.NETWORK.name
-            dao.insertMessage(ChatMessageEntity(Ids.newId(at), id, "assistant", "$ERROR_PREFIX$kind", "", "", error = true, at = at))
-        }
-        dao.upsertThread(ChatThreadEntity(id, existing?.title ?: question.take(60), existing?.createdAt ?: now, at))
-        return id
-    }
-
     /** One question without tools or history (used to sort the Inbox), at low effort unless [careful]. Throws AiException when not set up. */
     suspend fun complete(system: String, prompt: String, task: AiTask = AiTask.INBOX, careful: Boolean = false): String =
         route(task) { prov, model, k -> prov.chat(model, k, system, listOf(ChatTurn("user", prompt)), emptyList(), ToolExecutor { _, _ -> "" }, 1, !careful) }.result.text
@@ -376,19 +308,6 @@ class AssistantRepository @Inject constructor(
         if (shown) prefs.edit { it[key] = level.toLong() }
     }
 
-    private fun systemPrompt(): String {
-        val today = LocalDate.now(ZoneId.systemDefault())
-        return """
-            You are the assistant inside Lifora, the user's personal life and money app in Bangladesh. Today is $today (${today.dayOfWeek}).
-            Answer in the language the user writes in (Bangla or English). Money is in BDT (৳) unless stated.
-            Use the tools to look at the user's own data before answering questions about it; never guess numbers.
-            When an answer uses an item from a tool result, cite it right after the fact with its marker exactly as given, for example [[txn:0193…]].
-            Keep answers short and practical. To add something (an expense, income, task, reminder, note, idea, things to buy, money lent or borrowed) call propose_entry once per entry (to make the phone lock itself, propose_phone_lock):
-            the user confirms each card, so say "tap Add to save", never that it is saved. You cannot change or delete existing items: tell them which screen to use.
-            Do not give medical, legal or investment advice beyond general information; suggest a professional when it matters.
-        """.trimIndent()
-    }
-
     companion object {
         private val PROVIDER = stringPreferencesKey("provider")
         private val SETUP = stringPreferencesKey("setup_v2")
@@ -399,10 +318,5 @@ class AssistantRepository @Inject constructor(
             AiProvider.GEMINI -> "Gemini"
             AiProvider.OPENROUTER -> "OpenRouter"
         }
-        const val ERROR_PREFIX = "error:"
-        const val REFUSED = "error:REFUSED"
-        const val EMPTY = "error:EMPTY"
-        const val SECRET = "error:SECRET"
-        val CITATION = Regex("\\[\\[(record|txn|due|person|inbox_item):([^\\]\\s]+)]]")
     }
 }

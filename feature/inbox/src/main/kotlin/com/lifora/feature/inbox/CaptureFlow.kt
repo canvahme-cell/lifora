@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.EditNote
@@ -73,6 +74,7 @@ import com.lifora.core.designsystem.theme.LiforaThemeExtras
 import com.lifora.core.model.InboxItem
 import com.lifora.core.model.finance.Category
 import com.lifora.core.model.smart.SmartKind
+import com.lifora.core.ai.TalkEvent
 import com.lifora.core.model.smart.withName
 import com.lifora.core.model.smart.SmartProposal
 import com.lifora.core.ui.label
@@ -85,6 +87,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -120,6 +123,9 @@ class CaptureFlowViewModel @Inject constructor(
     private val understanding: com.lifora.core.ai.Understanding,
     private val secrets: com.lifora.core.data.secrets.SecretsRepository,
     private val memory: TalkMemory,
+    private val store: com.lifora.core.ai.TalkStore,
+    private val agent: com.lifora.core.ai.AgentRepository,
+    private val found: com.lifora.core.ai.FoundItems,
     assistant: com.lifora.core.ai.AssistantRepository,
 ) : ViewModel() {
     val text = MutableStateFlow("")
@@ -176,7 +182,7 @@ class CaptureFlowViewModel @Inject constructor(
     private var unanswered: String? = null
 
     /** Says [words] (or what is typed) to the AI. Its answer is shown as cards; nothing is saved until the user confirms. */
-    fun send(words: String = text.value) {
+    fun send(words: String = text.value, skillId: String? = null) {
         val t = words.trim().ifEmpty { return }
         if (aiBusy.value || phase.value != CapturePhase.Editing) return
         val before = talk.value
@@ -184,32 +190,159 @@ class CaptureFlowViewModel @Inject constructor(
         given.value = null
         left.value = null
         talk.value = before.said(com.lifora.core.model.smart.SecretDetect.veil(t))
-        ask(t, before)
+        // Kept once it is known what it was about, or when the screen goes away.
+        ask(t, before, skillId)
     }
+
+    // ---------------------------------------------------------------- the talk as an assistant
+
+    /** The whole screen is the talk: it goes on after something was saved. */
+    var staying = false
+
+    /** Writes the talk to the history as it is now. */
+    private fun keep() = talk.value.let { t -> store.keep(t.thread, t.messages(), t.cards.map { it.p }) }
+
+    private fun did(event: TalkEvent, items: List<String>, private: Boolean = false) {
+        talk.value = talk.value.did(event, items, private)
+        keep()
+    }
+
+    /** Opens a talk of the history; null begins a new one. */
+    fun openTalk(id: String?, then: () -> Unit = {}) {
+        viewModelScope.launch {
+            val open = id?.let { memory.take(it) }
+            val old = if (open == null) id?.let { store.open(it) } else null
+            reset()
+            left.value = null
+            if (open != null) talk.value = open
+            if (old != null) {
+                val t = Talk.of(old)
+                // Accounts may have changed since.
+                val m = smart.moneyPlace()
+                talk.value = t.copy(cards = t.cards.map { c -> m.fill(c.p).let { Understood(c.id, it) } })
+            }
+            then()
+        }
+    }
+
+    /** The talk goes on elsewhere; its id, or null when nothing was said yet. */
+    fun handOver(): String? {
+        val t = talk.value
+        leave()
+        talk.value = Talk()
+        return t.thread.takeIf { t.started }
+    }
+
+    fun deleteLine(id: Int) {
+        talk.value = talk.value.let { t -> t.copy(lines = t.lines.filter { it.id != id }) }
+        if (talk.value.lines.isEmpty()) viewModelScope.launch { store.delete(talk.value.thread); reset() } else keep()
+    }
+
+    /** Keeps an answer as a note. */
+    fun keepAsNote(l: TalkLine) {
+        viewModelScope.launch {
+            val question = talk.value.lines.lastOrNull { it.mine && it.id < l.id }?.text.orEmpty()
+            val title = question.lineSequence().firstOrNull()?.take(80)?.ifBlank { null } ?: l.text.take(60)
+            val body = listOfNotNull(l.text, l.shown?.facts?.joinToString("\n") { "- ${it.label}: ${it.value}" }, l.shown?.items?.joinToString("\n") { "- ${it.label}" }).filter { it.isNotBlank() }.joinToString("\n\n")
+            records2.save(com.lifora.core.model.records.Record(id = "", kind = com.lifora.core.model.records.RecordKind.NOTE, title = title, body = body, tags = listOf("assistant")))
+            did(TalkEvent.SAVED, listOf(title))
+        }
+    }
+
+    /** A found thing as it is now. */
+    fun now(f: com.lifora.core.ai.Found) = found.observe(f)
+
+    /** A button on a found thing: pressing it is the user's yes. */
+    fun change(c: com.lifora.core.ai.Change) { viewModelScope.launch { found.apply(c) } }
+
+    /** Yes or no to the changes the AI worked out. */
+    fun answerChanges(yes: Boolean) {
+        val list = talk.value.changes
+        talk.value = talk.value.copy(changes = emptyList())
+        if (!yes || list.isEmpty()) return
+        viewModelScope.launch {
+            val done = list.filter { found.apply(it) }
+            if (done.isNotEmpty()) did(TalkEvent.CHANGED, done.map { it.item.label })
+        }
+    }
+
+    fun dropChange(c: com.lifora.core.ai.Change) { talk.value = talk.value.let { t -> t.copy(changes = t.changes - c) } }
+
+    /** "Shall I remember this?" */
+    fun answerOfferToRemember(yes: Boolean) {
+        val fact = talk.value.offer ?: return
+        talk.value = talk.value.copy(offer = null)
+        viewModelScope.launch { if (!yes) agent.decline(fact) else agent.remember(fact)?.let { did(TalkEvent.REMEMBERED, listOf(it.text)) } }
+    }
+
+    fun changeSkill(d: com.lifora.core.model.smart.AiSkillDraft) { talk.value = talk.value.copy(skill = d) }
+
+    /** Keeps the skill on the screen, or lets it go. */
+    fun answerSkill(yes: Boolean) {
+        val t = talk.value
+        val d = t.skill ?: return
+        viewModelScope.launch {
+            if (yes) {
+                if (agent.saveSkill(d.replaces, d.name, d.whenTo, d.how) == null) { skillRefused.value = true; return@launch }
+                skillRefused.value = false
+                talk.value = talk.value.copy(skill = null)
+                did(TalkEvent.SKILL, listOf(d.name))
+            } else {
+                skillRefused.value = false
+                talk.value = talk.value.copy(skill = null)
+                if (t.skillOffered) t.lines.lastOrNull { it.mine }?.let { agent.skillDeclined(it.text) }
+            }
+        }
+    }
+
+    /** A skill with a password in it is not kept. */
+    val skillRefused = MutableStateFlow(false)
+
+    /** Skills to start from, the ones used most first. */
+    val skills: StateFlow<List<com.lifora.core.ai.Skill>> = agent.skills.map { l -> l.filter { it.active }.sortedByDescending { it.uses } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    init { viewModelScope.launch { runCatching { agent.seed() } } }
+
+    fun runSkill(s: com.lifora.core.ai.Skill) = send(s.name, s.id)
 
     /** The same words once more, after the AI could not be reached. */
     fun retry() {
         val t = unanswered ?: return
-        ask(t, talk.value.let { it.copy(lines = it.lines.dropLast(1)) })
+        ask(t, talk.value.let { it.copy(lines = it.lines.dropLast(1)) }, unansweredSkill)
     }
 
-    private fun ask(t: String, before: Talk) {
+    private var unansweredSkill: String? = null
+
+    private fun ask(t: String, before: Talk, skillId: String?) {
         aiBusy.value = true
         aiError.value = null
         unanswered = t
+        unansweredSkill = skillId
         reading?.cancel()
         reading = viewModelScope.launch {
             try {
                 vault.value = secrets.outline()
                 namesWaiting.value = secrets.namesWaiting()
-                val h = understanding.talk(t, before.forAi(memory.justSaved()))
+                val h = understanding.talk(t, before.forAi(memory.justSaved()), store.saidBefore(before.thread), skillId)
                 place.value = smart.moneyPlace()
                 unanswered = null
                 // Together with the answer, so that its buttons work as soon as they are seen.
                 aiBusy.value = false
                 // The questions it asked are part of the talk.
                 talk.value = talk.value.heard(h.copy(say = listOf(h.say, h.ask.joinToString(" ") { it.text.replace('\n', ' ') }).filter { it.isNotBlank() }.joinToString("\n")))
-                if (h.save) saveAsked.value = true
+                // Told to remember or forget: done at once, and said so.
+                val kept = h.remember.mapNotNull { agent.remember(it) }
+                if (h.forget.isNotEmpty()) {
+                    val gone = agent.memories.first().filter { it.id in h.forget }
+                    gone.forEach { agent.forget(it.id) }
+                    if (gone.isNotEmpty()) did(TalkEvent.FORGOT, gone.map { it.text })
+                }
+                if (kept.isNotEmpty()) did(TalkEvent.REMEMBERED, kept.map { it.text })
+                if (h.save) {
+                    if (talk.value.cards.isNotEmpty()) saveAsked.value = true
+                    answerChanges(true)
+                    if (talk.value.skill != null) answerSkill(true)
+                }
+                keep()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -249,7 +382,10 @@ class CaptureFlowViewModel @Inject constructor(
     }
 
     /** The screen is going away. */
-    fun leave() { if (phase.value == CapturePhase.Editing) memory.leave(talk.value) }
+    fun leave() {
+        if (talk.value.started) keep()
+        if (phase.value == CapturePhase.Editing && !staying) memory.leave(talk.value)
+    }
 
     override fun onCleared() = leave()
 
@@ -299,10 +435,16 @@ class CaptureFlowViewModel @Inject constructor(
                 val logins = list.filter { it.kind == SmartKind.SECRET }
                 val (saved, kept) = smart.addAll(list, read = shown.map { it.read })
                 memory.saved(list, projects.value.associate { it.id to it.title })
+                val others = list - logins.toSet()
+                talk.value = talk.value.copy(cards = emptyList(), asks = emptyList())
+                if (logins.isNotEmpty()) did(TalkEvent.VAULT, emptyList(), private = true)
+                if (others.isNotEmpty()) did(TalkEvent.SAVED, others.map { it.line() })
                 if (logins.isNotEmpty()) {
                     secrets.stageDrafts(logins.mapNotNull { l -> l.secret?.copy(title = l.title) })
-                    reset()
+                    if (staying) phase.value = CapturePhase.Editing else reset()
                     onVault()
+                } else if (staying) {
+                    phase.value = CapturePhase.Editing
                 } else {
                     phase.value = if (list.size == 1 && saved == 1) CapturePhase.Added(list.single().kind) else CapturePhase.AddedAll(saved, kept)
                 }
@@ -452,6 +594,7 @@ class CaptureFlowViewModel @Inject constructor(
         aiBusy.value = false
         leave()
         talk.value = Talk()
+        skillRefused.value = false
         unanswered = null
         saveAsked.value = false
         aiError.value = null
@@ -668,6 +811,7 @@ internal fun CaptureReview(
     onDone: () -> Unit,
     onOpenLinks: (() -> Unit)? = null,
     onOpenVault: (() -> Unit)? = null,
+    onUnlock: (() -> Unit)? = null,
 ) {
     val text by vm.text.collectAsStateWithLifecycle()
     val phase by vm.phase.collectAsStateWithLifecycle()
@@ -690,7 +834,9 @@ internal fun CaptureReview(
             )
         } else {
             val talk by vm.talk.collectAsStateWithLifecycle()
-            if (talk.started) TalkScreen(vm, onOpenVault)
+            // What was found in the app is not shown while the app is locked.
+            if (talk.started && !canAddNow) LockedTalk(onUnlock, onOpenApp)
+            else if (talk.started) TalkScreen(vm, onOpenVault)
             else Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val asks = vm.aiReady.collectAsStateWithLifecycle().value && canAddNow
                 if (asks) TalkGreeting(vm)
@@ -715,7 +861,8 @@ internal fun CaptureReview(
                 val chosen by vm.chosen.collectAsStateWithLifecycle()
                 val place by vm.whereTo.collectAsStateWithLifecycle()
                 if (canAddNow && cards == null && !vm.looksSecret.collectAsStateWithLifecycle().value && text.isNotBlank() && com.lifora.core.model.records.LinkTools.onlyLink(text) == null) PlaceChip(chosen ?: place, projects) { vm.chosen.value = it }
-                if (lockedHint) Text(stringResource(R.string.cap_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (lockedHint && onUnlock != null && vm.aiReady.collectAsStateWithLifecycle().value) LockedTalk(onUnlock, null)
+                else if (lockedHint) Text(stringResource(R.string.cap_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val isSecret = cards == null && vm.looksSecret.collectAsStateWithLifecycle().value
                 if (isSecret && !(aiReady && canAddNow)) Text(stringResource(R.string.cap_vault_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -767,6 +914,13 @@ internal fun CaptureReview(
 
 
 
+/** A thing opened from the sheet closes the sheet. */
+@Composable
+internal fun ClosingOpener(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val opener = com.lifora.core.ui.LocalEntityOpener.current
+    androidx.compose.runtime.CompositionLocalProvider(com.lifora.core.ui.LocalEntityOpener provides { onDismiss(); opener(it) }, content = content)
+}
+
 /** Bottom sheet that reviews text from the clipboard before it goes to the Inbox. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -799,7 +953,7 @@ fun CaptureReviewSheet(
                 Text(stringResource(if (fromVoice) R.string.cap_voice_title else R.string.cap_clip_title), style = MaterialTheme.typography.headlineSmall)
             }
             Spacer(Modifier.height(12.dp))
-            CaptureReview(vm, canAddNow = true, lockedHint = false, onOpenApp = { onOpenInbox(); onDismiss() }, onDone = onDismiss, onOpenLinks = { onOpenLinks(); onDismiss() }, onOpenVault = { onOpenVault(); onDismiss() })
+            ClosingOpener(onDismiss) { CaptureReview(vm, canAddNow = true, lockedHint = false, onOpenApp = { onOpenInbox(); onDismiss() }, onDone = onDismiss, onOpenLinks = { onOpenLinks(); onDismiss() }, onOpenVault = { onOpenVault(); onDismiss() }) }
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -819,6 +973,10 @@ fun FloatingCapture(
     onOpenLinks: (() -> Unit)? = null,
     onOpenVault: (() -> Unit)? = null,
     fromVoice: Boolean = false,
+    /** Opens Lifora's lock here; null when only the app itself can. */
+    onUnlock: (() -> Unit)? = null,
+    /** Opens a talk (or the list of talks) in the app. */
+    onOpenTalk: ((String?) -> Unit)? = null,
     /** The newest clips of the clipboard history: one tap puts one in the empty sheet. */
     recentClips: List<String> = emptyList(),
 ) {
@@ -853,7 +1011,12 @@ fun FloatingCapture(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     GradientIcon(Icons.Outlined.Inbox, LiforaThemeExtras.colors.accentGradient, size = 32.dp, iconSize = 16.dp, shape = RoundedCornerShape(10.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.cap_floating_title), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.cap_floating_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    val open = vm.talk.collectAsStateWithLifecycle().value
+                    // A login that waits here lives in this window only.
+                    if (onOpenTalk != null && canAddNow && open.cards.none { it.p.kind == SmartKind.SECRET } && vm.aiReady.collectAsStateWithLifecycle().value) {
+                        com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.History, stringResource(R.string.talk_history), { onOpenTalk(vm.handOver()) })
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 val current by vm.text.collectAsStateWithLifecycle()
@@ -878,7 +1041,7 @@ fun FloatingCapture(
                     }
                     Spacer(Modifier.height(8.dp))
                 }
-                CaptureReview(vm, canAddNow = canAddNow, lockedHint = !canAddNow, onOpenApp = onOpenApp, onDone = onDone, onOpenLinks = onOpenLinks, onOpenVault = onOpenVault)
+                CaptureReview(vm, canAddNow = canAddNow, lockedHint = !canAddNow, onOpenApp = onOpenApp, onDone = onDone, onOpenLinks = onOpenLinks, onOpenVault = onOpenVault, onUnlock = onUnlock)
             }
         }
     }

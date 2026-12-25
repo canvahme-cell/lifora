@@ -241,6 +241,8 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 }
                 is Shared.Image -> navController.navigate(com.lifora.feature.finance.ReceiptRoute(item.uri.toString()))
                 Shared.ClipOffer -> clipOffer = true
+                is Shared.Open -> opener(item.ref)
+                is Shared.Talk -> navController.navigate(AssistantRoute(item.thread)) { popUpTo<AssistantRoute> { inclusive = true } }
                 is Shared.Quick -> when (item.what) {
                     "expense" -> navController.navigate(TxnEditorRoute(type = "EXPENSE"))
                     "income" -> navController.navigate(TxnEditorRoute(type = "INCOME"))
@@ -321,7 +323,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 lifeGraph(navController, onOpenRecurring = { navController.navigate(com.lifora.feature.finance.RecurringEditorRoute(it)) })
                 priceBookGraph(navController, onOpenBazar = { navController.navigate(com.lifora.feature.kit.BazarRoute()) })
                 searchScreen(onBack = navController::popBackStack)
-                assistantGraph(navController)
+                assistantGraph(navController, onOpenVault = { navController.navigateToSecrets() })
                 prayerScreen(onBack = { navController.popBackStack() })
                 kitGraph(navController, onShopCredit = { navController.navigate(com.lifora.feature.finance.ShopCreditRoute) })
                 moreScreen(

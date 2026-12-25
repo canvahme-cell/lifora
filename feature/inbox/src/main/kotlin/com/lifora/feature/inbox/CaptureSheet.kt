@@ -113,7 +113,7 @@ fun CaptureSheet(
                         accounts = accounts, businesses = businesses, place = flow.place.collectAsStateWithLifecycle().value,
                     )
                 } else {
-                    if (talking) TalkScreen(flow, onOpenVault = { onOpenVault(); close() })
+                    if (talking) ClosingOpener(onDismiss) { TalkScreen(flow, onOpenVault = { onOpenVault(); close() }) }
                     else Column {
                         val asks by flow.aiReady.collectAsStateWithLifecycle()
                         if (asks) TalkGreeting(flow) else Text(stringResource(R.string.capture_title), style = MaterialTheme.typography.headlineSmall)

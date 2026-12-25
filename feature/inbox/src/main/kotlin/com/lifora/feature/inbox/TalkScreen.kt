@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -87,13 +88,24 @@ import com.lifora.feature.lock.findFragmentActivity
 import com.lifora.feature.lock.showStrongBiometricPrompt
 import kotlinx.coroutines.delay
 
-private val Pink = Color(0xFFEC4899)
+/** The app is locked: what was talked about waits behind the fingerprint. */
+@Composable
+internal fun LockedTalk(onUnlock: (() -> Unit)?, onOpenApp: (() -> Unit)?) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(Modifier.fillMaxWidth().background(Violet.copy(alpha = 0.09f), shape).border(1.dp, Violet.copy(alpha = 0.28f), shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.talk_locked), style = MaterialTheme.typography.bodyMedium)
+        if (onUnlock != null) GradientButton(stringResource(R.string.talk_unlock), onUnlock, icon = Icons.Outlined.Fingerprint, modifier = Modifier.fillMaxWidth())
+        else if (onOpenApp != null) GradientButton(stringResource(R.string.cap_open_app), onOpenApp, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+internal val Pink = Color(0xFFEC4899)
 private val Violet = Color(0xFF8B5CF6)
-private val Indigo = Color(0xFF6366F1)
+internal val Indigo = Color(0xFF6366F1)
 
 /** Lifora's face in the talk: a small orb that breathes while it is working something out. */
 @Composable
-private fun Orb(size: Dp, busy: Boolean = false) {
+internal fun Orb(size: Dp, busy: Boolean = false) {
     val pulse = if (!busy || LiforaThemeExtras.reduceMotion) 1f
     else rememberInfiniteTransition(label = "orb").animateFloat(0.88f, 1.08f, infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse), label = "o").value
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
@@ -152,7 +164,7 @@ internal fun AskButton(vm: CaptureFlowViewModel, mic: Boolean = false) {
 
 /** The talk: what the user said, what Lifora made of it as cards, what it still asks, and the place to answer. */
 @Composable
-internal fun TalkScreen(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?) {
+internal fun TalkScreen(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?, /** The whole screen: answers can be copied, kept and deleted. */ full: Boolean = false) {
     val talk by vm.talk.collectAsStateWithLifecycle()
     val busy by vm.aiBusy.collectAsStateWithLifecycle()
     val error by vm.aiError.collectAsStateWithLifecycle()
@@ -161,21 +173,28 @@ internal fun TalkScreen(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?) {
     var top by remember { mutableIntStateOf(0) }
     // The newest words go to the top, so that the answer is read from its beginning.
     LaunchedEffect(lastMine, busy) { repeat(2) { withFrameNanos { } }; scroll.animateScrollTo(top) }
-    val answer = talk.lines.lastOrNull()?.takeIf { !it.mine }
+    val answer = talk.lines.lastOrNull { it.event == null }?.takeIf { !it.mine }
     var spoken by rememberSaveable { mutableIntStateOf(-1) }
     val context = LocalContext.current
     LaunchedEffect(answer?.id) {
         if (answer != null && answer.id != spoken) {
             spoken = answer.id
-            if (vm.fromVoice && VoicePrefs.readBack(context)) VoiceSpeaker.say(context, answer.text)
+            if (vm.fromVoice && VoicePrefs.readBack(context)) VoiceSpeaker.say(context, answer.text.replace(Regex("[*#_`]+"), ""))
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(if (full) Modifier.fillMaxSize() else Modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f, fill = full).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // The cards belong to the last answer, so what was said before stands above them.
             talk.lines.forEach { l ->
-                if (l.mine) Mine(l.text, if (l.id == lastMine) Modifier.onGloballyPositioned { top = it.positionInParent().y.toInt() } else Modifier)
-                else Lifora(if (l.id == answer?.id) l.text.lines().let { a -> if (talk.asks.isEmpty()) a else a.dropLast(1) }.joinToString("\n") else l.text)
+                val menu = if (full) LineMenu(copy = l.event == null, note = !l.mine && l.event == null && !l.private, onNote = { vm.keepAsNote(l) }, onDelete = { vm.deleteLine(l.id) }) else null
+                when {
+                    l.event != null -> Event(l, menu)
+                    l.mine -> Mine(l.text, if (l.id == lastMine) Modifier.onGloballyPositioned { top = it.positionInParent().y.toInt() } else Modifier, menu)
+                    else -> {
+                        Lifora(if (l.id == answer?.id) l.text.lines().let { a -> if (talk.asks.isEmpty()) a else a.dropLast(1) }.joinToString("\n") else l.text, menu = menu)
+                        l.shown?.let { ShownCard(it, vm, last = l.id == answer?.id && !busy) }
+                    }
+                }
             }
             if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 Orb(26.dp, busy = true)
@@ -189,12 +208,14 @@ internal fun TalkScreen(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?) {
             }
             val waiting by vm.namesWaiting.collectAsStateWithLifecycle()
             if (waiting && !busy && (talk.cards.any { it.p.kind == SmartKind.SECRET } || VAULT.any { talk.words.contains(it, ignoreCase = true) })) VaultNames(vm)
+            if (!busy) Waiting(vm, talk)
             TalkCards(vm, onOpenVault) { if (!busy) talk.asks.forEach { Question(it) { a -> vm.send(a) } } }
-            if (!busy && talk.cards.none { it.p.kind == SmartKind.SECRET } && "•••" !in talk.words) {
+            // Only for something to keep, or when the AI could not be asked: an answered question does not belong in the Inbox.
+            if (!full && !busy && (talk.cards.isNotEmpty() || error != null) && talk.cards.none { it.p.kind == SmartKind.SECRET } && "•••" !in talk.words) {
                 TextButton(onClick = vm::keepWords, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.cap_keep_inbox)) }
             }
         }
-        Composer(vm, busy)
+        Composer(vm, busy, answering = talk.cards.isNotEmpty() || talk.asks.isNotEmpty() || talk.changes.isNotEmpty())
     }
 }
 
@@ -233,9 +254,12 @@ private fun VaultNames(vm: CaptureFlowViewModel) {
     }
 }
 
+/** Signs of Markdown; plain sentences are shown as they are. */
+private val MARKS = Regex("(?m)^\\s*([-*#>]|\\d+[.)])\\s|\\*\\*|\\n\\s*\\n")
+
 @Composable
-private fun Mine(text: String, modifier: Modifier) {
-    Box(modifier.fillMaxWidth().padding(start = 48.dp), contentAlignment = Alignment.CenterEnd) {
+private fun Mine(text: String, modifier: Modifier, menu: LineMenu? = null) {
+    WithMenu(text, menu, modifier.fillMaxWidth().padding(start = 48.dp), Alignment.CenterEnd) {
         Text(
             text, color = Color.White, style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.background(Brush.linearGradient(listOf(Indigo, Violet)), RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -244,11 +268,12 @@ private fun Mine(text: String, modifier: Modifier) {
 }
 
 @Composable
-private fun Lifora(text: String, problem: Boolean = false) {
+private fun Lifora(text: String, problem: Boolean = false, menu: LineMenu? = null) {
     if (text.isBlank()) return
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(end = 24.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
         Orb(26.dp)
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 2.dp))
+        if (problem) Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 2.dp))
+        else WithMenu(text, menu, Modifier.weight(1f).padding(top = 2.dp), Alignment.CenterStart) { if (MARKS.containsMatchIn(text)) com.lifora.core.ui.MarkdownText(text) else Text(text, style = MaterialTheme.typography.bodyLarge) }
     }
 }
 
@@ -270,7 +295,8 @@ private fun Question(q: AiAsk, onAnswer: (String) -> Unit) {
 
 /** Where the user answers: by voice, which is sent at once, or in writing. */
 @Composable
-private fun Composer(vm: CaptureFlowViewModel, busy: Boolean) {
+internal fun Composer(vm: CaptureFlowViewModel, busy: Boolean, answering: Boolean = false) {
+    val hint = stringResource(if (answering) R.string.talk_hint else R.string.talk_hint_ask)
     val text by vm.text.collectAsStateWithLifecycle()
     val voice = rememberVoiceInput { heard -> vm.fromVoice = true; if (vm.aiBusy.value) vm.setText(heard) else vm.send(listOf(text, heard).filter { it.isNotBlank() }.joinToString(" ").also { vm.setText("") }) }
     val shape = RoundedCornerShape(26.dp)
@@ -279,8 +305,7 @@ private fun Composer(vm: CaptureFlowViewModel, busy: Boolean) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(Modifier.weight(1f).heightIn(min = 44.dp, max = 120.dp), contentAlignment = Alignment.CenterStart) {
-            if (text.isEmpty()) Text(stringResource(R.string.talk_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            val hint = stringResource(R.string.talk_hint)
+            if (text.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             BasicTextField(
                 text, vm::setText, modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(Violet), maxLines = 4,

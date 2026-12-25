@@ -90,7 +90,10 @@ class QuickCaptureActivity : androidx.fragment.app.FragmentActivity() { // the f
                 com.lifora.core.model.ThemeMode.DARK -> true
             }
             LiforaTheme(darkTheme = dark, dynamicColor = userSettings.dynamicColor, reduceMotion = userSettings.reduceMotion) {
-                CompositionLocalProvider(LocalAppFormatter provides rememberAppFormatter(userSettings)) {
+                CompositionLocalProvider(
+                    LocalAppFormatter provides rememberAppFormatter(userSettings),
+                    com.lifora.core.ui.LocalEntityOpener provides { openApp("open/${android.net.Uri.encode(it.type)}/${android.net.Uri.encode(it.id)}?kind=${android.net.Uri.encode(it.kind)}") },
+                ) {
                     if (voice) {
                         com.lifora.core.ui.VoiceSheet(
                             onText = { t -> voiceOpen.value = false; if (t.isNotBlank()) heard.value = t },
@@ -105,29 +108,19 @@ class QuickCaptureActivity : androidx.fragment.app.FragmentActivity() { // the f
                         // Filing straight into money or tasks needs the app unlocked; the Inbox does not.
                         canAddNow = lockState == LockState.UNLOCKED,
                         onOpenApp = {
-                            startActivity(
-                                Intent(this, MainActivity::class.java).setAction(com.lifora.app.widget.QUICK_ACTION)
-                                    .setData(android.net.Uri.parse("lifora://quick/inbox")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                            finish()
+                            openApp("quick/inbox")
                         },
                         onDone = { finish() },
                         fromVoice = spoken != null,
+                        onUnlock = if (lockState == LockState.LOCKED && userSettings.biometricEnabled && com.lifora.feature.lock.canUseBiometric(this)) ::unlock else null,
+                        onOpenTalk = { openApp("quick/assistant?thread=${it.orEmpty()}") },
                         recentClips = recentClips.map { it.text },
                         onOpenLinks = {
-                            startActivity(
-                                Intent(this, MainActivity::class.java).setAction(com.lifora.app.widget.QUICK_ACTION)
-                                    .setData(android.net.Uri.parse("lifora://quick/links")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                            finish()
+                            openApp("quick/links")
                         },
                         // A detected login is staged in memory; open the app at the Vault, which loads and encrypts it.
                         onOpenVault = {
-                            startActivity(
-                                Intent(this, MainActivity::class.java).setAction(com.lifora.app.widget.QUICK_ACTION)
-                                    .setData(android.net.Uri.parse("lifora://quick/vault")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                            finish()
+                            openApp("quick/vault")
                         },
                     ) }
                 }
@@ -158,6 +151,18 @@ class QuickCaptureActivity : androidx.fragment.app.FragmentActivity() { // the f
         // Copies made after this moment come from other apps; earlier ones were made here.
         com.lifora.core.data.capture.ClipOffer.leftApp(this)
     }
+
+    /** Goes on in Lifora itself, at [what]. */
+    private fun openApp(what: String) {
+        startActivity(
+            Intent(this, MainActivity::class.java).setAction(com.lifora.app.widget.QUICK_ACTION)
+                .setData(android.net.Uri.parse("lifora://$what")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        finish()
+    }
+
+    /** The fingerprint opens the app's lock from here, so that the AI may look things up. */
+    private fun unlock() = com.lifora.feature.lock.showBiometricPrompt(this, getString(R.string.talk_unlock_title), getString(R.string.talk_unlock_desc), getString(android.R.string.cancel)) { lock.unlock() }
 
     /** Google's own voice window (when the phone can't listen inside apps), in the chosen language. */
     private fun googleVoice() {

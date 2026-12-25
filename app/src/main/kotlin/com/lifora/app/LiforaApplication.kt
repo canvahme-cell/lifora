@@ -41,6 +41,8 @@ class LiforaApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var assistant: com.lifora.core.ai.AssistantRepository
 
+    @Inject lateinit var talks: com.lifora.core.ai.TalkStore
+
     @Inject
     @ApplicationScope
     lateinit var appScope: CoroutineScope
@@ -122,6 +124,8 @@ class LiforaApplication : Application(), Configuration.Provider {
         // Decrypted copies opened earlier are removed; the search index is built on first run after updating.
         appScope.launch {
             runCatching { attachments.clearOpenCache() }
+            // Talks older than the user keeps them.
+            runCatching { talks.prune() }
             runCatching { search.rebuildIfEmpty() }
             runCatching { reminders.reschedule() }
             // Old and expired clips go; the clipboard notification comes back if it is turned on.

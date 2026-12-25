@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  */
 object SyncSchema {
     /** Local-only tables: derived data, logs and AI chats stay on the phone. */
-    val LOCAL_ONLY = setOf("secret_log", "record_version", "search_entry", "chat_thread", "chat_message", "space", "ai_usage", "clip_item")
+    val LOCAL_ONLY = setOf("secret_log", "record_version", "search_entry", "chat_thread", "chat_message", "ai_memory", "ai_skill", "ai_skill_version", "space", "ai_usage", "clip_item")
 
     private fun now() = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)"
 

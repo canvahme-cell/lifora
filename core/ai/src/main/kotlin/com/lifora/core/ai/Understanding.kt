@@ -43,14 +43,40 @@ class Understanding @Inject constructor(
     private val smart: SmartInboxRepository,
     private val records: com.lifora.core.data.records.RecordRepository,
     private val secrets: com.lifora.core.data.secrets.SecretsRepository,
+    private val tools: AssistantTools,
+    private val agent: AgentRepository,
+    private val items: FoundItems,
 ) {
     /** A talk as it stands: what was said (with its secrets taken out), and the cards on the screen as the user left them. */
-    data class Talk(val lines: List<Line> = emptyList(), val cards: List<Pair<Int, SmartProposal>> = emptyList(), /** Saved a moment ago. */ val before: List<String> = emptyList()) {
+    data class Talk(val lines: List<Line> = emptyList(), val cards: List<Pair<Int, SmartProposal>> = emptyList(), /** Saved a moment ago. */ val before: List<String> = emptyList(),
+        /** What the last answers showed, in that order, so that "the first one" means something. */
+        val seen: List<Found> = emptyList(),
+        /** What waits for their yes, in words. */ val waiting: List<String> = emptyList(),
+    ) {
         data class Line(val mine: Boolean, val text: String)
     }
 
     /** What the AI answers in a talk. A card with an id takes the place of that one; the others stay as they are. */
-    data class Heard(val say: String = "", val ask: List<AiAsk> = emptyList(), val cards: List<Pair<Int?, SmartProposal>> = emptyList(), val removed: Set<Int> = emptySet(), val save: Boolean = false)
+    data class Heard(val say: String = "", val ask: List<AiAsk> = emptyList(), val cards: List<Pair<Int?, SmartProposal>> = emptyList(), val removed: Set<Int> = emptySet(), val save: Boolean = false,
+        /** The answer to a question, from what the phone found. */
+        val shown: Shown? = null,
+        val changes: List<Change> = emptyList(),
+        /** Told to keep; worth asking about; ids of what to forget. */
+        val remember: List<String> = emptyList(), val mayRemember: List<String> = emptyList(), val forget: List<String> = emptyList(),
+        /** A skill to look at and keep, with the id of the one it replaces. [offered]: the user did not ask for it. */
+        val skill: com.lifora.core.model.smart.AiSkillDraft? = null, val offered: Boolean = false,
+        val looked: Boolean = false,
+    )
+
+    /** What the phone does for the AI while it works out an answer. */
+    internal interface Hands {
+        /** What was found, with [[type:id]] before each item. */
+        suspend fun look(l: com.lifora.core.model.smart.AiLook): String
+        /** How the skill with this code goes. */
+        suspend fun skill(code: String): String?
+        /** Why a change cannot be made. */
+        suspend fun problem(f: Found, act: com.lifora.core.model.smart.AiChange.Act): String?
+    }
 
     /** The last readings, so the same words are not sent (and paid for) twice. In memory only; never holds a login. */
     private val recent = object : LinkedHashMap<String, Heard>(16, 0.75f, true) {
@@ -66,9 +92,9 @@ class Understanding @Inject constructor(
     suspend fun read(said: String, at: Long? = null): List<SmartProposal> = listen(said, at, null).cards.map { it.second }
 
     /** The user says something in a [talk]: the first words, or an answer or a correction to what is on the screen. */
-    suspend fun talk(said: String, talk: Talk): Heard = listen(said, null, talk)
+    suspend fun talk(said: String, talk: Talk, /** Requests of other talks. */ earlier: List<String> = emptyList(), /** To follow this one. */ skillId: String? = null): Heard = listen(said, null, talk, earlier, skillId)
 
-    private suspend fun listen(said: String, at: Long?, talk: Talk?): Heard {
+    private suspend fun listen(said: String, at: Long?, talk: Talk?, earlier: List<String> = emptyList(), skillId: String? = null): Heard {
         val text = said.trim()
         smart.loadRules()
         // Filled in anew each time: the defaults may have changed since the words were read.
@@ -76,21 +102,49 @@ class Understanding @Inject constructor(
         fun Heard.placed() = copy(cards = cards.map { (id, p) -> id to if (id == null) place.fill(p, text) else place.again(p) })
         val first = talk == null || (talk.lines.isEmpty() && talk.cards.isEmpty() && talk.before.isEmpty())
         val mark = if (talk == null) "" else "talk|"
-        if (first) cached(mark + text, at)?.let { return it.placed() }
+        if (first && skillId == null) cached(mark + text, at)?.let { return it.placed() }
         val cat = finance.catalog.first()
         val lists = Lists.of(cat, records.observeKind(com.lifora.core.model.records.RecordKind.PROJECT).first().filter { it.status != "DONE" && it.status != "ARCHIVED" }.map { it.id to it.title })
         val moment = LocalDateTime.ofInstant(at?.let { Instant.ofEpochMilli(it) } ?: Instant.now(), ZoneId.systemDefault())
         val vault = secrets.outline()
         val known = (smart.knownNames() + vault?.names.orEmpty()).distinct()
         val fixes = smart.nameFixes()
-        val system = prompt(moment, lists, habits(lists, text), smart.rules.value.map { rule(it, lists) }, defaults(place, lists), corrections(lists, text), smart.lockState(), known, fixes.filter { (h, r) -> h != r }.map { (h, r) -> "$h = $r" }.takeLast(60), vault, talk != null, secrets.namesWaiting())
+        val remembering = agent.remembers.first()
+        val memories = agent.known().let { l -> closest(l, text, 20, 40) { it.text } }.mapIndexed { i, m -> "m${i + 1}" to m }.toMap()
+        val skills = if (talk == null) emptyMap() else agent.usable().mapIndexed { i, s -> "s${i + 1}" to s }.toMap()
+        // The same sort of request again and again: worth a skill, if the user has not said no to it.
+        val alike = if (talk == null) emptyList() else similar(earlier, text).takeIf { l -> l.size >= 2 && similar(agent.skillsDeclined(), text).isEmpty() }.orEmpty()
+        val system = prompt(moment, lists, habits(lists, text), smart.rules.value.map { rule(it, lists) }, defaults(place, lists), corrections(lists, text), smart.lockState(), known, fixes.filter { (h, r) -> h != r }.map { (h, r) -> "$h = $r" }.takeLast(60), vault, talk != null, secrets.namesWaiting()) +
+            about(memories.mapValues { it.value.text }, if (talk == null) null else skills.mapValues { it.value.name + ": " + it.value.whenTo }, if (talk == null) null else tools.guide, alike) +
+            (if (talk == null || remembering) "" else "\n\nTheir memory for you is switched off: give no remember and no mayRemember. If they ask you to remember something, say it can be switched on under Memory in the AI section.")
+        var looked = false
+        val used = LinkedHashSet<String>()
+        val hands = object : Hands {
+            override suspend fun look(l: com.lifora.core.model.smart.AiLook): String { looked = true; return tools.run(l.tool.trim(), l.args.toString()) }
+            override suspend fun skill(code: String): String? = skills[code]?.let { s -> looked = true; if (used.add(s.id)) agent.used(s.id); "${s.name}\n${s.how}" }
+            override suspend fun problem(f: Found, act: com.lifora.core.model.smart.AiChange.Act) = items.problem(f, act)
+        }
+        // Answers from what was looked up go to the models the user chose for the assistant.
+        suspend fun complete(prompt: String, careful: Boolean): String = if (!looked) assistant.complete(system, prompt, careful = careful || !first) else try {
+            assistant.complete(system, prompt, AiTask.ASSISTANT, careful = true)
+        } catch (e: AiException) {
+            if (e.kind != AiException.Kind.NO_KEY) throw e
+            assistant.complete(system, prompt, careful = true)
+        }
 
-        val result = hear(text, lists, moment.toLocalDate(), talk ?: Talk(), vault, talk != null) { prompt, careful -> assistant.complete(system, prompt, careful = careful || !first) }
+        val result = hear(text, lists, moment.toLocalDate(), talk ?: Talk(), vault, talk != null, if (talk == null) null else hands, skills.entries.firstOrNull { it.value.id == skillId }?.key) { prompt, careful -> complete(prompt, careful) }
             // A name the user has already confirmed is not asked about again.
             .let { h -> h.copy(cards = h.cards.map { (id, p) -> id to p.copy(names = p.names.filter { n -> known.none { com.lifora.core.model.smart.Names.closeness(it, n) == 4 } }, secret = p.secret?.let { VaultPlacer.complete(it) }) }) }
         // An order to the lock depends on the moment and on what is set, so it is read anew each time.
-        if (first && result.cards.none { (_, p) -> p.kind == SmartKind.SECRET || p.kind == SmartKind.PHONE_LOCK } && SecretDetect.mask(text).hidden.isEmpty()) synchronized(recent) { recent[key(mark + text, at)] = result }
-        return result.placed()
+        val declined = if (result.mayRemember.isEmpty()) emptySet() else agent.declined()
+        val out = result.copy(
+            remember = if (remembering) result.remember else emptyList(),
+            forget = result.forget.mapNotNull { memories[it.trim()]?.id },
+            mayRemember = result.mayRemember.filter { m -> remembering && m.trim() !in declined && memories.values.none { it.text.equals(m.trim(), ignoreCase = true) } }.take(1),
+            skill = result.skill?.let { s -> s.copy(replaces = s.replaces?.let { skills[it.trim()]?.id }) }, offered = result.skill != null && alike.isNotEmpty(),
+        )
+        if (first && skillId == null && out.cards.isNotEmpty() && out.copy(say = "", ask = emptyList(), cards = emptyList()) == Heard() && result.cards.none { (_, p) -> p.kind == SmartKind.SECRET || p.kind == SmartKind.PHONE_LOCK } && SecretDetect.mask(text).hidden.isEmpty()) synchronized(recent) { recent[key(mark + text, at)] = result }
+        return out.placed()
     }
 
     /** What the user set for money whose account or business is not said. */
@@ -185,6 +239,7 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
         /** The same in a [talk]: the AI gets what was said before and the cards as they are now, with their secrets masked. */
         internal suspend fun hear(
             said: String, lists: Lists, today: java.time.LocalDate, talk: Talk = Talk(), vault: VaultOutline? = null, talking: Boolean = false,
+            hands: Hands? = null, /** Code of a skill to follow. */ follow: String? = null,
             ask: suspend (prompt: String, careful: Boolean) -> String,
         ): Heard {
             val held = LinkedHashMap<String, SecretFieldDraft>()
@@ -205,31 +260,70 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
             val named = vault?.namedIn(text) ?: vault?.namedIn(talk.lines.filter { it.mine }.joinToString("\n") { it.text })
             fun lost(r: AiReading?) = new.hidden.keys - r?.actions.orEmpty().filter { it.smartKind == SmartKind.SECRET }.flatMap { a -> a.login?.fields.orEmpty().flatMap { masked.marksIn(it.value) } }.toSet()
             val found = named?.let { "\n\n(The phone looked in the Vault. This is there: ${VaultOutline(listOf(it)).lines().single()})" }.orEmpty()
-            fun wrong(r: AiReading?) = r?.problems(known, today, talking)?.plus(lost(r).map { "$it must be the value of a field in the login of a SECRET action." })
+            // What the phone looked up, with short codes in place of the long ids.
+            val codes = LinkedHashMap<String, Found>()
+            fun code(f: Found): String = codes.entries.firstOrNull { it.value.type == f.type && it.value.id == f.id }?.key ?: "r${codes.size + 1}".also { codes[it] = f }
+            talk.seen.forEach { code(it) }
+            val findings = StringBuilder()
+            var looks = 0
+            suspend fun wrong(r: AiReading?) = r?.problems(known, today, talking, findings.toString())?.plus(ungrounded(r, findings.toString(), known, looks > 0))
+                ?.plus((r.show?.items.orEmpty() + r.change.map { it.ref }).map { it.trim().trim('[', ']') }.filter { it !in codes }.distinct().map { "There is no item $it. Use only codes the phone gave you." })
+                ?.plus(r.change.mapNotNull { c -> val f = codes[c.ref.trim().trim('[', ']')]; val act = c.kind; if (f == null || act == null) null else hands?.problem(f, act)?.let { "${c.ref}: $it" } })
+                ?.plus(lost(r).map { "$it must be the value of a field in the login of a SECRET action." })
                 ?.plus(r.actions.mapIndexedNotNull { i, a -> "The message names \"${named?.title}\", a project in the Vault, but the login of action ${i + 1} has no project. If it belongs to that project, give it.".takeIf { named != null && a.smartKind == SmartKind.SECRET && a.login?.project.isNullOrBlank() } })
                 ?.plus(r.actions.mapNotNull { a -> a.card?.takeIf { c -> talk.cards.none { it.first == c } }?.let { "There is no card $it. Leave card out for something new." } })
             // Spoken numbers are also given as digits, so a price is read and not worked out.
             val digits = SpokenNumbers.normalize(text, banglaDigits = false)
             val letters = if (SecretDetect.detect(text) == null) "" else BanglaLatin.saidLetters(text).joinToString(", ") { (said, typed) -> "$said = $typed" }
-            val before = if (talk.lines.isEmpty() && talk.cards.isEmpty() && talk.before.isEmpty()) "" else buildString {
+            val before = if (talk.lines.isEmpty() && talk.cards.isEmpty() && talk.before.isEmpty() && talk.seen.isEmpty() && talk.waiting.isEmpty()) "" else buildString {
                 if (talk.before.isNotEmpty()) append("Saved a moment ago (only so that you know what they refer to):\n").append(talk.before.joinToString("\n") { "- $it" }).append("\n\n")
                 if (talk.lines.isNotEmpty()) append("The talk so far:\n").append(talk.lines.takeLast(14).joinToString("\n") { (if (it.mine) "They: " else "You: ") + it.text.take(600) }).append("\n\n")
                 if (onScreen.isNotEmpty()) append("The cards on the screen now, with their own changes in them:\n").append(onScreen.joinToString("\n")).append("\n\n")
+                if (talk.seen.isNotEmpty()) append("What you showed them, in this order:\n").append(talk.seen.joinToString("\n") { "[[${code(it)}]] ${it.label}" }).append("\n\n")
+                if (talk.waiting.isNotEmpty()) append("Waiting for their yes (give it again, changed, if they correct it; \"save\":true when they agree):\n").append(talk.waiting.joinToString("\n") { "- $it" }).append("\n\n")
                 append("Now they say:\n")
             }
             val message = before + text + found + (if (digits == text) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters)")
-            var reply = ask(message, false)
+            suspend fun open(skill: String) = hands?.skill(skill)?.let { findings.append("\n\nThe skill $skill, which you follow now:\n").append(it) }
+            fun withFindings(end: String) = message + (if (findings.isEmpty()) "" else "\n\n---\nThe phone looked for you:$findings\n\n$end")
+            if (follow != null) open(follow)
+            val opened = mutableSetOf(follow)
+            var reply = ask(withFindings(GO_ON), false)
             var reading = AiReading.parse(reply)
-            val problems = wrong(reading) ?: listOf("It was not one valid JSON object in the asked form.")
-            if (problems.isNotEmpty()) {
+            var doubted = false
+            var fixed = false
+            while (true) {
+                val r = reading
+                val skill = r?.skill?.trim()?.takeIf { it.isNotEmpty() && it !in opened }
+                if (hands != null && r != null && (r.look.isNotEmpty() || skill != null) && looks <= LOOKS) {
+                    looks++
+                    if (skill != null) { opened += skill; if (open(skill) == null) findings.append("\n\nThere is no skill $skill.") }
+                    r.look.take(6).forEach { l ->
+                        val result = runCatching { hands.look(l) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else "This could not be looked up." }
+                        findings.append("\n\n${l.tool} ${l.args}:\n").append(ITEM.replace(result.take(12_000)) { m -> "[[${code(Found(m.groupValues[1], m.groupValues[2], label(m.groupValues[1], m.groupValues[3])))}]]${m.groupValues[3]}" })
+                    }
+                    reply = ask(withFindings(if (looks > LOOKS) "You cannot look up more. Answer now, and say so if something is missing." else GO_ON), false)
+                    reading = AiReading.parse(reply)
+                    continue
+                }
+                // An answer about their data without having looked is a guess.
+                if (hands != null && r != null && r.onlyTalks && looks == 0 && named == null && !doubted) {
+                    doubted = true
+                    reply = ask("$message\n\n---\nYour earlier answer:\n$reply\n\nYou have looked nothing up. If this answer says anything about what is in the app (tasks, money, a day, what was or was not done…), or they asked for it, give a look now. If it does not, give the same answer again.", true)
+                    AiReading.parse(reply)?.let { reading = it }
+                    continue
+                }
+                val problems = wrong(r) ?: listOf("It was not one valid JSON object in the asked form.")
+                if (problems.isEmpty() || fixed) break
+                fixed = true
                 // Told exactly what was wrong.
-                reply = ask("$message\n\n---\nYour earlier answer:\n$reply\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", true)
+                reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n$reply\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", true)
                 reading = AiReading.parse(reply)
             }
-            val good = reading?.takeIf { r -> (r.actions.isNotEmpty() || talking) && r.actions.all { it.smartKind != null } }
+            val good = reading?.takeIf { r -> (r.actions.isNotEmpty() || (talking && r.answers)) && r.actions.all { it.smartKind != null } }
                 ?: throw AiException(AiException.Kind.SERVER, "The AI's answer could not be read")
             val left = lost(good).mapNotNull { masked.hidden[it]?.value }.toSet()
-            val cards = good.checked(known).actions.map { a ->
+            val cards = good.checked(known, findings.toString()).actions.map { a ->
                 val p = lists.resolve(unmask(a, masked).toProposal())
                 val c = a.card?.let { n -> talk.cards.firstOrNull { it.first == n } }
                 if (c == null) null to p else c.first to merge(c.second, p, a.corrected.mapValues { masked.blank(it.value) })
@@ -240,13 +334,76 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
                 }.map { null to it }
             val removed = good.remove.filter { n -> talk.cards.any { it.first == n } && cards.none { it.first == n } }.toSet()
             return Heard(
-                say = masked.blank(good.say.trim()), // A question without answers to choose from, beside a card that already shows what is missing, only gets in the way.
+                say = masked.blank(CODE.replace(good.say, "").trim()),
+                shown = good.show?.let { v ->
+                    Shown(
+                        masked.blank(v.title.trim()),
+                        // A figure that the phone did not find is not shown as one.
+                        v.facts.filter { f -> f.value.isNotBlank() && f.label.isNotBlank() && looks > 0 && loose(f.value, findings.toString() + known).isEmpty() }.take(6),
+                        v.items.mapNotNull { codes[it.trim().trim('[', ']')] }.distinct().take(40), v.next.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(3),
+                    )
+                }?.takeIf { it != Shown() },
+                changes = good.change.mapNotNull { c -> codes[c.ref.trim().trim('[', ']')]?.let { f -> c.kind?.takeIf { hands?.problem(f, it) == null }?.let { act -> Change(f, act, c.day?.toString(), c.clock?.toString()) } } }
+                    .filter { it.act == com.lifora.core.model.smart.AiChange.Act.DONE || it.act == com.lifora.core.model.smart.AiChange.Act.REOPEN || it.date != null || it.time != null },
+                // Nothing that was hidden from the AI may end up in what is kept in the clear.
+                remember = good.remember.filter { masked.marksIn(it).isEmpty() }.map { it.trim() }.filter { it.isNotEmpty() }.take(5),
+                mayRemember = good.mayRemember.filter { masked.marksIn(it).isEmpty() }.map { it.trim() }.filter { it.isNotEmpty() },
+                forget = good.forget, skill = good.newSkill?.takeIf { it.complete && masked.marksIn(it.how + it.name + it.whenTo).isEmpty() }, looked = looks > 0,
+                // A question without answers to choose from, beside a card that already shows what is missing, only gets in the way.
                 ask = good.ask.filter { it.options.size >= 2 || cards.isEmpty() && talk.cards.isEmpty() }.take(2).map { q -> AiAsk(masked.blank(q.text.trim()), q.options.map { masked.blank(it.trim()) }.filter { it.isNotEmpty() }.distinct().take(5)) },
                 cards = cards.distinctBy { it.first ?: it }, removed = removed,
                 // Only cards that they have seen exactly like this are saved by a word.
-                save = good.save && cards.isEmpty() && removed.isEmpty() && good.ask.isEmpty() && talk.cards.isNotEmpty(),
+                save = good.save && cards.isEmpty() && removed.isEmpty() && good.ask.isEmpty() && good.change.isEmpty() && good.newSkill == null && (talk.cards.isNotEmpty() || talk.waiting.isNotEmpty()),
             )
         }
+
+        /** How often the AI may look things up for one answer. */
+        private const val LOOKS = 4
+        private const val GO_ON = "Look up more only if you need it to answer; otherwise answer them now."
+        private val ITEM = Regex("\\[\\[([a-z_]+):([^\\]\\s]+)]]([^\\n]*)")
+        private val CODE = Regex("\\s*\\[\\[?r\\d+]?]")
+
+        /** What an item is called: its name, and for money the amount too. */
+        private fun label(type: String, rest: String): String = rest.trim().split(" · ").take(if (type == com.lifora.core.model.records.EntityTypes.TXN) 2 else 1).joinToString(" · ").take(120)
+
+        /** Numbers in [text] that stand nowhere in [found]. An hour after noon may be written either way. */
+        private fun loose(text: String, found: String): List<BigDecimal> {
+            val there = AiReading.numbers(found)
+            return AiReading.numbers(text).filter { n -> there.none { it.compareTo(n) == 0 || (n < BigDecimal(13) && it.compareTo(n + BigDecimal(12)) == 0) } }
+        }
+
+        private fun ungrounded(r: AiReading, found: String, said: String, looked: Boolean): List<String> {
+            if (!looked) return if (r.show?.facts.isNullOrEmpty()) emptyList() else listOf("show has figures, but you looked nothing up.")
+            val all = found + "\n" + said
+            return (r.show?.facts.orEmpty().filter { loose(it.value, all).isNotEmpty() }.map { "The figure \"${it.label}: ${it.value}\" is not in what the phone found. Use the figures as they were found." }) +
+                loose(Regex("(?m)^\\s*[0-9০-৯]+[.)]\\s").replace(CODE.replace(r.say, ""), ""), all).takeIf { it.isNotEmpty() }?.let { "These numbers in say are not in what the phone found: ${it.joinToString { n -> n.toPlainString() }}. Correct them, or keep one only if you worked it out from found figures and are sure." }.let(::listOfNotNull)
+        }
+
+        /** Those of [list] that ask much the same as [text]. */
+        internal fun similar(list: List<String>, text: String): List<String> {
+            fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{M}]+")).filter { it.length >= 3 }.toSet()
+            val said = words(text)
+            if (said.size < 2) return emptyList()
+            return list.filter { l -> words(l).let { w -> w.isNotEmpty() && w.count { it in said } * 2 >= minOf(w.size, said.size).coerceAtLeast(3) } }.distinct().take(6)
+        }
+
+        /** What the AI is told beside the instructions on entries: what it remembers, and in a talk its skills and tools. */
+        internal fun about(memories: Map<String, String>, skills: Map<String, String>?, tools: String?, alike: List<String> = emptyList()): String =
+            (if (memories.isEmpty()) "" else "\n\nWhat you remember about them, because they said so (use it when it helps, without reciting it):\n" + memories.entries.joinToString("\n") { (c, t) -> "$c = $t" }) +
+                (if (tools == null) "" else "\n\n" + ASSIST.replace("@TOOLS@", tools).replace("@SKILLS@", skills.orEmpty().entries.joinToString("\n") { (c, t) -> "$c = $t" }.ifEmpty { "(none)" })) +
+                (if (alike.isEmpty()) "" else "\n\nThey asked much the same before:\n" + alike.joinToString("\n") { "- ${it.take(200)}" } + "\nIf this is a way of working that comes back and none of the skills covers it, finish what they ask now and also give a newSkill for it; they decide whether to keep it.")
+
+        private const val ASSIST = """You are also their personal assistant: beside adding things you find things out, change what is there, remember, and learn. The object may also have "look":[], "skill":null, "show":null, "change":[], "remember":[], "mayRemember":[], "forget":[], "newSkill":null. Work out what they want: to add something (actions), to know something, to change something that is there, or to teach you something; one message can want several.
+look: of their data you see only the lists above. Whenever the answer depends on anything else in the app (tasks, money, dues, a day, prayers, habits, notes, a person…), first give only {"look":[{"tool":"","args":{}}]} with everything you need at once. The phone looks and gives you the results; then you answer. Never state or hint what is there, not even that there is nothing, without having looked. Tools:
+@TOOLS@
+A question is never an entry: do not make a TASK or NOTE out of it.
+After looking, say answers the question itself first, truthfully and completely: what is done, what is not, what is late. When nothing fits the question but something near it does (nothing due today, yet something overdue), say that too. It may be a few short sentences, or a short Markdown list when they asked for an analysis or a text. Do not list in say what show lists. Amounts as "৳450", times as people say them ("সন্ধ্যা ৭টা"). No codes in say.
+show: {"title":"","facts":[{"label":"","value":""}],"items":["r1"],"next":[""]}, the answer as a card. facts: up to four figures that matter, exactly as found ("শেষ" "৩টা"; "খরচ" "৳450"). items: the codes, from [[r1]] in the results, of the things the answer is about, in a useful order, each one once; the app shows their names, times and buttons. next: up to three short things they may well say next, in their words. Leave show out when one sentence says it all.
+change: [{"ref":"r1","act":"DONE|REOPEN|MOVE|REMIND","date":null,"time":null}] for tasks that are there: done, not done after all, moved to another day or time, or to be reminded of then. A habit can be DONE for today. "The first one" and the like is by the order shown. If you do not have its code, look first; if several fit, ask. They agree on the screen before it happens, so say what will change, not that it has. Something else that is there you cannot change or delete: say where in the app they can.
+remember: facts about them that they told you to remember ("এটা মনে রেখো"), each one short sentence that still makes sense alone. It is kept at once. mayRemember: at most one lasting fact that would clearly help later and that they did not ask you to keep; they are asked. Rarely, never about a passing thing, never about health, religion, politics or another person's private life. forget: codes (m1) of what they told you to forget, or that a new fact replaces. Never a password or key in any of them.
+Skills are ways of working they keep; each has a name and when it is meant. When one fits, first give {"skill":"s1"}, with look if you already know what you need; you then get how it goes, and follow it within these rules. Skills:
+@SKILLS@
+newSkill: {"name":"","when":"","how":"","replaces":null} when they teach you a way of working ("যখন বলব দোকান বন্ধ, তখন…") or want one changed (replaces is its code; give it whole). how: numbered steps in their language, naming the tools where something must be looked up. They look at it before it is kept."""
 
         /** [new] is card [old] after the talk went on: what the AI cannot know, or left out without a reason, stays. */
         private fun merge(old: SmartProposal, new: SmartProposal, corrected: Map<String, String>): SmartProposal {

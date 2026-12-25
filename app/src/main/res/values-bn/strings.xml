@@ -163,4 +163,6 @@
     <string name="pop_less">কমান</string>
     <string name="pop_more">বাড়ান</string>
     <string name="pop_custom">অন্য সময়</string>
+    <string name="talk_unlock_title">Lifora খুলুন</string>
+    <string name="talk_unlock_desc">তথ্য দেখা ও যোগ করার জন্য</string>
 </resources>
