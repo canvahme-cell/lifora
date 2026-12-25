@@ -73,8 +73,20 @@ class Understanding @Inject constructor(
     /** Which rules go along: long ones are only sent when they are needed. The talk with the AI ([hear]) changes it on the way. */
     internal class Told(var adding: Boolean = true, var logins: Boolean = true) {
         companion object {
-            /** The rules for logins are long and seldom needed: they go along when the phone sees a login, or once the AI finds one. */
-            fun of(text: String, talk: Talk?) = Told(logins = SecretDetect.mask(text).hidden.isNotEmpty() || SecretDetect.detect(text) != null || talk?.cards.orEmpty().any { it.second.kind == SmartKind.SECRET })
+            // These only choose what is sent first; what the message means the AI decides, and it can ask for the rest.
+            private val LOGIN = Regex("ভল্ট|পাসওয়ার্ড|পাসওয়ার্ড|লগইন|লগ ইন|এপিআই|ইউজার|vault|password|login|log in|api|user ?name", RegexOption.IGNORE_CASE)
+            /** May belong to a login; also said about money, so it does not make a question something to add. */
+            private val NEAR = Regex("একাউন্ট|অ্যাকাউন্ট|একাউন্ট|সার্ভার|ওয়াইফাই|ওয়াইফাই|টোকেন|পিন|জেমিনাই|জেমিনি|জিমেইল|account|server|wi-?fi|token|\\bpin\\b|gemini|gmail", RegexOption.IGNORE_CASE)
+            private val ASKS = Regex("\\?|(^|[\\s,।])(কি|কী|কত|কতো|কবে|কখন|কোথায়|কোথায়|কে|কার|কাকে|কোন|কোনটা|কোনো|কেন|কেমন|what|when|how|which|who|where|why)(?=$|[\\s,।?])", RegexOption.IGNORE_CASE)
+
+            /**
+             * The rules for logins go along when it seems to be about one. A question without a number in it starts without
+             * the rules for adding.
+             */
+            fun of(text: String, talk: Talk?) = Told(
+                adding = talk == null || talk.cards.isNotEmpty() || !ASKS.containsMatchIn(text) || LOGIN.containsMatchIn(text) || SpokenNumbers.normalize(text, banglaDigits = false).any { it.isDigit() },
+                logins = LOGIN.containsMatchIn(text) || NEAR.containsMatchIn(text) || SecretDetect.mask(text).hidden.isNotEmpty() || SecretDetect.detect(text) != null || talk?.cards.orEmpty().any { it.second.kind == SmartKind.SECRET },
+            )
         }
     }
 
@@ -321,7 +333,7 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
                 if (talk.waiting.isNotEmpty()) append("Waiting for their yes (give it again, changed, if they correct it; \"save\":true when they agree):\n").append(talk.waiting.joinToString("\n") { "- $it" }).append("\n\n")
                 append("Now they say:\n")
             }
-            val message = before + text + found + (if (digits == text) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters)")
+            val message = before + text + found + (if (digits == text) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters. A name or number said right after them belongs to the same value: \"এম কে হাসান\" is mkhasan)")
             suspend fun open(skill: String) = hands?.skill(skill)?.let { findings.append("\n\nThe skill $skill, which you follow now:\n").append(it) }
             fun withFindings(end: String) = message + (if (findings.isEmpty()) "" else "\n\n---\nThe phone looked for you:$findings\n\n$end")
             if (follow != null) open(follow)
@@ -370,7 +382,8 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
                 fixed = true
                 // Told exactly what was wrong.
                 reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n$reply\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", true)
-                reading = AiReading.parse(reply)
+                // A correction that cannot be read (cut off, say) does not take away the answer there was.
+                AiReading.parse(reply)?.let { reading = it }
             }
             val good = reading?.takeIf { r -> (r.actions.isNotEmpty() || (talking && r.answers)) && r.actions.all { it.smartKind != null } }
                 ?: throw AiException(AiException.Kind.SERVER, "The AI's answer could not be read")
@@ -440,10 +453,10 @@ Examples: "দোকান অ্যাপের জন্য রাকিবে
         }
 
         private const val ASSIST = """You are also their personal assistant: beside adding things you find things out, change what is there, remember, and learn. The object may also have "look":[], "skill":null, "show":null, "change":[], "remember":[], "mayRemember":[], "forget":[], "newSkill":null. Work out what they want: to add something (actions), to know something, to change something that is there, or to teach you something; one message can want several.
-look: of their data you see only the lists below. Whenever the answer depends on anything else in the app (tasks, money, dues, a day, prayers, habits, notes, a person…), first give only {"look":[{"tool":"","args":{}}]} with everything you need at once, and "adds":true beside it when they also want something added. The phone looks and gives you the results; then you answer. Never state or hint what is there, not even that there is nothing, without having looked. Tools:
+look: of their data you see only the lists below. Whenever the answer depends on anything else in the app (tasks, money, dues, a day, prayers, habits, notes, a person…), first give only {"look":[{"tool":"","args":{}}]} with everything you need at once, and "adds":true beside it when they also want something added, or want it if something is not so ("না হলে মনে করায় দিও"). It is always this JSON, never a tool call in another form. The phone looks and gives you the results; then you answer. Never state or hint what is there, not even that there is nothing, without having looked. Tools:
 @TOOLS@
 Of the talk you get only the last lines. When they mean something said before those ("যেটা বললাম", "আগের আইডিয়াটা", "গত সপ্তাহে কী বলেছিলে"), look with past_talk, once, with telling words or a time. What is saved in the app (tasks, money, notes, a day) you look up with the other tools, not in old talks. When an answer rests only on an old talk, say that it was said then, and when: it may have changed since.
-A question is never an entry: do not make a TASK or NOTE out of it.
+A question is never an entry: do not make a TASK or NOTE out of it. What they told you to do, do at once, without asking whether you should: if they said "if not, remind me" and it is not done, move or remind the task that is there (change), or give a new one (actions).
 After looking, say answers the question itself first, truthfully and completely: what is done, what is not, what is late. When nothing fits the question but something near it does (nothing due today, yet something overdue), say that too. It may be a few short sentences, or a short Markdown list when they asked for an analysis or a text. Do not list in say what show lists. Amounts as "৳450", times as people say them ("সন্ধ্যা ৭টা"). No codes in say.
 show: {"title":"","facts":[{"label":"","value":""}],"items":["r1"],"next":[""]}, the answer as a card. facts: up to four figures that matter, exactly as found ("শেষ" "৩টা"; "খরচ" "৳450"). items: the codes, from [[r1]] in the results, of the things the answer is about, in a useful order, each one once; the app shows their names, times and buttons. next: up to three short things they may well say next, in their words. Leave show out when one sentence says it all.
 change: [{"ref":"r1","act":"DONE|REOPEN|MOVE|REMIND","date":null,"time":null}] for tasks that are there: done, not done after all, moved to another day or time, or to be reminded of then. A habit can be DONE for today. "The first one" and the like is by the order shown. If you do not have its code, look first; if several fit, ask. They agree on the screen before it happens, so say what will change, not that it has. Something else that is there you cannot change or delete: say where in the app they can.
@@ -542,7 +555,7 @@ Leave out fields that do not apply. One action for each separate thing they want
 
 kind, one of:
 - EXPENSE money spent; INCOME money received or earned; TRANSFER money moved between their own accounts, cash taken out or put in included (account is where it leaves, toAccount where it arrives); LEND money given that will come back; BORROW money taken that must be paid back (LEND and BORROW need person). Money someone gives back to them is INCOME, money they give back is EXPENSE.
-- SHOPPING things to get later, also when they only say they need, want or are out of something that is bought ("লাগবে", "শেষ হয়ে গেছে"), medicines and ointments included. It is not a TASK. Put each in items as {"name":"","quantity":"","medicine":true or false}. Every thing they named gets its own item, also a name you do not recognise ("নাপা সেকলো" are two medicines, two items). If they said when, or want reminding, set date/time/remind on this same action.
+- SHOPPING things to get later, also when they only say they need, want or are out of something that is bought ("লাগবে", "শেষ হয়ে গেছে"), medicines and ointments included. It is not a TASK. Put each in items as {"name":"","quantity":"","medicine":true or false}. Every thing they named gets its own item, also a name you do not recognise (brand names said in a row are separate: "নাপা সেকলো" are two medicines, two items). If they said when, or want reminding, set date/time/remind on this same action.
 - TASK something else to do or be reminded of, a payment that is still to be made included. NOTE something to keep. IDEA an idea or a plan to think about.
 - SECRET something for their encrypted Vault: a username, password, PIN, API key, token, card, server, signing key or other login. Also when they only tell facts to keep about one (whose key it is, which account it came from, what it is used for) and the value itself is not said. You put things into the Vault; of what is in it you know the names and open facts listed below, never a password, key or user name. Changing or finding a password some time later is a TASK.
 - PHONE_LOCK the phone itself should turn its screen off and lock, after a while or at a time, or such a lock should be called off or moved ("আধা ঘণ্টা পর ফোন লক হয়ে যাবে", "রাত ১১টার পর যেন আর ফোন চালাতে না পারি"). Only when the phone is to do it by itself: being reminded to put the phone away is a TASK, a phone's password is a SECRET.
@@ -550,8 +563,8 @@ kind, one of:
 title: only the essence, in a few words, as a tidy person would write it in a notebook. Never the user's sentence, never words said to the app ("add", "write down", "remind me"), never the amount, date or time (they have their own fields). For money it is what it was for: the thing, not the story. Write it in the user's language and script (Bangla speech in Bangla letters, never Bangla in Latin letters) with correct spelling; repair misheard ordinary words from context, medicines and well-known brands in their usual spelling. Names are different, see names.
 note: extra facts worth keeping that no other field holds; otherwise empty. For NOTE and IDEA it holds the content itself, cleaned up and well arranged, with nothing important lost.
 amount: a number in taka, in Western digits ("সাড়ে চারশ" is 450, "দেড় হাজার" is 1500). Several prices for one purchase are added up; separate purchases are separate actions.
-date: yyyy-MM-dd, time: HH:mm in 24 hours, worked out from the moment given at the end. For money, the date only if it was not that day. "সকাল", "রাত ৮টা" and so on belong to the day meant.
-remind: they want to be told at that time. keepReminding: until it is done ("যতক্ষণ না…", "বারবার"). alarm: they asked for an alarm rather than a plain reminder. repeat: DAILY, WEEKLY, MONTHLY or YEARLY when it comes back; date is then the first day it falls on.
+date: yyyy-MM-dd, time: HH:mm in 24 hours, worked out from the moment given at the end. For money, the date only if it was not that day; for LEND and BORROW it is the day it is to come back, when they said one ("আগামী মাসের দশ তারিখে দিবে"). "সকাল", "রাত ৮টা" and so on belong to the day meant.
+remind: they want to be told at that time. keepReminding: until it is done ("যতক্ষণ না…", "বারবার"). alarm: they asked for an alarm rather than a plain reminder. repeat: DAILY, WEEKLY, MONTHLY or YEARLY when it comes back; date is then the first day it falls on, and is never left out when they named it: "প্রতি মাসের এক তারিখে" is the 1st of next month.
 account, business: the code from the lists below, for each action by itself. When they name one ("ব্যাংক থেকে", "দোকানের হিসাবে"), however loosely or misspelled, use it and put "account" or "business" in said. An account named only by its sort ("ব্যাংক", "বিকাশ") is the one of that sort that belongs to the business they mean; if several still fit, or nothing in the lists fits, leave it null and put "account" in both said and unsure: never take another one instead. The same for a business they name that is not in the list ("business" in said and unsure). A place, shop or work the message is clearly about gives its business even when not named. When they name neither, use what they did for the same sort of thing before, else null: the app then fills in their defaults.
 category: the code that fits the meaning best, using how they filed similar things before. It is only for EXPENSE and INCOME, and must be of that sort; money for or to a family member is family.
 person: the name as in the list below when it is the same person, otherwise as said.
@@ -581,7 +594,7 @@ login (SECRET only): {"template":"${SecretTemplate.entries.joinToString("|") { i
 - Values are what would be typed on a keyboard: Latin letters, letter names spoken in Bangla joined into letters ("এবিসি" is abc), names in their usual English spelling, spoken digits as digits and symbols as symbols ("অ্যাট" is @, "নাইন নাইন" is 99), all of it in the order said, joined without spaces, dots or underscores unless those were said. Lower case unless they said otherwise. Example: "রোদ অ্যাট ওয়ান টু" is rod@12. A person's name in a TEXT field is not typed: it stays as heard. Never put a login value in title or note.
 Example: "আমাদের দোকানের অ্যাপের ম্যাপের জন্য যে গুগলের কী লাগে ওটা করিম ভাইয়ের জিমেইল থেকে নেওয়া, লিখে রাখো" → SECRET "Maps API (Google)", template API_KEY, project "দোকানের অ্যাপ", service "Google", purpose "Maps", section API_KEYS, fields TEXT "Google অ্যাকাউন্ট" "করিম ভাই" and SECRET "api_key" "", names ["করিম ভাই"].
 """.trimEnd()
-            val left = "\n\nThe rules for actions are left out now, because this is an answer. If they also want something added, or a card changed, give only {\"adds\":true} and you get them."
+            val left = "\n\nThe rules for actions are left out now. If they want something added (also when that depends on what you find, as in 'if not, remind me'), or a card changed, give {\"adds\":true}, with look beside it if you must look first, and you get them."
             // The user's own; changes only now and then.
             val theirs = """
 

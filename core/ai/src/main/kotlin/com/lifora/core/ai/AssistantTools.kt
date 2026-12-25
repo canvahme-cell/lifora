@@ -47,62 +47,7 @@ class AssistantTools @Inject constructor(
 ) : ToolExecutor {
     private val zone: ZoneId = ZoneId.systemDefault()
 
-    val specs: List<ToolSpec> = listOf(
-        spec("search", "Search everything the user saved in Lifora (tasks, notes, projects, health, documents, products and prices, transactions, dues, people, inbox). Bangla or English words.", "query" to "string"),
-        spec(
-            "finance_overview", "Income, expense and profit per business, cash in each account, and money owed to / by the user, for a period.",
-            "period" to "string:this_month|last_month|this_year|last_12_months",
-        ),
-        spec(
-            "list_transactions", "Transactions between two dates (yyyy-mm-dd), newest first, at most 60. Optional type: INCOME, EXPENSE, TRANSFER.",
-            "from" to "string", "to" to "string", "type" to "string?",
-        ),
-        spec("list_dues", "Open dues: who owes the user (RECEIVABLE) and whom the user owes (PAYABLE), with reasons and due dates.", "direction" to "string?:RECEIVABLE|PAYABLE"),
-        spec(
-            "day_report", "Everything about one day (yyyy-mm-dd, today when left out): tasks done and still open, overdue ones, money spent and received, prayers and habits ticked, medicines, what was written down.",
-            "date" to "string?",
-        ),
-        spec(
-            "list_tasks", "The user's tasks. today: open ones due today; overdue: open ones whose time has passed; upcoming; all: every open one, also without a date; done: finished between from and to (yyyy-mm-dd, today when left out).",
-            "filter" to "string:today|overdue|upcoming|all|done", "from" to "string?", "to" to "string?",
-        ),
-        spec("list_habits", "Habits: ticked today or not, days in a row, and how often in the last 7 and 30 days."),
-        spec("list_prayers", "Which prayers the user ticked on each day from from to to (yyyy-mm-dd, today when left out), and today's prayer times.", "from" to "string?", "to" to "string?"),
-        spec("list_records", "The latest things of one kind, for one project when project (its name) is given.", "kind" to "string:NOTE|IDEA|PROJECT|GOAL|JOURNAL|LINK|TASK|DOCUMENT|ASSET", "project" to "string?"),
-        spec("list_bills", "Recurring bills and income with the next date and amount, and the monthly budgets with what is spent of each."),
-        spec("list_medicines", "The family's medicines now being taken: who takes each, dose and times, stock left and the day it runs out.", "person" to "string?"),
-        spec("list_bazar", "What is on the bazar (shopping) list now, with quantities and rough prices, and the shopping trips under way.", "scope" to "string?:list|trips"),
-        spec("get_item", "Full details of one item found by another tool, by its type and id.", "type" to "string", "id" to "string"),
-        spec("list_phone_locks", "When the phone will turn its screen off and lock by itself: the one-time lock and the set times."),
-    )
-
-    /** The tools in words, for the instructions of the AI. */
-    val guide: String = specs.joinToString("\n") { t ->
-        val required = t.schema["required"].toString()
-        val args = (t.schema["properties"] as JsonObject).entries.joinToString(", ") { (k, v) ->
-            k + (if ("\"$k\"" in required) "" else "?") + ((v as JsonObject)["enum"] as? kotlinx.serialization.json.JsonArray)?.joinToString("|", ": ") { it.jsonPrimitive.content }.orEmpty()
-        }
-        "- ${t.name}($args): ${t.description}"
-    }
-
-    private fun spec(name: String, description: String, vararg params: Pair<String, String>): ToolSpec {
-        val props = buildJsonObject {
-            params.forEach { (key, t) ->
-                val type = t.substringBefore(':').removeSuffix("?")
-                val values = t.substringAfter(':', "").split('|').filter { it.isNotBlank() }
-                put(key, buildJsonObject {
-                    put("type", type)
-                    if (values.isNotEmpty()) put("enum", buildJsonArray { values.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
-                })
-            }
-        }
-        val required = params.filter { !it.second.substringBefore(':').endsWith("?") }.map { it.first }
-        return ToolSpec(name, description, buildJsonObject {
-            put("type", "object")
-            put("properties", props)
-            put("required", buildJsonArray { required.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
-        })
-    }
+    val guide: String get() = GUIDE
 
     override suspend fun run(name: String, argumentsJson: String): String {
         val args = runCatching { Json.parseToJsonElement(argumentsJson).jsonObject }.getOrDefault(JsonObject(emptyMap()))
@@ -338,6 +283,7 @@ class AssistantTools @Inject constructor(
                 out.append("\n$name: ${money(spent, cat.baseCurrency)} of ${money(b.amountMinor, cat.baseCurrency)}")
             }
         }
+        out.append("\nOnly what comes back regularly is here. A single bill to pay is a task: list_tasks with filter all.")
         return out.toString()
     }
 
@@ -384,7 +330,64 @@ class AssistantTools @Inject constructor(
         return "${d.kind} \"${d.title}\"" + (d.subtitle?.let { " · $it" } ?: "") + (d.amountMinor?.let { " · ${money(it, d.currency ?: "BDT")}" } ?: "")
     }
 
-    private companion object {
+    internal companion object {
+        private val specs: List<ToolSpec> = listOf(
+            spec("search", "Search everything the user saved in Lifora (tasks, notes, projects, health, documents, products and prices, transactions, dues, people, inbox). Bangla or English words.", "query" to "string"),
+            spec(
+                "finance_overview", "Income, expense and profit per business, cash in each account, and money owed to / by the user, for a period.",
+                "period" to "string:this_month|last_month|this_year|last_12_months",
+            ),
+            spec(
+                "list_transactions", "Transactions between two dates (yyyy-mm-dd), newest first, at most 60. Also for how much went to one sort of thing (bazar, transport…). Optional type: INCOME, EXPENSE, TRANSFER.",
+                "from" to "string", "to" to "string", "type" to "string?",
+            ),
+            spec("list_dues", "Open dues: who owes the user (RECEIVABLE) and whom the user owes (PAYABLE), with reasons and due dates.", "direction" to "string?:RECEIVABLE|PAYABLE"),
+            spec(
+                "day_report", "Everything about one day (yyyy-mm-dd, today when left out): tasks done and still open, overdue ones, money spent and received, prayers and habits ticked, medicines, what was written down.",
+                "date" to "string?",
+            ),
+            spec(
+                "list_tasks", "The user's tasks. today: open ones due today; overdue: open ones whose time has passed; upcoming; all: every open one, also without a date; done: finished between from and to (yyyy-mm-dd, today when left out).",
+                "filter" to "string:today|overdue|upcoming|all|done", "from" to "string?", "to" to "string?",
+            ),
+            spec("list_habits", "Habits: ticked today or not, days in a row, and how often in the last 7 and 30 days."),
+            spec("list_prayers", "Which prayers the user ticked on each day from from to to (yyyy-mm-dd, today when left out), and today's prayer times.", "from" to "string?", "to" to "string?"),
+            spec("list_records", "The latest things of one kind, for one project when project (its name) is given.", "kind" to "string:NOTE|IDEA|PROJECT|GOAL|JOURNAL|LINK|TASK|DOCUMENT|ASSET", "project" to "string?"),
+            spec("list_bills", "Recurring bills and income with the next date and amount, and the monthly budgets with what is spent of each. One bill to be paid may be a task instead: look at both."),
+            spec("list_medicines", "The family's medicines now being taken: who takes each, dose and times, stock left and the day it runs out.", "person" to "string?"),
+            spec("list_bazar", "What is on the bazar (shopping) list now, with quantities and rough prices, and the shopping trips under way.", "scope" to "string?:list|trips"),
+            spec("get_item", "Full details of one item found by another tool, by its type and id.", "type" to "string", "id" to "string"),
+            spec("list_phone_locks", "When the phone will turn its screen off and lock by itself: the one-time lock and the set times."),
+        )
+
+        /** The tools in words, for the instructions of the AI. */
+        val GUIDE: String = specs.joinToString("\n") { t ->
+            val required = t.schema["required"].toString()
+            val args = (t.schema["properties"] as JsonObject).entries.joinToString(", ") { (k, v) ->
+                k + (if ("\"$k\"" in required) "" else "?") + ((v as JsonObject)["enum"] as? kotlinx.serialization.json.JsonArray)?.joinToString("|", ": ") { it.jsonPrimitive.content }.orEmpty()
+            }
+            "- ${t.name}($args): ${t.description}"
+        }
+
+        private fun spec(name: String, description: String, vararg params: Pair<String, String>): ToolSpec {
+            val props = buildJsonObject {
+                params.forEach { (key, t) ->
+                    val type = t.substringBefore(':').removeSuffix("?")
+                    val values = t.substringAfter(':', "").split('|').filter { it.isNotBlank() }
+                    put(key, buildJsonObject {
+                        put("type", type)
+                        if (values.isNotEmpty()) put("enum", buildJsonArray { values.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                    })
+                }
+            }
+            val required = params.filter { !it.second.substringBefore(':').endsWith("?") }.map { it.first }
+            return ToolSpec(name, description, buildJsonObject {
+                put("type", "object")
+                put("properties", props)
+                put("required", buildJsonArray { required.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+            })
+        }
+
         val FIVE = with(com.lifora.core.model.prayer.Prayer.entries) { filter { it != com.lifora.core.model.prayer.Prayer.SUNRISE } }
     }
 }

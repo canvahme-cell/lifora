@@ -98,7 +98,6 @@ class UnderstandingLiveTest {
         val model = System.getenv("LIFORA_AI_MODEL") ?: "claude-haiku-5-5"
         val provider = ClaudeProvider().apply { baseUrl = System.getenv("LIFORA_AI_BASE") }
         val habits = listOf("\"চাল\" → EXPENSE, c1, a1", "\"অফিসে যাওয়া\" → EXPENSE, c2, a1")
-        val system = Understanding.prompt(now, lists, habits, emptyList(), names = listOf("Lifora")).text
         val gate = Semaphore(6)
         val tokensIn = AtomicLong(); val tokensOut = AtomicLong(); val calls = AtomicLong()
         val lines = cases.mapIndexed { i, c ->
@@ -108,11 +107,13 @@ class UnderstandingLiveTest {
                 gate.withPermit {
                     val start = System.currentTimeMillis()
                     val got = runCatching {
-                        Understanding.interpret(c.said, lists, now.toLocalDate()) { prompt, careful ->
+                        val told = Understanding.Told.of(c.said, null)
+                        Understanding.hear(c.said, lists, now.toLocalDate(), told = told) { prompt, careful ->
+                            val system = Understanding.prompt(now, lists, habits, emptyList(), names = listOf("Lifora"), told = told).text
                             val r = provider.chat(model, key!!, system, listOf(ChatTurn("user", prompt)), emptyList(), { _, _ -> "" }, 1, !careful)
                             tokensIn.addAndGet(r.inputTokens); tokensOut.addAndGet(r.outputTokens); calls.incrementAndGet()
                             r.text
-                        }
+                        }.cards.map { it.second }
                     }
                     val ms = System.currentTimeMillis() - start
                     val list = got.getOrDefault(emptyList())

@@ -12,6 +12,28 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 class AiReadingTest {
+    @Test
+    fun aLookUpInAnotherFormIsUnderstood() {
+        fun look(s: String) = AiReading.parse(s)!!.look.single().let { it.tool to it.args.toString() }
+        assertEquals("finance_overview" to """{"period":"this_month"}""", look("<tool_call>\n<function=finance_overview>\n<parameter=period>\nthis_month\n</parameter>\n</function>\n</tool_call>"))
+        assertEquals("finance_overview" to """{"period":"this_month"}""", look("<tool_call>\n<function=finance_overview>\n<args>{\"period\":\"this_month\"}</args>\n</function>"))
+        assertEquals("list_bills" to "{}", look("<function=list_bills>\n</function>"))
+    }
+
+    @Test
+    fun actionsWithoutTheirListAreRead() {
+        assertEquals("ok" to 0, AiReading.parse("""{"actions":{},"say":"ok"}""")!!.let { it.say to it.actions.size })
+        assertEquals("ok" to 0, AiReading.parse("""{"actions":null,"say":"ok"}""")!!.let { it.say to it.actions.size })
+        assertEquals("tea", AiReading.parse("""{"actions":{"kind":"EXPENSE","title":"tea"}}""")!!.actions.single().title)
+    }
+
+    @Test
+    fun foreignLettersAreSentBack() {
+        fun bad(s: String) = AiReading(say = s).problems("x", talking = true).any { "half Bangla" in it }
+        assertTrue(bad("আজ\u8FD8\u6709 ২টা কাজ") && bad("ত(th)ামার বিল") && bad("একইCMYK"))
+        assertTrue(!bad("বিকাশ (bKash) থেকে Karim Uddinকে ৳৫০০"))
+    }
+
     private val said = "আচ্ছা আজকের সকালে চিংড়ি মাছ বাবদ ৪৫০ টাকা উঠাও আর রাতে নাপা কিনতে হবে"
 
     @Test fun severalActionsAreReadWithTheirFields() {

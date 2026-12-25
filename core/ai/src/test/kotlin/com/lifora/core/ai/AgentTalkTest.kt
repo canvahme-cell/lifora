@@ -63,25 +63,35 @@ class AgentTalkTest {
         val look = """{"look":[{"tool":"list_tasks","args":{"filter":"overdue"}}]}"""
         val tea = """{"say":"দুটো বাকি, চা-ও লিখলাম।","actions":[{"kind":"EXPENSE","title":"চা","amount":20}]}"""
         hear("আজ কী বাকি?", look, """{"say":"দুটো কাজ বাকি।"}""")
-        assertEquals("an answer goes without the rules for adding", listOf("A", ""), rules)
+        assertEquals("a question goes without the rules for adding", listOf("", ""), rules)
+        hear("আজকের হিসাব দাও", look, """{"say":"দুটো কাজ বাকি।"}""")
+        assertEquals("so does the answer to anything else", listOf("A", ""), rules)
 
         val both = hear("আজ কী বাকি? আর চা ২০ টাকা", look.dropLast(1) + ""","adds":true}""", tea)
-        assertEquals("said beforehand: they stay", listOf("A", "A"), rules)
+        assertEquals("a number may be something to add", listOf("A", "A"), rules)
         assertEquals(1, both.cards.size)
 
-        assertEquals(1, hear("আজ কী বাকি? আর চা ২০ টাকা", look, """{"adds":true}""", tea).cards.size)
-        assertEquals("noticed late: they come back", listOf("A", "", "A"), rules)
-        assertEquals(1, hear("আজ কী বাকি? আর চা ২০ টাকা", look, tea, tea).cards.size)
-        assertEquals("a card made without the rules is made again with them", listOf("A", "", "A"), rules)
+        val ring = """{"say":"মনে করাব।","actions":[{"kind":"TASK","title":"বিল দেওয়া","date":"2026-12-25"}]}"""
+        assertEquals(1, hear("বিল কি দেওয়া হয়েছে? না হলে কাল মনে করিও", look, """{"adds":true}""", ring).cards.size)
+        assertEquals("noticed late: they come", listOf("", "", "A"), rules)
+        assertEquals(1, hear("বিল কি দেওয়া হয়েছে? না হলে কাল মনে করিও", look, ring, ring).cards.size)
+        assertEquals("a card made without the rules is made again with them", listOf("", "", "A"), rules)
 
         val card = Understanding.Talk(cards = listOf(1 to both.cards.single().second))
         hear("আজ কী বাকি?", look, """{"say":"দুটো কাজ বাকি।"}""", talk = card)
         assertEquals("a card on the screen may change", listOf("A", "A"), rules)
 
         val key = """{"say":"কার্ড তৈরি","actions":[{"kind":"SECRET","title":"Maps API","login":{"template":"API_KEY","service":"Google","fields":[{"type":"SECRET","label":"api_key","value":""}]}}]}"""
-        val h = hear("গুগল ম্যাপের কী-টা ভল্টে রাখব", """{"actions":[{"kind":"SECRET","title":"Maps API"}]}""", key)
+        val h = hear("গুগল ম্যাপের চাবিটা রেখে দাও", """{"actions":[{"kind":"SECRET","title":"Maps API"}]}""", key)
         assertEquals("a login that only the AI recognised", listOf("A", "AL"), rules)
         assertEquals("Google", h.cards.single().second.secret!!.service)
+    }
+
+    @Test
+    fun aBrokenCorrectionDoesNotTakeTheAnswerAway() {
+        val h = hear("আজ কী বাকি?", """{"look":[{"tool":"list_tasks","args":{"filter":"overdue"}}]}""", """{"say":"দুটো কাজ বাকি।","show":{"title":"বাকি","items":["r1","r9"]}}""", """{"say":"দুটো কা""")
+        assertEquals("দুটো কাজ বাকি।", h.say)
+        assertEquals("what is not there is left out", 1, h.shown!!.items.size)
     }
 
     @Test
@@ -94,7 +104,7 @@ class AgentTalkTest {
         assertEquals("the kept beginning serves both", all.text.take(all.same[0]), answer.text.take(answer.same[0]))
         assertEquals(all.text.take(all.same[1]), add.text.take(add.same[1]))
         assertTrue("UPLOAD_KEY" in all.text && "UPLOAD_KEY" !in add.text && "SECRET" in add.text)
-        assertTrue("\"adds\":true} and you get them" in answer.text && "EXPENSE money" !in answer.text && "- habit" !in answer.text && "- habit" in all.text && "- list_tasks()" in answer.text)
+        assertTrue("The rules for actions are left out now" in answer.text && "EXPENSE money" !in answer.text && "- habit" !in answer.text && "- habit" in all.text && "- list_tasks()" in answer.text)
     }
 
     @Test

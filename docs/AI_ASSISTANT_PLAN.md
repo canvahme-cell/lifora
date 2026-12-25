@@ -144,7 +144,7 @@ real AI yet.
 - **New things:** a project, account or business is opened when the card is saved, and only if the user wanted it.
 - **Memory:** `TalkMemory` keeps an unfinished talk for 30 minutes, in the app's memory only and never with a login in it. The
   history is described in the next part.
-- Not measured with a real AI yet.
+- Measured with a real AI since: see the last section.
 
 ### A personal assistant: answers, history, memory, skills (2026-12-25)
 
@@ -165,7 +165,7 @@ offer cards are gone.
   user runs it. Six come with the app (`BuiltInSkills`); a deleted one stays away. The AI offers one when the phone finds similar
   requests in the last 30 days. Skills cannot reach the Vault, and what they change still needs a yes.
 - **Locked app:** the popup shows nothing of the talk and offers the fingerprint first. Notes the user locked are named, never read.
-- Not measured with a real AI yet.
+- Measured with a real AI since: see the last section.
 
 ### What goes to the AI, and what it costs (0.37.1)
 
@@ -184,4 +184,8 @@ offer cards are gone.
   more with the rules. The rules for logins go along when the phone sees a login, or once the AI gives a SECRET. The core comes first
   in every case, so what Claude keeps of it serves both.
 - The usage page shows how many tokens were read from the provider's cache (`ai_usage.tokens_kept`, database version 12).
-- Not measured with a real AI yet.
+- A question without a number in it starts without the rules for adding too; the AI asks for them (`"adds":true`) when it needs them.
+- **Measured with a real AI** (`AgentTalkLiveTest`, `UnderstandingLiveTest`; both skipped without a key; the service used was a
+  third-party one, so the quality of its models may differ from the originals): "what happened today" fell from 23,000-35,000 tokens
+  to about 9,500-14,000; twelve talks from about 256,000-292,000 to 168,000-184,000; the entry sentences use about 20% fewer. Right
+  entries out of 42: 34-38 before, 37-39 after.

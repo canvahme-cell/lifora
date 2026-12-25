@@ -5,7 +5,6 @@ import com.lifora.core.model.secrets.SecretTemplate
 import com.lifora.core.model.secrets.SectionTemplate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -176,7 +175,7 @@ data class AiReading(
     fun problems(said: String, today: LocalDate? = null, talking: Boolean = false, found: String = ""): List<String> = buildList {
         if (actions.isEmpty() && !(talking && answers)) add("\"actions\" is empty; give at least one action.")
         if (talking) {
-            if ((listOf(say) + ask.map { it.text } + ask.flatMap { it.options }).any { BROKEN.containsMatchIn(it) }) add("say or ask has a word that is half Bangla, half Latin letters. Write each word in one script, in clean everyday language.")
+            if ((listOf(say) + listOfNotNull(show?.title) + show?.facts.orEmpty().flatMap { listOf(it.label, it.value) } + ask.map { it.text } + ask.flatMap { it.options }).any { BROKEN.containsMatchIn(it) }) add("There is a word that is half Bangla, half Latin letters, or letters of a language that is not theirs. Write each word in one script, in clean everyday language.")
             if (ask.any { it.text.count { c -> c == '?' } > 1 }) add("One question asks two things. Ask only the one that decides what is saved.")
             if (ask.any { it.options.count { o -> o.isNotBlank() } < 2 }) add("A question has no options. Give 2 to 4 answers to choose from, or leave the question out: what is only missing has its own place on the card.")
         }
@@ -235,19 +234,40 @@ data class AiReading(
     })
 
     companion object {
-        private val BROKEN = Regex("[\\u0980-\\u09FF][A-Za-z]")
+        // Two scripts in one word, or a script that is not theirs.
+        private val BROKEN = Regex("[\\u0980-\\u09FF][A-Za-z]|[\\u0980-\\u09FF]\\([a-z]{1,3}\\)[\\u0980-\\u09FF]|[\\p{IsHan}\\p{IsHangul}\\p{IsHiragana}\\p{IsKatakana}\\p{IsCyrillic}\\p{IsThai}\\p{IsDevanagari}]")
+        private val CALL = Regex("<function=(\\w+)>(.*?)(?=<function=|$)", RegexOption.DOT_MATCHES_ALL)
+        private val PARAMETER = Regex("<parameter=(\\w+)>(.*?)</parameter>", RegexOption.DOT_MATCHES_ALL)
+
+        /** Some models write a look-up their own way (<function=…>) instead of the JSON that was asked for. */
+        private fun calls(reply: String): AiReading? = CALL.findAll(reply).map { m ->
+            val args = PARAMETER.findAll(m.groupValues[2]).associate { it.groupValues[1] to kotlinx.serialization.json.JsonPrimitive(it.groupValues[2].trim()) }.ifEmpty {
+                val body = m.groupValues[2]
+                val i = body.indexOf('{')
+                val j = body.lastIndexOf('}')
+                if (i < 0 || j < i) emptyMap() else runCatching { json.parseToJsonElement(body.substring(i, j + 1)).jsonObject }.getOrDefault(emptyMap())
+            }
+            AiLook(m.groupValues[1], kotlinx.serialization.json.JsonObject(args))
+        }.toList().takeIf { it.isNotEmpty() }?.let { AiReading(look = it) }
         private val TYPED = setOf("USERNAME", "PASSWORD", "EMAIL", "URL", "PHONE", "PIN", "OTP", "SECRET", "NUMBER")
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
         /** The reading in an AI's reply (JSON, perhaps with words around it); null when any part of it is unreadable. */
         fun parse(reply: String): AiReading? {
+            if ("<function=" in reply) calls(reply)?.let { return it }
             val start = reply.indexOf('{')
             val end = reply.lastIndexOf('}')
             if (start < 0 || end <= start) return null
             return runCatching {
                 val o = json.parseToJsonElement(reply.substring(start, end + 1)).jsonObject
-                val list = o["actions"]?.jsonArray?.toList() ?: listOf(o)
+                // Now and then a single action, or none, comes without the list around it.
+                val list = when (val a = o["actions"]) {
+                    null -> listOf(o)
+                    is kotlinx.serialization.json.JsonArray -> a.toList()
+                    is kotlinx.serialization.json.JsonObject -> listOf(a).filter { "kind" in it }
+                    else -> emptyList()
+                }
                 val talk = json.decodeFromJsonElement(serializer(), kotlinx.serialization.json.JsonObject(o - "actions"))
                 talk.copy(actions = if ("actions" !in o && "kind" !in o) emptyList() else list.map { json.decodeFromJsonElement(AiAction.serializer(), it) }, ask = talk.ask.filter { it.text.isNotBlank() })
             }.getOrNull()
