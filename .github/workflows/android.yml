@@ -62,7 +62,12 @@ jobs:
           LIFORA_VERSION_CODE: ${{ github.run_number }}
           # Public OAuth client ID for "Continue with Google" (empty = the button stays hidden).
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
-        run: ./gradlew --console=plain --stacktrace assembleRelease assembleDebug
+        # One after the other, each with fresh memory: together they no longer fit in Gradle's 4 GB.
+        run: |
+          ./gradlew --stop
+          ./gradlew --console=plain --stacktrace :app:assembleRelease
+          ./gradlew --stop
+          ./gradlew --console=plain --stacktrace :app:assembleDebug
 
       - name: Show signing fingerprint (for the Google Cloud Android client)
         run: |
