@@ -131,7 +131,7 @@ class AssistantFlowTest {
             wait("সময় পেরিয়ে গেছে")
             wait("দোকান ভাড়া দেওয়া")
             shot("agent_01_answer")
-            assertTrue("the few that are left over come along at once", "more open from earlier days:\n" in asked.last() && "0 open without a date." in asked.last())
+            assertTrue("the few that are left over come along at once", "more open from earlier days:" in asked.last() && "open without a date" in asked.last())
             assertTrue("the real list went to the AI", "দোকান ভাড়া দেওয়া" in asked.last() && rent !in asked.last())
             assertTrue("an answer is not something for the Inbox", compose.onAllNodes(hasText("Inbox-এ রাখুন")).fetchSemanticsNodes().isEmpty())
             compose.onNode(hasText("প্রথমটা শেষ, বাকিটা কাল")).performScrollTo().performClick()

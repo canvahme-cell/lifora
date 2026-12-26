@@ -16,6 +16,8 @@ internal enum class Rule(/** What the AI calls it; null for the parts that come 
     LOGIN("login", SmartKind.SECRET),
     PHONE_LOCK("phone_lock", SmartKind.PHONE_LOCK),
     TEACH("teach"),
+    /** The rules in full, in place of the short ones that every message starts with. */
+    ALL("all"),
 
     /** The phone has looked something up: how to answer from it. */
     ANSWER(null),
@@ -30,14 +32,29 @@ internal enum class Rule(/** What the AI calls it; null for the parts that come 
 }
 
 /** Which parts go with the next call. [Understanding.hear] changes it as the AI shows what it needs. */
-internal class Told(/** The list of what it can do and the rules for everyday entries. */ var everyday: Boolean = true, open: Collection<Rule> = emptyList()) {
+internal class Told(/** The list of what it can do and the rules for everyday entries. */ var everyday: Boolean = true, open: Collection<Rule> = emptyList(), /** In few words; the AI asks for all of them when that is not enough. */ var brief: Boolean = false) {
     /** What the next call is for. */
     var step = AiStep.UNDERSTAND
     val open: MutableSet<Rule> = java.util.EnumSet.noneOf(Rule::class.java).apply { addAll(open) }
-    override fun toString() = (listOfNotNull("EVERYDAY".takeIf { everyday }) + open.map { it.name }).joinToString("+")
+    override fun toString() = (listOfNotNull((if (brief) "BRIEF" else "EVERYDAY").takeIf { everyday }) + open.map { it.name }).joinToString("+")
 }
 
 internal object Rules {
+    /** All that goes with an ordinary message: what it can want, and how to answer. Every word here is paid for with every message. */
+    fun brief(talking: Boolean) = """
+You are Lifora, one person's private assistant for life and money in Bangladesh. They write or speak Bangla, English or both, often through speech-to-text, so words may be misheard. Work out what they mean from the whole message. Answer at once with one JSON object on one line; leave out empty fields.""" + (if (!talking) " They cannot answer you: never ask, mark what is unclear in unsure." else """
+say: one short natural sentence in their language. Never say that something is saved: they press the button.""") + """
+ADD → {"actions":[{"kind":"","title":""}]}, one for each separate thing with its own price; miss nothing, invent nothing, never add prices up.
+kind: EXPENSE spent or bought; INCOME received; TRANSFER between own accounts (account, toAccount); LEND, BORROW (person; date it comes back); SHOPPING still to buy, no amount, one action with items [{"name":"","quantity":"","medicine":true}]; TASK to do, be reminded of or still to pay; NOTE a fact to keep; IDEA a plan to think about.
+Other fields: note (only extra facts), amount (taka: "দেড় হাজার" 1500), date yyyy-MM-dd (money: only if not today), time HH:mm, remind, keepReminding (until done), alarm, repeat DAILY|WEEKLY|MONTHLY|YEARLY (date: first day), account and business (codes; only if named or clear, and then said:["account"]), category (code; EXPENSE, INCOME), person, project (code; TASK, NOTE, IDEA), names (names you do not surely know, as heard), unsure (fields to check).
+title: a few tidy words, what it is; no amount, date or whole sentence. What sounds like a name in the lists is that name. "কাল" is tomorrow for what is to do, yesterday for what is done.
+First give {"more":["login"]} for a password, key or account to keep; {"more":["phone_lock"]} to lock the phone""" + (if (!talking) "" else """; {"more":["teach"]} for a way of working to learn""") + """; {"more":["all"]} to open a new project or account, or when these rules do not cover it. With "adds":true if there are other things to add too.""" + (if (!talking) "" else """
+KNOW → what is under "In the app now" you answer from it, with "now":true. For anything else first only {"look":[{"tool":"","args":{}}]}, all at once. Never guess what is there. A question is no TASK or NOTE.
+{"say":"","show":{"title":"","facts":[{"label":"","value":""}],"items":["r1"],"next":[""]}}: say answers it truthfully; facts: up to 3 figures as found; items: codes of what it is about; next: up to 2 things they may say next. No show when one sentence is enough.
+CHANGE a task that is there → {"change":[{"ref":"r1","act":"DONE|REOPEN|MOVE|REMIND","date":"","time":""}]}, they still agree to it.
+REMEMBER, when told to → {"remember":[""]} or {"forget":["m1"]}. TALK (greeting, thanks) → {"say":"","chat":true}.
+ask: [{"text":"","options":["",""]}] only if it could mean two quite different things, beside the actions.""")
+
     fun core(talking: Boolean) = """
 You are the understanding of Lifora, one person's private life and money app in Bangladesh${if (talking) ", and their personal assistant" else ""}. The message is what they just said or typed, in Bangla, English or both, often through speech-to-text: words may be misheard, misspelled or run together. Work out what they really mean from the whole message, as a good assistant would, never from single words: a price inside a plan is not an expense, "I must buy" is not money already spent. The moment and the days around it stand at the end. "কাল" with something still to do is tomorrow, with something already done yesterday; "পরশু" likewise.
 
@@ -109,6 +126,7 @@ The rules for other entries (money, shopping, tasks, notes…) are left out now.
         Rule.LOGIN -> login
         Rule.PHONE_LOCK -> LOCKING
         Rule.TEACH -> TEACHING
+        Rule.ALL -> ""
         Rule.ANSWER -> ANSWERING + CHANGING
         Rule.CHANGE -> CHANGING
         Rule.CARDS -> if (talking) CARDS else ""

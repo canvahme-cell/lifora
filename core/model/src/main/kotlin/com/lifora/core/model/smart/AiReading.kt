@@ -163,6 +163,8 @@ data class AiReading(
     val more: List<String> = emptyList(),
     /** It says itself that nothing in this answer is about their data. */
     val chat: Boolean = false,
+    /** It answers from what the phone sent along unasked. */
+    val now: Boolean = false,
     /** Fields it made up; what stood in them is lost. */
     @kotlinx.serialization.Transient val stray: List<String> = emptyList(),
 ) {

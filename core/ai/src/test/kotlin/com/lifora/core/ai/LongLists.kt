@@ -10,6 +10,17 @@ internal object LongLists {
         "বাজারের ফর্দ: বাজারে যাওয়ার আগে", "সকালের শুরু: সকালে ঘুম থেকে উঠলে", "ভ্রমণের প্রস্তুতি: কোথাও যাওয়ার আগে", "মাস শেষের হিসাব: মাস শেষ হলে", "ক্লায়েন্টের আপডেট: ক্লায়েন্টকে কাজের খবর দিতে", "পাইকারের বিল: মাল কেনার পর", "রোজার রুটিন: রমজানে", "পড়ার সময়: ছেলের পড়া নিয়ে", "গাড়ির যত্ন: সার্ভিসিংয়ের কথায়", "ব্লগের লেখা: ব্লগ লিখতে চাইলে",
     ).mapIndexed { i, s -> "s${i + 1}" to s }.toMap()
 
+    /** Today as the talks of the tests have it. */
+    const val GLANCE = """Today 2026-12-24: 1 tasks open, 2 finished; spent 1430.00 BDT, received 12500.00 BDT
+Today, open: 1
+[[record:t3]] মায়ের প্রেসারের ওষুধ কেনা · 12-24 21:00
+Today, finished: 2
+[[record:t1]] দোকানের ভাড়া দেওয়া · 12-24 11:10
+[[record:t2]] সুমনকে ফোন · 12-24 16:00
+Yesterday 2026-12-23: 0 tasks open, 0 finished; spent 0.00 BDT, received 0.00 BDT
+Late from before yesterday: 1
+[[record:t4]] কারেন্ট বিল দেওয়া · 12-22 10:00"""
+
     val on: Boolean = System.getenv("LIFORA_AI_LONG") != null
     val whole: Boolean = System.getenv("LIFORA_AI_LONG") == "all"
 

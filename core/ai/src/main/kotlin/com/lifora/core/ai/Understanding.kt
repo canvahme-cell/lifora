@@ -114,11 +114,11 @@ class Understanding @Inject constructor(
         val known = (smart.knownNames() + vault?.names.orEmpty()).distinct()
         val fixes = smart.nameFixes()
         val remembering = agent.remembers.first()
-        val memories = agent.known().let { l -> Picker.closest(l, text, 20, 40) { it.text } }.mapIndexed { i, m -> "m${i + 1}" to m }.toMap()
+        val memories = agent.known().let { l -> Picker.closest(l, text, 6, 8) { it.text } }.mapIndexed { i, m -> "m${i + 1}" to m }.toMap()
         val skills = if (talk == null) emptyMap() else agent.usable().mapIndexed { i, s -> "s${i + 1}" to s }.toMap()
         // The same sort of request again and again: worth a skill, if the user has not said no to it.
         val alike = if (talk == null) emptyList() else similar(earlier, text).takeIf { l -> l.size >= 2 && similar(agent.skillsDeclined(), text).isEmpty() }.orEmpty()
-        val told = Told(open = if (alike.isEmpty()) emptyList() else listOf(Rule.TEACH))
+        val told = Told(open = if (alike.isEmpty()) emptyList() else listOf(Rule.TEACH), brief = true)
         val habits = habits(lists, text)
         val rules = smart.rules.value.map { rule(it, lists) }
         val defaults = defaults(place, lists)
@@ -149,15 +149,15 @@ class Understanding @Inject constructor(
         suspend fun complete(prompt: String, careful: Boolean): String {
             val system = system()
             val part = AiPart(turn, usedFor, told.step)
-            return if (!looked) assistant.complete(system.text, prompt, careful = careful || !first, same = system.same, part = part) else try {
-                assistant.complete(system.text, prompt, AiTask.ASSISTANT, careful = true, same = system.same, part = part)
+            return if (!looked) assistant.complete(system.text, prompt, careful = careful, same = system.same, part = part) else try {
+                assistant.complete(system.text, prompt, AiTask.ASSISTANT, careful = careful, same = system.same, part = part)
             } catch (e: AiException) {
                 if (e.kind != AiException.Kind.NO_KEY) throw e
-                assistant.complete(system.text, prompt, careful = true, same = system.same, part = part)
+                assistant.complete(system.text, prompt, careful = careful, same = system.same, part = part)
             }
         }
 
-        val result = hear(text, lists, moment.toLocalDate(), talk ?: Talk(), vault, talk != null, if (talk == null) null else hands, skills.entries.firstOrNull { it.value.id == skillId }?.key, told) { prompt, careful -> complete(prompt, careful) }
+        val result = hear(text, lists, moment.toLocalDate(), talk ?: Talk(), vault, talk != null, if (talk == null) null else hands, skills.entries.firstOrNull { it.value.id == skillId }?.key, told, glance = if (talk == null) "" else runCatching { tools.glance() }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else "" }) { prompt, careful -> complete(prompt, careful) }
             // A name the user has already confirmed is not asked about again.
             .let { h -> h.copy(cards = h.cards.map { (id, p) -> id to p.copy(names = p.names.filter { n -> known.none { com.lifora.core.model.smart.Names.closeness(it, n) == 4 } }, secret = p.secret?.let { VaultPlacer.complete(it) }) }) }
         // An order to the lock depends on the moment and on what is set, so it is read anew each time.
@@ -191,7 +191,7 @@ class Understanding @Inject constructor(
     }
 
     /** Where the user put the AI right before: the ones about the same words first, then the latest. */
-    private suspend fun corrections(l: Lists, text: String): List<String> = Picker.closest(smart.corrections().asReversed(), text, 6, 8) { it.title + " " + it.newTitle }.map { c ->
+    private suspend fun corrections(l: Lists, text: String): List<String> = Picker.closest(smart.corrections().asReversed(), text, 3, 4) { it.title + " " + it.newTitle }.map { c ->
         fun side(k: SmartKind, title: String, cat: String?) = listOfNotNull(k.name, "\"${title.take(60)}\"", l.code(cat)).joinToString(", ")
         side(c.kind, c.title, c.categoryId) + " → " + side(c.newKind, c.newTitle, c.newCategoryId)
     }
@@ -203,7 +203,7 @@ class Understanding @Inject constructor(
     private suspend fun habits(l: Lists, text: String): List<String> = runCatching {
         val past = txns.allActive().filter { (it.type == TxnType.EXPENSE || it.type == TxnType.INCOME) && it.description.isNotBlank() }
             .sortedByDescending { it.occurredAt }.distinctBy { it.description.trim().lowercase() }
-        Picker.closest(past, text, 10, 14) { it.description }
+        Picker.closest(past, text, 4, 6) { it.description }
             .map { t -> "\"${t.description.lineSequence().first().take(50)}\" → ${t.type.name}" + listOfNotNull(l.code(t.categoryId), l.code(t.accountId), l.code(t.businessUnitId)).joinToString("") { ", $it" } }
     }.getOrDefault(emptyList())
 
@@ -279,6 +279,7 @@ class Understanding @Inject constructor(
         internal suspend fun hear(
             said: String, lists: Lists, today: java.time.LocalDate, talk: Talk = Talk(), vault: VaultOutline? = null, talking: Boolean = false,
             hands: Hands? = null, /** Code of a skill to follow. */ follow: String? = null, /** The rules that [ask] sends. */ told: Told = Told(),
+            /** How today and yesterday stand, so that a question about them needs no look. */ glance: String = "",
             ask: suspend (prompt: String, careful: Boolean) -> String,
         ): Heard {
             val held = LinkedHashMap<String, SecretFieldDraft>()
@@ -309,13 +310,15 @@ class Understanding @Inject constructor(
             val codes = LinkedHashMap<String, Found>()
             fun code(f: Found): String = codes.entries.firstOrNull { it.value.type == f.type && it.value.id == f.id }?.key ?: "r${codes.size + 1}".also { codes[it] = f }
             talk.seen.forEach { code(it) }
+            fun marked(s: String) = ITEM.replace(s) { m -> "[[${code(Found(m.groupValues[1], m.groupValues[2], label(m.groupValues[1], m.groupValues[3])))}]]${m.groupValues[3]}" }
+            val given = marked(glance)
             val findings = StringBuilder()
             var looks = 0
             // Looks into their own lists, which are no answer to anything yet.
             var own = 0
             // The rules it asked for itself.
             val wanted = mutableSetOf<Rule>()
-            suspend fun wrong(r: AiReading?) = r?.problems(known, today, talking, findings.toString())?.plus(ungrounded(r, findings.toString(), known, looks > 0))
+            suspend fun wrong(r: AiReading?) = r?.problems(known, today, talking, findings.toString())?.plus(ungrounded(r, given + findings, known, looks > 0 || r.now && given.isNotEmpty()))
                 ?.plus(r.change.map { it.ref.trim().trim('[', ']') }.filter { it !in codes }.distinct().map { "There is no item $it. Use only codes the phone gave you." })
                 ?.plus(r.change.mapNotNull { c -> val f = codes[c.ref.trim().trim('[', ']')]; val act = c.kind; if (f == null || act == null) null else hands?.problem(f, act)?.let { "${c.ref}: $it" } })
                 ?.plus(if (talk.cards.isEmpty()) AiReading.missed(text, r.actions).map { "The message has the amount $it, which is in no action. If something was missed, add it; if not, give the same answer again." } else emptyList())
@@ -337,7 +340,7 @@ class Understanding @Inject constructor(
                 if (talk.lines.isNotEmpty()) {
                     val more = talk.lines.size - PastTalk.SENT
                     append(if (more > 0) "The last lines of the talk ($more earlier ones are not here):\n" else "The talk so far:\n")
-                    append(talk.lines.takeLast(PastTalk.SENT).joinToString("\n") { (if (it.mine) "They: " else "You: ") + it.text.take(600) }).append("\n\n")
+                    append(talk.lines.takeLast(PastTalk.SENT).joinToString("\n") { (if (it.mine) "They: " else "You: ") + it.text.take(if (it.mine) 400 else 200) }).append("\n\n")
                 }
                 if (onScreen.isNotEmpty()) append("The cards on the screen now, with their own changes in them:\n").append(onScreen.joinToString("\n")).append("\n\n")
                 if (talk.seen.isNotEmpty()) append("What you showed them, in this order:\n").append(talk.seen.joinToString("\n") { "[[${code(it)}]] ${it.label}" }).append("\n\n")
@@ -346,7 +349,7 @@ class Understanding @Inject constructor(
             }
             val message = before + text + found + (if (digits == BanglaLatin.digitsToAscii(text)) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters. A name or number said right after them belongs to the same value: \"এম কে হাসান\" is mkhasan)")
             suspend fun open(skill: String) = hands?.skill(skill)?.let { findings.append("\n\nThe skill $skill, which you follow now:\n").append(it) }
-            fun withFindings(end: String) = message + (if (findings.isEmpty()) "" else "\n\n---\nThe phone looked for you:$findings\n\n$end")
+            fun withFindings(end: String) = (if (given.isEmpty()) "" else "In the app now:\n$given\n\nThey say:\n") + message + (if (findings.isEmpty()) "" else "\n\n---\nThe phone looked for you:$findings\n\n$end")
             if (follow != null) open(follow)
             val opened = mutableSetOf(follow)
             var reply = ask(withFindings(GO_ON), false)
@@ -357,7 +360,8 @@ class Understanding @Inject constructor(
             // What it gave to remember or forget before it had the rest it needed.
             val early = ArrayList<AiReading>()
             suspend fun again(end: String = GO_ON, careful: Boolean = false) {
-                told.everyday = adds
+                // The short rules say how to answer, too.
+                told.everyday = adds || told.brief && told.open.none { it.code != null }
                 told.step = if (looks > 0) AiStep.ANSWER else AiStep.RULES
                 reply = ask(withFindings(end), careful)
                 reading = AiReading.parse(reply, talking)
@@ -367,8 +371,9 @@ class Understanding @Inject constructor(
                 val sorts = r?.actions.orEmpty().mapNotNull { it.smartKind }.toSet()
                 if (r != null && (r.adds || sorts.any { k -> Rule.entries.none { it.kind == k } })) adds = true
                 // The rules it asks for, or needs for what it gave.
-                val missing = r?.more.orEmpty().mapNotNull { Rule.of(it) }.filter { talking || it.kind != null } + Rule.entries.filter { it.kind in sorts } - told.open
+                val missing = r?.more.orEmpty().mapNotNull { Rule.of(it) }.filter { talking || it.kind != null || it == Rule.ALL } + Rule.entries.filter { it.kind in sorts } - told.open
                 wanted += r?.more.orEmpty().mapNotNull { Rule.of(it) }
+                if (Rule.ALL in missing) { told.brief = false; adds = true }
                 val skill = r?.skill?.trim()?.takeIf { it.isNotEmpty() && it !in opened }
                 if (hands != null && r != null && (r.look.isNotEmpty() || skill != null) && looks + own <= LOOKS) {
                     val names = skill == null && r.look.all { it.tool.trim() in OWN }
@@ -378,10 +383,10 @@ class Understanding @Inject constructor(
                     if (skill != null) { opened += skill; if (open(skill) == null) findings.append("\n\nThere is no skill $skill.") }
                     r.look.take(6).forEach { l ->
                         val result = runCatching { hands.look(whole(l, codes)) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else "This could not be looked up." }
-                        findings.append("\n\n${l.tool} ${l.args}:\n").append(ITEM.replace(result.take(12_000)) { m -> "[[${code(Found(m.groupValues[1], m.groupValues[2], label(m.groupValues[1], m.groupValues[3])))}]]${m.groupValues[3]}" })
+                        findings.append("\n\n${l.tool} ${l.args}:\n").append(marked(result.take(12_000)))
                     }
                     told.open += missing
-                    if (!names) told.open += Rule.ANSWER
+                    if (!names && !told.brief) told.open += Rule.ANSWER
                     again(if (looks + own > LOOKS) "You cannot look up more. Answer now, and say so if something is missing." else GO_ON)
                     continue
                 }
@@ -392,10 +397,10 @@ class Understanding @Inject constructor(
                     continue
                 }
                 // An answer about their data without having looked is a guess, unless it says itself that it is not about that.
-                if (hands != null && r != null && r.onlyTalks && r.stray.isEmpty() && told.open.none { it in wanted } && !r.chat && looks == 0 && named == null && !doubted) {
+                if (hands != null && r != null && r.onlyTalks && r.stray.isEmpty() && told.open.none { it in wanted } && !r.chat && !(r.now && given.isNotEmpty()) && looks == 0 && named == null && !doubted) {
                     doubted = true
                     told.step = AiStep.CHECK
-                    reply = ask("$message\n\n---\nYour earlier answer:\n$reply\n\nYou have looked nothing up. If this answer says anything about what is in the app (tasks, money, a day, what was or was not done…) or about something said earlier that you do not have, or they asked for it, give a look now. If they told of something to keep, spend, buy or do, give its actions. If neither, give the same answer again with \"chat\":true.", true)
+                    reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n$reply\n\nYou have looked nothing up. If this answer says anything about what is in the app (tasks, money, a day, what was or was not done…) or about something said earlier that you do not have, or they asked for it, give a look now. If they told of something to keep, spend, buy or do, give its actions. If neither, give the same answer again with \"chat\":true.", true)
                     AiReading.parse(reply, talking)?.let { reading = it }
                     continue
                 }
@@ -406,7 +411,7 @@ class Understanding @Inject constructor(
                 told.step = AiStep.CHECK
                 // Nothing to go on: every rule for entries goes along now. Not when it was answering a question: then only the form was wrong.
                 val answering = looks > 0 && !adds && r?.actions.orEmpty().isEmpty()
-                if (!answering && (r == null || r.actions.isEmpty() && !r.answers)) told.everyday = true
+                if (!answering && (r == null || r.actions.isEmpty() && !r.answers)) { told.everyday = true; told.brief = false }
                 // Told exactly what was wrong.
                 reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n$reply\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", !answering || fixed > 1)
                 // A correction that cannot be read (cut off, say) does not take away the answer there was.
@@ -433,7 +438,7 @@ class Understanding @Inject constructor(
                     Shown(
                         masked.blank(v.title.trim()),
                         // A figure that the phone did not find is not shown as one.
-                        v.facts.filter { f -> f.value.isNotBlank() && f.label.isNotBlank() && looks > 0 && loose(f.value, findings.toString() + known).isEmpty() }.take(6),
+                        v.facts.filter { f -> f.value.isNotBlank() && f.label.isNotBlank() && (looks > 0 || given.isNotEmpty()) && loose(f.value, given + findings + known).isEmpty() }.take(6),
                         v.items.mapNotNull { codes[it.trim().trim('[', ']')] }.distinct().take(40), v.next.map { it.trim() }.filter { it.isNotEmpty() && !AiReading.broken(it) }.distinct().take(3),
                     )
                 }?.takeIf { it != Shown() },
@@ -442,7 +447,7 @@ class Understanding @Inject constructor(
                 // Nothing that was hidden from the AI may end up in what is kept in the clear.
                 remember = all { it.remember }.filter { masked.marksIn(it).isEmpty() }.map { it.trim() }.filter { it.isNotEmpty() }.take(5),
                 mayRemember = all { it.mayRemember }.filter { masked.marksIn(it).isEmpty() }.map { it.trim() }.filter { it.isNotEmpty() },
-                forget = all { it.forget }, skill = good.newSkill?.takeIf { it.complete && masked.marksIn(it.how + it.name + it.whenTo).isEmpty() }, looked = looks > 0,
+                forget = all { it.forget }, skill = good.newSkill?.takeIf { it.complete && masked.marksIn(it.how + it.name + it.whenTo).isEmpty() }, looked = looks > 0 || good.now && given.isNotEmpty(),
                 // A question without answers to choose from, beside a card that already shows what is missing, only gets in the way.
                 ask = good.ask.filter { q -> (q.options + q.text).none { AiReading.broken(it) } && (q.options.size >= 2 || cards.isEmpty() && talk.cards.isEmpty()) }.take(2).map { q -> AiAsk(masked.blank(q.text.trim()), q.options.map { masked.blank(it.trim()) }.filter { it.isNotEmpty() }.distinct().take(5)) },
                 cards = cards.distinctBy { it.first ?: it }, removed = removed,
@@ -453,6 +458,7 @@ class Understanding @Inject constructor(
 
         /** How often the AI may look things up for one answer. */
         private const val LOOKS = 4
+        private const val FEW = 6
         /** The AI knows an item by its code only; the phone needs what it stands for. */
         private fun whole(l: com.lifora.core.model.smart.AiLook, codes: Map<String, Found>): com.lifora.core.model.smart.AiLook {
             val f = l.args.values.firstNotNullOfOrNull { v -> codes[(v as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty().trim('[', ']', ' ')] }?.takeIf { l.tool.trim() == "get_item" } ?: return l
@@ -541,6 +547,13 @@ class Understanding @Inject constructor(
         }
 
         /** The days around [now] by name, so no date has to be worked out. */
+        /** The same in few words. */
+        private fun near(now: LocalDateTime): String {
+            val d = now.toLocalDate()
+            fun name(n: Long) = d.plusDays(n).dayOfWeek.name.take(3).lowercase()
+            return "yesterday ${d.minusDays(1)}, tomorrow ${d.plusDays(1)}, পরশু ${d.plusDays(2)}; " + (3L..7L).joinToString(", ") { "${name(it)} ${d.plusDays(it).toString().drop(5)}" }
+        }
+
         private fun days(now: LocalDateTime): String {
             val d = now.toLocalDate()
             val names = mapOf(-2L to "গত পরশু / day before yesterday", -1L to "গতকাল / yesterday (কাল for what is done)", 0L to "আজ / today", 1L to "কাল, আগামীকাল / tomorrow", 2L to "পরশু / day after tomorrow")
@@ -580,11 +593,12 @@ class Understanding @Inject constructor(
             val everyday = told.everyday
             val login = Rule.LOGIN in told.open
             // Always the same words, so that they need not be paid in full each time: nothing of the user's or of the moment in them.
-            val core = Rules.core(talking) + if (everyday) Rules.index(tools, remembering) + Rules.everyday else ""
-            val parts = told.open.joinToString("") { Rules.of(it, talking) } + (if (everyday) "" else (if (login) "\n" + Rules.NAMES else "") +
+            val brief = told.brief && everyday
+            val core = if (brief) Rules.brief(talking) + (if (tools == null) "" else "\nTools (dates yyyy-MM-dd, ? may be left out):\n$tools") else Rules.core(talking) + if (everyday) Rules.index(tools, remembering) + Rules.everyday else ""
+            val parts = told.open.filterNot { brief && (it == Rule.ANSWER || it == Rule.CHANGE) }.joinToString("") { Rules.of(it, talking) } + (if (everyday) "" else (if (login) "\n" + Rules.NAMES else "") +
                 (if (tools != null && (Rule.ANSWER in told.open || Rule.TEACH in told.open)) "\n\nWhat can be looked up:\n$tools" else "") + Rules.LEFT)
             // Of a long list only what sounds like something they said; the AI can look for the rest.
-            fun <T> some(l: List<T>, name: (T) -> String): List<T>? = if (about == null || l.size <= WHOLE) null else Picker.named(l, about, SOME, name)
+            fun <T> some(l: List<T>, name: (T) -> String): List<T>? = if (about == null || l.size <= (if (brief) FEW else WHOLE)) null else Picker.named(l, about, SOME, name)
             // The user's own; changes only now and then.
             val income = lists.categories.filterValues { it.info == "income" }
             fun Map<String, Lists.Named>.short() = entries.joinToString(", ") { (code, n) -> "$code ${n.name}" }.ifEmpty { "(none)" }
@@ -597,7 +611,7 @@ class Understanding @Inject constructor(
             val someNames = if (everyday || login) some(more) { it } else null
             val skilled = tools != null && (everyday || Rule.TEACH in told.open)
             // The ones used most stand first; of the others only those that seem to fit.
-            val often = if (about == null || skills.size <= WHOLE) skills else skills.entries.take(SOME / 2).associate { it.key to it.value }
+            val often = if (about == null || skills.size <= (if (brief) FEW else WHOLE)) skills else skills.entries.take(if (brief) 2 else SOME / 2).associate { it.key to it.value }
             val fitting = if (often.size == skills.size) emptyMap() else Picker.alike(skills.entries.filter { it.key !in often }, about.orEmpty(), SOME / 2) { it.value }.associate { it.key to it.value }
             val theirs = (if (!everyday) "" else """
 
@@ -626,7 +640,7 @@ Categories for INCOME: ${income.short()}""" + (if (somePeople != null) "" else "
                 list("What you remember about them, because they said so (use it when it helps, without reciting it):", memories.map { (c, t) -> "$c = $t" }) { it } +
                 (if (alike.isEmpty() || Rule.TEACH !in told.open) "" else list("They asked much the same before:", alike.map { it.take(200) }) + "\nIf this is a way of working that comes back and none of the skills covers it, finish what they ask now and also give a newSkill for it; they decide whether to keep it.") +
                 (if (Rule.PHONE_LOCK in told.open) "\n\nPhone locks set now: $locks" else "") +
-                "\n\nIt was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}. Days: ${days(now)}." +
+                "\n\nIt was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}. Days: ${if (brief) near(now) else days(now)}." +
                 // Still up after midnight: the new day has only begun.
                 (if (now.hour < 4) " It is just past midnight: if they ask how today went, or what was done or was to be done today, they mean the day that just ended, ${now.toLocalDate().minusDays(1)}. Look at that day, and say which day it is." else "")
             return Brief(listOf(core, parts, theirs).filter { it.isNotEmpty() }, today)

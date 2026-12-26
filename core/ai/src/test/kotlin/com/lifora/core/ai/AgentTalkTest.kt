@@ -75,6 +75,33 @@ class AgentTalkTest {
     }
 
     @Test
+    fun theShortRulesAnswerAQuestionAboutTodayInOneCall() {
+        val glance = "Today 2026-12-25: 1 tasks open, 0 finished; spent 530.00 BDT, received 0.00 BDT\nToday, open: 1\n[[record:t-7]] দোকান ভাড়া · 12-25 10:00"
+        fun say(vararg r: String): Understanding.Heard = runBlocking {
+            val i = r.iterator(); rules.clear(); sent.clear()
+            Understanding.hear("আজ কী কাজ?", lists, today, talking = true, hands = hands, told = Told(brief = true).also { t -> told = t }, glance = glance) { p, _ -> sent += p; rules += told.toString(); i.next() }.also { assertFalse(i.hasNext()) }
+        }
+        val h = say("""{"say":"১টা কাজ বাকি।","now":true,"show":{"title":"আজ","facts":[{"label":"বাকি","value":"১টা"},{"label":"খরচ","value":"৳530"}],"items":["r1"]}}""")
+        assertEquals(listOf("BRIEF"), rules)
+        assertEquals(2 to "t-7", h.shown!!.let { it.facts.size to it.items.single().id })
+        assertTrue("t-7" !in sent.single())
+        say("""{"say":"৯টা কাজ বাকি।","now":true}""", """{"say":"১টা কাজ বাকি।","now":true}""")
+        assertEquals("a figure that is not there is not believed", 2, rules.size)
+        say("""{"look":[{"tool":"list_tasks","args":{"filter":"overdue"}}]}""", """{"say":"২টা বাকি।"}""")
+        assertEquals("a look keeps to the short rules", listOf("BRIEF", "BRIEF"), rules)
+        say("""{"more":["all"]}""", """{"actions":[{"kind":"TASK","title":"দোকান"}]}""")
+        assertEquals(listOf("BRIEF", "EVERYDAY+ALL"), rules)
+    }
+    private lateinit var told: Told
+
+    @Test
+    fun theShortRulesStayShort() {
+        fun size(t: Told) = Understanding.prompt(LocalDateTime.of(2026, 12, 27, 9, 0), lists, emptyList(), emptyList(), talking = true, tools = Understanding.TOOLS, told = t, about = "চা").text.length
+        println("SIZE brief ${size(Told(brief = true))} full ${size(Told())}")
+        assertTrue("${size(Told(brief = true))}", size(Told(brief = true)) < 5_300)
+    }
+
+    @Test
     fun pastMidnightTodayIsTheDayThatJustEnded() {
         fun at(h: Int) = Understanding.prompt(LocalDateTime.of(2026, 12, 27, h, 28), lists, emptyList(), emptyList(), talking = true, tools = Understanding.TOOLS)
         assertTrue("the day that just ended, 2026-12-26" in at(0).text)
@@ -210,7 +237,7 @@ class AgentTalkTest {
         assertTrue("${first.text.length} of ${all.text.length}", first.text.length < all.text.length * 0.65)
         assertTrue("${answer.text.length} of ${all.text.length}", answer.text.length < all.text.length / 2)
         assertEquals("the kept beginning is the same whatever is added", all.text.take(all.same[0]), first.text.take(first.same[0]))
-        assertTrue("everything it can do is always named", Rule.entries.mapNotNull { it.code }.all { "\"$it\"" in first.text } && "list_tasks(" in first.text && "past_talk(" in first.text && "list_vault(" in first.text)
+        assertTrue("everything it can do is always named", (Rule.entries - Rule.ALL).mapNotNull { it.code }.all { "\"$it\"" in first.text } && "list_tasks(" in first.text && "past_talk(" in first.text && "list_vault(" in first.text)
         assertTrue("UPLOAD_KEY" !in first.text && "at 23:00" !in first.text && "EXPENSE money" in first.text && "- habit" in first.text)
         assertTrue("UPLOAD_KEY" in login.text && "Garden" in login.text && "names: a speech" in login.text && "EXPENSE money" !in login.text && "- habit" !in login.text)
         assertTrue("at 23:00" in lock.text && "UPLOAD_KEY" !in lock.text)

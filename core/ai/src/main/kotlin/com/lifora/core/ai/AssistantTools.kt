@@ -192,6 +192,34 @@ class AssistantTools @Inject constructor(
         return "${list.size} $what." + list.take(50).joinToString("") { "\n" + task(it, now, names) } + (if (list.size > 50) "\n(${list.size - 50} more not shown)" else "") + more
     }
 
+    /** Today and yesterday in few words, sent along with what the user says to the assistant. */
+    suspend fun glance(): String {
+        val now = System.currentTimeMillis()
+        val t = today()
+        val all = records.observeKind(RecordKind.TASK).first()
+        val open = all.filter { !it.finished() }
+        val sb = StringBuilder()
+        fun part(what: String, l: List<Record>) {
+            if (l.isEmpty()) return
+            sb.append("$what: ${l.size}").append(if (l.size > FEW) " (the first $FEW; for the rest look)\n" else "\n")
+            l.take(FEW).forEach { r -> sb.append("[[${EntityTypes.RECORD}:${r.id}]] ${r.title.take(60)}").append((r.doneAt ?: r.dueAt)?.let { " · ${moment(it).drop(5)}" }.orEmpty()).append('\n') }
+        }
+        val cat = finance.catalog.first()
+        for ((name, d) in listOf("Today" to t, "Yesterday" to t.minusDays(1))) {
+            val (a, b) = start(d) to start(d.plusDays(1))
+            val done = all.filter { (it.doneAt ?: -1) in a until b }
+            val due = open.filter { (it.dueAt ?: -1) in a until b }
+            val rows = txns.observeRange(a, b).first()
+            val sum = Reports.summary(rows) { cat.toBase(it.amountMinor, it.currency) ?: 0 }
+            sb.append("$name $d: ${due.size} tasks open, ${done.size} finished; spent ${money(sum.expenseMinor, cat.baseCurrency)}, received ${money(sum.incomeMinor, cat.baseCurrency)}\n")
+            part("$name, open", due)
+            part("$name, finished", done)
+        }
+        part("Late from before yesterday", open.filter { (it.dueAt ?: Long.MAX_VALUE) < start(t.minusDays(1)) }.sortedByDescending { it.dueAt })
+        part("Open without a date", open.filter { it.dueAt == null })
+        return sb.toString().trim()
+    }
+
     private suspend fun dayReport(d: LocalDate): String {
         val now = System.currentTimeMillis()
         val (a, b) = start(d) to start(d.plusDays(1))
