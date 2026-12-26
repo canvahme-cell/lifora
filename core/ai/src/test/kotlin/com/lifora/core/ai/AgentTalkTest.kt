@@ -33,13 +33,15 @@ class AgentTalkTest {
         override suspend fun problem(f: Found, act: AiChange.Act) = if (f.type == "record") null else "no"
     }
 
-    /** Which rules went with each call. */
+    /** Which rules went with each call, and what it was for. */
     private val rules = ArrayList<String>()
+    private val steps = ArrayList<AiStep>()
 
     private fun hear(said: String, vararg replies: String, talk: Understanding.Talk = Understanding.Talk(), follow: String? = null, told: Told = Told()) = runBlocking {
         val r = replies.iterator()
         rules.clear()
-        Understanding.hear(said, lists, today, talk, null, talking = true, hands = hands, follow = follow, told = told) { p, _ -> sent += p; rules += told.toString(); r.next() }.also { assertFalse("every reply was used", r.hasNext()) }
+        steps.clear()
+        Understanding.hear(said, lists, today, talk, null, talking = true, hands = hands, follow = follow, told = told) { p, _ -> sent += p; rules += told.toString(); steps += told.step; r.next() }.also { assertFalse("every reply was used", r.hasNext()) }
     }
 
     @Test
@@ -66,8 +68,10 @@ class AgentTalkTest {
         val tea = """{"say":"দুটো বাকি, চা-ও লিখলাম।","actions":[{"kind":"EXPENSE","title":"চা","amount":20}]}"""
         hear("চা ২০ টাকা", tea)
         assertEquals("an everyday entry takes one call", listOf("EVERYDAY"), rules)
+        assertEquals(listOf(AiStep.UNDERSTAND), steps)
         hear("আজ কী বাকি?", look, """{"say":"দুটো কাজ বাকি।"}""")
         assertEquals("the answer to a question goes without the rules for entries", listOf("EVERYDAY", "ANSWER"), rules)
+        assertEquals(listOf(AiStep.UNDERSTAND, AiStep.ANSWER), steps)
 
         val both = hear("আজ কী বাকি? আর চা ২০ টাকা", look.dropLast(1) + ""","adds":true}""", tea)
         assertEquals("both at once", listOf("EVERYDAY", "EVERYDAY+ANSWER"), rules)
@@ -192,6 +196,49 @@ class AgentTalkTest {
         assertTrue("at 23:00" in lock.text && "UPLOAD_KEY" !in lock.text)
         assertTrue("facts: up to four" in answer.text && "list_tasks(" in answer.text && "EXPENSE money" !in answer.text)
         listOf(answer, login, lock).forEach { assertTrue("the way back", "{\"adds\":true}" in it.text) }
+    }
+
+    @Test
+    fun ofLongListsOnlyWhatIsMeantGoesAlong() {
+        fun named(n: Int) = "প্রজেক্ট$n"
+        val projects = ((1..30).map(::named) + "Supabase Blog").mapIndexed { i, n -> "p${i + 1}" to Understanding.Lists.Named("id$i", n) }.toMap()
+        val people = (1..40).map { "লোক$it" } + "Nayeem"
+        val long = Understanding.Lists(emptyMap(), emptyMap(), emptyMap(), people, projects)
+        val skills = (1..20).associate { "s$it" to "নিয়ম$it: যখন বলে $it" } + ("s21" to "দোকান বন্ধ: দিনের শেষে বিক্রির হিসাব")
+        fun brief(said: String?, l: Understanding.Lists = long, talking: Boolean = true) = Understanding.prompt(
+            LocalDateTime.of(2026, 12, 25, 9, 0), l, emptyList(), emptyList(), names = (1..50).map { "নাম$it" } + "Canva", talking = talking, tools = Understanding.TOOLS.takeIf { talking }, skills = if (talking) skills else emptyMap(), about = said,
+        )
+        val t = brief("সুপাবেজ ব্লগের কাজে নাইমকে দোকানের হিসাব দিতে হবে").text
+        assertTrue("Projects (1 of 31): p31 = Supabase Blog" in t && "People (1 of 41): Nayeem" in t && "Names (0 of 51): -" in t)
+        assertTrue("the skills used most, and those that seem to fit", "s1 = " in t && "s21 = দোকান বন্ধ" in t && "s15 = " !in t && "All 21 skills: {\"look\":[{\"tool\":\"list_skills\"}]}" in t)
+        assertTrue("the way to the rest", "\"tool\":\"find_name\"" in t && named(7) !in t)
+        assertTrue(t.length < brief(null).text.length - 1000)
+        assertEquals("what is kept for the next time does not hang on these words", brief("চা ২০").let { it.text.take(it.same.last()) }, brief("নাইম আসবে").let { it.text.take(it.same.last()) })
+
+        val short = brief("চা ২০", Understanding.Lists(emptyMap(), emptyMap(), emptyMap(), listOf("রহিম"), mapOf("p1" to Understanding.Lists.Named("x", "বাগান")))).text
+        assertTrue("a short list goes along whole", "People: রহিম" in short && "Projects: p1 = বাগান" in short)
+        assertTrue("the Inbox cannot look: the name does", brief("চা ২০", talking = false).text.let { "write its name instead of a code" in it && "find_name" !in it })
+        assertTrue("only what the call is about", Understanding.prompt(LocalDateTime.of(2026, 12, 25, 9, 0), long, emptyList(), emptyList(), names = listOf("Canva"), talking = true, tools = Understanding.TOOLS, skills = skills, told = Told(everyday = false, open = listOf(Rule.ANSWER)), about = "নাইম").text.let { "People" !in it && "list_skills" !in it && "s1 = " !in it })
+    }
+
+    @Test
+    fun theAiCanLookForANameThatDidNotGoAlong() {
+        val h = hear("আমাদের ব্লগের কাজটা কাল করব", """{"look":[{"tool":"find_name","args":{"name":"Supabase Blog"}}]}""", """{"say":"কালকের কাজ।","actions":[{"kind":"TASK","title":"ব্লগের কাজ","date":"2026-12-26"}]}""")
+        assertEquals("it goes on with the same rules", listOf("EVERYDAY", "EVERYDAY"), rules)
+        assertEquals(listOf(AiStep.UNDERSTAND, AiStep.RULES), steps)
+        assertEquals(1, h.cards.size)
+        assertFalse("nothing of theirs was looked up", h.looked)
+
+        val l = Understanding.Lists(emptyMap(), emptyMap(), emptyMap(), listOf("Nayeem"), mapOf("p1" to Understanding.Lists.Named("x", "Supabase Blog"), "p2" to Understanding.Lists.Named("y", "নীলকুঠি")))
+        fun find(name: String, tool: String = "find_name") = l.find(AiLook(tool, kotlinx.serialization.json.buildJsonObject { put("name", kotlinx.serialization.json.JsonPrimitive(name)) }), listOf("Nayeem", "Supabase Blog", "Canva"), mapOf("s1" to "Day: ends"))
+        assertEquals("p1 = Supabase Blog (project)", find("সুপাবেজ"))
+        assertEquals("Nayeem (person)", find("নাইম"))
+        assertEquals("Canva", find("ক্যানভা"))
+        assertTrue("it may be called by something else", find("বাড়ি").let { "p2 = নীলকুঠি" in it && "Nothing" in it })
+        assertEquals("s1 = Day: ends", find("", "list_skills"))
+        fun project(said: String) = l.resolve(com.lifora.core.model.smart.SmartProposal(com.lifora.core.model.smart.SmartKind.TASK, 0.9, "x", "", projectId = said))
+        assertEquals("a name in place of a code", listOf("y", "y", "x"), listOf("p2", "Nilkuthi", "supabase blog").map { project(it).projectId })
+        assertEquals(listOf("project"), project("অন্য কিছু").unsure)
     }
 
     @Test

@@ -70,6 +70,17 @@
     <string name="ai_kept_n">এর %1$s টোকেন কম দামে (ক্যাশ)</string>
     <string name="ai_s_cost">আনুমানিক খরচ</string>
     <string name="ai_fallback_n">%1$dয় চেষ্টা</string>
+    <string name="ai_sent_got">পাঠানো %1$s · উত্তর %2$s</string>
+    <string name="ai_n_steps">%1$sটি ধাপ</string>
+    <string name="ai_steps_show">ধাপগুলো দেখাও</string>
+    <string name="ai_steps_hide">ধাপগুলো লুকাও</string>
+    <string name="ai_step_understand">বোঝা</string>
+    <string name="ai_step_rules">চাওয়া নিয়ম দেখে করা</string>
+    <string name="ai_step_answer">উত্তর</string>
+    <string name="ai_step_check">আবার মিলিয়ে দেখা</string>
+    <string name="ai_part_kept">পাঠানো, কম দামে (ক্যাশ)</string>
+    <string name="ai_part_sent">পাঠানো, পুরো দামে</string>
+    <string name="ai_part_got">উত্তর, AI-এর ভাবনাসহ</string>
     <string name="ai_tokens_short">টোকেন</string>
     <string name="ai_official">অফিশিয়াল সার্ভিস</string>
     <string name="ai_status_active">সক্রিয়</string>

@@ -164,7 +164,7 @@ class AssistantRepository @Inject constructor(
     }
 
     /** Saves one request in the usage history (this phone only) and the month's totals. */
-    private suspend fun log(task: String, c: AiConnection, model: String, r: ChatResult?, ms: Long, error: String?, attempt: Int) {
+    private suspend fun log(task: String, c: AiConnection, model: String, r: ChatResult?, ms: Long, error: String?, attempt: Int, part: AiPart? = null) {
         val now = System.currentTimeMillis()
         val usd = r?.let { AiPrices.estimateUsd(model, it.inputTokens, it.outputTokens, it.keptTokens, it.newlyKeptTokens) } ?: 0.0
         runCatching {
@@ -173,6 +173,7 @@ class AssistantRepository @Inject constructor(
                     id = Ids.newId(now), at = now, task = task, connectionId = c.id, connectionName = c.name, model = model,
                     tokensIn = r?.inputTokens ?: 0, tokensOut = r?.outputTokens ?: 0, usdMicro = (usd * 1_000_000).toLong(),
                     durationMs = ms, ok = error == null, error = error.orEmpty(), attempt = attempt, tokensKept = r?.keptTokens ?: 0,
+                    turn = part?.turn.orEmpty(), step = part?.step?.name.orEmpty(), usedFor = part?.usedFor?.name?.takeIf { it != task }.orEmpty(),
                 ),
             )
             if (now % 50 == 0L) usage.prune(5000)
@@ -209,7 +210,7 @@ class AssistantRepository @Inject constructor(
      * Tries the task's models in order. A busy, failing or over-budget step is skipped (and rests for a while), so the
      * work goes on with the next one. Throws the last error when none could answer.
      */
-    internal suspend fun route(task: AiTask, blankOk: Boolean = false, call: suspend (ChatProvider, String, String) -> ChatResult): Routed {
+    internal suspend fun route(task: AiTask, blankOk: Boolean = false, part: AiPart? = null, call: suspend (ChatProvider, String, String) -> ChatResult): Routed {
         val s = setup()
         val usd = settings.first().connectionUsd
         val now = System.currentTimeMillis()
@@ -227,7 +228,7 @@ class AssistantRepository @Inject constructor(
             try {
                 val r = call(providerFor(c), model, k)
                 val bad = r.refused || (r.text.isBlank() && !blankOk)
-                log(task.name, c, model, r, System.currentTimeMillis() - start, if (bad) (if (r.refused) "REFUSED" else "EMPTY") else null, attempt)
+                log(task.name, c, model, r, System.currentTimeMillis() - start, if (bad) (if (r.refused) "REFUSED" else "EMPTY") else null, attempt, part)
                 if (bad) {
                     last = AiException(AiException.Kind.SERVER, "refused or empty")
                     continue
@@ -236,7 +237,7 @@ class AssistantRepository @Inject constructor(
                 return Routed(r, c, model)
             } catch (e: AiException) {
                 last = e
-                log(task.name, c, model, null, System.currentTimeMillis() - start, e.kind.name, attempt)
+                log(task.name, c, model, null, System.currentTimeMillis() - start, e.kind.name, attempt, part)
                 val pause = when (e.kind) {
                     AiException.Kind.RATE_LIMIT -> 60_000L
                     AiException.Kind.BAD_KEY, AiException.Kind.BAD_MODEL -> 30 * 60_000L
@@ -249,8 +250,8 @@ class AssistantRepository @Inject constructor(
     }
 
     /** One question without tools or history (used to sort the Inbox), at low effort unless [careful]. Throws AiException when not set up. */
-    suspend fun complete(system: String, prompt: String, task: AiTask = AiTask.INBOX, careful: Boolean = false, /** See [ChatProvider.chat]. */ same: List<Int> = emptyList()): String =
-        route(task) { prov, model, k -> prov.chat(model, k, system, listOf(ChatTurn("user", prompt)), emptyList(), ToolExecutor { _, _ -> "" }, 1, !careful, same) }.result.text
+    suspend fun complete(system: String, prompt: String, task: AiTask = AiTask.INBOX, careful: Boolean = false, /** See [ChatProvider.chat]. */ same: List<Int> = emptyList(), part: AiPart? = null): String =
+        route(task, part = part) { prov, model, k -> prov.chat(model, k, system, listOf(ChatTurn("user", prompt)), emptyList(), ToolExecutor { _, _ -> "" }, 1, !careful, same) }.result.text
 
     /** True when the photo route has a connection with a key, so photo features can use AI. */
     suspend fun ready(): Boolean = setup().route(AiTask.VISION).isNotEmpty() && settings.first().ready

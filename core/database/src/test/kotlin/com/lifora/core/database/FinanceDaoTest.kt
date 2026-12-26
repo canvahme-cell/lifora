@@ -114,6 +114,25 @@ class FinanceDaoTest {
     }
 
     @Test
+    fun upgradeFrom12KeepsTheUsageAndCountsItAsBefore() = kotlinx.coroutines.runBlocking {
+        migrations.createDatabase("mig12.db", 12).apply {
+            execSQL("INSERT INTO ai_usage (id, at, task, connection_id, connection_name, model, tokens_in, tokens_out, usd_micro, duration_ms, ok, error, attempt, tokens_kept) VALUES ('u',1,'INBOX','c','C','m',900,20,5,100,1,'',1,300)")
+            close()
+        }
+        migrations.runMigrationsAndValidate("mig12.db", 13, true).query("SELECT tokens_in, tokens_kept, turn, step, used_for FROM ai_usage").use {
+            it.moveToFirst()
+            assertEquals(listOf("900", "300", "", "", ""), (0..4).map { c -> it.getString(c) })
+        }
+    }
+
+    @Test
+    fun aTalkIsCountedAsTheAssistantWhicheverModelsDidIt() = kotlinx.coroutines.runBlocking {
+        fun call(id: String, task: String, usedFor: String) = com.lifora.core.database.entity.AiUsageEntity(id, 1, task, "c", "C", "m", 100, 10, 0, 5, true, usedFor = usedFor)
+        listOf(call("1", "INBOX", "ASSISTANT"), call("2", "ASSISTANT", "ASSISTANT"), call("3", "INBOX", "")).forEach { db.aiUsageDao().insert(it) }
+        assertEquals(mapOf("ASSISTANT" to 2, "INBOX" to 1), db.aiUsageDao().observeTasksFor("c").first().associate { it.key to it.requests })
+    }
+
+    @Test
     fun upgradeFrom1AKeepsInboxData() {
         migrations.createDatabase("mig.db", 1).apply {
             execSQL("INSERT INTO space (id, name, is_personal, owner_id, created_at, updated_at, deleted_at, server_rev, dirty) VALUES ('s','Personal',1,NULL,0,0,NULL,0,1)")

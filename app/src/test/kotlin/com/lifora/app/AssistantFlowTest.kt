@@ -1,6 +1,7 @@
 package com.lifora.app
 
 import android.content.Intent
+import androidx.activity.compose.setContent
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -64,6 +65,7 @@ class AssistantFlowTest {
     @Inject lateinit var settings: com.lifora.core.data.settings.SettingsRepository
     @Inject lateinit var talks: com.lifora.core.ai.TalkStore
     @Inject lateinit var agent: com.lifora.core.ai.AgentRepository
+    @Inject lateinit var usage: com.lifora.core.database.dao.AiUsageDao
 
     private val server = MockWebServer()
     private val asked = CopyOnWriteArrayList<String>()
@@ -145,7 +147,35 @@ class AssistantFlowTest {
         assertEquals(3, asked.size)
         println("sent: " + asked.map { it.length })
         assertTrue("an answer goes without the rules for adding", "EXPENSE money spent" in asked[0] && "EXPENSE money spent" !in asked[1])
+        val turns = runBlocking { com.lifora.core.ai.UsageTurn.of(assistant.recentUsage().first()) }
+        assertEquals("the question with its two steps, and the change", listOf(listOf("UNDERSTAND"), listOf("UNDERSTAND", "ANSWER")), turns.map { t -> t.calls.map { it.step } })
+        assertEquals("both count as the assistant", setOf("ASSISTANT"), turns.map { it.job }.toSet())
         eventually("in the history") { talks.threads.first().singleOrNull()?.let { t -> talks.open(t.id)!!.lines.size == 5 } == true }
+    }
+
+    @Test
+    fun theUsagePageShowsEachMessageWithItsSteps() {
+        val now = System.currentTimeMillis()
+        var n = 0
+        fun call(ago: Int, turn: String, step: String, sent: Long, got: Long, kept: Long, task: String, usedFor: String = "", error: String = "") = com.lifora.core.database.entity.AiUsageEntity(
+            "u${n++}", now - ago * 1000L, task, "t", "Claude", "claude-haiku", sent, got, (sent - kept + got * 5) / 10, 2_400, error.isEmpty(), error, tokensKept = kept, turn = turn, step = step, usedFor = usedFor,
+        )
+        runBlocking {
+            listOf(
+                call(10, "a", "UNDERSTAND", 3080, 210, 2100, "INBOX", "ASSISTANT"), call(6, "a", "ANSWER", 1620, 480, 1100, "ASSISTANT"),
+                call(60, "b", "UNDERSTAND", 3110, 390, 0, "INBOX", "ASSISTANT"), call(300, "c", "UNDERSTAND", 2900, 260, 0, "INBOX"), call(400, "", "", 0, 0, 0, "VISION", error = "RATE_LIMIT"),
+            ).forEach { usage.insert(it) }
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { s ->
+            s.onActivity { a -> a.setContent { com.lifora.core.designsystem.theme.LiforaTheme { com.lifora.feature.assistant.AiHistoryScreen({}, com.lifora.feature.assistant.AiHistoryViewModel(assistant)) } } }
+            wait("2টি ধাপ")
+            wait("5,390")
+            shot("usage_01")
+            compose.onNode(hasText("5,390").and(hasClickAction())).performClick()
+            wait("বোঝা")
+            wait("পাঠানো 1,620 · উত্তর 480")
+            shot("usage_02_open")
+        }
     }
 
     private fun app(block: () -> Unit) {

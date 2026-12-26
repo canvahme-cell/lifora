@@ -216,3 +216,26 @@ offer cards are gone.
 | 81 sentences as the Inbox, right | 73 (one run) | 77 (two runs) |
 | 25 talks, right | 22 (one run) | 22 to 25, the last one 25 (five runs) |
 | 25 talks, tokens in (counted once) | 181,000 | 114,000 to 127,000 |
+
+### Long lists: the phone picks, the AI can look (0.39.0)
+
+- **Up to 15 people, projects, other names or skills go along whole,** in the part that is kept for the next message. Of a longer list
+  only what sounds like something they said (`Picker.named`, up to 12), after the kept part, so that the kept part stays the same from
+  message to message. Of more than 15 skills: the six used most, and up to six that share a word or a meaning with the message.
+- **`Names.sounds`** gives how a word may sound, the same for Bangla and English spelling ("জেমিনাই" is Gemini). It lets through too
+  much rather than too little and decides nothing. On 30 invented sentences with 120 names it found all 30 names, on average less than
+  four names a sentence; the comparison used before found 14 of the first 25 (`PickerTest`).
+- **What the phone did not pick can still be reached:** in a talk with `{"look":[{"tool":"find_name"}]}` and `list_skills`, which go on
+  with the same rules and do not count as a look at their data. In the Inbox, and when the AI gives a name in place of a project's code,
+  the phone finds the project by its sound.
+- **Earlier entries, corrections and memories** are compared without their endings and with the dictionary of `Concepts`, so "মাছের"
+  finds "মাছ" and "ইন্টারনেট" finds "ওয়াইফাই".
+- **The usage page shows one message as one row** (`UsageTurn`): all its steps, what was sent and what came back, and what of it was
+  at the cache price. Kept for it in `ai_usage`: an id made up for the message, the step, and the job it was for; nothing of the words.
+  A talk counts as the assistant also where the models of the Inbox did the work.
+- **What it saves is modest:** with 39 people, 20 projects, 32 other names and 16 skills the instructions go from 15,225 to about 12,900
+  bytes, by the measurements above some 300 to 500 tokens a message, and no longer grow with the lists. Not yet measured with a real AI;
+  `LIFORA_AI_LONG=1` gives the live tests these long lists, `LIFORA_AI_LONG=all` sends them whole, to compare.
+- **Embeddings** are left for later: they help where the words differ and the meaning is the same (many notes, old talks, more than 40
+  memories). They do not help with days, sums and lists of tasks, which the phone looks up exactly. Before that: a small model tried
+  on Bangla, on the phone, without anything from the Vault.

@@ -98,8 +98,32 @@ object Names {
         return if (short.any { w -> w.length >= 3 && long.any { v -> v == w || (skeleton(w).length >= 3 && soft(skeleton(v)) == soft(skeleton(w))) } }) 1 else 0
     }
 
+    /**
+     * How [word] may sound, more loosely than [skeleton] and the same for Bangla and English spelling ("জেমিনাই" and
+     * Gemini, "ক্যানভা" and Canva). Only for finding what might be meant: different names can share a sound.
+     */
+    fun sounds(word: String): Set<String> {
+        val w = word.lowercase().filter { it.isLetterOrDigit() || it in BN_LATIN }
+        // English letters that are said in more than one way.
+        val ways = buildSet {
+            val hard = w.replace(Regex("c(?=[eiy])"), "s").replace(Regex("c(?!h)"), "k")
+            add(hard)
+            add(hard.replace(Regex("g(?=[eiy])"), "j"))
+        }
+        return ways.mapNotNull { way ->
+            val latin = way.replace("\u09CD\u09AF", "").map { c -> BN_LATIN[c] ?: c.toString() }.joinToString("")
+                .replace("ph", "p").replace("sh", "s").replace("ch", "s").replace(Regex("(?<=[bcdgjkt])h"), "").replace(Regex("ngg?"), "n").replace("ee", "i").replace("oo", "u")
+                .map { SOFT[it] ?: it }.joinToString("").replace(Regex("(.)\\1+"), "$1")
+            val bones = latin.filter { it !in "aeiouy" }.replace(Regex("(.)\\1+"), "$1")
+            // So short a word needs its clear vowels too: "নাম" is not "নাইম".
+            if (bones.length >= 3) bones else latin.map { if (it == 'e' || it == 'y') 'i' else it }.filter { it != 'a' && it != 'o' }.joinToString("").replace(Regex("(.)\\1+"), "$1").takeIf { it.length >= 2 }?.let { "$it~" }
+        }.toSet()
+    }
+
+    private val SOFT = mapOf('f' to 'p', 'v' to 'b', 'w' to 'u', 'z' to 's', 'j' to 's', 'q' to 'k', 'x' to 's')
+
     private val BN_LATIN: Map<Char, String> = mapOf(
-        'ক' to "k", 'খ' to "kh", 'গ' to "g", 'ঘ' to "gh", 'চ' to "ch", 'ছ' to "ch", 'জ' to "j", 'ঝ' to "jh", 'ট' to "t", 'ঠ' to "th",
+        'ক' to "k", 'খ' to "kh", 'গ' to "g", 'ঘ' to "gh", 'ঙ' to "ng", 'চ' to "ch", 'ছ' to "ch", 'জ' to "j", 'ঝ' to "jh", 'ঞ' to "n", 'ট' to "t", 'ঠ' to "th",
         'ড' to "d", 'ঢ' to "dh", 'ণ' to "n", 'ত' to "t", 'থ' to "th", 'দ' to "d", 'ধ' to "dh", 'ন' to "n", 'প' to "p", 'ফ' to "ph",
         'ব' to "b", 'ভ' to "bh", 'ম' to "m", 'য' to "j", 'র' to "r", 'ল' to "l", 'শ' to "sh", 'ষ' to "sh", 'স' to "s", 'হ' to "h",
         '\u09DC' to "r", '\u09DD' to "r", '\u09DF' to "y", '\u09BC' to "", 'ৎ' to "t", 'ং' to "ng", 'ঁ' to "",

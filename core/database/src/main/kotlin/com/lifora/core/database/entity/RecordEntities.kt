@@ -212,7 +212,16 @@ data class AiUsageEntity(
     val attempt: Int = 1,
     /** Of [tokensIn]: read from the provider's cache, at a fraction of the price. */
     @ColumnInfo(name = "tokens_kept", defaultValue = "0") val tokensKept: Long = 0,
-)
+    /** The same for all requests made for one message of the user. Made up for it: nothing of what was said is kept. */
+    @ColumnInfo(defaultValue = "") val turn: String = "",
+    /** What this request was for within the message (UNDERSTAND, RULES, ANSWER or CHECK), or empty. */
+    @ColumnInfo(defaultValue = "") val step: String = "",
+    /** The job it was done for, when that is not [task], whose models did it: a talk is first understood by those of the Inbox. */
+    @ColumnInfo(name = "used_for", defaultValue = "") val usedFor: String = "",
+) {
+    /** The job it was done for. */
+    val job: String get() = usedFor.ifEmpty { task }
+}
 
 /** Totals for one model in one job. */
 data class AiStepTotals(val connectionId: String, val model: String, val requests: Int, val okCount: Int, val usdMicro: Long, val durationMs: Long)

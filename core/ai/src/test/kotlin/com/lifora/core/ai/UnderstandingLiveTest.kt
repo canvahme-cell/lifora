@@ -29,13 +29,13 @@ class UnderstandingLiveTest {
     private fun at(h: Int, d: Int? = null): (SmartProposal) -> Boolean = { it.time?.hour == h && (d == null || it.date?.dayOfMonth == d) }
 
     private fun named(id: String, info: String = "") = Understanding.Lists.Named("id-$id", id, info)
-    private val lists = Understanding.Lists(
+    private val lists = LongLists.lists(Understanding.Lists(
         accounts = mapOf("a1" to named("Cash", "CASH"), "a2" to named("বিকাশ পার্সোনাল", "BKASH"), "a3" to named("দোকানের বিকাশ", "BKASH, for কাপড়ের দোকান"), "a4" to named("ইসলামী ব্যাংক", "BANK")),
         businesses = mapOf("b1" to named("personal"), "b2" to named("কাপড়ের দোকান")),
         categories = listOf("groceries", "transport", "food_out", "medicine", "bills", "education", "clothing", "family", "gifts", "rent", "other_expense").mapIndexed { i, c -> "c${i + 1}" to named(c, "expense") }.toMap() +
             listOf("salary", "sales", "other_income").mapIndexed { i, c -> "c${i + 12}" to named(c, "income") }.toMap(),
         people = listOf("রহিম", "Karim Uddin", "সুমন"),
-    )
+    ))
 
     private fun cat(id: String): (SmartProposal) -> Boolean = { it.categoryId == "id-$id" }
     private fun acc(id: String): (SmartProposal) -> Boolean = { it.accountId == "id-$id" }
@@ -146,7 +146,7 @@ class UnderstandingLiveTest {
         // LIFORA_AI_TALK=1 says them in the assistant, where it may also look things up; without it they are read as in the Inbox.
         val talking = System.getenv("LIFORA_AI_TALK") == "1"
         val hands = object : Understanding.Hands {
-            override suspend fun look(l: com.lifora.core.model.smart.AiLook) = "Nothing there."
+            override suspend fun look(l: com.lifora.core.model.smart.AiLook) = LongLists.find(l, lists) ?: "Nothing there."
             override suspend fun skill(code: String): String? = null
             override suspend fun problem(f: Found, act: com.lifora.core.model.smart.AiChange.Act): String? = null
         }
@@ -163,7 +163,7 @@ class UnderstandingLiveTest {
                     val got = runCatching {
                         val told = Told()
                         Understanding.hear(c.said, lists, now.toLocalDate(), told = told, talking = talking, hands = hands.takeIf { talking }) { prompt, careful ->
-                            val system = Understanding.prompt(now, lists, habits, emptyList(), names = listOf("Lifora"), locks = "one-time lock at 2026-12-24 15:00; every day at 00:30", talking = talking, tools = Understanding.TOOLS.takeIf { talking }, told = told)
+                            val system = Understanding.prompt(now, lists, habits, emptyList(), names = LongLists.names, skills = if (LongLists.on && talking) LongLists.skills else emptyMap(), about = c.said.takeUnless { LongLists.whole }, locks = "one-time lock at 2026-12-24 15:00; every day at 00:30", talking = talking, tools = Understanding.TOOLS.takeIf { talking }, told = told)
                             val r = provider.chat(model, key!!, system.text, listOf(ChatTurn("user", prompt)), emptyList(), { _, _ -> "" }, 1, !careful, system.same)
                             sent += "$told ${r.inputTokens}/${r.outputTokens}"; replies += r.text
                             tokensIn.addAndGet(r.inputTokens); tokensOut.addAndGet(r.outputTokens); calls.incrementAndGet()

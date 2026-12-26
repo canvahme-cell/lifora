@@ -30,7 +30,7 @@ class UnderstandingTest {
     @Test
     fun whatIsLikeTheWordsComesFirst() {
         val past = (1..40).map { "other $it" } + "দোকানের চাল কেনা"
-        val r = Understanding.closest(past, "চাল কিনলাম ৫০০ টাকা", 5, 10) { it }
+        val r = com.lifora.core.model.smart.Picker.closest(past, "চাল কিনলাম ৫০০ টাকা", 5, 10) { it }
         assertEquals(10, r.size)
         assertEquals("দোকানের চাল কেনা", r.first())
         assertEquals("other 1", r[1])

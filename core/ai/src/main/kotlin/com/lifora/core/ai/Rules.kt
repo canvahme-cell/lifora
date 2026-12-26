@@ -31,6 +31,8 @@ internal enum class Rule(/** What the AI calls it; null for the parts that come 
 
 /** Which parts go with the next call. [Understanding.hear] changes it as the AI shows what it needs. */
 internal class Told(/** The list of what it can do and the rules for everyday entries. */ var everyday: Boolean = true, open: Collection<Rule> = emptyList()) {
+    /** What the next call is for. */
+    var step = AiStep.UNDERSTAND
     val open: MutableSet<Rule> = java.util.EnumSet.noneOf(Rule::class.java).apply { addAll(open) }
     override fun toString() = (listOfNotNull("EVERYDAY".takeIf { everyday }) + open.map { it.name }).joinToString("+")
 }

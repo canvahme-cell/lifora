@@ -25,8 +25,8 @@ interface AiUsageDao {
     fun observeByConnection(since: Long): Flow<List<AiUsageTotals>>
 
     @Query(
-        "SELECT task AS `key`, COUNT(*) AS requests, SUM(ok) AS okCount, SUM(tokens_in) AS tokensIn, SUM(tokens_out) AS tokensOut, " +
-            "SUM(usd_micro) AS usdMicro, MAX(at) AS lastAt, SUM(tokens_kept) AS tokensKept FROM ai_usage WHERE connection_id = :id GROUP BY task",
+        "SELECT CASE WHEN used_for = '' THEN task ELSE used_for END AS `key`, COUNT(*) AS requests, SUM(ok) AS okCount, SUM(tokens_in) AS tokensIn, SUM(tokens_out) AS tokensOut, " +
+            "SUM(usd_micro) AS usdMicro, MAX(at) AS lastAt, SUM(tokens_kept) AS tokensKept FROM ai_usage WHERE connection_id = :id GROUP BY CASE WHEN used_for = '' THEN task ELSE used_for END",
     )
     fun observeTasksFor(id: String): Flow<List<AiUsageTotals>>
 

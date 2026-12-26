@@ -22,17 +22,18 @@ import java.time.LocalDateTime
 class AgentTalkLiveTest {
     private val now = LocalDateTime.of(2026, 12, 24, 20, 30)
     private fun named(id: String, info: String = "") = Understanding.Lists.Named("id-$id", id, info)
-    private val lists = Understanding.Lists(
+    private val lists = LongLists.lists(Understanding.Lists(
         accounts = mapOf("a1" to named("Cash", "CASH"), "a2" to named("বিকাশ পার্সোনাল", "BKASH"), "a3" to named("দোকানের বিকাশ", "BKASH, for কাপড়ের দোকান")),
         businesses = mapOf("b1" to named("personal"), "b2" to named("কাপড়ের দোকান")),
         categories = listOf("groceries", "transport", "food_out", "medicine", "bills", "education", "clothing", "family", "gifts", "rent", "other_expense").mapIndexed { i, c -> "c${i + 1}" to named(c, "expense") }.toMap() +
             listOf("salary", "sales", "other_income").mapIndexed { i, c -> "c${i + 12}" to named(c, "income") }.toMap(),
         people = listOf("রহিম", "Karim Uddin", "সুমন"),
-    )
+    ))
 
-    private class Phone : Understanding.Hands {
+    private inner class Phone : Understanding.Hands {
         val looked = ArrayList<String>()
         override suspend fun look(l: AiLook): String {
+            LongLists.find(l, lists)?.let { return it }
             looked += l.tool
             return when (l.tool.trim()) {
                 "day_report" -> """2026-12-24
@@ -129,7 +130,7 @@ Written: নোট "নতুন ডিজাইনের কাপড়ের 
                         val got = runCatching {
                             Understanding.hear(c.said, lists, now.toLocalDate(), c.talk, null, talking = true, hands = phone, told = told) { p, careful ->
                                 if (!slim) { told.everyday = true; told.open += listOf(Rule.LOGIN, Rule.PHONE_LOCK, Rule.TEACH, Rule.ANSWER) }
-                                val s = Understanding.prompt(now, lists, emptyList(), emptyList(), names = listOf("Lifora"), locks = "one-time lock: none; every day at 23:00", talking = true, tools = Understanding.TOOLS, told = told)
+                                val s = Understanding.prompt(now, lists, emptyList(), emptyList(), names = LongLists.names, skills = if (LongLists.on) LongLists.skills else emptyMap(), about = (c.talk.lines.filter { it.mine }.takeLast(4).map { it.text } + c.talk.cards.map { it.second.title } + c.said).joinToString(" ").takeUnless { LongLists.whole }, locks = "one-time lock: none; every day at 23:00", talking = true, tools = Understanding.TOOLS, told = told)
                                 // Services count requests by the minute.
                                 pace.withLock { kotlinx.coroutines.delay(1_150) }
                                 val r = provider.chat(model, key!!, s.text, listOf(ChatTurn("user", p)), emptyList(), { _, _ -> "" }, 1, !careful, s.same)

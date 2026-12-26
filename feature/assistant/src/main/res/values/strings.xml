@@ -70,6 +70,17 @@
     <string name="ai_kept_n">%1$s of them at the low cache price</string>
     <string name="ai_s_cost">Estimated cost</string>
     <string name="ai_fallback_n">try %1$d</string>
+    <string name="ai_sent_got">Sent %1$s · reply %2$s</string>
+    <string name="ai_n_steps">%1$s steps</string>
+    <string name="ai_steps_show">Show the steps</string>
+    <string name="ai_steps_hide">Hide the steps</string>
+    <string name="ai_step_understand">Understanding you</string>
+    <string name="ai_step_rules">With the rules it asked for</string>
+    <string name="ai_step_answer">Answer</string>
+    <string name="ai_step_check">Second look</string>
+    <string name="ai_part_kept">Sent, low cache price</string>
+    <string name="ai_part_sent">Sent, full price</string>
+    <string name="ai_part_got">Reply, with its thinking</string>
     <string name="ai_tokens_short">tokens</string>
     <string name="ai_official">official service</string>
     <string name="ai_status_active">Active</string>
