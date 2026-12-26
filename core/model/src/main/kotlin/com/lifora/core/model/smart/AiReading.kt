@@ -371,6 +371,16 @@ data class AiReading(
 
         private val TAKA = Regex("(\\d[\\d,]*(?:\\.\\d+)?)\\s*(?:টাকা|টাকার|টাকায়|tk\\b|taka\\b|৳|/-)|৳\\s*(\\d[\\d,]*(?:\\.\\d+)?)", RegexOption.IGNORE_CASE)
 
+        /** A number and the word after it, which tells whether it counts something else than money. */
+        private val BARE = Regex("(?<![\\p{L}\\p{N}.,:/+-])(\\d[\\d,]*)(?![.:/-]?\\d)\\s*(\\p{L}[\\p{L}\\p{M}]*)?")
+        private val UNITS = listOf("টা", "টি", "খানা", "কেজি", "কিলো", "গ্রাম", "লিটার", "মিলি", "জন", "পিস", "গজ", "ফুট", "মিটার", "সাল", "নম্বর", "নাম্বার", "নং", "ওয়াট", "ডলার", "মিনিট", "দিন", "kg", "gm", "gram", "ml", "mg", "lit", "pcs", "piece", "watt", "usd", "dollar", "min", "day")
+
+        /** Sums said without "টাকা" ("আর আজকে সাত হাজার"): round enough, and not a count, a year or a telephone number. */
+        private fun bare(text: String): List<BigDecimal> = BARE.findAll(text).mapNotNull { m ->
+            val unit = m.groupValues[2].lowercase()
+            m.groupValues[1].replace(",", "").toLongOrNull()?.takeIf { n -> n in 100..9_999_999 && n % 10 == 0L && n !in 2020..2040 && (unit.startsWith("টাকা") || UNITS.none { unit.startsWith(it) }) }?.let(BigDecimal::valueOf)
+        }.toList()
+
         /**
          * Sums of money in [said] that no action holds, neither by itself nor as part of a sum, a price or a difference. Only
          * judged when everything is money: a plan or a task may well leave an amount out.
@@ -378,7 +388,7 @@ data class AiReading(
         fun missed(said: String, actions: List<AiAction>): List<String> {
             if (actions.isEmpty() || actions.any { it.smartKind?.isMoney != true }) return emptyList()
             val text = SpokenNumbers.normalize(BanglaLatin.digitsToAscii(said), banglaDigits = false)
-            val sums = TAKA.findAll(text).mapNotNull { m -> m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.replace(",", "")?.toBigDecimalOrNull() }.distinct().toList()
+            val sums = TAKA.findAll(text).mapNotNull { m -> m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.replace(",", "")?.toBigDecimalOrNull() }.toList().plus(bare(text)).distinctBy { it.stripTrailingZeros() }
             val got = actions.mapNotNull { it.amount }.map { BigDecimal.valueOf(it) }
             val all = numbers(said).take(10)
             val words = numbers(actions.joinToString("\n") { it.title + "\n" + it.note })

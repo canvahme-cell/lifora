@@ -153,4 +153,14 @@ class AiReadingTest {
         assertTrue(AiReading.parse("""{"actions":[{"kind":"SECRET","title":"Server","login":{"template":"SERVER","fields":[{"type":"USERNAME","label":"username","value":"ab rahim"}]}}]}""")!!.problems("x").single().contains("joined"))
         assertTrue("silence asks for words, not for an entry", AiReading.parse("""{"chat":true}""")!!.problems("ধন্যবাদ", talking = true).single().contains("make nothing up"))
     }
+
+    @Test
+    fun aSumSaidWithoutTakaIsNotLostEither() {
+        fun missed(said: String, vararg amounts: Int) = AiReading.missed(said, AiReading.parse("{\"actions\":[" + amounts.joinToString(",") { "{\"kind\":\"INCOME\",\"title\":\"x\",\"amount\":$it}" } + "]}")!!.actions)
+        assertEquals(listOf("7000"), missed("গতকাল দোকানে বিক্রি নয় হাজার আর আজকে সাত হাজার", 9000))
+        assertEquals(emptyList<String>(), missed("গতকাল দোকানে বিক্রি নয় হাজার আর আজকে সাত হাজার", 9000, 7000))
+        assertEquals(listOf("50"), missed("চা ২০ টাকা আর বিস্কুট ৫০ টাকা", 20))
+        listOf("২৫০ গ্রাম চা পাতা ১৪০ টাকা", "১০০টা ডিম ১৪০ টাকা", "২০২৬ সালের ক্যালেন্ডার ১৪০ টাকা", "২০৩০ ব্যাচের চাঁদা ১৪০ টাকা", "০১৭১২৩৪৫৬৭০ নম্বরে ১৪০ টাকা রিচার্জ", "সকাল ১০:৩০ এ রিকশা ১৪০ টাকা", "৩০০ মিটার তার ১৪০ টাকা", "পাঁচশ টাকা থেকে ৩৬০ ফেরত, দাম ১৪০")
+            .forEach { assertEquals(it, emptyList<String>(), missed(it, 140)) }
+    }
 }

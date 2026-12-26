@@ -233,9 +233,13 @@ offer cards are gone.
 - **The usage page shows one message as one row** (`UsageTurn`): all its steps, what was sent and what came back, and what of it was
   at the cache price. Kept for it in `ai_usage`: an id made up for the message, the step, and the job it was for; nothing of the words.
   A talk counts as the assistant also where the models of the Inbox did the work.
-- **What it saves is modest:** with 39 people, 20 projects, 32 other names and 16 skills the instructions go from 15,225 to about 12,900
-  bytes, by the measurements above some 300 to 500 tokens a message, and no longer grow with the lists. Not yet measured with a real AI;
-  `LIFORA_AI_LONG=1` gives the live tests these long lists, `LIFORA_AI_LONG=all` sends them whole, to compare.
+- **Measured** with Claude Haiku 5.5, 39 people, 20 projects, 32 other names and 16 skills, all invented. `LIFORA_AI_LONG=1` gives the live
+  tests these lists, `LIFORA_AI_LONG=all` sends them whole. Picked / whole: 91 commands, two runs each, 175 / 171 of 182 right, about
+  3,030 / 3,660 tokens in the first request; 25 talks, 25 / 25 right, 5,000 / 6,020 tokens sent per talk. In money it is about the same,
+  because the whole lists were read at the cache price and the picks are not. The gain is that nothing grows with the lists.
+- What varies most is the reply: the median is about 400 tokens, one in five is over 1,000, because the AI thinks first.
+- **A person written in the other alphabet** is the one they have ("নাইম" is Nayeem), a project may be meant without its name (the doctor,
+  for "মায়ের চিকিৎসা"), and a sum said without "টাকা" ("আর আজকে সাত হাজার") is noticed when the AI leaves it out.
 - **Embeddings** are left for later: they help where the words differ and the meaning is the same (many notes, old talks, more than 40
   memories). They do not help with days, sums and lists of tasks, which the phone looks up exactly. Before that: a small model tried
   on Bangla, on the phone, without anything from the Vault.
