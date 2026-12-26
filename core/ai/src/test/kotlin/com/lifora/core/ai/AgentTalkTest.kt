@@ -62,6 +62,26 @@ class AgentTalkTest {
         assertEquals("2026-12-26", next.changes[1].date)
     }
 
+    /** "আজকের কি কি কাজ ছিল?" took four calls and 19,735 tokens on a phone. */
+    @Test
+    fun aSlipInAnAnswerDoesNotBringTheRulesForEntriesBack() {
+        val look = """{"look":[{"tool":"list_tasks","args":{"filter":"overdue"}}]}"""
+        val h = hear("আজকের কি কি কাজ ছিল?", look, """{"say":"২টা কাজ বাকি।","show":{"title":"আজ","facts":[{"label":"বাকি","value":"২টা"}],"items":["r1","r2"],next":["কাল কী আছে?"]}}""")
+        assertEquals("mended on the phone, without another call", listOf(AiStep.UNDERSTAND, AiStep.ANSWER), steps)
+        assertEquals("২টা" to 2, h.shown!!.let { it.facts.single().value to it.items.size })
+        val again = hear("আজকের কি কি কাজ ছিল?", look, """{"say":"২টা কাজ বা""", """{"say":"২টা কাজ বাকি।"}""")
+        assertEquals("cut off: asked again, with the rules for answers only", listOf("EVERYDAY", "ANSWER", "ANSWER"), rules)
+        assertEquals("২টা কাজ বাকি।", again.say)
+    }
+
+    @Test
+    fun pastMidnightTodayIsTheDayThatJustEnded() {
+        fun at(h: Int) = Understanding.prompt(LocalDateTime.of(2026, 12, 27, h, 28), lists, emptyList(), emptyList(), talking = true, tools = Understanding.TOOLS)
+        assertTrue("the day that just ended, 2026-12-26" in at(0).text)
+        assertTrue("it changes with the hour, so it is not in the cached part", "the day that just ended" !in at(0).text.take(at(0).same.last()))
+        assertTrue("past midnight" !in at(9).text && "past midnight" !in at(23).text)
+    }
+
     @Test
     fun theAiSaysWhichRulesItNeeds() {
         val look = """{"look":[{"tool":"list_tasks","args":{"filter":"overdue"}}]}"""

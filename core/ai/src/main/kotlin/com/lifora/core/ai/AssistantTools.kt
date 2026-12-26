@@ -182,11 +182,14 @@ class AssistantTools @Inject constructor(
         }.sortedBy { it.dueAt ?: Long.MAX_VALUE }
         val what = when (filter) { "overdue" -> "open tasks whose time has passed"; "upcoming" -> "open tasks from tomorrow on"; "all" -> "open tasks in all"; else -> "open tasks due today" }
         val more = if (filter == "today") {
-            val before = late.count { it.dueAt!! < start(today()) }
+            val before = late.filter { it.dueAt!! < start(today()) }.sortedByDescending { it.dueAt }
+            val undated = open.filter { it.dueAt == null }
             val done = all.count { (it.doneAt ?: -1) >= start(today()) }
-            " $done finished today. $before more open from earlier days (filter overdue). ${open.count { it.dueAt == null }} open without a date (filter all)."
+            // The first few come along at once: looking for them again would cost as much as the whole question.
+            fun few(l: List<Record>, what: String, filter: String) = "\n${l.size} $what" + (if (l.size > FEW) " (the first $FEW; the rest with filter $filter)" else "") + (if (l.isEmpty()) "." else ":") + l.take(FEW).joinToString("") { "\n" + task(it, now, names) }
+            "\n$done finished today." + few(before, "more open from earlier days", "overdue") + few(undated, "open without a date", "all")
         } else ""
-        return "${list.size} $what.$more" + list.take(50).joinToString("") { "\n" + task(it, now, names) } + if (list.size > 50) "\n(${list.size - 50} more not shown)" else ""
+        return "${list.size} $what." + list.take(50).joinToString("") { "\n" + task(it, now, names) } + (if (list.size > 50) "\n(${list.size - 50} more not shown)" else "") + more
     }
 
     private suspend fun dayReport(d: LocalDate): String {
@@ -325,6 +328,8 @@ class AssistantTools @Inject constructor(
     }
 
     internal companion object {
+        private const val FEW = 5
+
         /** The tools in as few words as they need, for the instructions of the AI. */
         const val INDEX = """search(query): anything saved, in Bangla or English
 finance_overview(period: this_month|last_month|this_year|last_12_months): income, expense, profit, cash, debts

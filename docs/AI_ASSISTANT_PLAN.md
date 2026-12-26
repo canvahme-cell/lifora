@@ -240,6 +240,12 @@ offer cards are gone.
 - What varies most is the reply: the median is about 400 tokens, one in five is over 1,000, because the AI thinks first.
 - **A person written in the other alphabet** is the one they have ("নাইম" is Nayeem), a project may be meant without its name (the doctor,
   for "মায়ের চিকিৎসা"), and a sum said without "টাকা" ("আর আজকে সাত হাজার") is noticed when the AI leaves it out.
+- **A slip in the JSON costs nothing (0.39.1).** "আজকের কি কি কাজ ছিল?" took four calls and 19,735 tokens on a phone: the last one, with every
+  rule for entries, because the answer before it could not be read. In the stored replies of the live tests the AI left out a quote, closed a
+  bracket twice or put a backslash before a comma. `JsonMend` reads those on the phone. A reply that was cut off is still asked for again, as
+  an entry could be missing in it; for an answer to a question that goes without the rules for entries, and at low effort the first time.
+- `list_tasks` for today brings the first five late and undated tasks along, so the AI has no reason to look a second time.
+- Between midnight and four the AI is told that "today" in a question about what was done is the day that just ended.
 - **Embeddings** are left for later: they help where the words differ and the meaning is the same (many notes, old talks, more than 40
   memories). They do not help with days, sums and lists of tasks, which the phone looks up exactly. Before that: a small model tried
   on Bangla, on the phone, without anything from the Vault.

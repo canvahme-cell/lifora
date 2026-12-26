@@ -285,28 +285,39 @@ data class AiReading(
             val start = reply.indexOf('{')
             val end = reply.lastIndexOf('}')
             if (talking && start < 0 && reply.isNotBlank()) return AiReading(say = reply.trim())
-            if (start < 0 || end <= start) return null
-            return runCatching {
-                val body = reply.substring(start, end + 1)
-                // A comma too many spoils nothing.
-                val o = (runCatching { json.parseToJsonElement(body) }.getOrNull() ?: json.parseToJsonElement(COMMAS.replace(body, ","))).jsonObject.let(::steps)
-                // Now and then a single action, or none, comes without the list around it.
-                val list = when (val a = o["actions"]) {
-                    null -> listOf(o)
-                    is kotlinx.serialization.json.JsonArray -> a.toList()
-                    is kotlinx.serialization.json.JsonObject -> listOf(a).filter { "kind" in it }
-                    else -> emptyList()
-                }
-                // A change of something that is there, given among the things to add.
-                val (moved, new) = list.partition { a -> (a as? kotlinx.serialization.json.JsonObject)?.let { "ref" in it && "act" in it } == true }
-                val changes = (o["change"] as? kotlinx.serialization.json.JsonArray).orEmpty() + moved
-                // One thing by itself where a list was asked for.
-                val lists = o.filterKeys { it in LISTS }.filterValues { it !is kotlinx.serialization.json.JsonArray && it !is kotlinx.serialization.json.JsonNull }.mapValues { kotlinx.serialization.json.JsonArray(listOf(it.value)) }
-                val talk = json.decodeFromJsonElement(serializer(), kotlinx.serialization.json.JsonObject(o - "actions" + lists + listOfNotNull(if (moved.isEmpty()) null else "change" to kotlinx.serialization.json.JsonArray(changes), o["adds"]?.takeIf { it !is kotlinx.serialization.json.JsonPrimitive }?.let { "adds" to kotlinx.serialization.json.JsonPrimitive(true) })))
-                // Asked for by its name rather than in "more".
-                talk.copy(more = talk.more + (o.keys - KNOWN), stray = (o.keys - KNOWN).toList() + (if ("actions" in o && new.any { (it as? kotlinx.serialization.json.JsonObject)?.containsKey("save") == true }) listOf(SAVE) else emptyList()), actions = if ("actions" !in o && "kind" !in o) emptyList() else new.map { json.decodeFromJsonElement(AiAction.serializer(), rung(it)) }, ask = talk.ask.filter { it.text.isNotBlank() })
-            }.getOrNull()
+            if (start < 0) return null
+            val body = if (end > start) reply.substring(start, end + 1) else ""
+            // A comma too many spoils nothing; other slips are mended here too, before the AI is asked to write it all again.
+            return listOf({ json.parseToJsonElement(body).jsonObject }, { json.parseToJsonElement(COMMAS.replace(body, ",")).jsonObject }, { JsonMend.read(reply) })
+                .firstNotNullOfOrNull { read -> runCatching { read()?.let(::read) }.getOrNull() }
         }
+
+        private fun read(from: kotlinx.serialization.json.JsonObject): AiReading {
+            val o = shown(steps(from))
+            // Now and then a single action, or none, comes without the list around it.
+            val list = when (val a = o["actions"]) {
+                null -> listOf(o)
+                is kotlinx.serialization.json.JsonArray -> a.toList()
+                is kotlinx.serialization.json.JsonObject -> listOf(a).filter { "kind" in it }
+                else -> emptyList()
+            }
+            // A change of something that is there, given among the things to add.
+            val (moved, new) = list.partition { a -> (a as? kotlinx.serialization.json.JsonObject)?.let { "ref" in it && "act" in it } == true }
+            val changes = (o["change"] as? kotlinx.serialization.json.JsonArray).orEmpty() + moved
+            // One thing by itself where a list was asked for.
+            val lists = o.filterKeys { it in LISTS }.filterValues { it !is kotlinx.serialization.json.JsonArray && it !is kotlinx.serialization.json.JsonNull }.mapValues { kotlinx.serialization.json.JsonArray(listOf(it.value)) }
+            val talk = json.decodeFromJsonElement(serializer(), kotlinx.serialization.json.JsonObject(o - "actions" + lists + listOfNotNull(if (moved.isEmpty()) null else "change" to kotlinx.serialization.json.JsonArray(changes), o["adds"]?.takeIf { it !is kotlinx.serialization.json.JsonPrimitive }?.let { "adds" to kotlinx.serialization.json.JsonPrimitive(true) })))
+            // Asked for by its name rather than in "more".
+            return talk.copy(more = talk.more + (o.keys - KNOWN), stray = (o.keys - KNOWN).toList() + (if ("actions" in o && new.any { (it as? kotlinx.serialization.json.JsonObject)?.containsKey("save") == true }) listOf(SAVE) else emptyList()), actions = if ("actions" !in o && "kind" !in o) emptyList() else new.map { json.decodeFromJsonElement(AiAction.serializer(), rung(it)) }, ask = talk.ask.filter { it.text.isNotBlank() })
+        }
+
+        /** What belongs in "show", given without the show around it. */
+        private fun shown(o: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+            if ("show" in o || "facts" !in o || "kind" in o || "actions" in o) return o
+            val part = o.filterKeys { it in SHOW }
+            return kotlinx.serialization.json.JsonObject(o - SHOW + ("show" to kotlinx.serialization.json.JsonObject(part)))
+        }
+        private val SHOW = setOf("title", "facts", "items", "next")
 
         private val LOGIN = setOf("template", "project", "service", "purpose", "section", "into", "separate", "note", "fields")
         private val WHEN = Regex("(\\d{4}-\\d\\d-\\d\\d)?[T ]*(\\d{1,2}:\\d\\d)?(:\\d\\d)?")

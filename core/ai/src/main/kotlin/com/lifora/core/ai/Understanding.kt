@@ -404,10 +404,11 @@ class Understanding @Inject constructor(
                 if (problems.isEmpty() || fixed >= if (r == null || r.actions.any { it.smartKind == null }) 2 else 1) break
                 fixed++
                 told.step = AiStep.CHECK
-                // Nothing to go on: every rule for entries goes along now.
-                if (r == null || r.actions.isEmpty() && !r.answers) told.everyday = true
+                // Nothing to go on: every rule for entries goes along now. Not when it was answering a question: then only the form was wrong.
+                val answering = looks > 0 && !adds && r?.actions.orEmpty().isEmpty()
+                if (!answering && (r == null || r.actions.isEmpty() && !r.answers)) told.everyday = true
                 // Told exactly what was wrong.
-                reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n$reply\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", true)
+                reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n$reply\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", !answering || fixed > 1)
                 // A correction that cannot be read (cut off, say) does not take away the answer there was.
                 AiReading.parse(reply, talking)?.let { reading = it }
             }
@@ -625,7 +626,9 @@ Categories for INCOME: ${income.short()}""" + (if (somePeople != null) "" else "
                 list("What you remember about them, because they said so (use it when it helps, without reciting it):", memories.map { (c, t) -> "$c = $t" }) { it } +
                 (if (alike.isEmpty() || Rule.TEACH !in told.open) "" else list("They asked much the same before:", alike.map { it.take(200) }) + "\nIf this is a way of working that comes back and none of the skills covers it, finish what they ask now and also give a newSkill for it; they decide whether to keep it.") +
                 (if (Rule.PHONE_LOCK in told.open) "\n\nPhone locks set now: $locks" else "") +
-                "\n\nIt was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}. Days: ${days(now)}."
+                "\n\nIt was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}. Days: ${days(now)}." +
+                // Still up after midnight: the new day has only begun.
+                (if (now.hour < 4) " It is just past midnight: if they ask how today went, or what was done or was to be done today, they mean the day that just ended, ${now.toLocalDate().minusDays(1)}. Look at that day, and say which day it is." else "")
             return Brief(listOf(core, parts, theirs).filter { it.isNotEmpty() }, today)
         }
     }
