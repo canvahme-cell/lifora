@@ -16,6 +16,7 @@ import com.lifora.core.model.smart.BanglaLatin
 import com.lifora.core.model.smart.MoneyPlace
 import com.lifora.core.model.smart.SecretDetect
 import com.lifora.core.model.smart.SecretFieldDraft
+import com.lifora.core.model.smart.Names
 import com.lifora.core.model.smart.Picker
 import com.lifora.core.model.smart.SmartKind
 import com.lifora.core.model.smart.SmartProposal
@@ -240,7 +241,10 @@ class Understanding @Inject constructor(
                 if (hit == null) unsure += field
                 return hit?.id
             }
+            // Someone they have, whom the AI wrote in the other letters.
+            val who = p.person?.let { said -> if (people.any { Names.same(it, said) }) said else people.filter { Names.spelledOtherwise(it, said) }.singleOrNull() ?: said }
             return p.copy(
+                person = who,
                 projectId = find(projects, p.projectId, "project"),
                 accountId = find(accounts, p.accountId, "account"),
                 toAccountId = find(accounts, p.toAccountId, "toAccount"),
@@ -586,7 +590,9 @@ class Understanding @Inject constructor(
             val listed = if (!everyday) emptySet() else (lists.people + (lists.accounts + lists.businesses + lists.projects).values.map { it.name }).map { it.trim().lowercase() }.toSet()
             val more = names.filter { it.trim().lowercase() !in listed }
             val somePeople = if (everyday) some(lists.people) { it } else null
-            val someProjects = if (everyday) some(lists.projects.entries.toList()) { it.value.name } else null
+            val every = lists.projects.entries.toList()
+            // A project may also be meant without its name: the doctor, for "মায়ের চিকিৎসা".
+            val someProjects = (if (everyday) some(every) { it.value.name } else null)?.let { (it + Picker.alike(every, about.orEmpty(), SOME / 2) { p -> p.value.name }).distinct().take(SOME) }
             val someNames = if (everyday || login) some(more) { it } else null
             val skilled = tools != null && (everyday || Rule.TEACH in told.open)
             // The ones used most stand first; of the others only those that seem to fit.
@@ -610,7 +616,7 @@ Categories for INCOME: ${income.short()}""" + (if (somePeople != null) "" else "
                 someNames?.let { "Names (${it.size} of ${more.size}): ${it.joinToString(", ").ifEmpty { "-" }}" },
             )
             val today =
-                (if (picked.isEmpty()) "" else "\n\nOf these lists only what sounds like something they said is here:\n" + picked.joinToString("\n") + "\n" +
+                (if (picked.isEmpty()) "" else "\n\nOf these lists only what may fit what they said is here:\n" + picked.joinToString("\n") + "\n" +
                     (if (tools == null) "A project that is not here: write its name instead of a code." else "Before you ask about a project or person that is not here, or open one, look first: {\"look\":[{\"tool\":\"find_name\",\"args\":{\"name\":\"\"}}]}, with the name as it may be written.")) +
                 (if (!skilled || often.size == skills.size) "" else (if (fitting.isEmpty()) "\n\n" else "\n\nMore of their skills: " + fitting.entries.joinToString("; ") { (c, t) -> "$c = $t" } + ". ") + "All ${skills.size} skills: {\"look\":[{\"tool\":\"list_skills\"}]}.") +
                 (if (everyday || login) list("Names as they were misheard before = as they are written:", fixes) else "") +

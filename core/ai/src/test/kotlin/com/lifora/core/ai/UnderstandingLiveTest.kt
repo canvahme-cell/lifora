@@ -44,6 +44,22 @@ class UnderstandingLiveTest {
         (user == null || f["USERNAME"].equals(user, true) || f["EMAIL"].equals(user, true) || f["PHONE"] == user) && (f["PASSWORD"] ?: f["PIN"]) == pass && pass !in p.line() && pass !in p.body
     }
 
+    private fun prj(id: String): (SmartProposal) -> Boolean = { it.projectId == "id-$id" }
+
+    /** With [LongLists]: about one of many projects or people, spelled otherwise, or meant without its name. */
+    private val named = listOf(
+        Case("নীলকুঠির দেয়ালের রঙের মিস্ত্রি কাল সকাল নয়টায় আসবে মনে করায় দিও", Want(TASK, null, "মিস্ত্রি", "রঙ", "রং", also = { prj("নীলকুঠি মেরামত")(it) && at(9, 25)(it) })),
+        Case("সুপাবেজ ব্লগের জন্য একটা আইডিয়া লিখে রাখো, পাঠকের জন্য প্রতি সপ্তাহে ইমেইল পাঠানো", Want(IDEA, also = prj("Supabase Blog"))),
+        Case("নাইমকে পাঁচশো টাকা ধার দিলাম", Want(LEND, 500.0) { p -> p.person?.let { com.lifora.core.model.smart.Names.same(it, "Nayeem") } == true }),
+        Case("মাহমুদের কাছ থেকে তিন হাজার টাকা ধার নিলাম", Want(BORROW, 3000.0) { p -> p.person?.let { com.lifora.core.model.smart.Names.same(it, "Mahmud") } == true }),
+        Case("ছেলেকে স্কুলে ভর্তির ফরম তুলতে হবে রবিবার", Want(TASK, null, "ফরম", "ফর্ম", "ভর্তি", also = { prj("ছেলের ভর্তি")(it) && day(27)(it) })),
+        Case("ইউটিউব চ্যানেলের জন্য নতুন ভিডিওর স্ক্রিপ্ট লিখতে হবে শনিবার", Want(TASK, null, "স্ক্রিপ্ট", also = { prj("YouTube Channel")(it) && day(26)(it) })),
+        Case("উকিলের সাথে জমির মামলা নিয়ে কথা বলতে হবে কাল বিকাল চারটায়", Want(TASK, null, "উকিল", "মামলা", also = { prj("জমির মামলা")(it) && at(16, 25)(it) })),
+        Case("লাইপোরার নতুন আইকনের আইডিয়া, গোল আর বেগুনি রঙের", Want(IDEA, also = prj("Lifora"))),
+        Case("আম্মার হার্টের ডাক্তারের সিরিয়াল নিতে হবে কাল সকালে", Want(TASK, null, "সিরিয়াল", "ডাক্তার", also = prj("মায়ের চিকিৎসা"))),
+        Case("ক্যানভার সাবস্ক্রিপশন ৬৫০ টাকা দিলাম", Want(EXPENSE, 650.0, "Canva", "ক্যানভা")),
+    )
+
     private val cases = listOf(
         Case("আচ্ছা আজকের সকালে চিংড়ি মাছ বাবদ 450 টাকা উঠাও", Want(EXPENSE, 450.0, "চিংড়ি", also = cat("groceries"))),
         Case("আজকে ঔষধ কিনতে হবে নাপা এলসেট আর সেকলো রাত 8টার পর থেকে অ্যালার্ম দিয়ে মনে করাবা যতক্ষণ না কিনবো", Want(SHOPPING, null, "নাপা", "Napa") { it.items.size == 3 && it.items.all { i -> i.medicine } && it.time?.hour == 20 && it.keepReminding && it.alarm }),
@@ -153,7 +169,7 @@ class UnderstandingLiveTest {
         val tokensIn = AtomicLong(); val tokensOut = AtomicLong(); val calls = AtomicLong()
         // LIFORA_AI_ONLY: a file with a pattern; only the sentences that fit it.
         val only = System.getenv("LIFORA_AI_ONLY")?.let { Regex(File(it).readText().trim()) }
-        val lines = cases.filter { only == null || only.containsMatchIn(it.said) }.mapIndexed { i, c ->
+        val lines = (if (LongLists.on) named + cases else cases).filter { only == null || only.containsMatchIn(it.said) }.mapIndexed { i, c ->
             async {
                 // Services count requests by the minute.
                 kotlinx.coroutines.delay(i * 1_250L)

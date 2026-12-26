@@ -120,6 +120,14 @@ object Names {
         }.toSet()
     }
 
+    /** Whether [a] and [b] are one name, written once in Bangla and once in English letters ("নাইম" and Nayeem). */
+    fun spelledOtherwise(a: String, b: String): Boolean {
+        fun bangla(s: String) = s.any { it in '\u0980'..'\u09FF' }
+        // "মিনা" is not Amin.
+        fun open(s: String) = s.trim().lowercase().firstOrNull()?.let { (BN_LATIN[it] ?: it.toString()).first() in "aeiou" }
+        return bangla(a) != bangla(b) && open(a) == open(b) && sounds(a.filterNot(Char::isWhitespace)).any { it in sounds(b.filterNot(Char::isWhitespace)) }
+    }
+
     private val SOFT = mapOf('f' to 'p', 'v' to 'b', 'w' to 'u', 'z' to 's', 'j' to 's', 'q' to 'k', 'x' to 's')
 
     private val BN_LATIN: Map<Char, String> = mapOf(

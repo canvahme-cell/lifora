@@ -38,6 +38,8 @@ class PickerTest {
     fun aShortNameNeedsItsVowels() {
         assertTrue(Names.sounds("নাম").intersect(Names.sounds("Nayeem")).isEmpty())
         assertEquals(Names.sounds("রবি"), Names.sounds("Robi"))
+        assertTrue(Names.spelledOtherwise("নাইম", "Nayeem") && Names.spelledOtherwise("Canva", "ক্যানভা"))
+        assertTrue(listOf("মিনা" to "Amin", "নাম" to "Nayeem", "করিম" to "Rahim", "রহিম" to "রাহিম").none { (a, b) -> Names.spelledOtherwise(a, b) })
     }
 
     @Test

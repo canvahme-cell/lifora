@@ -215,6 +215,8 @@ class AgentTalkTest {
         assertTrue(t.length < brief(null).text.length - 1000)
         assertEquals("what is kept for the next time does not hang on these words", brief("চা ২০").let { it.text.take(it.same.last()) }, brief("নাইম আসবে").let { it.text.take(it.same.last()) })
 
+        val clinic = Understanding.Lists(emptyMap(), emptyMap(), emptyMap(), emptyList(), projects + ("p32" to Understanding.Lists.Named("c", "মায়ের চিকিৎসা")))
+        assertTrue("meant without its name", "Projects (1 of 32): p32 = " in brief("কাল ডাক্তারের সিরিয়াল নিতে হবে", clinic).text)
         val short = brief("চা ২০", Understanding.Lists(emptyMap(), emptyMap(), emptyMap(), listOf("রহিম"), mapOf("p1" to Understanding.Lists.Named("x", "বাগান")))).text
         assertTrue("a short list goes along whole", "People: রহিম" in short && "Projects: p1 = বাগান" in short)
         assertTrue("the Inbox cannot look: the name does", brief("চা ২০", talking = false).text.let { "write its name instead of a code" in it && "find_name" !in it })
@@ -239,6 +241,8 @@ class AgentTalkTest {
         fun project(said: String) = l.resolve(com.lifora.core.model.smart.SmartProposal(com.lifora.core.model.smart.SmartKind.TASK, 0.9, "x", "", projectId = said))
         assertEquals("a name in place of a code", listOf("y", "y", "x"), listOf("p2", "Nilkuthi", "supabase blog").map { project(it).projectId })
         assertEquals(listOf("project"), project("অন্য কিছু").unsure)
+        fun who(said: String) = l.resolve(com.lifora.core.model.smart.SmartProposal(com.lifora.core.model.smart.SmartKind.LEND, 0.9, "x", "", person = said)).person
+        assertEquals("the one they have, not a second one", listOf("Nayeem", "নাসির"), listOf("নাইম", "নাসির").map(::who))
     }
 
     @Test
