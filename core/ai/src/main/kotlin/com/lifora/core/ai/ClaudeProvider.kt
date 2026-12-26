@@ -67,7 +67,7 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
             val params = MessageCreateParams.builder()
                 .model(model)
                 // A quick answer is short; one that thinks on and on is cut off and asked again, rather than paid for to the end.
-                .maxTokens(if (lowEffort) 8000L else 16000L)
+                .maxTokens(if (lowEffort) 4000L else 16000L)
                 .systemOfTextBlockParams(blocks(system, same))
                 .messages(messages)
                 .apply { if (sdkTools.isNotEmpty()) tools(sdkTools.map { com.anthropic.models.messages.ToolUnion.ofTool(it) }) }

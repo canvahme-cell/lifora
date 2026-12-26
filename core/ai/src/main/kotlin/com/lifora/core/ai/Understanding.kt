@@ -313,12 +313,15 @@ class Understanding @Inject constructor(
             fun marked(s: String) = ITEM.replace(s) { m -> "[[${code(Found(m.groupValues[1], m.groupValues[2], label(m.groupValues[1], m.groupValues[3])))}]]${m.groupValues[3]}" }
             val given = marked(glance)
             val findings = StringBuilder()
+            // It says so itself, or it points at something that came along.
+            val there = codes.keys.filter { "[[$it]]" in given }.toSet()
+            fun fromNow(r: AiReading) = given.isNotEmpty() && (r.now || r.show?.items.orEmpty().any { it.trim().trim('[', ']') in there })
             var looks = 0
             // Looks into their own lists, which are no answer to anything yet.
             var own = 0
             // The rules it asked for itself.
             val wanted = mutableSetOf<Rule>()
-            suspend fun wrong(r: AiReading?) = r?.problems(known, today, talking, findings.toString())?.plus(ungrounded(r, given + findings, known, looks > 0 || r.now && given.isNotEmpty()))
+            suspend fun wrong(r: AiReading?) = r?.problems(known, today, talking, findings.toString())?.plus(ungrounded(r, given + findings, known, looks > 0 || fromNow(r)))
                 ?.plus(r.change.map { it.ref.trim().trim('[', ']') }.filter { it !in codes }.distinct().map { "There is no item $it. Use only codes the phone gave you." })
                 ?.plus(r.change.mapNotNull { c -> val f = codes[c.ref.trim().trim('[', ']')]; val act = c.kind; if (f == null || act == null) null else hands?.problem(f, act)?.let { "${c.ref}: $it" } })
                 ?.plus(if (talk.cards.isEmpty()) AiReading.missed(text, r.actions).map { "The message has the amount $it, which is in no action. If something was missed, add it; if not, give the same answer again." } else emptyList())
@@ -397,10 +400,10 @@ class Understanding @Inject constructor(
                     continue
                 }
                 // An answer about their data without having looked is a guess, unless it says itself that it is not about that.
-                if (hands != null && r != null && r.onlyTalks && r.stray.isEmpty() && told.open.none { it in wanted } && !r.chat && !(r.now && given.isNotEmpty()) && looks == 0 && named == null && !doubted) {
+                if (hands != null && r != null && r.onlyTalks && r.stray.isEmpty() && told.open.none { it in wanted } && !r.chat && !fromNow(r) && looks == 0 && named == null && !doubted) {
                     doubted = true
                     told.step = AiStep.CHECK
-                    reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n$reply\n\nYou have looked nothing up. If this answer says anything about what is in the app (tasks, money, a day, what was or was not done…) or about something said earlier that you do not have, or they asked for it, give a look now. If they told of something to keep, spend, buy or do, give its actions. If neither, give the same answer again with \"chat\":true.", true)
+                    reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n${reply.take(2_500)}\n\nYou have looked nothing up. If this answer says anything about what is in the app (tasks, money, a day, what was or was not done…) or about something said earlier that you do not have, or they asked for it, give a look now. If they told of something to keep, spend, buy or do, give its actions. If neither, give the same answer again with \"chat\":true.", true)
                     AiReading.parse(reply, talking)?.let { reading = it }
                     continue
                 }
@@ -413,7 +416,7 @@ class Understanding @Inject constructor(
                 val answering = looks > 0 && !adds && r?.actions.orEmpty().isEmpty()
                 if (!answering && (r == null || r.actions.isEmpty() && !r.answers)) { told.everyday = true; told.brief = false }
                 // Told exactly what was wrong.
-                reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n$reply\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", !answering || fixed > 1)
+                reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n${reply.take(2_500)}\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", !answering || fixed > 1)
                 // A correction that cannot be read (cut off, say) does not take away the answer there was.
                 AiReading.parse(reply, talking)?.let { reading = it }
             }
@@ -425,7 +428,8 @@ class Understanding @Inject constructor(
                 val p = lists.resolve(unmask(a, masked).toProposal())
                 val c = a.card?.let { n -> talk.cards.firstOrNull { it.first == n } }
                 if (c == null) null to p else c.first to merge(c.second, p, a.corrected.mapValues { masked.blank(it.value) })
-            } +
+            // Told to save, it now and then gives the cards again as they are.
+            }.let { l -> if (good.save && l.all { (id, p) -> talk.cards.any { (i, c) -> i == id && c.kind == p.kind && c.title == p.title && c.amountMinor == p.amountMinor && c.date == p.date && c.time == p.time } }) emptyList() else l } +
                 // A password the AI left out is still kept for the Vault, as the phone read it.
                 SecretDetect.detectAll(said).filter { d -> d.fields.any { it.type.hidden && it.value in left } }.map { d ->
                     SmartProposal(SmartKind.SECRET, 0.5, d.title, "", secret = d, unsure = listOf("title"), reasons = listOf(com.lifora.core.model.smart.Reason(com.lifora.core.model.smart.ReasonCode.AI)))
@@ -447,7 +451,7 @@ class Understanding @Inject constructor(
                 // Nothing that was hidden from the AI may end up in what is kept in the clear.
                 remember = all { it.remember }.filter { masked.marksIn(it).isEmpty() }.map { it.trim() }.filter { it.isNotEmpty() }.take(5),
                 mayRemember = all { it.mayRemember }.filter { masked.marksIn(it).isEmpty() }.map { it.trim() }.filter { it.isNotEmpty() },
-                forget = all { it.forget }, skill = good.newSkill?.takeIf { it.complete && masked.marksIn(it.how + it.name + it.whenTo).isEmpty() }, looked = looks > 0 || good.now && given.isNotEmpty(),
+                forget = all { it.forget }, skill = good.newSkill?.takeIf { it.complete && masked.marksIn(it.how + it.name + it.whenTo).isEmpty() }, looked = looks > 0 || fromNow(good),
                 // A question without answers to choose from, beside a card that already shows what is missing, only gets in the way.
                 ask = good.ask.filter { q -> (q.options + q.text).none { AiReading.broken(it) } && (q.options.size >= 2 || cards.isEmpty() && talk.cards.isEmpty()) }.take(2).map { q -> AiAsk(masked.blank(q.text.trim()), q.options.map { masked.blank(it.trim()) }.filter { it.isNotEmpty() }.distinct().take(5)) },
                 cards = cards.distinctBy { it.first ?: it }, removed = removed,
@@ -551,7 +555,7 @@ class Understanding @Inject constructor(
         private fun near(now: LocalDateTime): String {
             val d = now.toLocalDate()
             fun name(n: Long) = d.plusDays(n).dayOfWeek.name.take(3).lowercase()
-            return "yesterday ${d.minusDays(1)}, tomorrow ${d.plusDays(1)}, পরশু ${d.plusDays(2)}; " + (3L..7L).joinToString(", ") { "${name(it)} ${d.plusDays(it).toString().drop(5)}" }
+            return "yesterday ${d.minusDays(1)}, tomorrow ${name(1)} ${d.plusDays(1)}, পরশু ${name(2)} ${d.plusDays(2)}; " + (3L..7L).joinToString(", ") { "${name(it)} ${d.plusDays(it).toString().drop(5)}" }
         }
 
         private fun days(now: LocalDateTime): String {
@@ -594,7 +598,7 @@ class Understanding @Inject constructor(
             val login = Rule.LOGIN in told.open
             // Always the same words, so that they need not be paid in full each time: nothing of the user's or of the moment in them.
             val brief = told.brief && everyday
-            val core = if (brief) Rules.brief(talking) + (if (tools == null) "" else "\nTools (dates yyyy-MM-dd, ? may be left out):\n$tools") else Rules.core(talking) + if (everyday) Rules.index(tools, remembering) + Rules.everyday else ""
+            val core = if (brief) Rules.brief(talking) + (if (tools == null) "" else "\nTools (dates yyyy-MM-dd, ? may be left out): ${AssistantTools.SHORT}") else Rules.core(talking) + if (everyday) Rules.index(tools, remembering) + Rules.everyday else ""
             val parts = told.open.filterNot { brief && (it == Rule.ANSWER || it == Rule.CHANGE) }.joinToString("") { Rules.of(it, talking) } + (if (everyday) "" else (if (login) "\n" + Rules.NAMES else "") +
                 (if (tools != null && (Rule.ANSWER in told.open || Rule.TEACH in told.open)) "\n\nWhat can be looked up:\n$tools" else "") + Rules.LEFT)
             // Of a long list only what sounds like something they said; the AI can look for the rest.

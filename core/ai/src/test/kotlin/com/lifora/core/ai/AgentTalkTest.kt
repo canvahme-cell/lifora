@@ -98,7 +98,7 @@ class AgentTalkTest {
     fun theShortRulesStayShort() {
         fun size(t: Told) = Understanding.prompt(LocalDateTime.of(2026, 12, 27, 9, 0), lists, emptyList(), emptyList(), talking = true, tools = Understanding.TOOLS, told = t, about = "চা").text.length
         println("SIZE brief ${size(Told(brief = true))} full ${size(Told())}")
-        assertTrue("${size(Told(brief = true))}", size(Told(brief = true)) < 5_300)
+        assertTrue("${size(Told(brief = true))}", size(Told(brief = true)) < 7_000)
     }
 
     @Test

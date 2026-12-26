@@ -215,7 +215,7 @@ class AssistantTools @Inject constructor(
             part("$name, open", due)
             part("$name, finished", done)
         }
-        part("Late from before yesterday", open.filter { (it.dueAt ?: Long.MAX_VALUE) < start(t.minusDays(1)) }.sortedByDescending { it.dueAt })
+        part("Late from before yesterday, still open (name these too when they ask what is left)", open.filter { (it.dueAt ?: Long.MAX_VALUE) < start(t.minusDays(1)) }.sortedByDescending { it.dueAt })
         part("Open without a date", open.filter { it.dueAt == null })
         return sb.toString().trim()
     }
@@ -357,6 +357,9 @@ class AssistantTools @Inject constructor(
 
     internal companion object {
         private const val FEW = 5
+
+        /** The same by their names only, for the short rules. */
+        const val SHORT = """search(query); finance_overview(period: this_month|last_month|this_year): also cash, debts; list_transactions(from, to, type?); list_dues(); day_report(date): all of one day; list_tasks(filter: today|overdue|upcoming|all|done, from?, to?); list_habits(); list_prayers(from?, to?); list_medicines(); list_bazar(); list_phone_locks(); list_records(kind: NOTE|IDEA|PROJECT|GOAL|JOURNAL|LINK|DOCUMENT|ASSET, project?); list_bills(); get_item(ref); list_vault(): names in their Vault; past_talk(words?, from?, to?): what was said earlier"""
 
         /** The tools in as few words as they need, for the instructions of the AI. */
         const val INDEX = """search(query): anything saved, in Bangla or English

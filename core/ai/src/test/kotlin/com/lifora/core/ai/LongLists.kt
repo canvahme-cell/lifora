@@ -18,7 +18,7 @@ Today, finished: 2
 [[record:t1]] দোকানের ভাড়া দেওয়া · 12-24 11:10
 [[record:t2]] সুমনকে ফোন · 12-24 16:00
 Yesterday 2026-12-23: 0 tasks open, 0 finished; spent 0.00 BDT, received 0.00 BDT
-Late from before yesterday: 1
+Late from before yesterday, still open (name these too when they ask what is left): 1
 [[record:t4]] কারেন্ট বিল দেওয়া · 12-22 10:00"""
 
     val on: Boolean = System.getenv("LIFORA_AI_LONG") != null
