@@ -147,7 +147,7 @@ class AssistantFlowTest {
         assertEquals("tomorrow at the same time", LocalDate.now().plusDays(1) to 11, due.toLocalDate() to due.hour)
         assertEquals(3, asked.size)
         println("sent: " + asked.map { it.length })
-        assertTrue("an answer goes without the rules for adding", "EXPENSE money spent" in asked[0] && "EXPENSE money spent" !in asked[1])
+            assertTrue("the short rules only", asked.none { "Rules for actions: one for each" in it })
         val turns = runBlocking { com.lifora.core.ai.UsageTurn.of(assistant.recentUsage().first()) }
         assertEquals("the question with its two steps, and the change", listOf(listOf("UNDERSTAND"), listOf("UNDERSTAND", "ANSWER")), turns.map { t -> t.calls.map { it.step } })
         assertEquals("both count as the assistant", setOf("ASSISTANT"), turns.map { it.job }.toSet())

@@ -208,7 +208,7 @@ class AssistantTools @Inject constructor(
         for ((name, d) in listOf("Today" to t, "Yesterday" to t.minusDays(1))) {
             val (a, b) = start(d) to start(d.plusDays(1))
             val done = all.filter { (it.doneAt ?: -1) in a until b }
-            val due = open.filter { (it.dueAt ?: -1) in a until b }
+            val due = open.filter { (it.dueAt ?: -1) in a until b }.sortedBy { it.dueAt }
             val rows = txns.observeRange(a, b).first()
             val sum = Reports.summary(rows) { cat.toBase(it.amountMinor, it.currency) ?: 0 }
             sb.append("$name $d: ${due.size} tasks open, ${done.size} finished; spent ${money(sum.expenseMinor, cat.baseCurrency)}, received ${money(sum.incomeMinor, cat.baseCurrency)}\n")
