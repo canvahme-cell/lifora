@@ -66,7 +66,8 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
         repeat(maxSteps) {
             val params = MessageCreateParams.builder()
                 .model(model)
-                .maxTokens(16000L)
+                // A quick answer is short; one that thinks on and on is cut off and asked again, rather than paid for to the end.
+                .maxTokens(if (lowEffort) 8000L else 16000L)
                 .systemOfTextBlockParams(blocks(system, same))
                 .messages(messages)
                 .apply { if (sdkTools.isNotEmpty()) tools(sdkTools.map { com.anthropic.models.messages.ToolUnion.ofTool(it) }) }
@@ -95,7 +96,7 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
             val toCache = response.usage().cacheCreationInputTokens().orElse(0L)
             kept += fromCache
             newlyKept += toCache
-            inTokens += response.usage().inputTokens() + fromCache + toCache
+            inTokens += sent(response.usage().inputTokens(), fromCache + toCache, system, same, history.takeIf { sdkTools.isEmpty() && !baseUrl.isNullOrBlank() })
             outTokens += response.usage().outputTokens()
             val stop = response.stopReason().orElse(null)
             if (stop == StopReason.REFUSAL) return@withContext ChatResult("", inTokens, outTokens, calls, refused = true, keptTokens = kept, newlyKeptTokens = newlyKept)
@@ -153,6 +154,18 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
         val refused = response.stopReason().orElse(null) == StopReason.REFUSAL
         val text = if (refused) "" else response.content().mapNotNull { it.text().orElse(null)?.text() }.joinToString("\n").trim()
         ChatResult(text, response.usage().inputTokens(), response.usage().outputTokens(), 0, refused)
+    }
+
+    /**
+     * All tokens of one call. Claude counts what its cache had apart from [plain]; some other services that speak its
+     * language count it in [plain] as well, and adding it up would show nearly twice what was sent. Which one it is shows
+     * in the size of [plain] beside [kept], as we know how much of the text was kept. [turns] is null where that is sure.
+     */
+    internal fun sent(plain: Long, kept: Long, system: String, same: List<Int>, turns: List<ChatTurn>?): Long {
+        val cut = same.filter { it in 1..system.length }.maxOrNull()
+        if (turns == null || cut == null || kept <= 0) return plain + kept
+        val rest = system.length - cut + turns.sumOf { it.text.length }
+        return if (plain.toDouble() / kept > rest.toDouble() / cut + 0.5) maxOf(plain, kept) else plain + kept
     }
 
     /** [system] cut at the lengths in [same]; Claude keeps everything up to each of those cuts for five minutes. */

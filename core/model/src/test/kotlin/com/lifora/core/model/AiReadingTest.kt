@@ -136,4 +136,21 @@ class AiReadingTest {
         b.learnCheck(was, was.copy(title = "করিম স্টোর যাওয়া"))
         assertEquals("করিম", b.state.names["কারিম"])
     }
+
+    @Test fun aRightAnswerInASlightlyWrongFormIsStillRead() {
+        fun one(a: String) = AiReading.parse("""{"actions":[$a]}""")!!.actions.single().toProposal()
+        val login = one("""{"kind":"ADD_LOGIN","title":"Maps API (Google)","template":"API_KEY","service":"Google","fields":[{"type":"SECRET","label":"api_key","value":""}]}""")
+        assertEquals(SmartKind.SECRET to "Google", login.kind to login.secret!!.service)
+        val ring = one("""{"kind":"ALARM","date":"2026-12-25","time":"05:00"}""")
+        assertEquals(listOf(SmartKind.TASK, true, true), listOf(ring.kind, ring.alarm, ring.remind))
+        assertEquals(java.time.LocalTime.of(10, 0), one("""{"kind":"TASK","title":"x","remind":"2026-12-25 10:00"}""").time)
+        assertTrue("nothing is made of what is not known", AiReading.parse("""{"actions":[{"kind":"DANCE","title":"x"}]}""")!!.problems("x").single().contains("unknown kind"))
+        val done = AiReading.parse("""{"say":"শেষ।","actions":[{"kind":"TASK","act":"DONE","ref":"r1"}]}""")!!
+        assertEquals("a change among the things to add is a change", 0 to "r1", done.actions.size to done.change.single().ref)
+        assertTrue(AiReading.parse("""{"actions":[{"kind":"EXPENSE","title":"চা","amount":20,"card":1,"save":true}]}""")!!.problems("সেভ করো", talking = true).any { "beside say" in it })
+        assertEquals("চা", one("""{"kind":"EXPENSE","title":"চা",,"amount":20}""").title)
+        assertEquals("1. খরচ দেখো\n২. বিক্রি দেখো", AiReading.parse("""{"newSkill":{"name":"দোকান","when":"বন্ধ","how":["খরচ দেখো","২. বিক্রি দেখো"]}}""")!!.newSkill!!.how)
+        assertTrue(AiReading.parse("""{"actions":[{"kind":"SECRET","title":"Server","login":{"template":"SERVER","fields":[{"type":"USERNAME","label":"username","value":"ab rahim"}]}}]}""")!!.problems("x").single().contains("joined"))
+        assertTrue("silence asks for words, not for an entry", AiReading.parse("""{"chat":true}""")!!.problems("ধন্যবাদ", talking = true).single().contains("make nothing up"))
+    }
 }

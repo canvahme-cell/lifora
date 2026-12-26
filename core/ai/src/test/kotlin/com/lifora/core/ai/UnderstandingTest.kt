@@ -46,7 +46,7 @@ class UnderstandingTest {
     @Test
     fun theUsersOwnListsMomentRulesAndHabitsAreInThePrompt() {
         val t = Understanding.prompt(LocalDateTime.of(2026, 12, 24, 9, 5), lists, listOf("\"চাল\" → EXPENSE, c1"), listOf("when it has \"x\" → NOTE")).text
-        listOf("Thursday 2026-12-24 09:05", "a2 = দোকানের বিকাশ (BKASH, for দোকান)", "b1 = দোকান", "c1 = groceries (expense)", "রহিম", "\"চাল\" → EXPENSE, c1", "when it has \"x\"").forEach { assertTrue(it, it in t) }
+        listOf("Thursday 2026-12-24 09:05", "a2 = দোকানের বিকাশ (BKASH, for দোকান)", "b1 = দোকান", "Categories for EXPENSE: c1 groceries", "রহিম", "\"চাল\" → EXPENSE, c1", "when it has \"x\"").forEach { assertTrue(it, it in t) }
         val more = Understanding.prompt(LocalDateTime.of(2026, 12, 24, 9, 5), lists, emptyList(), emptyList(), listOf("b1: pays from a2"), listOf("TASK, \"x\" → SHOPPING, \"y\"")).text
         assertTrue("b1: pays from a2" in more && "→ SHOPPING, \"y\"" in more)
         assertTrue("ids are never typed by the AI", "id-cash" !in t)
@@ -72,7 +72,7 @@ class UnderstandingTest {
 
     @Test
     fun namesAndTheVaultsWordsAreInThePrompt() {
-        val t = Understanding.prompt(LocalDateTime.of(2026, 12, 25, 9, 5), lists, emptyList(), emptyList(), names = listOf("Lifora", "করিম স্টোর"), fixes = listOf("লাইপোরা = Lifora")).text
+        val t = Understanding.prompt(LocalDateTime.of(2026, 12, 25, 9, 5), lists, emptyList(), emptyList(), names = listOf("Lifora", "করিম স্টোর"), fixes = listOf("লাইপোরা = Lifora"), told = Told(open = listOf(Rule.LOGIN))).text
         listOf("Lifora, করিম স্টোর", "- লাইপোরা = Lifora", "APP_PROJECT", "UPLOAD_KEY", "api_key", "[[hiddenA]]").forEach { assertTrue(it, it in t) }
     }
 }

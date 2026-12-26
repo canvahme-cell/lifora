@@ -159,6 +159,12 @@ data class AiReading(
     val newSkill: AiSkillDraft? = null,
     /** They also want something added or a card changed, and it needs the rules for that. */
     val adds: Boolean = false,
+    /** Names of the parts of its rules it wants to have first. */
+    val more: List<String> = emptyList(),
+    /** It says itself that nothing in this answer is about their data. */
+    val chat: Boolean = false,
+    /** Fields it made up; what stood in them is lost. */
+    @kotlinx.serialization.Transient val stray: List<String> = emptyList(),
 ) {
     /** It says or does something, though there may be no action in it. */
     val answers: Boolean
@@ -173,11 +179,12 @@ data class AiReading(
      * what the sentence means stays the AI's decision.
      */
     fun problems(said: String, today: LocalDate? = null, talking: Boolean = false, found: String = ""): List<String> = buildList {
-        if (actions.isEmpty() && !(talking && answers)) add("\"actions\" is empty; give at least one action.")
+        if (actions.isEmpty() && !(talking && answers)) add(if (talking) "You say nothing and do nothing. Say it, or give what they asked for; make nothing up." else "\"actions\" is empty; give at least one action.")
         if (talking) {
-            if ((listOf(say) + listOfNotNull(show?.title) + show?.facts.orEmpty().flatMap { listOf(it.label, it.value) } + ask.map { it.text } + ask.flatMap { it.options }).any { BROKEN.containsMatchIn(it) }) add("There is a word that is half Bangla, half Latin letters, or letters of a language that is not theirs. Write each word in one script, in clean everyday language.")
-            if (ask.any { it.text.count { c -> c == '?' } > 1 }) add("One question asks two things. Ask only the one that decides what is saved.")
-            if (ask.any { it.options.count { o -> o.isNotBlank() } < 2 }) add("A question has no options. Give 2 to 4 answers to choose from, or leave the question out: what is only missing has its own place on the card.")
+            if ((listOf(say.takeIf { actions.isEmpty() }.orEmpty()) + listOfNotNull(show?.title) + show?.facts.orEmpty().flatMap { listOf(it.label, it.value) } + (if (actions.isEmpty()) ask.flatMap { it.options + it.text } else emptyList())).any { broken(it) }) add("There is a word that is half Bangla, half Latin letters, or letters of a language that is not theirs. Write each word in one script, in clean everyday language.")
+            if (SAVE in stray) add("\"save\":true stands beside say, not in an action. When no card changes, give only say and save.")
+            if (actions.isEmpty() && ask.any { it.text.count { c -> c == '?' } > 1 }) add("One question asks two things. Ask only the one that decides what is saved.")
+            if (actions.isEmpty() && ask.any { it.options.count { o -> o.isNotBlank() } < 2 }) add("A question has no options. Give 2 to 4 answers to choose from, or leave the question out: what is only missing has its own place on the card.")
         }
         change.forEachIndexed { i, c ->
             if (c.kind == null) add("Change ${i + 1} has the unknown act \"${c.act}\".")
@@ -187,13 +194,15 @@ data class AiReading(
         if (newSkill != null && !newSkill.complete) add("newSkill needs a name and how.")
         actions.forEachIndexed { i, a ->
             val n = i + 1
-            if (a.smartKind == null) add("Action $n has the unknown kind \"${a.kind}\".")
+            if (a.smartKind == null) add("Action $n has the unknown kind \"${a.kind}\". Use one of ${SmartKind.entries.joinToString { it.name }}.")
             if (a.title.isBlank() && a.smartKind != SmartKind.PHONE_LOCK) add("Action $n has no title.")
             if (copied(a.title, said)) add("The title of action $n repeats the user's sentence. Write only what the thing is, in a few words.")
             if (a.smartKind?.isMoney == true && copied(a.note, said)) add("The note of action $n repeats the user's sentence. Leave it empty.")
             if (today != null && (a.smartKind == SmartKind.TASK || a.smartKind == SmartKind.SHOPPING) && a.day?.isBefore(today) == true) {
                 add("Action $n is still to be done, but its date ${a.date} is already past.")
             }
+            // A price on something for later: mostly it is bought already, and the money would be lost.
+            if (a.smartKind == SmartKind.SHOPPING && (a.amount != null || TAKA.containsMatchIn(BanglaLatin.digitsToAscii(a.note)))) add("Action $n is something to get later, yet it has a price. If they bought it already, it is an EXPENSE with that amount; if not, keep it, without amount.")
             if (a.smartKind?.isMoney == true && a.amountMinor == null && (a.remind || a.keepReminding || !a.repeat.isNullOrBlank() || numbers(said).isNotEmpty())) {
                 add("Action $n is money but has no amount. If it is still to be paid, it is a TASK.")
             }
@@ -201,6 +210,7 @@ data class AiReading(
                 add("Action $n is only kept, yet it has a reminder. Something to be reminded of is a TASK, or SHOPPING when it is to be bought.")
             }
             if (a.login?.fields.orEmpty().any { f -> f.type.trim().uppercase() in TYPED && f.value.any { it in '\u0980'..'\u09FF' } }) add("The login of action $n has Bangla letters. Write what is typed on an English keyboard.")
+            if (a.login?.fields.orEmpty().any { f -> f.type.trim().uppercase() in setOf("USERNAME", "EMAIL") && f.value.trim().any(Char::isWhitespace) }) add("A user name or email in action $n has a space in it. Write it joined, unless they said there is a space.")
             if (actions.take(i).any { it.title.isNotBlank() && it.title.trim() == a.title.trim() && it.smartKind != a.smartKind }) {
                 add("Action $n is the same thing as an earlier one under another kind. Keep only the kind that fits best.")
             }
@@ -236,6 +246,19 @@ data class AiReading(
     companion object {
         // Two scripts in one word, or a script that is not theirs.
         private val BROKEN = Regex("[\\u0980-\\u09FF][A-Za-z]|[\\u0980-\\u09FF]\\([a-z]{1,3}\\)[\\u0980-\\u09FF]|[\\p{IsHan}\\p{IsHangul}\\p{IsHiragana}\\p{IsKatakana}\\p{IsCyrillic}\\p{IsThai}\\p{IsDevanagari}]")
+        private const val SAVE = "save in an action"
+        private val COMMAS = Regex(",(\\s*,)+")
+
+        /** The steps of a skill given as a list are one text. */
+        private fun steps(o: kotlinx.serialization.json.JsonObject): kotlinx.serialization.json.JsonObject {
+            val skill = o["newSkill"] as? kotlinx.serialization.json.JsonObject ?: return o
+            val how = (skill["how"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim() } ?: return o
+            val text = how.mapIndexed { i, s -> if (s.firstOrNull()?.isDigit() == true) s else "${i + 1}. $s" }.joinToString("\n")
+            return kotlinx.serialization.json.JsonObject(o + ("newSkill" to kotlinx.serialization.json.JsonObject(skill + ("how" to kotlinx.serialization.json.JsonPrimitive(text)))))
+        }
+
+        fun broken(s: String) = BROKEN.containsMatchIn(s)
+
         private val CALL = Regex("<function=(\\w+)>(.*?)(?=<function=|$)", RegexOption.DOT_MATCHES_ALL)
         private val PARAMETER = Regex("<parameter=(\\w+)>(.*?)</parameter>", RegexOption.DOT_MATCHES_ALL)
 
@@ -251,16 +274,22 @@ data class AiReading(
         }.toList().takeIf { it.isNotEmpty() }?.let { AiReading(look = it) }
         private val TYPED = setOf("USERNAME", "PASSWORD", "EMAIL", "URL", "PHONE", "PIN", "OTP", "SECRET", "NUMBER")
 
+        private val KNOWN by lazy { (serializer().descriptor.let { d -> List(d.elementsCount) { d.getElementName(it) } } + AiAction.serializer().descriptor.let { d -> List(d.elementsCount) { d.getElementName(it) } }).toSet() }
+        private val LISTS = setOf("more", "look", "ask", "remove", "change", "remember", "mayRemember", "forget")
+
         private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
 
         /** The reading in an AI's reply (JSON, perhaps with words around it); null when any part of it is unreadable. */
-        fun parse(reply: String): AiReading? {
+        fun parse(reply: String, /** In a talk plain words are an answer too. */ talking: Boolean = false): AiReading? {
             if ("<function=" in reply) calls(reply)?.let { return it }
             val start = reply.indexOf('{')
             val end = reply.lastIndexOf('}')
+            if (talking && start < 0 && reply.isNotBlank()) return AiReading(say = reply.trim())
             if (start < 0 || end <= start) return null
             return runCatching {
-                val o = json.parseToJsonElement(reply.substring(start, end + 1)).jsonObject
+                val body = reply.substring(start, end + 1)
+                // A comma too many spoils nothing.
+                val o = (runCatching { json.parseToJsonElement(body) }.getOrNull() ?: json.parseToJsonElement(COMMAS.replace(body, ","))).jsonObject.let(::steps)
                 // Now and then a single action, or none, comes without the list around it.
                 val list = when (val a = o["actions"]) {
                     null -> listOf(o)
@@ -268,9 +297,38 @@ data class AiReading(
                     is kotlinx.serialization.json.JsonObject -> listOf(a).filter { "kind" in it }
                     else -> emptyList()
                 }
-                val talk = json.decodeFromJsonElement(serializer(), kotlinx.serialization.json.JsonObject(o - "actions"))
-                talk.copy(actions = if ("actions" !in o && "kind" !in o) emptyList() else list.map { json.decodeFromJsonElement(AiAction.serializer(), it) }, ask = talk.ask.filter { it.text.isNotBlank() })
+                // A change of something that is there, given among the things to add.
+                val (moved, new) = list.partition { a -> (a as? kotlinx.serialization.json.JsonObject)?.let { "ref" in it && "act" in it } == true }
+                val changes = (o["change"] as? kotlinx.serialization.json.JsonArray).orEmpty() + moved
+                // One thing by itself where a list was asked for.
+                val lists = o.filterKeys { it in LISTS }.filterValues { it !is kotlinx.serialization.json.JsonArray && it !is kotlinx.serialization.json.JsonNull }.mapValues { kotlinx.serialization.json.JsonArray(listOf(it.value)) }
+                val talk = json.decodeFromJsonElement(serializer(), kotlinx.serialization.json.JsonObject(o - "actions" + lists + listOfNotNull(if (moved.isEmpty()) null else "change" to kotlinx.serialization.json.JsonArray(changes), o["adds"]?.takeIf { it !is kotlinx.serialization.json.JsonPrimitive }?.let { "adds" to kotlinx.serialization.json.JsonPrimitive(true) })))
+                // Asked for by its name rather than in "more".
+                talk.copy(more = talk.more + (o.keys - KNOWN), stray = (o.keys - KNOWN).toList() + (if ("actions" in o && new.any { (it as? kotlinx.serialization.json.JsonObject)?.containsKey("save") == true }) listOf(SAVE) else emptyList()), actions = if ("actions" !in o && "kind" !in o) emptyList() else new.map { json.decodeFromJsonElement(AiAction.serializer(), rung(it)) }, ask = talk.ask.filter { it.text.isNotBlank() })
             }.getOrNull()
+        }
+
+        private val LOGIN = setOf("template", "project", "service", "purpose", "section", "into", "separate", "note", "fields")
+        private val WHEN = Regex("(\\d{4}-\\d\\d-\\d\\d)?[T ]*(\\d{1,2}:\\d\\d)?(:\\d\\d)?")
+
+        /** "remind":"10:00" says when they want to be told: that is the time. */
+        private fun rung(e: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement {
+            val o = (e as? kotlinx.serialization.json.JsonObject)?.toMutableMap() ?: return e
+            fun word(s: String) = kotlinx.serialization.json.JsonPrimitive(s)
+            // What belongs to a login, given without the login around it.
+            if ("login" !in o && "fields" in o) o["login"] = kotlinx.serialization.json.JsonObject(o.filterKeys { it in LOGIN })
+            val kind = (o["kind"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.uppercase().orEmpty()
+            if (SmartKind.entries.none { it.name == kind }) when {
+                o["login"] is kotlinx.serialization.json.JsonObject -> o["kind"] = word("SECRET")
+                kind == "ALARM" || kind == "REMINDER" -> { o["kind"] = word("TASK"); o.putIfAbsent("remind", kotlinx.serialization.json.JsonPrimitive(true)); if (kind == "ALARM") o["alarm"] = kotlinx.serialization.json.JsonPrimitive(true) }
+            }
+            for (k in listOf("remind", "keepReminding", "alarm")) {
+                val m = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.let { WHEN.matchEntire(it.content.trim()) } ?: continue
+                m.groupValues[1].takeIf { it.isNotEmpty() }?.let { o["date"] = kotlinx.serialization.json.JsonPrimitive(it) }
+                m.groupValues[2].takeIf { it.isNotEmpty() }?.let { o["time"] = kotlinx.serialization.json.JsonPrimitive(it) }
+                o[k] = kotlinx.serialization.json.JsonPrimitive(m.value.isNotBlank())
+            }
+            return kotlinx.serialization.json.JsonObject(o)
         }
 
         fun write(a: AiAction): String {
@@ -309,6 +367,27 @@ data class AiReading(
             val n = all.take(10)
             if (n.any { a -> n.any { b -> (a * b).compareTo(target) == 0 } }) return true
             return (1 until (1 shl n.size)).any { set -> n.filterIndexed { i, _ -> set and (1 shl i) != 0 }.fold(BigDecimal.ZERO, BigDecimal::add).compareTo(target) == 0 }
+        }
+
+        private val TAKA = Regex("(\\d[\\d,]*(?:\\.\\d+)?)\\s*(?:টাকা|টাকার|টাকায়|tk\\b|taka\\b|৳|/-)|৳\\s*(\\d[\\d,]*(?:\\.\\d+)?)", RegexOption.IGNORE_CASE)
+
+        /**
+         * Sums of money in [said] that no action holds, neither by itself nor as part of a sum, a price or a difference. Only
+         * judged when everything is money: a plan or a task may well leave an amount out.
+         */
+        fun missed(said: String, actions: List<AiAction>): List<String> {
+            if (actions.isEmpty() || actions.any { it.smartKind?.isMoney != true }) return emptyList()
+            val text = SpokenNumbers.normalize(BanglaLatin.digitsToAscii(said), banglaDigits = false)
+            val sums = TAKA.findAll(text).mapNotNull { m -> m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.replace(",", "")?.toBigDecimalOrNull() }.distinct().toList()
+            val got = actions.mapNotNull { it.amount }.map { BigDecimal.valueOf(it) }
+            val all = numbers(said).take(10)
+            val words = numbers(actions.joinToString("\n") { it.title + "\n" + it.note })
+            fun List<BigDecimal>.has(x: BigDecimal) = any { it.compareTo(x) == 0 }
+            return sums.filterNot { n ->
+                got.has(n) || words.has(n) || got.any { a -> all.any { x -> (n * x).compareTo(a) == 0 || (n - x).abs().compareTo(a) == 0 } } ||
+                    // Part of a total that was said too.
+                    (1 until (1 shl all.size)).any { set -> all.filterIndexed { i, _ -> set and (1 shl i) != 0 }.let { part -> part.has(n) && part.fold(BigDecimal.ZERO, BigDecimal::add).let { sum -> got.has(sum) && all.has(sum) } } }
+            }.map { it.toPlainString() }
         }
 
         private fun stands(amount: Double, found: String) = found.isNotEmpty() && BigDecimal.valueOf(amount).let { a -> numbers(found).any { it.compareTo(a) == 0 } }

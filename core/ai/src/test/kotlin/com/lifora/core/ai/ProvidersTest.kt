@@ -57,6 +57,17 @@ class ProvidersTest {
     }
 
     @Test
+    fun aServiceThatCountsTheCacheTwiceIsNoticed() {
+        val turns = listOf(ChatTurn("user", "x".repeat(100)))
+        val c = ClaudeProvider()
+        val rules = "r".repeat(9_500) + "t".repeat(400)
+        assertEquals("the plain count has it all", 5_077L, c.sent(4_998, 5_077, rules, listOf(9_500), turns))
+        assertEquals("Claude counts it apart", 5_300L, c.sent(300, 5_000, rules, listOf(9_500), turns))
+        assertEquals("most of it new", 3_000L, c.sent(2_400, 600, "r".repeat(1_000) + "t".repeat(3_900), listOf(1_000), turns))
+        assertEquals("Anthropic itself is never doubted", 10_075L, c.sent(4_998, 5_077, rules, listOf(9_500), null))
+    }
+
+    @Test
     fun claudeRefusalIsReported() = runBlocking {
         server.enqueue(json("""{"id":"m1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":"refusal","stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":0}}"""))
         val p = ClaudeProvider().apply { baseUrl = server.url("/").toString().trimEnd('/') }

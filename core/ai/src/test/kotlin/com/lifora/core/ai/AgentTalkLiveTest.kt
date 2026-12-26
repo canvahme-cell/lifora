@@ -61,6 +61,8 @@ Written: নোট "নতুন ডিজাইনের কাপড়ের 
                 "list_dues" -> "RECEIVABLE\n[[due:d1]] রহিম owes 5000.00 BDT · due 2027-01-10 · ধার\nPAYABLE\n[[due:d2]] Karim Uddin is owed 2000.00 BDT · no date"
                 "past_talk" -> "2026-12-20 21:10\nThey: দোকানের নতুন সাইনবোর্ড লাল রঙের করব\nYou: ঠিক আছে, লাল রঙের সাইনবোর্ড।"
                 "search" -> "Nothing found."
+                "list_vault" -> "- \"Facebook\" SOCIAL\n- \"Lifora\" APP_PROJECT, parts: \"Voice API\" API_KEY (provider = Google; filled: api_key)"
+                "list_phone_locks" -> "one-time lock: none; every day at 23:00"
                 else -> "Nothing there."
             }
         }
@@ -73,6 +75,8 @@ Written: নোট "নতুন ডিজাইনের কাপড়ের 
     private fun Understanding.Heard.words() = (say + " " + shown?.title.orEmpty() + " " + shown?.facts.orEmpty().joinToString(" ") { it.label + " " + it.value })
         .map { if (it in '০'..'৯') '0' + (it - '০') else it }.joinToString("").replace(",", "")
     private fun line(mine: Boolean, t: String) = Understanding.Talk.Line(mine, t)
+
+    private val cards = listOf(1 to com.lifora.core.model.smart.SmartProposal(SmartKind.EXPENSE, 0.9, "চা", "", amountMinor = 2000, accountId = "id-Cash"), 2 to com.lifora.core.model.smart.SmartProposal(SmartKind.EXPENSE, 0.9, "রিকশা ভাড়া", "", amountMinor = 4000, accountId = "id-Cash"))
 
     private val cases = listOf(
         Case("আজকে কি কি হয়েছে?", "day_report") { "1430" in it.words() && "12500" in it.words() && it.cards.isEmpty() },
@@ -87,6 +91,19 @@ Written: নোট "নতুন ডিজাইনের কাপড়ের 
         Case("জিমেইলের ইউজারনেম shop.demo পাসওয়ার্ড demo@4455 ভল্টে রাখো", null) { h -> h.cards.singleOrNull()?.second?.secret?.fields.orEmpty().any { it.value == "demo@4455" } },
         Case("ফেসবুক পেজের লগইনটা ভল্টে রাখতে চাই, পেজের নাম রঙিন ফ্যাশন", null) { h -> h.cards.singleOrNull()?.second?.let { it.kind == SmartKind.SECRET && it.secret?.fields.orEmpty().any { f -> "রঙিন ফ্যাশন" in f.value } || "রঙিন" in (it.title + it.secret?.project.orEmpty()) } == true },
         Case("আর গত মাসের তুলনায় কেমন?", null, Understanding.Talk(lines = listOf(line(true, "এই মাসে দোকানে লাভ কত হলো?"), line(false, "এই মাসে কাপড়ের দোকানে লাভ ৬৩,০০০ টাকা।")))) { "48000" in it.words() && it.cards.isEmpty() },
+        Case("ধন্যবাদ, ভালো থেকো", null) { it.say.isNotBlank() && it.cards.isEmpty() },
+        Case("ভল্টে কি ফেসবুকের লগইন আছে?", "list_vault") { it.say.isNotBlank() && it.cards.isEmpty() },
+        Case("মনে রেখো আমার দোকান শুক্রবার বন্ধ থাকে", null) { h -> h.remember.any { "শুক্রবার" in it } && h.cards.isEmpty() },
+        Case("যখন বলব দোকান বন্ধ, তখন আজকের বিক্রি আর খরচের হিসাব দিবা", null) { it.skill?.how?.isNotBlank() == true && it.cards.isEmpty() },
+        Case("চা না, কফি ছিল, ৩০ টাকা", null, Understanding.Talk(lines = listOf(line(true, "চা ২০ টাকা, রিকশা ৪০"), line(false, "দুটো খরচ তৈরি।")), cards = cards)) { h -> h.cards.singleOrNull()?.let { (id, p) -> id == 1 && p.amountMinor == 3000L && "কফি" in p.title } == true },
+        Case("রিকশারটা বাদ দাও", null, Understanding.Talk(lines = listOf(line(true, "চা ২০ টাকা, রিকশা ৪০"), line(false, "দুটো খরচ তৈরি।")), cards = cards)) { it.removed == setOf(2) },
+        Case("ঠিক আছে, সেভ করো", null, Understanding.Talk(lines = listOf(line(true, "চা ২০ টাকা, রিকশা ৪০"), line(false, "দুটো খরচ তৈরি।")), cards = cards)) { it.save },
+        Case("আজ কী কী বাকি?", null, Understanding.Talk(lines = listOf(line(true, "চা ২০ টাকা, রিকশা ৪০"), line(false, "দুটো খরচ তৈরি।")), cards = cards)) { it.looked && it.shown?.items.orEmpty().size >= 2 && it.cards.isEmpty() && it.removed.isEmpty() },
+        Case("প্রথমটা শেষ করছি", null, Understanding.Talk(lines = listOf(line(true, "কী বাকি?"), line(false, "দুটো কাজ বাকি।")), seen = listOf(Found("record", "t3", "মায়ের প্রেসারের ওষুধ কেনা"), Found("record", "t4", "কারেন্ট বিল দেওয়া")))) { h -> h.changes.singleOrNull()?.let { it.item.id == "t3" && it.act == AiChange.Act.DONE } == true },
+        Case("ফোনটা কখন লক হবে?", null) { ("11" in it.words() || "23" in it.words()) && it.cards.isEmpty() },
+        Case("২০ মিনিট পর ফোন লক করো", null) { it.cards.singleOrNull()?.second?.lock?.minutes == 20 },
+        Case("দারুচিনি প্রজেক্টের জন্য একটা আইডিয়া, লোগো হবে বাদামি রঙের", null) { h -> h.cards.singleOrNull()?.second?.let { it.kind == SmartKind.IDEA && (it.newProject != null || h.ask.isNotEmpty()) } == true },
+        Case("আজকে সকালে নাস্তা 30 টাকা আর বাজার খরচ মাছ কেনা 580 টাকা আর হলো সিম সিম তরকারি 50 টাকা আর হলো ধনিয়া পাতা 20 টাকা আর", null) { h -> h.cards.map { it.second.amountMinor }.sortedBy { it } == listOf(2000L, 3000L, 5000L, 58000L) },
     )
 
     @Test
@@ -96,36 +113,37 @@ Written: নোট "নতুন ডিজাইনের কাপড়ের 
         val models = (System.getenv("LIFORA_AI_MODEL") ?: "claude-haiku-5-5").split(',')
         val provider = ClaudeProvider().apply { baseUrl = System.getenv("LIFORA_AI_BASE") }
         val pace = kotlinx.coroutines.sync.Mutex()
-        // LIFORA_AI_RULES=slim leaves out the comparison with every rule sent.
-        val ways = if (System.getenv("LIFORA_AI_RULES") == "slim") listOf(true) else listOf(false, true)
+        // LIFORA_AI_RULES=all compares with every rule sent each time.
+        val ways = if (System.getenv("LIFORA_AI_RULES") != "all") listOf(true) else listOf(false, true)
         val reports = models.map { model -> async {
         val gate = Semaphore(4)
         val out = ways.flatMap { slim ->
-            cases.map { c ->
+            cases.filter { c -> System.getenv("LIFORA_AI_ONLY")?.let { Regex(File(it).readText().trim()).containsMatchIn(c.said) } ?: true }.map { c ->
                 async {
                     gate.withPermit {
                         val phone = Phone()
-                        val told = if (slim) Understanding.Told.of(c.said, c.talk) else Understanding.Told()
+                        val told = Told()
                         val sent = ArrayList<String>(); val replies = ArrayList<String>()
-                        var tokens = 0L; var kept = 0L
+                        var tokens = 0L; var kept = 0L; var written = 0L
                         val start = System.currentTimeMillis()
                         val got = runCatching {
                             Understanding.hear(c.said, lists, now.toLocalDate(), c.talk, null, talking = true, hands = phone, told = told) { p, careful ->
-                                if (!slim) { told.adding = true; told.logins = true }
-                                val s = Understanding.prompt(now, lists, emptyList(), emptyList(), names = listOf("Lifora"), talking = true, tools = AssistantTools.GUIDE + "\n" + PastTalk.GUIDE, told = told)
+                                if (!slim) { told.everyday = true; told.open += listOf(Rule.LOGIN, Rule.PHONE_LOCK, Rule.TEACH, Rule.ANSWER) }
+                                val s = Understanding.prompt(now, lists, emptyList(), emptyList(), names = listOf("Lifora"), locks = "one-time lock: none; every day at 23:00", talking = true, tools = Understanding.TOOLS, told = told)
                                 // Services count requests by the minute.
                                 pace.withLock { kotlinx.coroutines.delay(1_150) }
                                 val r = provider.chat(model, key!!, s.text, listOf(ChatTurn("user", p)), emptyList(), { _, _ -> "" }, 1, !careful, s.same)
                                 tokens += r.inputTokens; kept += r.keptTokens
-                                sent += (if (told.adding) "A" else "-") + (if (told.adding && told.logins) "L" else "") + r.inputTokens; replies += r.text
+                                written += r.outputTokens
+                                sent += "$told ${r.inputTokens}/${r.outputTokens}"; replies += r.text
                                 r.text
                             }
                         }
                         val h = got.getOrNull()
                         val good = h != null && c.ok(h) && (c.tool == null || c.tool in phone.looked)
-                        Triple(slim to good, tokens, "${if (good) "OK " else "BAD"} ${if (slim) "slim" else "full"} ${System.currentTimeMillis() - start}ms in=$tokens kept=$kept $sent looked=${phone.looked} «${c.said}»\n     " +
-                            (got.exceptionOrNull()?.toString() ?: "${h!!.say} | ${h.shown} | ask=${h.ask} | ${h.cards.map { it.second.kind.name + " " + it.second.title + " " + (it.second.amountMinor ?: "") + " " + it.second.date + " " + it.second.time }} | ${h.changes}") +
-                            if (good) "" else "\n     !! " + replies.joinToString("\n     >> ") { it.take(900) })
+                        Triple(slim to good, tokens, "${if (good) "OK " else "BAD"} ${if (slim) "slim" else "full"} ${System.currentTimeMillis() - start}ms in=$tokens out=$written kept=$kept $sent looked=${phone.looked} «${c.said}»\n     " +
+                            (got.exceptionOrNull()?.toString() ?: "${h!!.say} | ${h.shown} | ask=${h.ask} | ${h.cards.map { it.second.kind.name + " " + it.second.title + " " + (it.second.amountMinor ?: "") + " " + it.second.date + " " + it.second.time }} | ${h.changes} | remember=${h.remember} skill=${h.skill?.name} removed=${h.removed} save=${h.save}") +
+                            (if (good) "" else "\n     !!") + (if (good && replies.size == 1) "" else replies.joinToString("") { "\n     >> " + it.take(900) }))
                     }
                 }
             }
@@ -134,7 +152,7 @@ Written: নোট "নতুন ডিজাইনের কাপড়ের 
         val report = out.joinToString("\n") { it.third } + "\n$model\n full: ${sum(false)}\n slim: ${sum(true)}"
         System.getenv("LIFORA_AI_OUT")?.let { File("$it.$model.talk").writeText(report) }
         println(report)
-        sum(true) to (out.count { it.first.first && it.first.second } >= cases.size * 0.9)
+        sum(true) to (out.count { it.first.first && it.first.second } >= out.count { it.first.first } * 0.9)
         } }.awaitAll()
         assertTrue(reports.toString(), reports.all { it.second })
     }

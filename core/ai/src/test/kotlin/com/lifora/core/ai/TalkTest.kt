@@ -69,17 +69,20 @@ class TalkTest {
     @Test
     fun aCarelessAnswerIsSentBack() {
         val action = """"actions":[{"kind":"SECRET","title":"Voice API (Gemini)","login":{"template":"API_KEY","service":"Gemini","fields":[]}}]"""
-        val h = hear("জেমিনির নতুন একটা এপিআই কী নিয়েছি", Understanding.Talk(), """{"say":"কী সAVE-এর জন্য প্রস্তুত","ask":[{"text":"কোথায় রাখতে চান? লিঙ্ক আছে?","options":[]}],$action}""", """{"say":"কার্ডটা তৈরি।","ask":[{"text":"লিঙ্ক আছে?","options":[]}],$action}""")
-        assertTrue(listOf("half Latin letters", "asks two things", "has no options").all { it in sent.last() })
-        assertEquals("কার্ডটা তৈরি।", h.say)
+        val h = hear("জেমিনির নতুন একটা এপিআই কী নিয়েছি", Understanding.Talk(), """{"more":["login"]}""", """{"say":"কী সAVE-এর জন্য প্রস্তুত","ask":[{"text":"কোথায় রাখতে চান? লিঙ্ক আছে?","options":[]}],$action}""")
+        assertEquals("beside a card a spoiled sentence is only left out", 2, sent.size)
+        assertEquals("", h.say)
+        assertEquals("Voice API (Gemini)", h.cards.single().second.secret!!.title)
         assertTrue("a question that leads nowhere is not shown", h.ask.isEmpty())
+        assertEquals("ভালো থাকুন।", hear("ধন্যবাদ", Understanding.Talk(), """{"say":"ভালো থাকUN","chat":true}""", """{"say":"ভালো থাকুন।","chat":true}""").say)
+        assertTrue("half Latin letters" in sent.last())
     }
 
     @Test
     fun aProjectOfTheVaultIsNotForgotten() {
         val vault = VaultOutline(listOf(VaultOutline.Entry("Lifora", "APP_PROJECT")))
         val h = hear(
-            "লাইফোরার ভয়েসের জন্য জেমিনির আরেকটা এপিআই", Understanding.Talk(),
+            "লাইফোরার ভয়েসের জন্য জেমিনির আরেকটা এপিআই", Understanding.Talk(), """{"more":["login"]}""",
             """{"actions":[{"kind":"SECRET","title":"Gemini API (Lifora Voice)","login":{"template":"API_KEY","service":"Gemini","fields":[]}}]}""",
             """{"actions":[{"kind":"SECRET","title":"Voice API (Gemini)","login":{"template":"API_KEY","project":"Lifora","service":"Gemini","fields":[]}}]}""", vault = vault,
         )

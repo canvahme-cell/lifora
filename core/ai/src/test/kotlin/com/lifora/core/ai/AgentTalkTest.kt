@@ -18,10 +18,12 @@ class AgentTalkTest {
     private val today = LocalDate.of(2026, 12, 25)
     private val sent = ArrayList<String>()
     private val looked = ArrayList<String>()
+    private val asked = ArrayList<String>()
 
     private val hands = object : Understanding.Hands {
         override suspend fun look(l: AiLook): String {
             looked += l.tool
+            asked += l.args.toString()
             return when (l.tool) {
                 "list_tasks" -> "2 open tasks whose time has passed.\n[[record:t-1]] দোকান ভাড়া · due 2026-12-24 10:00 (time passed)\n[[record:t-2]] বিল দেওয়া · due 2026-12-24 12:00 (time passed)"
                 else -> "Expense 4500.00 BDT\n[[txn:x-1]] বাজার · 450.00 BDT · EXPENSE"
@@ -31,13 +33,13 @@ class AgentTalkTest {
         override suspend fun problem(f: Found, act: AiChange.Act) = if (f.type == "record") null else "no"
     }
 
-    /** Which rules went with each call: A for adding, L for logins. */
+    /** Which rules went with each call. */
     private val rules = ArrayList<String>()
 
-    private fun hear(said: String, vararg replies: String, talk: Understanding.Talk = Understanding.Talk(), follow: String? = null, told: Understanding.Told = Understanding.Told.of(said, talk)) = runBlocking {
+    private fun hear(said: String, vararg replies: String, talk: Understanding.Talk = Understanding.Talk(), follow: String? = null, told: Told = Told()) = runBlocking {
         val r = replies.iterator()
         rules.clear()
-        Understanding.hear(said, lists, today, talk, null, talking = true, hands = hands, follow = follow, told = told) { p, _ -> sent += p; rules += (if (told.adding) "A" else "") + (if (told.adding && told.logins) "L" else ""); r.next() }.also { assertFalse("every reply was used", r.hasNext()) }
+        Understanding.hear(said, lists, today, talk, null, talking = true, hands = hands, follow = follow, told = told) { p, _ -> sent += p; rules += told.toString(); r.next() }.also { assertFalse("every reply was used", r.hasNext()) }
     }
 
     @Test
@@ -59,59 +61,151 @@ class AgentTalkTest {
     }
 
     @Test
-    fun onlyTheRulesThatAreNeededGoAlong() {
+    fun theAiSaysWhichRulesItNeeds() {
         val look = """{"look":[{"tool":"list_tasks","args":{"filter":"overdue"}}]}"""
         val tea = """{"say":"দুটো বাকি, চা-ও লিখলাম।","actions":[{"kind":"EXPENSE","title":"চা","amount":20}]}"""
+        hear("চা ২০ টাকা", tea)
+        assertEquals("an everyday entry takes one call", listOf("EVERYDAY"), rules)
         hear("আজ কী বাকি?", look, """{"say":"দুটো কাজ বাকি।"}""")
-        assertEquals("a question goes without the rules for adding", listOf("", ""), rules)
-        hear("আজকের হিসাব দাও", look, """{"say":"দুটো কাজ বাকি।"}""")
-        assertEquals("so does the answer to anything else", listOf("A", ""), rules)
+        assertEquals("the answer to a question goes without the rules for entries", listOf("EVERYDAY", "ANSWER"), rules)
 
         val both = hear("আজ কী বাকি? আর চা ২০ টাকা", look.dropLast(1) + ""","adds":true}""", tea)
-        assertEquals("a number may be something to add", listOf("A", "A"), rules)
+        assertEquals("both at once", listOf("EVERYDAY", "EVERYDAY+ANSWER"), rules)
         assertEquals(1, both.cards.size)
 
         val ring = """{"say":"মনে করাব।","actions":[{"kind":"TASK","title":"বিল দেওয়া","date":"2026-12-25"}]}"""
         assertEquals(1, hear("বিল কি দেওয়া হয়েছে? না হলে কাল মনে করিও", look, """{"adds":true}""", ring).cards.size)
-        assertEquals("noticed late: they come", listOf("", "", "A"), rules)
+        assertEquals("noticed late: they come back", listOf("EVERYDAY", "ANSWER", "EVERYDAY+ANSWER"), rules)
         assertEquals(1, hear("বিল কি দেওয়া হয়েছে? না হলে কাল মনে করিও", look, ring, ring).cards.size)
-        assertEquals("a card made without the rules is made again with them", listOf("", "", "A"), rules)
+        assertEquals("a card made without its rules is made again with them", listOf("EVERYDAY", "ANSWER", "EVERYDAY+ANSWER"), rules)
 
         val card = Understanding.Talk(cards = listOf(1 to both.cards.single().second))
         hear("আজ কী বাকি?", look, """{"say":"দুটো কাজ বাকি।"}""", talk = card)
-        assertEquals("a card on the screen may change", listOf("A", "A"), rules)
+        assertEquals("a card on the screen may change", listOf("EVERYDAY+CARDS", "EVERYDAY+ANSWER+CARDS"), rules)
+    }
 
+    @Test
+    fun aPartWithRulesOfItsOwnComesWhenItIsAskedFor() {
         val key = """{"say":"কার্ড তৈরি","actions":[{"kind":"SECRET","title":"Maps API","login":{"template":"API_KEY","service":"Google","fields":[{"type":"SECRET","label":"api_key","value":""}]}}]}"""
-        val h = hear("গুগল ম্যাপের চাবিটা রেখে দাও", """{"actions":[{"kind":"SECRET","title":"Maps API"}]}""", key)
-        assertEquals("a login that only the AI recognised", listOf("A", "AL"), rules)
-        assertEquals("Google", h.cards.single().second.secret!!.service)
+        assertEquals("Google", hear("গুগল ম্যাপের চাবিটা রেখে দাও", """{"more":["login"]}""", key).cards.single().second.secret!!.service)
+        assertEquals("nothing but what a login needs", listOf("EVERYDAY", "LOGIN"), rules)
+        hear("গুগল ম্যাপের চাবিটা রেখে দাও", """{"actions":[{"kind":"SECRET","title":"Maps API"}]}""", key)
+        assertEquals("the same when it forgot to ask", listOf("EVERYDAY", "LOGIN"), rules)
+
+        val lock = """{"say":"লক হবে","actions":[{"kind":"PHONE_LOCK","minutes":20}]}"""
+        assertEquals(20, hear("২০ মিনিট পর ফোন লক", """{"more":"phone_lock"}""", lock).cards.single().second.lock!!.minutes)
+        assertEquals(listOf("EVERYDAY", "PHONE_LOCK"), rules)
+        val two = hear("চা ২০ টাকা, ২০ মিনিট পর ফোন লক", """{"more":["phone_lock"],"adds":true}""", """{"actions":[{"kind":"PHONE_LOCK","minutes":20},{"kind":"EXPENSE","title":"চা","amount":20}]}""")
+        assertEquals(listOf("EVERYDAY", "EVERYDAY+PHONE_LOCK"), rules)
+        assertEquals(2, two.cards.size)
+
+        hear("mail password abcd1234", """{"actions":[{"kind":"SECRET","title":"Mail","login":{"template":"LOGIN","fields":[{"type":"PASSWORD","label":"password","value":"[[hiddenA]]"}]}}]}""")
+        assertEquals("a password can only be a login: no call is lost on asking", listOf("EVERYDAY+LOGIN"), rules)
+    }
+
+    @Test
+    fun whatIsToldBeforeALookIsNotLost() {
+        val h = hear("মনে রেখো দোকান শুক্রবার বন্ধ, আর আজ কী বাকি?", """{"remember":["দোকান শুক্রবার বন্ধ"],"look":[{"tool":"list_tasks"}]}""", """{"say":"দুটো কাজ বাকি।"}""")
+        assertEquals(listOf("দোকান শুক্রবার বন্ধ"), h.remember)
+    }
+
+    @Test
+    fun smallSlipsOfTheAiAreUnderstood() {
+        val h = hear("কাল ১০টায় ডাক্তার মনে করিও", """{"say":"তৈরি","actions":[{"kind":"TASK","title":"ডাক্তার","date":"2026-12-26","remind":"10:00"}]}""")
+        assertEquals(LocalTime.of(10, 0) to true, h.cards.single().second.let { it.time to it.remind })
+        val plain = hear("আজ কী বাকি?", """{"look":[{"tool":"list_tasks"}]}""", "দুটো কাজ বাকি।")
+        assertEquals("words without a form are the answer", "দুটো কাজ বাকি।", plain.say)
+        hear("২০ মিনিট পর ফোন লক", """{"phone_lock":{"after":20}}""", """{"actions":[{"kind":"PHONE_LOCK","minutes":20}]}""")
+        assertEquals(listOf("EVERYDAY", "PHONE_LOCK"), rules)
+        hear("প্রথমটা দেখাও", """{"look":[{"tool":"list_tasks"}]}""", """{"look":[{"tool":"get_item","args":{"ref":"r1"}}]}""", """{"say":"দোকান ভাড়া।"}""")
+        assertEquals("""{"type":"record","id":"t-1"}""", asked.last())
+    }
+
+    @Test
+    fun aLockInAFieldOfItsOwnMakingIsNotLost() {
+        val right = """{"say":"৩০ মিনিট পর ফোন লক।","actions":[{"kind":"PHONE_LOCK","minutes":30}]}"""
+        val h = hear("আধা ঘণ্টা পর ফোন লক", """{"more":["phone_lock"]}""", """{"say":"ফোন লক হবে।","phone_locks":[{"minutes":30}]}""", right)
+        assertEquals(30, h.cards.single().second.lock!!.minutes)
+        assertTrue("\"phone_locks\"" in sent.last())
+        assertEquals(30, hear("আধা ঘণ্টা পর ফোন লক", """{"more":["phone_lock"]}""", """{"say":"ফোন লক হবে।"}""", right).cards.single().second.lock!!.minutes)
+        assertTrue("give no such action" in sent.last())
+    }
+
+    @Test
+    fun aSkillIsGivenRatherThanAskedAbout() {
+        val skill = """{"say":"দেখে নিন।","newSkill":{"name":"দোকান বন্ধ","when":"দোকান বন্ধ বললে","how":"১. day_report দেখো"}}"""
+        val h = hear("যখন বলব দোকান বন্ধ, হিসাব দিবা", """{"more":["teach"]}""", """{"say":"বুঝেছি","ask":[{"text":"রাখব?","options":["হ্যাঁ","না"]}]}""", skill)
+        assertEquals("দোকান বন্ধ", h.skill!!.name)
+        assertTrue("give it as newSkill" in sent.last())
+        assertEquals("দোকান বন্ধ", hear("যখন বলব দোকান বন্ধ, হিসাব দিবা", """{"more":["teach"]}""", """{"more":["teach"]}""", skill).skill!!.name)
+        assertTrue("already" in sent.last())
+    }
+
+    @Test
+    fun moneySpentDoesNotEndUpOnTheShoppingList() {
+        val h = hear("খাতা কিনছি ১২০ টাকার", """{"actions":[{"kind":"SHOPPING","title":"খাতা","amount":120,"items":[{"name":"খাতা"}]}]}""", """{"actions":[{"kind":"EXPENSE","title":"খাতা","amount":120}]}""")
+        assertEquals(com.lifora.core.model.smart.SmartKind.EXPENSE to 12000L, h.cards.single().second.let { it.kind to it.amountMinor })
+        assertTrue("bought it already" in sent.last())
+        val note = """{"actions":[{"kind":"SHOPPING","title":"খাতা","note":"১২০ টাকা","items":[{"name":"খাতা"}]}]}"""
+        assertEquals("not bought yet: it stays, asked once", 1, hear("১২০ টাকার খাতা লাগবে", note, note).cards.single().second.items.size)
+    }
+
+    @Test
+    fun harmlessExtrasCostNoSecondCall() {
+        val h = hear("চা ২০ টাকা", """{"say":"চায়ের খরচ","show":{"title":"খরচ","facts":[{"label":"চা","value":"৳20"}],"items":["r1"]},"ask":[{"text":"আর কিছু?","options":[]}],"actions":[{"kind":"EXPENSE","title":"চা","amount":20}]}""")
+        assertEquals(1, rules.size)
+        assertTrue(h.shown?.facts.isNullOrEmpty() && h.shown?.items.isNullOrEmpty() && h.ask.isEmpty())
+        assertEquals(1, h.cards.size)
+    }
+
+    @Test
+    fun anAmountThatWasMissedIsAskedAbout() {
+        val one = """{"actions":[{"kind":"EXPENSE","title":"নাস্তা","amount":30}]}"""
+        val all = """{"actions":[{"kind":"EXPENSE","title":"নাস্তা","amount":30},{"kind":"EXPENSE","title":"মাছ","amount":580}]}"""
+        assertEquals(2, hear("নাস্তা ৩০ টাকা আর মাছ ৫৮০ টাকা", one, all).cards.size)
+        assertTrue("the amount 580" in sent.last())
+        assertEquals("in a total they said themselves nothing is missed", 1, hear("আলু ৮০ টাকা পেঁয়াজ ১২০ টাকা, মোট ২০০ টাকা", """{"actions":[{"kind":"EXPENSE","title":"সবজি","amount":200}]}""").cards.size)
+        assertEquals("nor what a plan leaves out", 1, hear("ফ্রিজ বদলাবো, ৪০ হাজার টাকা লাগবে", """{"actions":[{"kind":"IDEA","title":"ফ্রিজ বদলানো"}]}""").cards.size)
     }
 
     @Test
     fun aBrokenCorrectionDoesNotTakeTheAnswerAway() {
-        val h = hear("আজ কী বাকি?", """{"look":[{"tool":"list_tasks","args":{"filter":"overdue"}}]}""", """{"say":"দুটো কাজ বাকি।","show":{"title":"বাকি","items":["r1","r9"]}}""", """{"say":"দুটো কা""")
+        val h = hear("আজ কী বাকি?", """{"look":[{"tool":"list_tasks","args":{"filter":"overdue"}}]}""", """{"say":"দুটো কাজ বাকি।","show":{"title":"বাকি","facts":[{"label":"বাকি","value":"৭৭টা"}],"items":["r1","r9"]}}""", """{"say":"দুটো কা""")
         assertEquals("দুটো কাজ বাকি।", h.say)
-        assertEquals("what is not there is left out", 1, h.shown!!.items.size)
+        assertEquals("what is not there is left out", 1 to 0, h.shown!!.items.size to h.shown!!.facts.size)
     }
 
     @Test
-    fun anAnswersInstructionsAreShortAndBeginTheSame() {
-        fun brief(told: Understanding.Told) = Understanding.prompt(java.time.LocalDateTime.of(2026, 12, 25, 9, 0), lists, listOf("habit"), listOf("rule"), talking = true, tools = "- list_tasks()", told = told)
-        val all = brief(Understanding.Told())
-        val add = brief(Understanding.Told(logins = false))
-        val answer = brief(Understanding.Told(adding = false))
+    fun eachPartIsSentOnlyWhereItBelongs() {
+        fun brief(told: Told) = Understanding.prompt(LocalDateTime.of(2026, 12, 25, 9, 0), lists, listOf("habit"), listOf("rule"), locks = "at 23:00", names = listOf("Garden"), talking = true, tools = Understanding.TOOLS, told = told)
+        val all = brief(Told(open = Rule.entries))
+        val first = brief(Told())
+        val answer = brief(Told(everyday = false, open = listOf(Rule.ANSWER)))
+        val login = brief(Told(everyday = false, open = listOf(Rule.LOGIN)))
+        val lock = brief(Told(everyday = false, open = listOf(Rule.PHONE_LOCK)))
+        assertTrue("${first.text.length} of ${all.text.length}", first.text.length < all.text.length * 0.65)
         assertTrue("${answer.text.length} of ${all.text.length}", answer.text.length < all.text.length / 2)
-        assertEquals("the kept beginning serves both", all.text.take(all.same[0]), answer.text.take(answer.same[0]))
-        assertEquals(all.text.take(all.same[1]), add.text.take(add.same[1]))
-        assertTrue("UPLOAD_KEY" in all.text && "UPLOAD_KEY" !in add.text && "SECRET" in add.text)
-        assertTrue("The rules for actions are left out now" in answer.text && "EXPENSE money" !in answer.text && "- habit" !in answer.text && "- habit" in all.text && "- list_tasks()" in answer.text)
+        assertEquals("the kept beginning is the same whatever is added", all.text.take(all.same[0]), first.text.take(first.same[0]))
+        assertTrue("everything it can do is always named", Rule.entries.mapNotNull { it.code }.all { "\"$it\"" in first.text } && "list_tasks(" in first.text && "past_talk(" in first.text && "list_vault(" in first.text)
+        assertTrue("UPLOAD_KEY" !in first.text && "at 23:00" !in first.text && "EXPENSE money" in first.text && "- habit" in first.text)
+        assertTrue("UPLOAD_KEY" in login.text && "Garden" in login.text && "names: a speech" in login.text && "EXPENSE money" !in login.text && "- habit" !in login.text)
+        assertTrue("at 23:00" in lock.text && "UPLOAD_KEY" !in lock.text)
+        assertTrue("facts: up to four" in answer.text && "list_tasks(" in answer.text && "EXPENSE money" !in answer.text)
+        listOf(answer, login, lock).forEach { assertTrue("the way back", "{\"adds\":true}" in it.text) }
+    }
+
+    @Test
+    fun onlyNamesThatWereMisheardHereGoAlong() {
+        val fixes = mapOf("লাইপোরা" to "Lifora", "জহুর" to "জহির")
+        assertEquals(setOf("লাইপোরা"), Understanding.near(fixes, "লাইপোরার জন্য আইডিয়া").keys)
+        assertTrue(Understanding.near(fixes, "চা ২০ টাকা").isEmpty())
     }
 
     @Test
     fun aGuessIsSentBackOnce() {
         val h = hear("আজ কী বাকি?", """{"say":"সব শেষ হয়ে গেছে।"}""", """{"look":[{"tool":"list_tasks","args":{"filter":"overdue"}}]}""", """{"say":"দুটো কাজ বাকি।","show":{"items":["r1","r2"]}}""")
         assertEquals("দুটো কাজ বাকি।" to 2, h.say to h.shown!!.items.size)
-        val hello = hear("ধন্যবাদ", """{"say":"স্বাগতম"}""", """{"say":"স্বাগতম"}""")
+        val hello = hear("ধন্যবাদ", """{"say":"স্বাগতম","chat":true}""")
         assertEquals("স্বাগতম" to false, hello.say to hello.looked)
     }
 
@@ -119,7 +213,7 @@ class AgentTalkTest {
     fun figuresThatWereNotFoundAreNotShown() {
         val made = """{"say":"এই মাসে ৳9999 খরচ","show":{"facts":[{"label":"খরচ","value":"৳9999"},{"label":"বাজার","value":"৳450"}],"items":["r1","r9"]}}"""
         val h = hear("খরচ কত?", """{"look":[{"tool":"finance_overview"}]}""", made, made)
-        assertTrue("told what is wrong", "9999" in sent.last() && "no item r9" in sent.last())
+        assertTrue("told what is wrong", "9999" in sent.last())
         assertEquals(listOf("৳450"), h.shown!!.facts.map { it.value })
         assertEquals(listOf("x-1"), h.shown!!.items.map { it.id })
         val change = """{"say":"মুছলাম","change":[{"ref":"r1","act":"DONE"}]}"""

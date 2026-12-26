@@ -181,7 +181,7 @@ class UnderstandingFlowTest {
         val plan = phone.load(app)
         assertEquals(30.0, (plan.timerAt!! - System.currentTimeMillis()) / 60_000.0, 0.5)
         assertEquals("23:00" to setOf(5, 6), plan.times.single().let { it.at to it.days })
-        assertTrue("the AI was told what was set", asked.single().contains("Phone locks set now: none"))
+        assertTrue("the AI was told what was set", asked.last().contains("Phone locks set now: none"))
         assertTrue("no task or note beside it", runBlocking { records.observeKind(RecordKind.TASK).first().isEmpty() })
 
         // The same words again are read again, now with what is set; and a lock is called off the same way.
@@ -219,6 +219,8 @@ class UnderstandingFlowTest {
             secrets.lock()
         }
         fun card(extra: String, who: String, card: String) = """{\"kind\":\"SECRET\",$card\"title\":\"Voice API 2 (Gemini)\",\"login\":{\"template\":\"API_KEY\",\"project\":\"Lifora\",\"service\":\"Gemini\",\"purpose\":\"Voice\",\"section\":\"API_KEYS\",$extra\"fields\":[{\"type\":\"TEXT\",\"label\":\"Google অ্যাকাউন্ট\",\"value\":\"$who\"},{\"type\":\"SECRET\",\"label\":\"api_key\",\"value\":\"\"}]}}"""
+        // It asks for the rules for logins first.
+        answers += """{\"more\":[\"login\"]}"""
         answers += """{\"say\":\"ভল্টে Lifora পেয়েছি।\",\"ask\":[{\"text\":\"এখানে আগে থেকেই একটা Gemini কী আছে। এটা কি আরেকটা, নাকি আগেরটার বদলে?\",\"options\":[\"আরেকটা\",\"আগেরটার বদলে\"]}],\"actions\":[${card("", "রহিমা", "")}]}"""
         answers += """{\"say\":\"আলাদা করে রাখছি।\",\"actions\":[${card("\\\"separate\\\":true,", "রহিমা", "\\\"card\\\":1,")}]}"""
         answers += """{\"say\":\"নামটা ঠিক করে দিলাম।\",\"actions\":[${card("\\\"separate\\\":true,", "রহিমা খাতুন", "\\\"card\\\":1,")}]}"""
@@ -253,6 +255,8 @@ class UnderstandingFlowTest {
             secrets.setSharesNames(true)
         }
         val card = """{\"card\":CARD,\"kind\":\"SECRET\",\"title\":\"Voice API (Gemini)\",\"login\":{\"template\":\"API_KEY\",\"project\":\"LifOra\",\"service\":\"Gemini\",\"section\":\"API_KEYS\",\"fields\":[]}}"""
+        // It asks for the rules for logins first.
+        answers += """{\"more\":[\"login\"]}"""
         answers += """{\"say\":\"কার্ডটা তৈরি।\",\"actions\":[${card.replace("CARD", "null")}]}"""
         answers += """{\"say\":\"হ্যাঁ, ভল্টে LifOra আছে।\",\"actions\":[${card.replace("CARD", "1")}]}"""
         open("লাইফ ওরা অ্যাপের জন্য জেমিনির নতুন একটা এপিআই কী নেওয়া হয়েছে, ভল্টে রাখো").use {

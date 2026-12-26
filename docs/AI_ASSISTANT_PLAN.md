@@ -178,14 +178,41 @@ offer cards are gone.
   lists and skills, then what fits these words and the clock. Claude is asked to keep the first two for five minutes
   (`cache_control`); reading them back costs 1/20 of the price (Haiku 1/10), keeping them 1/4 more once. The usage page counts it so.
   Never put the time or anything of the message in the first two parts.
-- **Only the rules that are needed go along (0.37.2,** `Understanding.Told`**):** the core first, then the rules for adding, then those
-  for logins. Once the AI has looked something up, the answer goes without the rules for adding, the categories, habits and
-  corrections, unless there is a card on the screen or the AI said `"adds":true`. If it still wants to add something, it is asked once
-  more with the rules. The rules for logins go along when the phone sees a login, or once the AI gives a SECRET. The core comes first
-  in every case, so what Claude keeps of it serves both.
 - The usage page shows how many tokens were read from the provider's cache (`ai_usage.tokens_kept`, database version 12).
-- A question without a number in it starts without the rules for adding too; the AI asks for them (`"adds":true`) when it needs them.
+- Since 0.38.0 the AI itself picks the rules it needs: see the next section.
 - **Measured with a real AI** (`AgentTalkLiveTest`, `UnderstandingLiveTest`; both skipped without a key; the service used was a
   third-party one, so the quality of its models may differ from the originals): "what happened today" fell from 23,000-35,000 tokens
   to about 9,500-14,000; twelve talks from about 256,000-292,000 to 168,000-184,000; the entry sentences use about 20% fewer. Right
   entries out of 42: 34-38 before, 37-39 after.
+
+### One AI, rules in parts, the AI picks them (0.38.0)
+
+- **`Rules.kt` holds all the instructions in parts:** the core (who it is, the JSON form), an index of what it can do with one line
+  for each tool, the everyday rules (money, shopping, tasks, notes, ideas), and parts of their own: `LOGIN`, `PHONE_LOCK`, `TEACH`,
+  `ANSWER`, `CHANGE`, `CARDS`. The first call has the core, the index and the everyday rules, with the user's lists.
+- **The AI says what it needs.** `{"more":["login"]}` or `{"look":[...]}` brings that part, and the next call has only it, not the
+  everyday rules (`"adds":true` keeps those too). The phone no longer guesses from words which rules go along. It opens a part by
+  itself only from what is certain: cards on the screen, items just shown, a password it has hidden.
+- **What goes with which part:** the Vault's names only with `LOGIN` (or through the `list_vault` tool), the set locks only with
+  `PHONE_LOCK`, accounts, categories, habits and corrections only with the everyday rules. Of the misheard names only those that
+  sound like something in the message go along; 14 habits and 8 corrections (was 30 and 12), no name twice.
+- **A second call only when the answer cannot be used.** Read as they are: words without JSON, a comma too many, one value where a
+  list was asked for, `"remind":"10:00"`, a login without `login` around it, a change among the actions. Left out silently: a
+  question or a sentence in mixed scripts beside a good card, unknown item codes.
+- **Asked about once,** because something would be lost: an amount from the message that is in no action, a price on something for the
+  shopping list (mostly bought already, so it is an expense), a field the AI made up, rules asked for and then not used.
+- **The AI does not add up.** Every price said is an entry of its own.
+- A quick answer is cut off at 8,000 tokens (was 16,000), so one that thinks on and on is not paid for to the end.
+- Some third-party services count what is read from the cache twice (once in the plain number); `ClaudeProvider.sent` notices it and
+  the usage page shows the real number.
+- **Measured** (2026-12-26, `UnderstandingLiveTest` with `LIFORA_AI_TALK=1` for the talk and without it for the Inbox, `AgentTalkLiveTest`;
+  `LIFORA_AI_ONLY` is a file with a regular expression; the same third-party service as before, whose answers differ from run to run):
+
+| | 0.37.2 | 0.38.0 |
+|---|---|---|
+| Instructions of an entry, invented user with full lists | 6,046 | 3,094 |
+| Instructions of the call that answers after a look | 3,012 | 1,255 |
+| 81 sentences in the talk, right | 69 (one run) | 71 to 78, on average 75 (five runs) |
+| 81 sentences as the Inbox, right | 73 (one run) | 77 (two runs) |
+| 25 talks, right | 22 (one run) | 22 to 25, the last one 25 (five runs) |
+| 25 talks, tokens in (counted once) | 181,000 | 114,000 to 127,000 |

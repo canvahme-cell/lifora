@@ -12,7 +12,7 @@ internal object PastTalk {
     /** So many of the last lines go with every message. */
     const val SENT = 4
     const val TOOL = "past_talk"
-    const val GUIDE = "- $TOOL(words?, from?, to?): what you and they said earlier, in this talk and in older ones. words: two to five telling words of what you look for, in the language it was said in; from and to (yyyy-mm-dd) when they name a time. With neither you get the lines just before the ones you have."
+    const val INDEX = "$TOOL(words?, from?, to?): what was said before the lines you have, in this talk and older ones (\"গত সপ্তাহে কী বলেছিলে\"); words: two to five telling ones, as they were said"
 
     private const val BEFORE = 16
     private const val HITS = 8
