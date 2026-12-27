@@ -123,12 +123,12 @@ Written: নোট "নতুন ডিজাইনের কাপড়ের 
                 async {
                     gate.withPermit {
                         val phone = Phone()
-                        val told = Told(brief = System.getenv("LIFORA_AI_RULES") == null)
+                        val told = Told(brief = System.getenv("LIFORA_AI_RULES") == "brief")
                         val sent = ArrayList<String>(); val replies = ArrayList<String>()
                         var tokens = 0L; var kept = 0L; var written = 0L
                         val start = System.currentTimeMillis()
                         val got = runCatching {
-                            Understanding.hear(c.said, lists, now.toLocalDate(), c.talk, null, talking = true, hands = phone, told = told, glance = if (told.brief) LongLists.GLANCE else "") { p, careful ->
+                            Understanding.hear(c.said, lists, now.toLocalDate(), c.talk, null, talking = true, hands = phone, told = told, glance = LongLists.GLANCE) { p, careful ->
                                 if (!slim) { told.everyday = true; told.open += listOf(Rule.LOGIN, Rule.PHONE_LOCK, Rule.TEACH, Rule.ANSWER) }
                                 val s = Understanding.prompt(now, lists, emptyList(), emptyList(), names = LongLists.names, skills = if (LongLists.on) LongLists.skills else emptyMap(), about = (c.talk.lines.filter { it.mine }.takeLast(4).map { it.text } + c.talk.cards.map { it.second.title } + c.said).joinToString(" ").takeUnless { LongLists.whole }, locks = "one-time lock: none; every day at 23:00", talking = true, tools = Understanding.TOOLS, told = told)
                                 // Services count requests by the minute.
@@ -141,7 +141,7 @@ Written: নোট "নতুন ডিজাইনের কাপড়ের 
                             }
                         }
                         val h = got.getOrNull()
-                        val good = h != null && c.ok(h) && (c.tool == null || c.tool in phone.looked || told.brief && c.tool in setOf("day_report", "list_tasks") && h.looked)
+                        val good = h != null && c.ok(h) && (c.tool == null || c.tool in phone.looked || c.tool in setOf("day_report", "list_tasks") && h.looked)
                         Triple(slim to good, tokens, "${if (good) "OK " else "BAD"} ${if (slim) "slim" else "full"} ${System.currentTimeMillis() - start}ms in=$tokens out=$written kept=$kept $sent looked=${phone.looked} «${c.said}»\n     " +
                             (got.exceptionOrNull()?.toString() ?: "${h!!.say} | ${h.shown} | ask=${h.ask} | ${h.cards.map { it.second.kind.name + " " + it.second.title + " " + (it.second.amountMinor ?: "") + " " + it.second.date + " " + it.second.time }} | ${h.changes} | remember=${h.remember} skill=${h.skill?.name} removed=${h.removed} save=${h.save}") +
                             (if (good) "" else "\n     !!") + (if (good && replies.size == 1) "" else replies.joinToString("") { "\n     >> " + it.take(900) }))

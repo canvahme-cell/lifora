@@ -118,7 +118,7 @@ class Understanding @Inject constructor(
         val skills = if (talk == null) emptyMap() else agent.usable().mapIndexed { i, s -> "s${i + 1}" to s }.toMap()
         // The same sort of request again and again: worth a skill, if the user has not said no to it.
         val alike = if (talk == null) emptyList() else similar(earlier, text).takeIf { l -> l.size >= 2 && similar(agent.skillsDeclined(), text).isEmpty() }.orEmpty()
-        val told = Told(open = if (alike.isEmpty()) emptyList() else listOf(Rule.TEACH), brief = true)
+        val told = Told(open = if (alike.isEmpty()) emptyList() else listOf(Rule.TEACH))
         val habits = habits(lists, text)
         val rules = smart.rules.value.map { rule(it, lists) }
         val defaults = defaults(place, lists)

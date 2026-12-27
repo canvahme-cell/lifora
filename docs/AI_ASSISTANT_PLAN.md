@@ -246,13 +246,13 @@ offer cards are gone.
   an entry could be missing in it; for an answer to a question that goes without the rules for entries, and at low effort the first time.
 - `list_tasks` for today brings the first five late and undated tasks along, so the AI has no reason to look a second time.
 - Between midnight and four the AI is told that "today" in a question about what was done is the day that just ended.
-- **Short rules first (0.40.0, not yet measured with a real AI).** The aim is 1,500 to 2,000 tokens for an ordinary message, sent and received.
-  Every message starts with `Rules.brief`, which says in few words how to add, answer and change; {"more":["all"]} brings the full rules.
-  Without the user's own lists the instructions are 4,053 characters instead of 10,363. Today and yesterday (`AssistantTools.glance`) go
-  along with what is said to the assistant, so a question about them takes one call. Fewer earlier entries, corrections and memories go along.
+- **Today goes along (0.40.0).** How today and yesterday stand (`AssistantTools.glance`) goes with what is said to the assistant, so a question
+  about them mostly takes one call. Measured with Claude Haiku 5.5: 91 of 91 commands and twice 25 of 25 talks right, 3,440 tokens for a
+  command and 4,290 to 5,250 for a talk (median, sent and received). Fewer earlier entries, corrections and memories go along.
+- **Short rules were tried and are not used** (`Rules.brief`, `LIFORA_AI_RULES=brief` in the live tests). The shortest took 2,240 tokens a command
+  but got 75 of 91 right; with the kinds explained in full 2,650 tokens, 83 to 85 of 91 right and 22 of 25 talks.
 - Answers after a look, and later words of a talk, were always asked for at medium effort, though the live tests measured low. Now they are
   low as well; only a correction is asked for with more thought.
-- To compare: `LIFORA_AI_RULES=full` gives the live tests the rules as they were.
 - **Embeddings** are left for later: they help where the words differ and the meaning is the same (many notes, old talks, more than 40
   memories). They do not help with days, sums and lists of tasks, which the phone looks up exactly. Before that: a small model tried
   on Bangla, on the phone, without anything from the Vault.

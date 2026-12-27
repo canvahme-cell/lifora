@@ -286,6 +286,8 @@ data class AiReading(
             if ("<function=" in reply) calls(reply)?.let { return it }
             val start = reply.indexOf('{')
             val end = reply.lastIndexOf('}')
+            // A look-up in a form of its own that says nothing: no words for the user.
+            if (start < 0 && ("<tool_call>" in reply || "<parameter" in reply)) return null
             if (talking && start < 0 && reply.isNotBlank()) return AiReading(say = reply.trim())
             if (start < 0) return null
             val body = if (end > start) reply.substring(start, end + 1) else ""
