@@ -201,6 +201,7 @@ private fun StepLine(u: AiUsageEntity) {
     val ext = LiforaThemeExtras.colors
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val step = when (u.step) {
+        AiStep.SORT.name -> R.string.ai_step_sort
         AiStep.UNDERSTAND.name -> R.string.ai_step_understand
         AiStep.RULES.name -> R.string.ai_step_rules
         AiStep.ANSWER.name -> R.string.ai_step_answer

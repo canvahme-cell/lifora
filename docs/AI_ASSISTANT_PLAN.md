@@ -249,6 +249,15 @@ offer cards are gone.
 - **Today goes along (0.40.0).** How today and yesterday stand (`AssistantTools.glance`) goes with what is said to the assistant, so a question
   about them mostly takes one call. Measured with Claude Haiku 5.5: 91 of 91 commands and twice 25 of 25 talks right, 3,440 tokens for a
   command and 4,290 to 5,250 for a talk (median, sent and received). Fewer earlier entries, corrections and memories go along.
+- **Two steps: sort first (0.42.0).** A first request of about 550 tokens only asks the AI what sorts of things a message holds (`Rules.sorter`,
+  `Sort`); then only the rules and lists for those go along, each in full (`Rules.everyday(sorts)`). Unsure, unreadable or something rare: every rule,
+  as before; the AI can still ask for all (`{"more":["all"]}`), and an action of another sort brings them too. Cards on the screen skip the sorting.
+  Measured with Claude Haiku 5.5: talking 90 and 90 of 91 commands and 25 and 24 of 25 talks, about 2,300 tokens for a command (3,340 before, and
+  one in ten took 7,000, now 2,500) and 3,400 for a talk (4,560); Inbox 88 and 87 of 91 at about 1,900. A command takes 1.3 s in place of 0.85 s.
+  The last two examples in the sorter came after these runs and were only measured in part: the key ran out. Money left: long rules mostly came
+  from the cache before, so the price falls less than the tokens.
+- **Thinking off with other services (0.42.0).** OpenRouter `reasoning.enabled=false`, NVIDIA `enable_thinking=false`, others `reasoning_effort`,
+  Gemini `thinkingConfig`; one that refuses (HTTP 400 or 422) is asked without, and that is remembered. Not tried with a real key.
 - **No hidden thinking for a first answer (0.41.0).** `ClaudeProvider` turns it off for quick requests, for models that allow it (Claude Haiku 5.5);
   it stays on where an answer has to be put right (`careful`). Measured with the final rules: 90 and 89 of 91 commands, 25 and 23 of 25 talks right
   (three runs before that: 90, 87, 88 and 24, 25, 24); a reply takes about 60 tokens in place of 250, a command 0.85 s in place of 1.5 s.

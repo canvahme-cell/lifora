@@ -123,7 +123,7 @@ Written: নোট "নতুন ডিজাইনের কাপড়ের 
                 async {
                     gate.withPermit {
                         val phone = Phone()
-                        val told = Told(brief = System.getenv("LIFORA_AI_RULES") == "brief")
+                        val told = Told(brief = System.getenv("LIFORA_AI_RULES") == "brief", sortFirst = System.getenv("LIFORA_AI_RULES") == null)
                         val sent = ArrayList<String>(); val replies = ArrayList<String>()
                         var tokens = 0L; var kept = 0L; var written = 0L
                         val start = System.currentTimeMillis()

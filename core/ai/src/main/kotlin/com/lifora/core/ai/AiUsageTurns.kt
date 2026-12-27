@@ -4,6 +4,8 @@ import com.lifora.core.database.entity.AiUsageEntity
 
 /** What one request to the AI is for, within one message of the user. */
 enum class AiStep {
+    /** It only says what sorts of things the message holds. */
+    SORT,
     /** It works out what they mean: it either answers at once, or says what it needs. */
     UNDERSTAND,
     /** It goes on with the rules it asked for. */

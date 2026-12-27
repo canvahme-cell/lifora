@@ -118,7 +118,7 @@ class Understanding @Inject constructor(
         val skills = if (talk == null) emptyMap() else agent.usable().mapIndexed { i, s -> "s${i + 1}" to s }.toMap()
         // The same sort of request again and again: worth a skill, if the user has not said no to it.
         val alike = if (talk == null) emptyList() else similar(earlier, text).takeIf { l -> l.size >= 2 && similar(agent.skillsDeclined(), text).isEmpty() }.orEmpty()
-        val told = Told(open = if (alike.isEmpty()) emptyList() else listOf(Rule.TEACH))
+        val told = Told(sortFirst = true, open = if (alike.isEmpty()) emptyList() else listOf(Rule.TEACH))
         val habits = habits(lists, text)
         val rules = smart.rules.value.map { rule(it, lists) }
         val defaults = defaults(place, lists)
@@ -245,6 +245,8 @@ class Understanding @Inject constructor(
             val who = p.person?.let { said -> if (people.any { Names.same(it, said) }) said else people.filter { Names.spelledOtherwise(it, said) }.singleOrNull() ?: said }
             return p.copy(
                 person = who,
+                // The Vault knows projects by name, not by the code of the list.
+                secret = p.secret?.let { d -> d.project?.trim()?.lowercase()?.let { projects[it] }?.let { d.copy(project = it.name) } ?: d },
                 projectId = find(projects, p.projectId, "project"),
                 accountId = find(accounts, p.accountId, "account"),
                 toAccountId = find(accounts, p.toAccountId, "toAccount"),
@@ -352,14 +354,29 @@ class Understanding @Inject constructor(
             }
             val message = before + text + found + (if (digits == BanglaLatin.digitsToAscii(text)) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters. A name or number said right after them belongs to the same value: \"এম কে হাসান\" is mkhasan)")
             suspend fun open(skill: String) = hands?.skill(skill)?.let { findings.append("\n\nThe skill $skill, which you follow now:\n").append(it) }
-            fun withFindings(end: String) = (if (given.isEmpty()) "" else "${AiShare.APP_NOW}$given${AiShare.THEY_SAY}") + message + (if (findings.isEmpty()) "" else "\n\n---\nThe phone looked for you:$findings\n\n$end")
+            fun withFindings(end: String) = (if (given.isEmpty() || told.sorts != null && Rule.KNOW !in told.open) "" else "${AiShare.APP_NOW}$given${AiShare.THEY_SAY}") + message + (if (findings.isEmpty()) "" else "\n\n---\nThe phone looked for you:$findings\n\n$end")
             if (follow != null) open(follow)
             val opened = mutableSetOf(follow)
+            // First the AI sorts it, in a very small request; what is about the cards or things on the screen needs all of it anyway.
+            if (told.sortFirst && follow == null && talk.cards.isEmpty() && talk.seen.isEmpty() && talk.waiting.isEmpty()) {
+                told.sorting = true
+                told.step = AiStep.SORT
+                val sorts = Sort.read(ask(message, false))?.filter { talking || it.entry || it.rule?.kind != null }?.toSet()?.takeIf { it.isNotEmpty() }
+                told.sorting = false
+                told.step = AiStep.UNDERSTAND
+                if (sorts != null) {
+                    told.sorts = sorts
+                    told.everyday = sorts.any { it.entry }
+                    told.open += sorts.mapNotNull { it.rule }
+                }
+            }
+            /** The rest of the rules after all. */
+            fun all() { told.sorts = null; told.everyday = true; told.brief = false }
             var reply = ask(withFindings(GO_ON), false)
             var reading = AiReading.parse(reply, talking)
             var doubted = false
             var fixed = 0
-            var adds = talk.cards.isNotEmpty()
+            var adds = talk.cards.isNotEmpty() || told.sorts?.any { it.entry } == true
             // What it gave to remember or forget before it had the rest it needed.
             val early = ArrayList<AiReading>()
             suspend fun again(end: String = GO_ON, careful: Boolean = false) {
@@ -376,7 +393,10 @@ class Understanding @Inject constructor(
                 // The rules it asks for, or needs for what it gave.
                 val missing = r?.more.orEmpty().mapNotNull { Rule.of(it) }.filter { talking || it.kind != null || it == Rule.ALL } + Rule.entries.filter { it.kind in sorts } - told.open
                 wanted += r?.more.orEmpty().mapNotNull { Rule.of(it) }
-                if (Rule.ALL in missing) { told.brief = false; adds = true }
+                if (Rule.ALL in missing) { all(); adds = true }
+                // Something of a sort whose rules it did not have.
+                val beyond = told.sorts?.let { have -> r?.adds == true && have.none { it.entry } || sorts.any { k -> Sort.of(k)?.let { it !in have } == true } } == true
+                if (beyond) all()
                 val skill = r?.skill?.trim()?.takeIf { it.isNotEmpty() && it !in opened }
                 if (hands != null && r != null && (r.look.isNotEmpty() || skill != null) && looks + own <= LOOKS) {
                     val names = skill == null && r.look.all { it.tool.trim() in OWN }
@@ -393,14 +413,14 @@ class Understanding @Inject constructor(
                     again(if (looks + own > LOOKS) "You cannot look up more. Answer now, and say so if something is missing." else GO_ON)
                     continue
                 }
-                if (r != null && (missing.isNotEmpty() || adds && !told.everyday)) {
+                if (r != null && (missing.isNotEmpty() || beyond || adds && !told.everyday)) {
                     early += r
                     told.open += missing
                     again()
                     continue
                 }
                 // An answer about their data without having looked is a guess, unless it says itself that it is not about that.
-                if (hands != null && r != null && r.onlyTalks && r.stray.isEmpty() && told.open.none { it in wanted } && !r.chat && !fromNow(r) && looks == 0 && named == null && !doubted) {
+                if (hands != null && r != null && r.onlyTalks && r.stray.isEmpty() && told.open.none { it in wanted } && !r.chat && told.sorts?.all { it == Sort.TALK || it == Sort.REMEMBER || it == Sort.LOCK } != true && !fromNow(r) && looks == 0 && named == null && !doubted) {
                     doubted = true
                     told.step = AiStep.CHECK
                     reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n${reply.take(2_500)}\n\nYou have looked nothing up. If this answer says anything about what is in the app (tasks, money, a day, what was or was not done…) or about something said earlier that you do not have, or they asked for it, give a look now. If they told of something to keep, spend, buy or do, give its actions. If neither, give the same answer again with \"chat\":true.", true)
@@ -414,7 +434,7 @@ class Understanding @Inject constructor(
                 told.step = AiStep.CHECK
                 // Nothing to go on: every rule for entries goes along now. Not when it was answering a question: then only the form was wrong.
                 val answering = looks > 0 && !adds && r?.actions.orEmpty().isEmpty()
-                if (!answering && (r == null || r.actions.isEmpty() && !r.answers)) { told.everyday = true; told.brief = false }
+                if (!answering && (r == null || r.actions.isEmpty() && !r.answers)) all()
                 // Told exactly what was wrong.
                 reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n${reply.take(2_500)}\n\nProblems with it:\n- ${problems.joinToString("\n- ")}\nGive the corrected JSON object only.", !answering || fixed > 1)
                 // A correction that cannot be read (cut off, say) does not take away the answer there was.
@@ -593,12 +613,17 @@ class Understanding @Inject constructor(
             /** What the message is about, in their words: of long lists only what fits it goes along. Null: everything. */ about: String? = null): Brief {
             fun Map<String, Lists.Named>.lines() = if (isEmpty()) "(none)" else entries.joinToString("; ") { (code, n) -> "$code = ${n.name}" + if (n.info.isBlank()) "" else " (${n.info})" }
             fun list(head: String, l: Collection<String>, line: (String) -> String = { "- $it" }) = if (l.isEmpty()) "" else "\n\n$head\n" + l.joinToString("\n", transform = line)
+            if (told.sorting) return Brief(listOf(Rules.sorter(talking, skills.entries.take(FEW).map { it.value.take(70) })), "", mapOf(AiShare.RULES to Rules.sorter(talking, emptyList())))
             val everyday = told.everyday
+            // Sorted: how to look or what to remember goes along by itself, and only when it is wanted.
+            val apart = !everyday || told.sorts != null
+            val know = apart && tools != null && Rule.KNOW in told.open && Rule.ANSWER !in told.open
+            val money = everyday && told.has(Sort.MONEY)
             val login = Rule.LOGIN in told.open
             // Always the same words, so that they need not be paid in full each time: nothing of the user's or of the moment in them.
             val brief = told.brief && everyday
-            val core = if (brief) Rules.brief(talking) + (if (tools == null) "" else "\nTools (dates yyyy-MM-dd, ? may be left out): ${AssistantTools.SHORT}") else Rules.core(talking) + if (everyday) Rules.index(tools, remembering) + Rules.everyday else ""
-            val parts = told.open.filterNot { brief && (it == Rule.ANSWER || it == Rule.CHANGE) }.joinToString("") { Rules.of(it, talking) } + (if (everyday) "" else (if (login) "\n" + Rules.NAMES else "") +
+            val core = if (brief) Rules.brief(talking) + (if (tools == null) "" else "\nTools (dates yyyy-MM-dd, ? may be left out): ${AssistantTools.SHORT}") else Rules.core(talking) + if (everyday) (if (told.sorts == null) Rules.index(tools, remembering) + Rules.everyday() else Rules.everyday(told.sorts)) else ""
+            val parts = told.open.filterNot { brief && (it == Rule.ANSWER || it == Rule.CHANGE) }.joinToString("") { Rules.of(it, talking) } + (if (know) Rules.knowOnly(tools.orEmpty()) else "") + (if (apart && Rule.KEEP in told.open) Rules.keepOnly(remembering) else "") + (if (everyday) "" else (if (login) "\n" + Rules.NAMES else "") +
                 (if (tools != null && (Rule.ANSWER in told.open || Rule.TEACH in told.open)) "\n\nWhat can be looked up:\n$tools" else "") + Rules.LEFT)
             // Of a long list only what sounds like something they said; the AI can look for the rest.
             fun <T> some(l: List<T>, name: (T) -> String): List<T>? = if (about == null || l.size <= FEW) null else Picker.named(l, about, SOME, name)
@@ -612,25 +637,25 @@ class Understanding @Inject constructor(
             // A project may also be meant without its name: the doctor, for "মায়ের চিকিৎসা".
             val someProjects = (if (everyday) some(every) { it.value.name } else null)?.let { (it + Picker.alike(every, about.orEmpty(), SOME / 2) { p -> p.value.name }).distinct().take(SOME) }
             val someNames = if (everyday || login) some(more) { it } else null
-            val skilled = tools != null && (everyday || Rule.TEACH in told.open)
+            val skilled = tools != null && (everyday && told.sorts == null || Rule.TEACH in told.open)
             // The ones used most stand first; of the others only those that seem to fit.
             val often = if (about == null || skills.size <= FEW) skills else skills.entries.take(if (brief) 2 else SOME / 2).associate { it.key to it.value }
             val fitting = if (often.size == skills.size) emptyMap() else Picker.alike(skills.entries.filter { it.key !in often }, about.orEmpty(), SOME / 2) { it.value }.associate { it.key to it.value }
-            val theirs = (if (!everyday) "" else """
+            val theirs = (if (!everyday) "" else (if (!money) "\n" else """
 
 Accounts: ${lists.accounts.lines()}
 Businesses: ${lists.businesses.lines()}
 Categories for EXPENSE: ${(lists.categories - income.keys).short()}
-Categories for INCOME: ${income.short()}""" + (if (somePeople != null) "" else "\nPeople: ${lists.people.joinToString(", ").ifEmpty { "(none)" }}") + (if (someProjects != null) "" else "\nProjects: ${lists.projects.lines()}")) +
+Categories for INCOME: ${income.short()}""") + (if (somePeople != null) "" else "\nPeople: ${lists.people.joinToString(", ").ifEmpty { "(none)" }}") + (if (someProjects != null || !told.has(Sort.TASK) && !told.has(Sort.NOTE)) "" else "\nProjects: ${lists.projects.lines()}")) +
                 (if (!everyday && !login || more.isEmpty() || someNames != null) "" else "\n${if (everyday) "More names" else "Names"} they use: ${more.joinToString(", ")}") +
                 (if (login) "\n\nWhat is in the Vault (names and open facts; filled places hold something you may not see):\n" + vaultLines(vault, vaultWaiting) else "") +
                 (if (everyday) list("The user's own standing rules, which come first:", rules) else "") +
-                (if (everyday) list("Their defaults, filled in by the app when you leave account or business out:", defaults) else "") +
+                (if (money) list("Their defaults, filled in by the app when you leave account or business out:", defaults) else "") +
                 (if (skilled) list("Their skills: ways of working they keep. When one fits, first give {\"skill\":\"s1\"}, with look if you already know what you need; you then get how it goes, and follow it within these rules.", often.map { (c, t) -> "$c = $t" }) { it } else "")
             // Chosen for these words, or true only now.
             val picked = listOfNotNull(
                 somePeople?.let { "People (${it.size} of ${lists.people.size}): ${it.joinToString(", ").ifEmpty { "-" }}" },
-                someProjects?.let { "Projects (${it.size} of ${lists.projects.size}): ${it.joinToString("; ") { (c, n) -> "$c = ${n.name}" }.ifEmpty { "-" }}" },
+                someProjects?.takeIf { told.has(Sort.TASK) || told.has(Sort.NOTE) }?.let { "Projects (${it.size} of ${lists.projects.size}): ${it.joinToString("; ") { (c, n) -> "$c = ${n.name}" }.ifEmpty { "-" }}" },
                 someNames?.let { "Names (${it.size} of ${more.size}): ${it.joinToString(", ").ifEmpty { "-" }}" },
             )
             val chosen =
@@ -640,7 +665,7 @@ Categories for INCOME: ${income.short()}""" + (if (somePeople != null) "" else "
             val learned =
                 (if (everyday || login) list("Names as they were misheard before = as they are written:", fixes) else "") +
                 (if (everyday) list("They corrected your earlier answers (what you gave → what they wanted). Learn what they mean and do not repeat such mistakes:", corrections) else "") +
-                (if (everyday) list("How they filed earlier entries (also a sign of how they like titles written):", habits) else "") +
+                (if (money) list("How they filed earlier entries (also a sign of how they like titles written):", habits) else "") +
                 list("What you remember about them, because they said so (use it when it helps, without reciting it):", memories.map { (c, t) -> "$c = $t" }) { it }
             val today = chosen + learned +
                 (if (alike.isEmpty() || Rule.TEACH !in told.open) "" else list("They asked much the same before:", alike.map { it.take(200) }) + "\nIf this is a way of working that comes back and none of the skills covers it, finish what they ask now and also give a newSkill for it; they decide whether to keep it.") +

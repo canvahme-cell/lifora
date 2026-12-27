@@ -92,6 +92,48 @@ class AgentTalkTest {
         say("""{"more":["all"]}""", """{"actions":[{"kind":"TASK","title":"দোকান"}]}""")
         assertEquals(listOf("BRIEF", "EVERYDAY+ALL"), rules)
     }
+
+    @Test
+    fun itSortsFirstAndThenGetsOnlyTheRulesForThat() {
+        val first = { Told(sortFirst = true) }
+        val glance = "Today 2026-12-25: 0 tasks open"
+        fun say(said: String, vararg r: String): Understanding.Heard = runBlocking {
+            val i = r.iterator(); rules.clear(); sent.clear(); steps.clear()
+            val t = first()
+            Understanding.hear(said, lists, today, talking = true, hands = hands, told = t, glance = glance) { p, _ -> sent += p; rules += t.toString(); steps += t.step; i.next() }.also { assertFalse(i.hasNext()) }
+        }
+        val task = """{"actions":[{"kind":"TASK","title":"বিল দেওয়া","date":"2026-12-26","time":"08:30","alarm":true}]}"""
+        assertEquals(1, say("কাল সাড়ে আটটায় বিলের অ্যালার্ম", """{"sort":["TASK"]}""", task).cards.size)
+        assertEquals(listOf("SORT", "TASK"), rules)
+        assertEquals(listOf(AiStep.SORT, AiStep.UNDERSTAND), steps)
+        assertTrue("today's tasks go along only with a question", sent.none { glance in it })
+        say("আজ কী বাকি?", """{"sort":["ASK"]}""", """{"say":"কিছু বাকি নেই।","now":true}""")
+        assertEquals(listOf("SORT", "KNOW"), rules)
+        assertTrue(glance in sent.last() && glance !in sent.first())
+        say("হ্যালো", """{"sort":["TALK"]}""", """{"say":"হ্যালো!"}""")
+        assertEquals("small talk needs no second look", listOf("SORT", "KEEP"), rules)
+
+        say("বিল আর চা ২০", """{"sort":["TASK"]}""", """{"more":["all"]}""", task)
+        assertEquals("it can still have them all", listOf("SORT", "TASK", "EVERYDAY+ALL"), rules)
+        say("চা ২০", """{"sort":["NOTE"]}""", """{"actions":[{"kind":"EXPENSE","title":"চা","amount":20}]}""", """{"actions":[{"kind":"EXPENSE","title":"চা","amount":20}]}""")
+        assertEquals("sorted wrongly: the rest goes along", listOf("SORT", "NOTE", "EVERYDAY"), rules)
+        listOf("""{"sort":["OTHER"]}""", """{"sort":["TASK","SOMETHING"]}""", "I think", "").forEach { r ->
+            say("কাল বিল", r, task)
+            assertEquals("unsure or unreadable: all of them", listOf("SORT", "EVERYDAY"), rules)
+        }
+    }
+
+    @Test
+    fun aSortedMessageTakesALotLess() {
+        fun size(t: Told) = Understanding.prompt(LocalDateTime.of(2026, 12, 27, 9, 0), lists, emptyList(), emptyList(), talking = true, tools = Understanding.TOOLS, told = t, about = "চা").text
+        val all = size(Told())
+        val sorting = size(Told().also { it.sorting = true })
+        Sort.entries.filter { it.entry }.forEach { s ->
+            val t = size(Told().also { it.sorts = setOf(s) })
+            assertTrue("$s ${sorting.length} + ${t.length} of ${all.length}", sorting.length + t.length < all.length * 0.8)
+            assertEquals("categories only for money", s == Sort.MONEY, "Categories for EXPENSE" in t)
+        }
+    }
     private lateinit var told: Told
 
     @Test

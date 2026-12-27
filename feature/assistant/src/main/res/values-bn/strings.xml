@@ -81,6 +81,7 @@
     <string name="ai_share_now">আজ ও গতকাল</string>
     <string name="ai_share_said">আপনার কথা</string>
     <string name="ai_share_found">খুঁজে আনা তথ্য</string>
+    <string name="ai_step_sort">কী ধরনের কথা, তা চেনা</string>
     <string name="ai_step_understand">বোঝা</string>
     <string name="ai_step_rules">চাওয়া নিয়ম দেখে করা</string>
     <string name="ai_step_answer">উত্তর</string>

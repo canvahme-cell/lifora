@@ -74,6 +74,8 @@ class UnderstandingFlowTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.method != "POST") return MockResponse().setResponseCode(404)
                 val body = request.body.readUtf8()
+                // The first request only sorts: "hard to say" brings all the rules, as these replies expect.
+                if ("You sort what one person says" in body) return MockResponse().setHeader("Content-Type", "application/json").setBody("""{"choices":[{"message":{"role":"assistant","content":"{\"sort\":[\"OTHER\"]}"}}],"usage":{"prompt_tokens":500,"completion_tokens":9}}""")
                 asked += body
                 // The AI answers with the codes it was given; here @name@ stands for the code of that account or business.
                 val answer = Regex("@(.+?)@").replace(answers.poll() ?: answer) { m -> Regex("([ab]\\d+) = " + Regex.escape(m.groupValues[1]) + "( \\(|;|\\\\n)").find(body)!!.groupValues[1] }

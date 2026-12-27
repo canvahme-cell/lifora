@@ -75,6 +75,30 @@ class ProvidersTest {
     }
 
     @Test
+    fun quickAnswersAreAskedForWithoutThinking() = runBlocking {
+        val ok = """{"choices":[{"message":{"role":"assistant","content":"ok"}}],"usage":{"prompt_tokens":10,"completion_tokens":1}}"""
+        suspend fun ask(p: ChatProvider, model: String, quick: Boolean = true) = p.chat(model, "k", "s", listOf(ChatTurn("user", "x")), emptyList(), executor, 1, quick).text
+        fun sent() = server.takeRequest().body.readUtf8()
+        val router = OpenRouterProvider(server.url("/openrouter.ai/v1").toString())
+        repeat(2) { server.enqueue(json(ok)) }
+        ask(router, "nvidia/nemotron-3.5-super-vl:free")
+        assertTrue("\"reasoning\":{\"enabled\":false}" in sent())
+        ask(router, "nvidia/nemotron-3.5-super-vl:free", quick = false)
+        assertTrue("what has to be put right is thought over", "reasoning" !in sent())
+
+        val other = OpenAiCompatibleProvider(server.url("/v1").toString())
+        server.enqueue(json(ok))
+        ask(other, "nvidia/nemotron-3.5")
+        assertTrue("\"enable_thinking\":false" in sent())
+        repeat(2) { server.enqueue(MockResponse().setResponseCode(400).setBody("unknown field reasoning_effort")) }
+        repeat(2) { server.enqueue(json(ok)) }
+        assertEquals("a service that does not know it is asked plainly", "ok", ask(other, "old-model"))
+        assertEquals(listOf(true, true, false), List(3) { "reasoning_effort" in sent() })
+        ask(other, "old-model")
+        assertTrue("and that is remembered", "reasoning_effort" !in sent())
+    }
+
+    @Test
     fun geminiWritesDownSpeech() = runBlocking {
         server.enqueue(json("""{"candidates":[{"content":{"parts":[{"text":" আজ ৫৫০ টাকা খরচ "}]}}],"usageMetadata":{"promptTokenCount":204,"candidatesTokenCount":18}}"""))
         // Nobody spoke: the model answers without any words.

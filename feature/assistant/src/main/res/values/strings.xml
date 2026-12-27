@@ -81,6 +81,7 @@
     <string name="ai_share_now">Today and yesterday</string>
     <string name="ai_share_said">Your words</string>
     <string name="ai_share_found">Looked up</string>
+    <string name="ai_step_sort">What sort of thing it is</string>
     <string name="ai_step_understand">Understanding you</string>
     <string name="ai_step_rules">With the rules it asked for</string>
     <string name="ai_step_answer">Answer</string>

@@ -52,6 +52,37 @@ internal fun post(url: String, headers: Map<String, String>, body: JsonObject, t
     }
 }
 
+/** How each service is told not to think first, the best way at the front. */
+private fun quiet(url: String, model: String): List<JsonObject> {
+    fun json(s: String) = JSON.parseToJsonElement(s).jsonObject
+    val nvidia = json("""{"chat_template_kwargs":{"enable_thinking":false}}""")
+    return when {
+        "openrouter.ai" in url -> listOf(json("""{"reasoning":{"enabled":false}}"""), json("""{"reasoning":{"effort":"low"}}"""))
+        "nvidia.com" in url || "nemotron" in model.lowercase() -> listOf(nvidia)
+        else -> listOf(json("""{"reasoning_effort":"none"}"""), json("""{"reasoning_effort":"low"}"""))
+    }
+}
+
+private val GEMINI_QUIET = listOf("""{"thinkingLevel":"minimal"}""", """{"thinkingBudget":0}""").map { JSON.parseToJsonElement("""{"generationConfig":{"thinkingConfig":$it}}""").jsonObject }
+
+/** Which of the ways a model took, by address and model, so that a refused one is tried only once. */
+private val taken = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+/** Sends with the first of [ways] that the service accepts; with none of them when it knows none. */
+private fun withoutThinking(url: String, model: String, ways: List<JsonObject>, send: (JsonObject) -> JsonObject): JsonObject {
+    if (ways.isEmpty()) return send(JsonObject(emptyMap()))
+    var i = taken["$url|$model"] ?: 0
+    while (true) {
+        try {
+            return send(ways.getOrNull(i) ?: JsonObject(emptyMap())).also { taken["$url|$model"] = i }
+        } catch (e: AiException) {
+            val refused = e.kind == AiException.Kind.SERVER && (e.message.orEmpty().startsWith("HTTP 400") || e.message.orEmpty().startsWith("HTTP 422"))
+            if (!refused || i >= ways.size) throw e
+            i++
+        }
+    }
+}
+
 /** OpenAI chat-completions format, also used by OpenRouter. */
 open class OpenAiCompatibleProvider(private val url: String, private val extraHeaders: Map<String, String> = emptyMap()) : ChatProvider {
     /** Models to try after [model] when it is busy (OpenRouter switches by itself within one request). */
@@ -109,7 +140,7 @@ open class OpenAiCompatibleProvider(private val url: String, private val extraHe
                 put("messages", JsonArray(messages))
                 if (tools.isNotEmpty()) put("tools", toolJson)
             }
-            val res = retryBusy { post(url, mapOf("Authorization" to "Bearer $apiKey") + extraHeaders, body) }
+            val res = retryBusy { withoutThinking(url, model, if (lowEffort) quiet(url, model) else emptyList()) { post(url, mapOf("Authorization" to "Bearer $apiKey") + extraHeaders, JsonObject(body + it)) } }
             res["usage"]?.jsonObject?.let { u ->
                 inT += u["prompt_tokens"]?.jsonPrimitive?.longOrNull ?: 0
                 kept += (u["prompt_tokens_details"] as? JsonObject)?.get("cached_tokens")?.jsonPrimitive?.longOrNull ?: 0
@@ -262,8 +293,8 @@ class GeminiProvider @Inject constructor() : ChatProvider {
                 put("contents", JsonArray(contents))
                 if (tools.isNotEmpty()) put("tools", toolJson)
             }
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
-            val res = post(url, mapOf("x-goog-api-key" to apiKey), body)
+            val url = "$base/v1beta/models/$model:generateContent"
+            val res = withoutThinking(url, model, if (lowEffort) GEMINI_QUIET else emptyList()) { post(url, mapOf("x-goog-api-key" to apiKey), JsonObject(body + it)) }
             res["usageMetadata"]?.jsonObject?.let { u ->
                 inT += u["promptTokenCount"]?.jsonPrimitive?.longOrNull ?: 0
                 kept += u["cachedContentTokenCount"]?.jsonPrimitive?.longOrNull ?: 0

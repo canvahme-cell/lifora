@@ -172,12 +172,12 @@ class UnderstandingLiveTest {
         val lines = (if (LongLists.on) named + cases else cases).filter { only == null || only.containsMatchIn(it.said) }.mapIndexed { i, c ->
             async {
                 // Services count requests by the minute.
-                kotlinx.coroutines.delay(i * 1_250L)
+                kotlinx.coroutines.delay(i * 2_100L)
                 gate.withPermit {
                     val start = System.currentTimeMillis()
                     val sent = ArrayList<String>(); val replies = ArrayList<String>()
                     val got = runCatching {
-                        val told = Told(brief = System.getenv("LIFORA_AI_RULES") == "brief")
+                        val told = Told(brief = System.getenv("LIFORA_AI_RULES") == "brief", sortFirst = System.getenv("LIFORA_AI_RULES") == null)
                         Understanding.hear(c.said, lists, now.toLocalDate(), told = told, talking = talking, hands = hands.takeIf { talking }, glance = if (talking) LongLists.GLANCE else "") { prompt, careful ->
                             val system = Understanding.prompt(now, lists, habits, emptyList(), names = LongLists.names, skills = if (LongLists.on && talking) LongLists.skills else emptyMap(), about = c.said.takeUnless { LongLists.whole }, locks = "one-time lock at 2026-12-24 15:00; every day at 00:30", talking = talking, tools = Understanding.TOOLS.takeIf { talking }, told = told)
                             val r = provider.chat(model, key!!, system.text, listOf(ChatTurn("user", prompt)), emptyList(), { _, _ -> "" }, 1, !careful, system.same)

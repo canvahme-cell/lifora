@@ -81,7 +81,10 @@ class AssistantFlowTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.method != "POST") return MockResponse().setResponseCode(404)
-                asked += request.body.readUtf8()
+                val body = request.body.readUtf8()
+                // The first request only sorts: "hard to say" brings all the rules, as these replies expect.
+                if ("You sort what one person says" in body) return MockResponse().setHeader("Content-Type", "application/json").setBody("""{"choices":[{"message":{"role":"assistant","content":"{\"sort\":[\"OTHER\"]}"}}],"usage":{"prompt_tokens":500,"completion_tokens":9}}""")
+                asked += body
                 val answer = answers.poll() ?: return MockResponse().setResponseCode(500)
                 return MockResponse().setHeader("Content-Type", "application/json").setBody("""{"choices":[{"message":{"role":"assistant","content":"${answer.replace("\"", "\\\"")}"}}],"usage":{"prompt_tokens":3000,"completion_tokens":60}}""")
             }
@@ -149,7 +152,7 @@ class AssistantFlowTest {
         println("sent: " + asked.map { it.length })
         assertTrue("an answer goes without the rules for adding", "EXPENSE money spent" in asked[0] && "EXPENSE money spent" !in asked[1])
         val turns = runBlocking { com.lifora.core.ai.UsageTurn.of(assistant.recentUsage().first()) }
-        assertEquals("the question with its two steps, and the change", listOf(listOf("UNDERSTAND"), listOf("UNDERSTAND", "ANSWER")), turns.map { t -> t.calls.map { it.step } })
+        assertEquals("the question with its steps, and the change", listOf(listOf("UNDERSTAND"), listOf("SORT", "UNDERSTAND", "ANSWER")), turns.map { t -> t.calls.map { it.step } })
         assertEquals("what was sent is told by its parts", true, turns.all { t -> t.calls.all { c -> com.lifora.core.ai.AiShare.read(c.shares).any { it.first == com.lifora.core.ai.AiShare.RULES } } })
         assertEquals("both count as the assistant", setOf("ASSISTANT"), turns.map { it.job }.toSet())
         eventually("in the history") { talks.threads.first().singleOrNull()?.let { t -> talks.open(t.id)!!.lines.size == 5 } == true }
