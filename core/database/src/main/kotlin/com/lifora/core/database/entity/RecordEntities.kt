@@ -218,6 +218,8 @@ data class AiUsageEntity(
     @ColumnInfo(defaultValue = "") val step: String = "",
     /** The job it was done for, when that is not [task], whose models did it: a talk is first understood by those of the Inbox. */
     @ColumnInfo(name = "used_for", defaultValue = "") val usedFor: String = "",
+    /** About how many of [tokensIn] were rules, lists, memory and so on ("RULES:2650,LISTS:400"). Only sizes. */
+    @ColumnInfo(defaultValue = "") val shares: String = "",
 ) {
     /** The job it was done for. */
     val job: String get() = usedFor.ifEmpty { task }

@@ -50,6 +50,7 @@ import androidx.lifecycle.viewModelScope
 import com.lifora.core.ai.AiConnection
 import com.lifora.core.ai.AiException
 import com.lifora.core.ai.AiSettings
+import com.lifora.core.ai.AiShare
 import com.lifora.core.ai.AiStep
 import com.lifora.core.ai.AiTask
 import com.lifora.core.ai.AssistantRepository
@@ -218,6 +219,40 @@ private fun StepLine(u: AiUsageEntity) {
             style = MaterialTheme.typography.labelSmall, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         if (u.tokensKept > 0) Text(stringResource(R.string.ai_kept_n, f.number(u.tokensKept)), style = MaterialTheme.typography.labelSmall, color = ext.income, maxLines = 1)
+        SentShares(u)
+    }
+}
+
+/** What was sent, by what it is, the biggest first. */
+@Composable
+private fun SentShares(u: AiUsageEntity) {
+    val f = LocalAppFormatter.current
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val shares = AiShare.read(u.shares).sortedByDescending { it.second }
+    val most = shares.firstOrNull()?.second ?: return
+    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(stringResource(R.string.ai_shares), style = MaterialTheme.typography.labelSmall, color = quiet)
+        shares.forEach { (share, n) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(
+                        when (share) {
+                            AiShare.RULES -> R.string.ai_share_rules
+                            AiShare.LISTS -> R.string.ai_share_lists
+                            AiShare.MEMORY -> R.string.ai_share_memory
+                            AiShare.NOW -> R.string.ai_share_now
+                            AiShare.SAID -> R.string.ai_share_said
+                            AiShare.FOUND -> R.string.ai_share_found
+                        },
+                    ),
+                    style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(130.dp),
+                )
+                Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    Box(Modifier.fillMaxWidth((n.toFloat() / most).coerceIn(0.02f, 1f)).height(4.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), CircleShape))
+                }
+                Text(f.number(n), style = MaterialTheme.typography.labelSmall, color = quiet)
+            }
+        }
     }
 }
 

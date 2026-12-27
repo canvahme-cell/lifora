@@ -16,6 +16,7 @@ import com.anthropic.models.messages.MessageParam
 import com.anthropic.models.messages.OutputConfig
 import com.anthropic.models.messages.StopReason
 import com.anthropic.models.messages.TextBlockParam
+import com.anthropic.models.messages.ThinkingConfigDisabled
 import com.anthropic.models.messages.Tool
 import com.anthropic.models.messages.ToolResultBlockParam
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +73,8 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
                 .messages(messages)
                 .apply { if (sdkTools.isNotEmpty()) tools(sdkTools.map { com.anthropic.models.messages.ToolUnion.ofTool(it) }) }
                 .outputConfig(OutputConfig.builder().effort(if (lowEffort) OutputConfig.Effort.LOW else OutputConfig.Effort.MEDIUM).build())
+                // Hidden thinking is most of what a simple answer costs and takes; it is for what has to be put right.
+                .apply { if (lowEffort && canSkipThinking(model)) thinking(ThinkingConfigDisabled.builder().build()) }
                 // A refused request is re-run server-side on Anthropic's recommended fallback model.
                 .putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
                 .putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
@@ -189,4 +192,9 @@ class ClaudeProvider @Inject constructor() : ChatProvider {
     }
 
     private fun toPlain(e: JsonElement): Any? = Json.decodeFromJsonElement(AnySerializer, e)
+
+    companion object {
+        /** Other models think always, or refuse to be told not to. */
+        internal fun canSkipThinking(model: String) = "claude-haiku-5-5" in model
+    }
 }

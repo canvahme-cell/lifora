@@ -117,7 +117,7 @@ person: as in the list when it is the same person, else as said.
 project (TASK, NOTE, IDEA): the code, when it is clearly for that one.
 newProject, newAccount (with newAccountType ${AccountType.entries.joinToString("|") { it.name }}), newBusiness: the name of one to open, only when they told you to or agreed; then leave out the code.
 unsure: fields they should check because the message was unclear ("amount", "date", "title"…). Never guess silently.""" + NAMES + """
-Before you answer, check: is everything they mentioned there exactly once, each amount with its own thing, money spent told apart from money still to spend?
+Before you answer, check: is everything they mentioned there exactly once, each amount with its own thing, money spent told apart from money still to spend? Has every EXPENSE and INCOME its amount and its category (food to cook is groceries; the last, general one only when no other fits), every medicine among the items "medicine":true whatever its brand, every asked alarm "alarm":true? Something told to note is one NOTE, not money too.
 Examples (codes come from the lists):
 $EXAMPLES"""
 
@@ -156,7 +156,7 @@ Example: "আমাদের দোকানের অ্যাপের ম্�
     private const val LOCKING = """
 
 Rules for the phone's lock. Set, move or call it off always as an action: {"say":"৩০ মিনিট পর ফোন লক।","actions":[{"kind":"PHONE_LOCK","minutes":30}]}, no title.
-Its fields: minutes, time, date, repeat, days, stop, unsure. "After so long": minutes (0 is right now), without date and time. Once at a clock time: time (HH:mm, 24 hours), with date only when they said a day. Coming back: time with repeat DAILY, or WEEKLY with days in English (["FRIDAY"]). stop true calls it off: without repeat only the next one (also when they do not say which), with repeat the set times (the daily one: "stop":true,"repeat":"DAILY"); add time when they said which. To move or extend the lock that is set, give the new time worked out from what is set now. If they did not say when, put "time" in unsure, without asking."""
+Its fields: minutes, time, date, repeat, days, stop, unsure. "After so long": minutes (0 is right now), without date and time. Once at a clock time: time (HH:mm, 24 hours), with date only when they said a day. Coming back: time with repeat DAILY, or WEEKLY with days in English (["FRIDAY"]). stop true calls it off: without repeat only the next one (also when they do not say which), with repeat the set times (the daily one: "stop":true,"repeat":"DAILY"); add time when they said which. To move or extend the lock that is set, give the new time worked out from what is set now. If they did not say when, put "time" in unsure, without asking. When they only ask when it will lock, answer in say from what is set now, without an action."""
 
     private const val TEACHING = """
 

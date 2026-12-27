@@ -249,6 +249,13 @@ offer cards are gone.
 - **Today goes along (0.40.0).** How today and yesterday stand (`AssistantTools.glance`) goes with what is said to the assistant, so a question
   about them mostly takes one call. Measured with Claude Haiku 5.5: 91 of 91 commands and twice 25 of 25 talks right, 3,440 tokens for a
   command and 4,290 to 5,250 for a talk (median, sent and received). Fewer earlier entries, corrections and memories go along.
+- **No hidden thinking for a first answer (0.41.0).** `ClaudeProvider` turns it off for quick requests, for models that allow it (Claude Haiku 5.5);
+  it stays on where an answer has to be put right (`careful`). Measured with the final rules: 90 and 89 of 91 commands, 25 and 23 of 25 talks right
+  (three runs before that: 90, 87, 88 and 24, 25, 24); a reply takes about 60 tokens in place of 250, a command 0.85 s in place of 1.5 s.
+  Weak spots: what is late is not always named when they ask what is left, and an unknown project is not always asked about.
+- **Lists of more than 6 are picked from (0.41.0)**, before it was 15.
+- **What was sent, by its parts (0.41.0):** `ai_usage.shares` (schema 14) holds about how many tokens were rules, lists, memory, today, their words
+  and things looked up. Only sizes, never any text; divided by length, so approximate.
 - **Short rules were tried and are not used** (`Rules.brief`, `LIFORA_AI_RULES=brief` in the live tests). The shortest took 2,240 tokens a command
   but got 75 of 91 right; with the kinds explained in full 2,650 tokens, 83 to 85 of 91 right and 22 of 25 talks.
 - Answers after a look, and later words of a talk, were always asked for at medium effort, though the live tests measured low. Now they are

@@ -148,7 +148,7 @@ class Understanding @Inject constructor(
         // Answers from what was looked up go to the models the user chose for the assistant.
         suspend fun complete(prompt: String, careful: Boolean): String {
             val system = system()
-            val part = AiPart(turn, usedFor, told.step)
+            val part = AiPart(turn, usedFor, told.step, AiShare.weigh(system.by, prompt))
             return if (!looked) assistant.complete(system.text, prompt, careful = careful, same = system.same, part = part) else try {
                 assistant.complete(system.text, prompt, AiTask.ASSISTANT, careful = careful, same = system.same, part = part)
             } catch (e: AiException) {
@@ -352,7 +352,7 @@ class Understanding @Inject constructor(
             }
             val message = before + text + found + (if (digits == BanglaLatin.digitsToAscii(text)) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters. A name or number said right after them belongs to the same value: \"এম কে হাসান\" is mkhasan)")
             suspend fun open(skill: String) = hands?.skill(skill)?.let { findings.append("\n\nThe skill $skill, which you follow now:\n").append(it) }
-            fun withFindings(end: String) = (if (given.isEmpty()) "" else "In the app now:\n$given\n\nThey say:\n") + message + (if (findings.isEmpty()) "" else "\n\n---\nThe phone looked for you:$findings\n\n$end")
+            fun withFindings(end: String) = (if (given.isEmpty()) "" else "${AiShare.APP_NOW}$given${AiShare.THEY_SAY}") + message + (if (findings.isEmpty()) "" else "\n\n---\nThe phone looked for you:$findings\n\n$end")
             if (follow != null) open(follow)
             val opened = mutableSetOf(follow)
             var reply = ask(withFindings(GO_ON), false)
@@ -462,6 +462,7 @@ class Understanding @Inject constructor(
 
         /** How often the AI may look things up for one answer. */
         private const val LOOKS = 4
+        /** Lists up to this long go along whole; of longer ones only what the message may be about. */
         private const val FEW = 6
         /** The AI knows an item by its code only; the phone needs what it stands for. */
         private fun whole(l: com.lifora.core.model.smart.AiLook, codes: Map<String, Found>): com.lifora.core.model.smart.AiLook {
@@ -473,8 +474,6 @@ class Understanding @Inject constructor(
         internal const val TOOLS = AssistantTools.INDEX + "\n" + PastTalk.INDEX
         /** What it can look up in the lists that were too long to go along. */
         private val OWN = setOf("find_name", "list_skills")
-        /** Lists up to this long go along whole; of longer ones only what the message may be about. */
-        private const val WHOLE = 15
         private const val SOME = 12
         private const val GO_ON = "Look up more only if you need it to answer; otherwise answer them now."
         private val ITEM = Regex("\\[\\[([a-z_]+):([^\\]\\s]+)]]([^\\n]*)")
@@ -569,7 +568,7 @@ class Understanding @Inject constructor(
         }
 
         /** What the AI is told, from what never changes to what changes each time. */
-        internal class Brief(lasting: List<String>, today: String) {
+        internal class Brief(lasting: List<String>, today: String, /** The same text by what it is, for the usage page. */ val by: Map<AiShare, String>) {
             val text = lasting.joinToString("") + today
             /** Where the parts end that are the same next time. */
             val same = lasting.runningFold(0) { n, p -> n + p.length }.drop(1)
@@ -602,7 +601,7 @@ class Understanding @Inject constructor(
             val parts = told.open.filterNot { brief && (it == Rule.ANSWER || it == Rule.CHANGE) }.joinToString("") { Rules.of(it, talking) } + (if (everyday) "" else (if (login) "\n" + Rules.NAMES else "") +
                 (if (tools != null && (Rule.ANSWER in told.open || Rule.TEACH in told.open)) "\n\nWhat can be looked up:\n$tools" else "") + Rules.LEFT)
             // Of a long list only what sounds like something they said; the AI can look for the rest.
-            fun <T> some(l: List<T>, name: (T) -> String): List<T>? = if (about == null || l.size <= (if (brief) FEW else WHOLE)) null else Picker.named(l, about, SOME, name)
+            fun <T> some(l: List<T>, name: (T) -> String): List<T>? = if (about == null || l.size <= FEW) null else Picker.named(l, about, SOME, name)
             // The user's own; changes only now and then.
             val income = lists.categories.filterValues { it.info == "income" }
             fun Map<String, Lists.Named>.short() = entries.joinToString(", ") { (code, n) -> "$code ${n.name}" }.ifEmpty { "(none)" }
@@ -615,7 +614,7 @@ class Understanding @Inject constructor(
             val someNames = if (everyday || login) some(more) { it } else null
             val skilled = tools != null && (everyday || Rule.TEACH in told.open)
             // The ones used most stand first; of the others only those that seem to fit.
-            val often = if (about == null || skills.size <= (if (brief) FEW else WHOLE)) skills else skills.entries.take(if (brief) 2 else SOME / 2).associate { it.key to it.value }
+            val often = if (about == null || skills.size <= FEW) skills else skills.entries.take(if (brief) 2 else SOME / 2).associate { it.key to it.value }
             val fitting = if (often.size == skills.size) emptyMap() else Picker.alike(skills.entries.filter { it.key !in often }, about.orEmpty(), SOME / 2) { it.value }.associate { it.key to it.value }
             val theirs = (if (!everyday) "" else """
 
@@ -634,20 +633,23 @@ Categories for INCOME: ${income.short()}""" + (if (somePeople != null) "" else "
                 someProjects?.let { "Projects (${it.size} of ${lists.projects.size}): ${it.joinToString("; ") { (c, n) -> "$c = ${n.name}" }.ifEmpty { "-" }}" },
                 someNames?.let { "Names (${it.size} of ${more.size}): ${it.joinToString(", ").ifEmpty { "-" }}" },
             )
-            val today =
+            val chosen =
                 (if (picked.isEmpty()) "" else "\n\nOf these lists only what may fit what they said is here:\n" + picked.joinToString("\n") + "\n" +
                     (if (tools == null) "A project that is not here: write its name instead of a code." else "Before you ask about a project or person that is not here, or open one, look first: {\"look\":[{\"tool\":\"find_name\",\"args\":{\"name\":\"\"}}]}, with the name as it may be written.")) +
-                (if (!skilled || often.size == skills.size) "" else (if (fitting.isEmpty()) "\n\n" else "\n\nMore of their skills: " + fitting.entries.joinToString("; ") { (c, t) -> "$c = $t" } + ". ") + "All ${skills.size} skills: {\"look\":[{\"tool\":\"list_skills\"}]}.") +
+                (if (!skilled || often.size == skills.size) "" else (if (fitting.isEmpty()) "\n\n" else "\n\nMore of their skills: " + fitting.entries.joinToString("; ") { (c, t) -> "$c = $t" } + ". ") + "All ${skills.size} skills: {\"look\":[{\"tool\":\"list_skills\"}]}.")
+            val learned =
                 (if (everyday || login) list("Names as they were misheard before = as they are written:", fixes) else "") +
                 (if (everyday) list("They corrected your earlier answers (what you gave → what they wanted). Learn what they mean and do not repeat such mistakes:", corrections) else "") +
                 (if (everyday) list("How they filed earlier entries (also a sign of how they like titles written):", habits) else "") +
-                list("What you remember about them, because they said so (use it when it helps, without reciting it):", memories.map { (c, t) -> "$c = $t" }) { it } +
+                list("What you remember about them, because they said so (use it when it helps, without reciting it):", memories.map { (c, t) -> "$c = $t" }) { it }
+            val today = chosen + learned +
                 (if (alike.isEmpty() || Rule.TEACH !in told.open) "" else list("They asked much the same before:", alike.map { it.take(200) }) + "\nIf this is a way of working that comes back and none of the skills covers it, finish what they ask now and also give a newSkill for it; they decide whether to keep it.") +
                 (if (Rule.PHONE_LOCK in told.open) "\n\nPhone locks set now: $locks" else "") +
                 "\n\nIt was said on ${now.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd HH:mm", Locale.US))}. Days: ${if (brief) near(now) else days(now)}." +
                 // Still up after midnight: the new day has only begun.
                 (if (now.hour < 4) " It is just past midnight: if they ask how today went, or what was done or was to be done today, they mean the day that just ended, ${now.toLocalDate().minusDays(1)}. Look at that day, and say which day it is." else "")
-            return Brief(listOf(core, parts, theirs).filter { it.isNotEmpty() }, today)
+            return Brief(listOf(core, parts, theirs).filter { it.isNotEmpty() }, today,
+                mapOf(AiShare.RULES to core + parts, AiShare.LISTS to theirs + chosen, AiShare.MEMORY to learned, AiShare.NOW to today.substring(chosen.length + learned.length)))
         }
     }
 }

@@ -83,7 +83,7 @@ class AssistantFlowTest {
                 if (request.method != "POST") return MockResponse().setResponseCode(404)
                 asked += request.body.readUtf8()
                 val answer = answers.poll() ?: return MockResponse().setResponseCode(500)
-                return MockResponse().setHeader("Content-Type", "application/json").setBody("""{"choices":[{"message":{"role":"assistant","content":"${answer.replace("\"", "\\\"")}"}}]}""")
+                return MockResponse().setHeader("Content-Type", "application/json").setBody("""{"choices":[{"message":{"role":"assistant","content":"${answer.replace("\"", "\\\"")}"}}],"usage":{"prompt_tokens":3000,"completion_tokens":60}}""")
             }
         }
         server.start()
@@ -150,6 +150,7 @@ class AssistantFlowTest {
         assertTrue("an answer goes without the rules for adding", "EXPENSE money spent" in asked[0] && "EXPENSE money spent" !in asked[1])
         val turns = runBlocking { com.lifora.core.ai.UsageTurn.of(assistant.recentUsage().first()) }
         assertEquals("the question with its two steps, and the change", listOf(listOf("UNDERSTAND"), listOf("UNDERSTAND", "ANSWER")), turns.map { t -> t.calls.map { it.step } })
+        assertEquals("what was sent is told by its parts", true, turns.all { t -> t.calls.all { c -> com.lifora.core.ai.AiShare.read(c.shares).any { it.first == com.lifora.core.ai.AiShare.RULES } } })
         assertEquals("both count as the assistant", setOf("ASSISTANT"), turns.map { it.job }.toSet())
         eventually("in the history") { talks.threads.first().singleOrNull()?.let { t -> talks.open(t.id)!!.lines.size == 5 } == true }
     }
@@ -158,12 +159,12 @@ class AssistantFlowTest {
     fun theUsagePageShowsEachMessageWithItsSteps() {
         val now = System.currentTimeMillis()
         var n = 0
-        fun call(ago: Int, turn: String, step: String, sent: Long, got: Long, kept: Long, task: String, usedFor: String = "", error: String = "") = com.lifora.core.database.entity.AiUsageEntity(
-            "u${n++}", now - ago * 1000L, task, "t", "Claude", "claude-haiku", sent, got, (sent - kept + got * 5) / 10, 2_400, error.isEmpty(), error, tokensKept = kept, turn = turn, step = step, usedFor = usedFor,
+        fun call(ago: Int, turn: String, step: String, sent: Long, got: Long, kept: Long, task: String, usedFor: String = "", error: String = "", shares: String = "") = com.lifora.core.database.entity.AiUsageEntity(
+            "u${n++}", now - ago * 1000L, task, "t", "Claude", "claude-haiku", sent, got, (sent - kept + got * 5) / 10, 2_400, error.isEmpty(), error, tokensKept = kept, turn = turn, step = step, usedFor = usedFor, shares = shares,
         )
         runBlocking {
             listOf(
-                call(10, "a", "UNDERSTAND", 3080, 210, 2100, "INBOX", "ASSISTANT"), call(6, "a", "ANSWER", 1620, 480, 1100, "ASSISTANT"),
+                call(10, "a", "UNDERSTAND", 3080, 210, 2100, "INBOX", "ASSISTANT", shares = "RULES:2210,LISTS:420,MEMORY:180,NOW:190,SAID:80"), call(6, "a", "ANSWER", 1620, 480, 1100, "ASSISTANT"),
                 call(60, "b", "UNDERSTAND", 3110, 390, 0, "INBOX", "ASSISTANT"), call(300, "c", "UNDERSTAND", 2900, 260, 0, "INBOX"), call(400, "", "", 0, 0, 0, "VISION", error = "RATE_LIMIT"),
             ).forEach { usage.insert(it) }
         }
@@ -175,6 +176,7 @@ class AssistantFlowTest {
             compose.onNode(hasText("5,390").and(hasClickAction())).performClick()
             wait("বোঝা")
             wait("পাঠানো 1,620 · উত্তর 480")
+            wait("আপনার তালিকা")
             shot("usage_02_open")
         }
     }

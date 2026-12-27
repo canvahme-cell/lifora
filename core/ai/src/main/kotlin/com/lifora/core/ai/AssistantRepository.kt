@@ -174,6 +174,7 @@ class AssistantRepository @Inject constructor(
                     tokensIn = r?.inputTokens ?: 0, tokensOut = r?.outputTokens ?: 0, usdMicro = (usd * 1_000_000).toLong(),
                     durationMs = ms, ok = error == null, error = error.orEmpty(), attempt = attempt, tokensKept = r?.keptTokens ?: 0,
                     turn = part?.turn.orEmpty(), step = part?.step?.name.orEmpty(), usedFor = part?.usedFor?.name?.takeIf { it != task }.orEmpty(),
+                    shares = AiShare.write(part?.shares.orEmpty(), r?.inputTokens ?: 0),
                 ),
             )
             if (now % 50 == 0L) usage.prune(5000)
