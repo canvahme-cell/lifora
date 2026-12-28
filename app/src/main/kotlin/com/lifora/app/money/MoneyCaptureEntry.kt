@@ -14,4 +14,7 @@ interface MoneyCaptureEntry {
     fun moneyReconciler(): MoneyReconciler
     fun inbox(): InboxRepository
     fun smart(): SmartInboxRepository
+    fun finance(): com.lifora.core.data.finance.FinanceRepository
+    fun transactions(): com.lifora.core.data.finance.TransactionRepository
+    fun settings(): com.lifora.core.data.settings.SettingsRepository
 }

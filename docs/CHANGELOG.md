@@ -1,5 +1,14 @@
 # Changelog
 
+## The pop-up for captured money (version 0.43.0)
+
+- Expense, income or transfer, both accounts (or the category), the business and saving: all in the pop-up itself. The way
+  the money went is shown from → to; a tap on either end opens its choices under it, the most used ones first.
+- What is certain is filled in (`CaughtMoney`): the only account of that sort, cash for a cash out, the account the last
+  transfer went to. With two banks it asks which. "Cash out", "cash in" and "add money" start as a transfer.
+- A second message about the same money while it is open turns it into a transfer. Another payment waits behind it.
+- If it cannot be saved the pop-up says so and stays; before, it closed as if it had been saved.
+
 ## Lifora helper: the Accessibility features (version 0.36.0)
 
 ### What was built

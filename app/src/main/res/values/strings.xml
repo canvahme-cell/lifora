@@ -150,9 +150,6 @@
     <string name="money_act_expense">Expense</string>
     <string name="money_act_income">Income</string>
     <string name="money_popup_title">Money captured</string>
-    <string name="money_popup_move">Move money</string>
-    <string name="money_popup_edit">Edit</string>
-    <string name="money_popup_dismiss">Dismiss</string>
     <string name="money_popup_later">Later</string>
     <string name="a11y_sheet_summary">Summarize this screen</string>
     <string name="a11y_sheet_translate">Translate this screen</string>
@@ -165,4 +162,26 @@
     <string name="pop_custom">Another time</string>
     <string name="talk_unlock_title">Unlock Lifora</string>
     <string name="talk_unlock_desc">To look things up and add them</string>
+    <string name="money_popup_move">Transfer</string>
+    <string name="money_popup_from">From</string>
+    <string name="money_popup_to">To</string>
+    <string name="money_popup_for">What for</string>
+    <string name="money_popup_source">What from</string>
+    <string name="money_popup_which">Tap to choose</string>
+    <string name="money_popup_more">More</string>
+    <string name="money_popup_other">Other</string>
+    <string name="money_popup_business">Business</string>
+    <string name="money_popup_fee">Fee %1$s</string>
+    <string name="money_popup_dup">This may already be captured once. Check before adding.</string>
+    <string name="money_popup_add_expense">Add expense</string>
+    <string name="money_popup_add_income">Add income</string>
+    <string name="money_popup_add_move">Save transfer</string>
+    <string name="money_popup_pick">Choose the account first</string>
+    <string name="money_popup_swap">Swap from and to</string>
+    <string name="money_popup_currency">The two accounts have different currencies. Open it in the Inbox to give both amounts.</string>
+    <string name="money_popup_failed">Could not be saved. It is still in your Inbox.</string>
+    <string name="money_popup_saved">Added to Finance</string>
+    <string name="money_popup_inbox">Open Inbox</string>
+    <string name="money_popup_next">%1$d more waiting</string>
+    <string name="money_popup_no_accounts">No other account yet. Add one in Finance.</string>
 </resources>

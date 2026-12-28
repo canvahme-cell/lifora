@@ -150,9 +150,6 @@
     <string name="money_act_expense">খরচ</string>
     <string name="money_act_income">আয়</string>
     <string name="money_popup_title">লেনদেন ধরা পড়েছে</string>
-    <string name="money_popup_move">মুভ মানি</string>
-    <string name="money_popup_edit">এডিট</string>
-    <string name="money_popup_dismiss">বাতিল</string>
     <string name="money_popup_later">পরে</string>
     <string name="a11y_sheet_summary">এই স্ক্রিনের সারাংশ</string>
     <string name="a11y_sheet_translate">এই স্ক্রিন অনুবাদ</string>
@@ -165,4 +162,26 @@
     <string name="pop_custom">অন্য সময়</string>
     <string name="talk_unlock_title">Lifora খুলুন</string>
     <string name="talk_unlock_desc">তথ্য দেখা ও যোগ করার জন্য</string>
+    <string name="money_popup_move">ট্রান্সফার</string>
+    <string name="money_popup_from">কোথা থেকে</string>
+    <string name="money_popup_to">কোথায়</string>
+    <string name="money_popup_for">কীসের জন্য</string>
+    <string name="money_popup_source">কীসের আয়</string>
+    <string name="money_popup_which">চাপ দিয়ে বাছুন</string>
+    <string name="money_popup_more">আরও</string>
+    <string name="money_popup_other">অন্যান্য</string>
+    <string name="money_popup_business">ব্যবসা</string>
+    <string name="money_popup_fee">চার্জ %1$s</string>
+    <string name="money_popup_dup">এটা হয়তো আগেই একবার ধরা পড়েছে। যোগ করার আগে দেখে নিন।</string>
+    <string name="money_popup_add_expense">খরচ যোগ করুন</string>
+    <string name="money_popup_add_income">আয় যোগ করুন</string>
+    <string name="money_popup_add_move">ট্রান্সফার সেভ করুন</string>
+    <string name="money_popup_pick">আগে অ্যাকাউন্ট বাছুন</string>
+    <string name="money_popup_swap">দিক উল্টান</string>
+    <string name="money_popup_currency">দুই অ্যাকাউন্টের মুদ্রা আলাদা। দুটো পরিমাণ দিতে ইনবক্সে খুলুন।</string>
+    <string name="money_popup_failed">সেভ করা যায়নি। এটা ইনবক্সেই আছে।</string>
+    <string name="money_popup_saved">ফাইন্যান্সে যোগ হয়েছে</string>
+    <string name="money_popup_inbox">ইনবক্সে খুলুন</string>
+    <string name="money_popup_next">আরও %1$dটি বাকি</string>
+    <string name="money_popup_no_accounts">আর কোনো অ্যাকাউন্ট নেই। ফাইন্যান্সে যোগ করুন।</string>
 </resources>
