@@ -49,7 +49,7 @@ data class KeptLine(
     val items: List<String> = emptyList(),
 )
 
-enum class TalkEvent { SAVED, REMEMBERED, FORGOT, CHANGED, SKILL, VAULT }
+enum class TalkEvent { SAVED, REMEMBERED, FORGOT, CHANGED, SKILL, VAULT, /** What was saved was taken back. */ UNDONE }
 
 data class TalkMessage(val mine: Boolean, val text: String, val at: Long, val kept: KeptLine = KeptLine(), /** About a login: only that it was so is kept. */ val private: Boolean = false)
 

@@ -28,6 +28,19 @@ object VoicePrefs {
     fun aiAuto(c: Context) = prefs(c).getBoolean("ai_auto", true)
     fun setAiAuto(c: Context, v: Boolean) = prefs(c).edit().putBoolean("ai_auto", v).apply()
 
+    /** What the AI is sure of is saved by itself, with Undo and Edit afterwards; off = every card waits for a yes. */
+    fun saveItself(c: Context) = prefs(c).getBoolean("save_itself", true)
+    fun setSaveItself(c: Context, v: Boolean) = prefs(c).edit().putBoolean("save_itself", v).apply()
+
+    /** The assistant's window begins to listen as soon as it opens. */
+    fun listenAtOnce(c: Context) = prefs(c).getBoolean("listen_at_once", true)
+    fun setListenAtOnce(c: Context, v: Boolean) = prefs(c).edit().putBoolean("listen_at_once", v).apply()
+
+    /** Seconds of silence (in tenths) after which the assistant takes what was said as complete; 0 = only when told to. */
+    val PAUSES = listOf(15, 20, 30, 50, 0)
+    fun pause(c: Context) = prefs(c).getInt("pause_tenths", 20)
+    fun setPause(c: Context, tenths: Int) = prefs(c).edit().putInt("pause_tenths", tenths).apply()
+
     /** Listen with the phone's own offline model when it has one for the language. */
     fun preferOffline(c: Context) = prefs(c).getBoolean("offline", false)
     fun setPreferOffline(c: Context, v: Boolean) = prefs(c).edit().putBoolean("offline", v).apply()

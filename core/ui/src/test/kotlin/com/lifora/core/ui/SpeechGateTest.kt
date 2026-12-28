@@ -21,4 +21,13 @@ class SpeechGateTest {
         g.reset()
         assertFalse(g.spoke)
     }
+
+    @Test
+    fun aFanInTheRoomIsNotTakenForSpeakingOn() {
+        val g = SpeechGate()
+        repeat(10) { g.goesOn(1_500) }
+        repeat(30) { assertTrue(g.goesOn(6_000)) }
+        assertFalse("the voice stopped, the fan did not", g.goesOn(1_500))
+        assertTrue("a softer word still counts", g.goesOn(2_500))
+    }
 }

@@ -145,8 +145,8 @@
     <string name="mem_empty">এখনও কিছু মনে রাখা হয়নি</string>
     <string name="mem_empty_msg">চ্যাটে বলুন “এটা মনে রেখো”, অথবা এখানে যোগ করুন।</string>
     <string name="sk_info">কোন কাজ কীভাবে চান, স্কিল সেটা Lifora-কে শেখায়। চ্যাটে বলে শেখান, অথবা এখানে লিখুন।</string>
-    <string name="sk_new">নতুন স্কিল</string>
-    <string name="sk_edit">স্কিল</string>
+    <string name="skill_new">নতুন স্কিল</string>
+    <string name="skill_edit">স্কিল</string>
     <string name="sk_active">চালু</string>
     <string name="sk_archive_list">আর্কাইভ</string>
     <string name="sk_empty">এখানে কোনো স্কিল নেই</string>
@@ -162,6 +162,6 @@
     <string name="sk_unarchive">ফিরিয়ে আনুন</string>
     <string name="sk_versions">আগের সংস্করণ</string>
     <string name="sk_no_versions">এখনও বদলানো হয়নি।</string>
-    <string name="sk_delete">স্কিল মুছুন</string>
+    <string name="skill_delete">স্কিল মুছুন</string>
     <string name="sk_delete_info">“%1$s” আর এর আগের সব সংস্করণ একেবারে মুছে যাবে।</string>
 </resources>

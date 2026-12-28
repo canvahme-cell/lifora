@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -57,25 +58,24 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * The floating microphone on Lifora's main screens, for a voice command from anywhere:
- * - **tap** opens the voice sheet,
+ * The assistant's floating button on Lifora's main screens:
+ * - **tap** opens its window ([onOpen]), to speak, type or add something,
  * - **hold** listens while the finger is down and sends the words on release (like a voice message),
  * - **drag** moves it; it settles at the nearer side and stays there.
  *
- * [onText] gets the words (to be reviewed and confirmed before anything is saved). [preview] shows in the sheet what
- * Lifora will make of the words.
+ * [onText] gets the words said while it was held. [waiting]: something is unfinished in its window, shown as a dot.
  */
 @Composable
-fun FloatingVoiceMic(onText: (String) -> Unit, modifier: Modifier = Modifier, preview: (@Composable (String) -> Unit)? = null) {
+fun FloatingAssistButton(onOpen: () -> Unit, onText: (String) -> Unit, modifier: Modifier = Modifier, waiting: Boolean = false) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val haptic = rememberVoiceHaptic()
-    val openSheet = rememberVoiceInput(preview = preview, onText = onText)
+    val openSheet by androidx.compose.runtime.rememberUpdatedState(onOpen)
     val engine = rememberVoiceEngine()
     var holding by remember { mutableStateOf(false) }
     var finishing by remember { mutableStateOf(false) }
-    val label = stringResource(R.string.voice_fab)
+    val label = stringResource(if (waiting) R.string.assist_fab_waits else R.string.voice_fab)
     val size = 54.dp
 
     // After a hold: wait for the last words, then hand them over.
@@ -116,7 +116,7 @@ fun FloatingVoiceMic(onText: (String) -> Unit, modifier: Modifier = Modifier, pr
                 .scale(pressScale)
                 .shadow(14.dp, CircleShape, ambientColor = Color(0xFF8B5CF6), spotColor = Color(0xFF8B5CF6))
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color(0xFFEC4899), Color(0xFF8B5CF6))))
+                .background(Brush.linearGradient(listOf(Color(0xFFEC4899), Color(0xFF8B5CF6), Color(0xFF6366F1))))
                 .alpha(0.97f)
                 .semantics {
                     contentDescription = label
@@ -176,7 +176,11 @@ fun FloatingVoiceMic(onText: (String) -> Unit, modifier: Modifier = Modifier, pr
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.Mic, null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Icon(if (holding) Icons.Outlined.Mic else Icons.Outlined.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(26.dp))
         }
+        if (waiting) Box(
+            Modifier.offset { IntOffset((x.value + sizePx * 0.72f).roundToInt(), y.value.roundToInt()) }.size(15.dp).clip(CircleShape)
+                .background(Color.White).padding(2.dp).clip(CircleShape).background(Color(0xFFF59E0B)),
+        )
     }
 }

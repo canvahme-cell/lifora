@@ -122,6 +122,10 @@ class TalkMemory @Inject constructor() {
         while (saved.size > 8) saved.removeFirst()
     }
 
+    /** It was taken back: the next talk must not build on it. */
+    @Synchronized
+    fun undone(p: SmartProposal) { saved.removeAll { "\"${p.line()}\"" in it.second } }
+
     @Synchronized
     fun justSaved(): List<String> = saved.filter { fresh(it.first) }.map { it.second }
 }

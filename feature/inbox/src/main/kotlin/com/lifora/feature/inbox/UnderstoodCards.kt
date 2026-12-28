@@ -83,7 +83,6 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 
-private val Violet = Color(0xFF8B5CF6)
 
 /** The user's own names a card can show and offer: projects (id → name) and what the Vault has. */
 internal class CardLists(val projects: Map<String, String> = emptyMap(), val vault: com.lifora.core.model.secrets.VaultOutline? = null)
@@ -149,8 +148,9 @@ internal fun UnderstoodCard(
     onChange: (SmartProposal) -> Unit,
     onRemove: (() -> Unit)?,
     lists: CardLists = CardLists(),
+    startOpen: Boolean = false,
 ) {
-    var open by rememberSaveable { mutableStateOf(needsLook(p) && p.kind != SmartKind.SECRET) }
+    var open by rememberSaveable { mutableStateOf(startOpen || needsLook(p) && p.kind != SmartKind.SECRET) }
     GlassCard(Modifier.fillMaxWidth().animateContentSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { open = !open }) {
             GradientIcon(kindIcon(p.kind), kindColors(p.kind), size = 36.dp, iconSize = 18.dp, shape = RoundedCornerShape(11.dp))

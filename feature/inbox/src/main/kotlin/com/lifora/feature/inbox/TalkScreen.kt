@@ -100,7 +100,7 @@ internal fun LockedTalk(onUnlock: (() -> Unit)?, onOpenApp: (() -> Unit)?) {
 }
 
 internal val Pink = Color(0xFFEC4899)
-private val Violet = Color(0xFF8B5CF6)
+internal val Violet = Color(0xFF8B5CF6)
 internal val Indigo = Color(0xFF6366F1)
 
 /** Lifora's face in the talk: a small orb that breathes while it is working something out. */
@@ -164,7 +164,9 @@ internal fun AskButton(vm: CaptureFlowViewModel, mic: Boolean = false) {
 
 /** The talk: what the user said, what Lifora made of it as cards, what it still asks, and the place to answer. */
 @Composable
-internal fun TalkScreen(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?, /** The whole screen: answers can be copied, kept and deleted. */ full: Boolean = false) {
+internal fun TalkScreen(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?, /** The whole screen: answers can be copied, kept and deleted. */ full: Boolean = false,
+    /** Stands under the cards. */ after: @Composable () -> Unit = {},
+    /** In place of the usual line to answer in. */ composer: (@Composable () -> Unit)? = null) {
     val talk by vm.talk.collectAsStateWithLifecycle()
     val busy by vm.aiBusy.collectAsStateWithLifecycle()
     val error by vm.aiError.collectAsStateWithLifecycle()
@@ -211,11 +213,13 @@ internal fun TalkScreen(vm: CaptureFlowViewModel, onOpenVault: (() -> Unit)?, /*
             if (!busy) Waiting(vm, talk)
             TalkCards(vm, onOpenVault) { if (!busy) talk.asks.forEach { Question(it) { a -> vm.send(a) } } }
             // Only for something to keep, or when the AI could not be asked: an answered question does not belong in the Inbox.
-            if (!full && !busy && (talk.cards.isNotEmpty() || error != null) && talk.cards.none { it.p.kind == SmartKind.SECRET } && "•••" !in talk.words) {
+            after()
+            if (!full && !busy && (talk.cards.isNotEmpty() || error != null) && talk.words.isNotBlank() && talk.cards.none { it.p.kind == SmartKind.SECRET } && "•••" !in talk.words) {
                 TextButton(onClick = vm::keepWords, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.cap_keep_inbox)) }
             }
         }
-        Composer(vm, busy, answering = talk.cards.isNotEmpty() || talk.asks.isNotEmpty() || talk.changes.isNotEmpty())
+        if (composer != null) composer()
+        else Composer(vm, busy, answering = talk.cards.isNotEmpty() || talk.asks.isNotEmpty() || talk.changes.isNotEmpty())
     }
 }
 
@@ -318,7 +322,7 @@ internal fun Composer(vm: CaptureFlowViewModel, busy: Boolean, answering: Boolea
 }
 
 @Composable
-private fun Round(icon: ImageVector, label: String, colors: List<Color>, on: Boolean, onClick: () -> Unit) {
+internal fun Round(icon: ImageVector, label: String, colors: List<Color>, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(46.dp).alpha(if (on) 1f else 0.45f).clip(CircleShape).background(Brush.linearGradient(colors)).clickable(enabled = on, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,

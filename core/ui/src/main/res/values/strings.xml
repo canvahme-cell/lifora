@@ -158,7 +158,8 @@
     <string name="section_clipboard_desc">What you copied, pinned clips, quick actions</string>
     <string name="section_links_desc">Videos and pages you copied or shared, with titles</string>
     <string name="voice_speak">Speak</string>
-    <string name="voice_fab">Voice command (tap to speak, hold to talk, drag to move)</string>
+    <string name="voice_fab">Lifora AI (tap to open, hold to talk, drag to move)</string>
+    <string name="assist_fab_waits">Lifora AI: something is unfinished, tap to go on</string>
     <string name="section_tools">Tools</string>
     <string name="section_tools_desc">Festival budget, tenants, bike/car, study, sleep &amp; water, lent items, food</string>
     <string name="section_agenda">What\'s coming</string>

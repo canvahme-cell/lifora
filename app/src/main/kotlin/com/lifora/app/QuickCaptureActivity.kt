@@ -37,14 +37,8 @@ class QuickCaptureActivity : androidx.fragment.app.FragmentActivity() { // the f
 
     /** Text copied in another app a moment ago, put into an empty sheet (ক). */
     private val pasted = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-    /** What was heard when opened from the voice widget; the sheet starts again with it. */
-    private val heard = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-    /** The voice sheet is open (from the voice widget). */
-    private val voiceOpen = kotlinx.coroutines.flow.MutableStateFlow(false)
-    private val listen = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
-        val text = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (text.isNullOrBlank()) { if (openedEmpty) finish() } else heard.value = text
-    }
+    /** The assistant's window (its floating button, the voice widget, the tile), not a capture. */
+    private val assist = kotlinx.coroutines.flow.MutableStateFlow(false)
     private var openedEmpty = false
     private var checkedClip = false
     /** The text the sheet was opened with; replaced when new text is shared while the sheet waits in the background. */
@@ -69,15 +63,13 @@ class QuickCaptureActivity : androidx.fragment.app.FragmentActivity() { // the f
         val initial = textFrom(intent)
         incoming.value = initial
         openedEmpty = initial.isEmpty()
-        if (intent?.action == VOICE_ACTION && savedInstanceState == null) {
-            // Voice widget: listen at once in Lifora's voice sheet (Bangla by default, English on the switch).
+        if (intent?.action == VOICE_ACTION) {
             checkedClip = true
-            voiceOpen.value = true
+            assist.value = true
         }
         setContent {
             val clip by pasted.collectAsStateWithLifecycle()
-            val voice by voiceOpen.collectAsStateWithLifecycle()
-            val spoken by heard.collectAsStateWithLifecycle()
+            val assisting by assist.collectAsStateWithLifecycle()
             val text by incoming.collectAsStateWithLifecycle()
             val recentClips by remember { com.lifora.core.data.capture.ClipHistoryRepository.from(this).recent(3) }.collectAsStateWithLifecycle(initialValue = emptyList())
             val arrival by arrivals.collectAsStateWithLifecycle()
@@ -94,16 +86,15 @@ class QuickCaptureActivity : androidx.fragment.app.FragmentActivity() { // the f
                     LocalAppFormatter provides rememberAppFormatter(userSettings),
                     com.lifora.core.ui.LocalEntityOpener provides { openApp("open/${android.net.Uri.encode(it.type)}/${android.net.Uri.encode(it.id)}?kind=${android.net.Uri.encode(it.kind)}") },
                 ) {
-                    if (voice) {
-                        com.lifora.core.ui.VoiceSheet(
-                            onText = { t -> voiceOpen.value = false; if (t.isNotBlank()) heard.value = t },
-                            onFallback = { voiceOpen.value = false; googleVoice() },
-                            onDismiss = { voiceOpen.value = false; if (openedEmpty && heard.value == null) finish() },
-                            preview = { com.lifora.feature.inbox.VoiceCommandPreview(it) },
-                        )
-                    }
-                    if (!voice) androidx.compose.runtime.key(spoken, arrival) { FloatingCapture(
-                        initialText = spoken ?: text,
+                    val unlock: (() -> Unit)? = if (lockState == LockState.LOCKED && userSettings.biometricEnabled && com.lifora.feature.lock.canUseBiometric(this)) ::unlock else null
+                    if (assisting) com.lifora.feature.inbox.FloatingAssist(
+                        ways = com.lifora.feature.inbox.AssistWays(
+                            add = { openApp("quick/add-" + it.name) }, talk = { openApp("quick/assistant?thread=${it.orEmpty()}") },
+                            inbox = { openApp("quick/inbox") }, links = { openApp("quick/links") }, vault = { openApp("quick/vault") },
+                        ),
+                        onHide = { finish() }, locked = lockState != LockState.UNLOCKED, onUnlock = unlock, arrival = arrival,
+                    ) else androidx.compose.runtime.key(arrival) { FloatingCapture(
+                        initialText = text,
                         pastedText = clip,
                         // Filing straight into money or tasks needs the app unlocked; the Inbox does not.
                         canAddNow = lockState == LockState.UNLOCKED,
@@ -111,8 +102,7 @@ class QuickCaptureActivity : androidx.fragment.app.FragmentActivity() { // the f
                             openApp("quick/inbox")
                         },
                         onDone = { finish() },
-                        fromVoice = spoken != null,
-                        onUnlock = if (lockState == LockState.LOCKED && userSettings.biometricEnabled && com.lifora.feature.lock.canUseBiometric(this)) ::unlock else null,
+                        onUnlock = unlock,
                         onOpenTalk = { openApp("quick/assistant?thread=${it.orEmpty()}") },
                         recentClips = recentClips.map { it.text },
                         onOpenLinks = {
@@ -135,15 +125,15 @@ class QuickCaptureActivity : androidx.fragment.app.FragmentActivity() { // the f
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        assist.value = intent.action == VOICE_ACTION
+        if (assist.value) { checkedClip = true; arrivals.value++; return }
         val text = textFrom(intent)
         openedEmpty = text.isEmpty()
-        checkedClip = intent.action == VOICE_ACTION
+        checkedClip = false
         pasted.value = null
-        heard.value = null
         incoming.value = text
         captureVm.reset(text)
         arrivals.value++
-        if (intent.action == VOICE_ACTION) voiceOpen.value = true
     }
 
     override fun onStop() {
@@ -163,19 +153,6 @@ class QuickCaptureActivity : androidx.fragment.app.FragmentActivity() { // the f
 
     /** The fingerprint opens the app's lock from here, so that the AI may look things up. */
     private fun unlock() = com.lifora.feature.lock.showBiometricPrompt(this, getString(R.string.talk_unlock_title), getString(R.string.talk_unlock_desc), getString(android.R.string.cancel)) { lock.unlock() }
-
-    /** Google's own voice window (when the phone can't listen inside apps), in the chosen language. */
-    private fun googleVoice() {
-        val tag = com.lifora.core.ui.VoiceLang.tag(com.lifora.core.ui.VoiceLang.effective(this))
-        runCatching {
-            listen.launch(
-                Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, tag)
-                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, getString(R.string.w_voice_prompt)),
-            )
-        }.onFailure { finish() }
-    }
 
     private fun textFrom(i: Intent?): String = com.lifora.feature.inbox.SharedText.from(
         i?.action, i?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT), i?.getStringExtra(Intent.EXTRA_SUBJECT), i?.getStringExtra(Intent.EXTRA_TEXT),

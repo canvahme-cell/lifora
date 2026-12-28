@@ -92,6 +92,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /** Where a capture is in its short life. */
@@ -110,6 +111,9 @@ sealed interface CapturePhase {
 
 /** One thing the AI understood, being checked by the user. */
 data class Understood(val id: Int, val p: SmartProposal, /** As the AI gave it, to learn from the changes. */ val read: SmartProposal = p)
+
+/** Something saved from the assistant's window, which can still be undone or put right. Those of one [batch] were saved together. */
+data class Kept(val id: Int, val card: com.lifora.core.data.smart.SavedCard, val batch: Long, val byItself: Boolean, val undone: Boolean = false)
 
 /** One capture: live suggestion while typing, save to Inbox, or add it straight away. Used by every way in. */
 @OptIn(FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -134,6 +138,8 @@ class CaptureFlowViewModel @Inject constructor(
 
     /** An AI account is set up, so it decides what the text is. */
     val aiReady: StateFlow<Boolean> = assistant.settings.map { it.ready }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** The same, null until it is known. */
+    val aiKnown: StateFlow<Boolean?> = assistant.settings.map<_, Boolean?> { it.ready }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     /** The talk with the AI, with the user's own changes to the cards. */
     val talk = MutableStateFlow(Talk())
     /** Words handed in whole (spoken, shared, copied): these are sent without a tap. */
@@ -207,23 +213,150 @@ class CaptureFlowViewModel @Inject constructor(
         keep()
     }
 
+    /** A talk of the history with its cards; accounts may have changed since. */
+    private suspend fun fromHistory(id: String): Talk? {
+        val t = Talk.of(store.open(id) ?: return null)
+        val m = smart.moneyPlace()
+        return t.copy(cards = t.cards.map { c -> m.fill(c.p).let { Understood(c.id, it) } })
+    }
+
     /** Opens a talk of the history; null begins a new one. */
     fun openTalk(id: String?, then: () -> Unit = {}) {
         viewModelScope.launch {
-            val open = id?.let { memory.take(it) }
-            val old = if (open == null) id?.let { store.open(it) } else null
+            val open = id?.let { memory.take(it) ?: fromHistory(it) }
             reset()
             left.value = null
             if (open != null) talk.value = open
-            if (old != null) {
-                val t = Talk.of(old)
-                // Accounts may have changed since.
-                val m = smart.moneyPlace()
-                talk.value = t.copy(cards = t.cards.map { c -> m.fill(c.p).let { Understood(c.id, it) } })
-            }
             then()
         }
     }
+
+    // ---------------------------------------------------------------- the assistant's window
+
+    /** What was saved from here, newest first. In memory only. */
+    val log = MutableStateFlow<List<Kept>>(emptyList())
+    /** A saved entry being put right, with the changes so far. */
+    val editing = MutableStateFlow<Pair<Int, SmartProposal>?>(null)
+    /** Whether what the AI is sure of is saved without a tap. */
+    var savesItself: () -> Boolean = { false }
+    private var logId = 0
+    /** One correction at a time: Undo pressed while an edit is being saved takes back what the edit made. */
+    private val correcting = kotlinx.coroutines.sync.Mutex()
+    private suspend fun correct(id: Int, how: suspend (Kept) -> Unit) = correcting.withLock { log.value.firstOrNull { it.id == id && !it.undone }?.let { how(it) } }
+
+    val threads: StateFlow<List<com.lifora.core.ai.TalkThread>> = store.threads.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Something is waiting for an answer, a tap or the AI. */
+    val unfinished: Boolean
+        get() = aiBusy.value || aiError.value != null || text.value.isNotBlank() || editing.value != null ||
+            talk.value.let { it.cards.isNotEmpty() || it.asks.isNotEmpty() || it.changes.isNotEmpty() || it.skill != null }
+
+    /** A password waits here, in a card or in the text. */
+    val hasLogin: Boolean get() = looksSecret.value || talk.value.cards.any { it.p.kind == SmartKind.SECRET } || (unanswered?.let { com.lifora.core.model.smart.SecretDetect.detect(it) } != null)
+
+    /** Forgets passwords that waited too long. */
+    fun dropLogins() {
+        if (looksSecret.value) text.value = ""
+        unanswered = null
+        aiError.value = null
+        talk.value = talk.value.let { t -> t.copy(cards = t.cards.filter { it.p.kind != SmartKind.SECRET }) }
+    }
+
+    /** Words from the microphone join what is typed. [whole]: nobody has to look at them first, so they go to the AI: at once with [send], else as soon as it may be asked. */
+    fun hear(words: String, whole: Boolean, send: Boolean = whole) {
+        val all = listOf(text.value.trim(), words.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+        fromVoice = true
+        text.value = all
+        given.value = all.takeIf { whole }
+        if (whole && send && aiReady.value && !aiBusy.value && com.lifora.core.model.records.LinkTools.onlyLink(all) == null) send(all)
+    }
+
+    /** Stops the AI and gives the last words back, to say more or to put them right; null when it has answered already. */
+    fun takeBack(): String? {
+        val t = unanswered ?: return null
+        if (!aiBusy.value && aiError.value == null) return null
+        reading?.cancel()
+        aiBusy.value = false
+        aiError.value = null
+        unanswered = null
+        talk.value = talk.value.let { it.copy(lines = it.lines.dropLast(1)) }
+        return t
+    }
+
+    /** An empty card to fill in by hand, right here. */
+    fun addBlank(kind: SmartKind) {
+        val p = SmartProposal(kind, 1.0, "", "").let { place.value?.fill(it) ?: it }
+        talk.value = talk.value.let { t -> t.copy(cards = t.cards + Understood(t.next, p), next = t.next + 1) }
+    }
+
+    /** After a result was shown (a link, a note in the Inbox): back to the talk. */
+    fun shownResult() { if (phase.value != CapturePhase.Saving) phase.value = CapturePhase.Editing; text.value = ""; given.value = null }
+
+    /** The talk as it is goes to the history; its id. */
+    fun keepNow(): String? = talk.value.takeIf { it.started }?.also { keep() }?.thread
+
+    /** After Lifora was closed by the phone: the talk [id] with its cards, and the words not sent yet. */
+    suspend fun bringBack(id: String?, draft: String) {
+        val t = id?.let { fromHistory(it) }
+        if (talk.value.started || unfinished) return
+        if (t != null) {
+            talk.value = t
+            // It was closed before the AI had answered.
+            t.lines.lastOrNull()?.takeIf { it.mine && "•••" !in it.text }?.let { unanswered = it.text; aiError.value = com.lifora.core.ai.AiException.Kind.NETWORK.name }
+        }
+        text.value = draft
+    }
+
+    /**
+     * What the AI is sure of needs no tap. A yes is always needed for a login, a transfer, a phone lock, anything new that would be
+     * opened, a person not known yet, and whatever the AI marked as unclear or asks about.
+     */
+    private fun sure(p: SmartProposal): Boolean = p.fromAi && p.missing == null && p.unsure.isEmpty() && p.names.isEmpty() &&
+        p.kind != SmartKind.SECRET && p.kind != SmartKind.TRANSFER && p.kind != SmartKind.PHONE_LOCK &&
+        p.newProject == null && p.newAccount == null && p.newBusiness == null &&
+        (p.person.isNullOrBlank() || (p.kind != SmartKind.LEND && p.kind != SmartKind.BORROW) || people.value.any { com.lifora.core.model.smart.Names.same(it, p.person!!) })
+
+    private fun saveSure() {
+        val t = talk.value
+        if (!savesItself() || t.asks.isNotEmpty() || t.changes.isNotEmpty() || t.skill != null) return
+        val ids = t.cards.filter { sure(it.p) }.map { it.id }.toSet()
+        if (ids.isNotEmpty()) addCards({}, ids)
+    }
+
+    fun undo(k: Kept) {
+        if (editing.value?.first == k.id) editing.value = null
+        viewModelScope.launch {
+            correct(k.id) { now ->
+                put(now.copy(undone = true))
+                smart.undo(now.card)
+                memory.undone(now.card.p)
+                did(TalkEvent.UNDONE, listOf(now.card.p.line()))
+            }
+        }
+    }
+
+    fun edit(k: Kept?) { editing.value = k?.let { it.id to it.card.p } }
+    fun editTo(p: SmartProposal) { editing.value = editing.value?.copy(second = p) }
+
+    /** The saved entry becomes what the user made of it. */
+    fun saveEdit() {
+        val (id, p) = editing.value ?: return
+        val k = log.value.firstOrNull { it.id == id } ?: return
+        if (p.missing != null) return
+        editing.value = null
+        if (p == k.card.p) return
+        viewModelScope.launch {
+            correct(id) { now ->
+                val new = smart.replace(now.card, p)
+                put(now.copy(card = new))
+                memory.undone(now.card.p)
+                if (!new.kept) memory.saved(listOf(new.p), projects.value.associate { it.id to it.title })
+                did(TalkEvent.CHANGED, listOf(new.p.line()))
+            }
+        }
+    }
+
+    private fun put(k: Kept) { log.value = log.value.map { if (it.id == k.id) k else it } }
 
     /** The talk goes on elsewhere; its id, or null when nothing was said yet. */
     fun handOver(): String? {
@@ -341,6 +474,8 @@ class CaptureFlowViewModel @Inject constructor(
                     if (talk.value.cards.isNotEmpty()) saveAsked.value = true
                     answerChanges(true)
                     if (talk.value.skill != null) answerSkill(true)
+                } else {
+                    saveSure()
                 }
                 keep()
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -424,19 +559,24 @@ class CaptureFlowViewModel @Inject constructor(
 
     fun removeCard(id: Int) { talk.value = talk.value.let { t -> t.copy(cards = t.cards.filter { it.id != id }) } }
 
-    /** Saves every card. A login goes to the Vault's editor (in memory only) and [onVault] opens it. */
-    fun addCards(onVault: () -> Unit) {
-        val shown = cards.value ?: return
+    /** Saves every card, or [only] some of them by itself. A login goes to the Vault's editor (in memory only) and [onVault] opens it. */
+    fun addCards(onVault: () -> Unit, only: Set<Int>? = null) {
+        val shown = talk.value.cards.filter { only == null || it.id in only }.ifEmpty { return }
         val list = shown.map { it.p }
         if (phase.value != CapturePhase.Editing || list.any { it.missing != null }) return
         phase.value = CapturePhase.Saving
         viewModelScope.launch {
             try {
                 val logins = list.filter { it.kind == SmartKind.SECRET }
-                val (saved, kept) = smart.addAll(list, read = shown.map { it.read })
+                val done = smart.saveAll(list, read = shown.map { it.read })
+                val kept = done.count { it.kept }
+                val saved = done.size - kept
+                val now = System.currentTimeMillis()
+                log.value = (done.map { Kept(logId++, it, now, byItself = only != null) } + log.value).take(30)
                 memory.saved(list, projects.value.associate { it.id to it.title })
                 val others = list - logins.toSet()
-                talk.value = talk.value.copy(cards = emptyList(), asks = emptyList())
+                val ids = shown.map { it.id }.toSet()
+                talk.value = talk.value.let { t -> t.copy(cards = t.cards.filter { it.id !in ids }, asks = if (only == null) emptyList() else t.asks) }
                 if (logins.isNotEmpty()) did(TalkEvent.VAULT, emptyList(), private = true)
                 if (others.isNotEmpty()) did(TalkEvent.SAVED, others.map { it.line() })
                 if (logins.isNotEmpty()) {
@@ -598,6 +738,7 @@ class CaptureFlowViewModel @Inject constructor(
         unanswered = null
         saveAsked.value = false
         aiError.value = null
+        editing.value = null
         fromVoice = false
         given.value = null
         text.value = initial
@@ -930,12 +1071,10 @@ fun CaptureReviewSheet(
     onOpenInbox: () -> Unit,
     onOpenLinks: () -> Unit = {},
     onOpenVault: () -> Unit = {},
-    fromVoice: Boolean = false,
 ) {
-    val vm: CaptureFlowViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(key = if (fromVoice) "voice" else "review")
+    val vm: CaptureFlowViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(key = "review")
     LaunchedEffect(initialText) {
         vm.reset()
-        vm.fromVoice = fromVoice
         vm.give(initialText)
     }
     androidx.compose.material3.ModalBottomSheet(
@@ -946,11 +1085,7 @@ fun CaptureReviewSheet(
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (fromVoice) {
-                    GradientIcon(Icons.Outlined.Mic, listOf(Color(0xFFEC4899), Color(0xFF8B5CF6)), size = 32.dp, iconSize = 16.dp, shape = RoundedCornerShape(10.dp))
-                    Spacer(Modifier.width(10.dp))
-                }
-                Text(stringResource(if (fromVoice) R.string.cap_voice_title else R.string.cap_clip_title), style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.cap_clip_title), style = MaterialTheme.typography.headlineSmall)
             }
             Spacer(Modifier.height(12.dp))
             ClosingOpener(onDismiss) { CaptureReview(vm, canAddNow = true, lockedHint = false, onOpenApp = { onOpenInbox(); onDismiss() }, onDone = onDismiss, onOpenLinks = { onOpenLinks(); onDismiss() }, onOpenVault = { onOpenVault(); onDismiss() }) }
@@ -972,7 +1107,6 @@ fun FloatingCapture(
     pastedText: String? = null,
     onOpenLinks: (() -> Unit)? = null,
     onOpenVault: (() -> Unit)? = null,
-    fromVoice: Boolean = false,
     /** Opens Lifora's lock here; null when only the app itself can. */
     onUnlock: (() -> Unit)? = null,
     /** Opens a talk (or the list of talks) in the app. */
@@ -981,7 +1115,7 @@ fun FloatingCapture(
     recentClips: List<String> = emptyList(),
 ) {
     val vm: CaptureFlowViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
-    LaunchedEffect(Unit) { vm.fromVoice = fromVoice; vm.start(initialText) }
+    LaunchedEffect(Unit) { vm.start(initialText) }
     // Copied text is put in only while the sheet is still empty; a chip says so and can take it out again.
     var pastedShown by remember { mutableStateOf(false) }
     LaunchedEffect(pastedText) {
@@ -1080,20 +1214,4 @@ fun ClipOfferBanner(visible: Boolean, onNo: () -> Unit, onYes: () -> Unit) {
             }
         }
     }
-}
-
-
-
-/**
- * What Lifora will make of the words while they are still being spoken ("Suggestion: Expense · ৳50 · Transport"),
- * for the voice sheet.
- */
-@OptIn(FlowPreview::class)
-@Composable
-fun VoiceCommandPreview(text: String) {
-    val vm: CaptureFlowViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(key = "voicePreview")
-    LaunchedEffect(text) { vm.setText(text) }
-    val suggestion by vm.suggestion.collectAsStateWithLifecycle()
-    val categories by vm.categories.collectAsStateWithLifecycle()
-    LiveSuggestion(suggestion, categories)
 }

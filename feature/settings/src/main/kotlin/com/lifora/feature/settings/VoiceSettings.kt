@@ -9,6 +9,8 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BubbleChart
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.Translate
@@ -100,6 +102,25 @@ internal fun VoiceSection(index: Int) {
             Icons.Outlined.AutoAwesome, G_VIOLET, stringResource(R.string.vs_ai), stringResource(R.string.vs_ai_desc), aiAuto,
             { aiAuto = it; VoicePrefs.setAiAuto(context, it) },
         )
+        var itself by remember { mutableStateOf(VoicePrefs.saveItself(context)) }
+        SwitchRow(
+            Icons.Outlined.TaskAlt, G_GREEN, stringResource(R.string.vs_save_itself), stringResource(R.string.vs_save_itself_desc), itself,
+            { itself = it; VoicePrefs.setSaveItself(context, it) },
+        )
+        var atOnce by remember { mutableStateOf(VoicePrefs.listenAtOnce(context)) }
+        SwitchRow(
+            Icons.Outlined.Mic, G_BLUE, stringResource(R.string.vs_listen_once), stringResource(R.string.vs_listen_once_desc), atOnce,
+            { atOnce = it; VoicePrefs.setListenAtOnce(context, it) },
+        )
+        var pause by remember { mutableIntStateOf(VoicePrefs.pause(context)) }
+        val digits = com.lifora.core.ui.LocalAppFormatter.current
+        ValueRow(
+            Icons.Outlined.Timer, G_AMBER, stringResource(R.string.vs_pause),
+            if (pause == 0) stringResource(R.string.vs_pause_never) else stringResource(R.string.vs_pause_s, digits.digits((pause / 10.0).toString().removeSuffix(".0"))),
+        ) {
+            pause = VoicePrefs.PAUSES.let { it[(it.indexOf(pause) + 1) % it.size] }
+            VoicePrefs.setPause(context, pause)
+        }
         // Cloud transcription: every microphone records and the AI (the Voice list in AI settings) writes it down.
         val hears by com.lifora.core.ui.CloudSpeech.ready.collectAsState()
         var cloud by remember { mutableStateOf(VoicePrefs.cloudTranscribe(context)) }

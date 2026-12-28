@@ -122,7 +122,7 @@ internal fun SkillsTab(vm: AssistantViewModel, canTry: Boolean, onTry: (Skill) -
     val list = all.filter { it.archived == archived }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text(stringResource(R.string.sk_info), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        item { GradientButton(stringResource(R.string.sk_new), { vm.refused.value = false; editing = "" }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Add) }
+        item { GradientButton(stringResource(R.string.skill_new), { vm.refused.value = false; editing = "" }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Add) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(!archived, { archived = false }, { Text(stringResource(R.string.sk_active)) })
@@ -162,7 +162,7 @@ private fun SkillSheet(vm: AssistantViewModel, s: Skill?, canTry: Boolean, onDis
     val same = s != null && s.name == name && s.whenTo == whenTo && s.how == how
     FormSheet(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (s == null) R.string.sk_new else R.string.sk_edit)) },
+        title = { Text(stringResource(if (s == null) R.string.skill_new else R.string.skill_edit)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LiforaTextField(name, { name = it }, stringResource(R.string.sk_name))
@@ -193,5 +193,5 @@ private fun SkillSheet(vm: AssistantViewModel, s: Skill?, canTry: Boolean, onDis
         confirmButton = { TextButton(onClick = { vm.saveSkill(s?.id, name, whenTo, how, onDismiss) }, enabled = name.isNotBlank() && how.isNotBlank() && !same) { Text(stringResource(UiR.string.action_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.action_cancel)) } },
     )
-    if (deleting && s != null) Sure(stringResource(R.string.sk_delete), stringResource(R.string.sk_delete_info, s.name), { deleting = false }) { vm.deleteSkill(s.id); onDismiss() }
+    if (deleting && s != null) Sure(stringResource(R.string.skill_delete), stringResource(R.string.sk_delete_info, s.name), { deleting = false }) { vm.deleteSkill(s.id); onDismiss() }
 }

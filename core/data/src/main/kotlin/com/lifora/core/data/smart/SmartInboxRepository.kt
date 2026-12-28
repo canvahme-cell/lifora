@@ -61,6 +61,12 @@ abstract class SmartModule {
 /** An item filed by a rule without asking; [created] = ("record" | "txn" | "due", id) for Undo. */
 data class AutoFiled(val itemId: String, val text: String, val kind: SmartKind, val phrase: String, val created: Pair<String, String>?, val at: Long)
 
+/** Something a saved card made: its type ("record", "txn", "due" or "inbox") and id; [before] is what was there, if it was only changed. */
+class Made(val type: String, val id: String, val before: Record? = null)
+
+/** A card that was saved. [kept]: it could not be filed and waits in the Inbox. */
+class SavedCard(val p: SmartProposal, val made: List<Made>, val kept: Boolean = false)
+
 /** What happened when the user accepted a proposal. */
 enum class AcceptResult { SAVED, NEEDS_EDITOR }
 
@@ -355,30 +361,56 @@ class SmartInboxRepository @Inject constructor(
      * were kept. A login is never saved here: it goes to the Vault. [read] is what the AI had made of each before the user
      * looked, in the same order, to learn from the changes. [item] is the Inbox note it came from, if any.
      */
-    suspend fun addAll(list: List<SmartProposal>, item: InboxItem? = null, read: List<SmartProposal?> = emptyList()): Pair<Int, Int> {
+    suspend fun addAll(list: List<SmartProposal>, item: InboxItem? = null, read: List<SmartProposal?> = emptyList()): Pair<Int, Int> =
+        saveAll(list, item, read).partition { !it.kept }.let { (saved, kept) -> saved.size to kept.size }
+
+    /** [addAll], with what each card made, so that it can be undone or put right afterwards. */
+    suspend fun saveAll(list: List<SmartProposal>, item: InboxItem? = null, read: List<SmartProposal?> = emptyList()): List<SavedCard> {
         learnNames(list)
-        var saved = 0
-        var kept = 0
-        list.forEachIndexed { i, p ->
-            if (p.kind == SmartKind.SECRET) return@forEachIndexed
-            val filed = file(p, p.title)
-            if (filed == null) {
-                inbox.capture(p.line())
-                kept++
-            } else {
-                saved++
-                learn(p.title, p.kind, filed.categoryId)
-                change {
-                    it.countFiled(month(), true)
-                    it.learnCheck(read.getOrNull(i), p)
-                }
-            }
-        }
+        val out = list.mapIndexedNotNull { i, p -> if (p.kind == SmartKind.SECRET) null else saveOne(p, read.getOrNull(i)) }
         if (item != null && list.none { it.kind == SmartKind.SECRET }) inbox.moveToTrash(item.id)
-        return saved to kept
+        return out
     }
 
-    private class Filed(val categoryId: String?)
+    private suspend fun saveOne(p: SmartProposal, read: SmartProposal?): SavedCard {
+        val filed = file(p, p.title) ?: return SavedCard(p, listOfNotNull(inbox.capture(p.line())?.let { Made("inbox", it) }), kept = true)
+        learn(p.title, p.kind, filed.categoryId)
+        change {
+            it.countFiled(month(), true)
+            it.learnCheck(read, p)
+        }
+        return SavedCard(filed.p, filed.made)
+    }
+
+    /** Takes back what a card made: it goes to the Trash, and what was only changed is as it was. */
+    suspend fun undo(card: SavedCard) = card.made.asReversed().forEach { m ->
+        when {
+            m.before != null -> records.save(m.before)
+            m.type == "record" -> records.moveToTrash(m.id)
+            m.type == "txn" -> txns.moveToTrash(m.id)
+            m.type == "due" -> ledger.moveToTrash(m.id)
+            m.type == "inbox" -> inbox.moveToTrash(m.id)
+        }
+    }
+
+    /** Saves [p] in place of [card], and learns from the change. When [p] cannot be saved, [card] is there again as it was. */
+    suspend fun replace(card: SavedCard, p: SmartProposal): SavedCard {
+        if (p.missing != null || p.kind == SmartKind.SECRET) return card
+        learnNames(listOf(p))
+        // What is only added to a list that is there must be taken off it first.
+        undo(card)
+        val new = file(p, p.title)
+        if (new == null) {
+            return file(card.p, card.p.title)?.let { SavedCard(it.p, it.made) }
+                ?: SavedCard(card.p, listOfNotNull(inbox.capture(card.p.line())?.let { Made("inbox", it) }), kept = true)
+        }
+        learn(p.title, p.kind, new.categoryId, corrected = true)
+        change { it.learnCheck(card.p, p) }
+        return SavedCard(new.p, new.made)
+    }
+
+    /** [p]: as it was saved, with the account and category that were filled in. */
+    private class Filed(val categoryId: String?, val p: SmartProposal, val made: List<Made>)
 
     /** Opens the project, business and account the user wants for this entry; one of that name that is there is used. */
     private suspend fun opened(p: SmartProposal): SmartProposal {
@@ -412,27 +444,34 @@ class SmartInboxRepository @Inject constructor(
         val p = opened(asked).let { if (it.isMoney) moneyPlace().fill(it, mustHave = true) else it }
         val zone = ZoneId.systemDefault()
         var categoryId: String? = null
+        val made = ArrayList<Made>()
+        fun made(type: String, id: String) { lastCreated = type to id; made += Made(type, id) }
         when (p.kind) {
             SmartKind.TASK, SmartKind.NOTE, SmartKind.IDEA -> {
                 val kind = when (p.kind) { SmartKind.TASK -> RecordKind.TASK; SmartKind.IDEA -> RecordKind.IDEA; else -> RecordKind.NOTE }
                 val due = if (p.kind == SmartKind.TASK) dueOf(p, zone) else null
                 var r = Record(id = "", kind = kind, title = p.title.take(120), body = p.body, status = if (kind == RecordKind.TASK) "TODO" else "", dueAt = due, projectId = p.projectId)
                 if (kind == RecordKind.TASK && due != null) reminder(p)?.let { r = r.withData(TaskData.serializer(), it) }
-                lastCreated = "record" to records.save(r)
+                made("record", records.save(r))
             }
             SmartKind.SHOPPING -> {
                 val things = p.items.filter { it.name.isNotBlank() }
                 if (things.isEmpty()) return null
+                val before = records.observeKind(RecordKind.SHOPPING).first().associateBy { it.id }
                 things.forEach { i ->
                     val source = if (i.medicine) com.lifora.core.model.records.ShoppingSource.MEDICINE else com.lifora.core.model.records.ShoppingSource.MANUAL
                     dailyLog.addToShopping(i.name.trim(), i.quantity.trim().ifEmpty { "1" }, source)
+                }
+                records.observeKind(RecordKind.SHOPPING).first().forEach { now ->
+                    val old = before[now.id]
+                    if (old == null) made += Made("record", now.id) else if (old.data != now.data) made += Made("record", now.id, old)
                 }
                 // When it should be bought, and the reminder, are a task that names the things.
                 val due = dueOf(p, zone)
                 if (due != null) {
                     val body = things.joinToString("\n") { ("• " + it.name + " " + it.quantity).trim() }
                     val r = Record(id = "", kind = RecordKind.TASK, title = p.title.take(120), body = body, status = "TODO", dueAt = due)
-                    lastCreated = "record" to records.save(reminder(p)?.let { r.withData(TaskData.serializer(), it) } ?: r)
+                    made("record", records.save(reminder(p)?.let { r.withData(TaskData.serializer(), it) } ?: r))
                 }
             }
             SmartKind.EXPENSE, SmartKind.INCOME -> {
@@ -448,7 +487,7 @@ class SmartInboxRepository @Inject constructor(
                     ?: cat.categories.firstOrNull { it.systemKey == if (type == TxnType.INCOME) "other_income" else "other_expense" }?.id
                 val at = p.date?.takeIf { !it.isAfter(LocalDate.now(zone)) }?.atTime(LocalTime.now(zone))?.atZone(zone)?.toInstant()?.toEpochMilli()
                     ?: System.currentTimeMillis()
-                lastCreated = "txn" to txns.save(
+                made("txn", txns.save(
                     Transaction(
                         id = "", type = type, amountMinor = amount, currency = account.currency, occurredAt = at, accountId = account.id,
                         businessUnitId = p.businessUnitId, categoryId = categoryId,
@@ -456,7 +495,7 @@ class SmartInboxRepository @Inject constructor(
                         // the note; fall back to the first captured line.
                         description = p.title.trim().take(180).ifBlank { said.lineSequence().firstOrNull()?.take(180).orEmpty().ifBlank { said.take(180) } },
                     ),
-                )
+                ))
             }
             SmartKind.TRANSFER -> {
                 val amount = p.amountMinor ?: return null
@@ -466,12 +505,12 @@ class SmartInboxRepository @Inject constructor(
                 // Two currencies need two amounts, which only the editor asks for.
                 if (from.id == to.id || from.currency != to.currency) return null
                 val at = p.date?.takeIf { !it.isAfter(LocalDate.now(zone)) }?.atTime(LocalTime.now(zone))?.atZone(zone)?.toInstant()?.toEpochMilli() ?: System.currentTimeMillis()
-                lastCreated = "txn" to txns.save(
+                made("txn", txns.save(
                     Transaction(
                         id = "", type = TxnType.TRANSFER, amountMinor = amount, currency = from.currency, occurredAt = at, accountId = from.id, toAccountId = to.id,
                         businessUnitId = from.defaultBusinessUnitId, toBusinessUnitId = to.defaultBusinessUnitId ?: from.defaultBusinessUnitId, description = p.title.trim().take(180),
                     ),
-                )
+                ))
             }
             // A login / key is never saved as a plain record; it is staged for the Vault from the capture UI instead.
             SmartKind.SECRET -> return null
@@ -495,7 +534,7 @@ class SmartInboxRepository @Inject constructor(
                 val personId = person?.id ?: finance.savePerson(com.lifora.core.model.finance.Person("", name))
                 val account = p.accountId?.let { cat.accountById[it] }
                 val dueAt = p.date?.takeIf { it.isAfter(LocalDate.now(zone)) }?.atTime(9, 0)?.atZone(zone)?.toInstant()?.toEpochMilli()
-                lastCreated = "due" to ledger.saveDue(
+                made("due", ledger.saveDue(
                     com.lifora.core.model.finance.Due(
                         id = "", personId = personId, businessUnitId = p.businessUnitId,
                         direction = if (lend) com.lifora.core.model.finance.DueDirection.RECEIVABLE else com.lifora.core.model.finance.DueDirection.PAYABLE,
@@ -503,10 +542,10 @@ class SmartInboxRepository @Inject constructor(
                         reason = (if (p.fromAi) p.title else said).lines().joinToString(" ").take(120),
                     ),
                     accountId = account?.id,
-                )
+                ))
             }
         }
-        return Filed(categoryId)
+        return Filed(categoryId, p.copy(categoryId = categoryId ?: p.categoryId), made)
     }
 
     /** The moment it is due. A time without a day is the next time the clock shows it. */

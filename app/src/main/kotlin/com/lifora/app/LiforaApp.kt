@@ -117,6 +117,7 @@ import com.lifora.feature.secrets.secretsGraph
 import com.lifora.feature.home.homeScreen
 import com.lifora.feature.inbox.CaptureSheet
 import com.lifora.feature.inbox.ClipOfferBanner
+import com.lifora.feature.inbox.QuickAdd
 import com.lifora.feature.inbox.inboxScreen
 import com.lifora.feature.inbox.navigateToInbox
 import com.lifora.feature.lock.LockScreen
@@ -259,7 +260,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     "bazar" -> navController.navigate(com.lifora.feature.kit.BazarRoute())
                     "prayer" -> navController.navigate(com.lifora.feature.prayer.PrayerRoute)
                     "journal" -> navController.navigate(com.lifora.feature.life.RecordEditRoute(kind = com.lifora.core.model.records.RecordKind.JOURNAL.name))
-                    else -> showCapture = true
+                    else -> QuickAdd.entries.firstOrNull { "add-" + it.name == item.what }?.let { openAdd(navController, it) } ?: run { showCapture = true }
                 }
             }
         }
@@ -447,21 +448,25 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
             )
         }
 
-        // The floating microphone (main screens): what is said is reviewed with Lifora's suggestion, then confirmed.
+        // The assistant's floating button (main screens): speak, type or add. Its window keeps what is unfinished.
+        val assist = com.lifora.feature.inbox.rememberAssist()
+        val assistWaits by remember { com.lifora.feature.inbox.AssistHost.from(ctx).waits }.collectAsState()
         val micOn by com.lifora.core.ui.VoicePrefs.floatingMic(ctx).collectAsState()
-        var voiceText by rememberSaveable { mutableStateOf<String?>(null) }
-        if (micOn == true && showBottomBar && !locked && !showCapture && clipText == null && voiceText == null) {
-            com.lifora.core.ui.FloatingVoiceMic(
-                onText = { voiceText = it },
-                preview = { com.lifora.feature.inbox.VoiceCommandPreview(it) },
-            )
+        var showAssist by rememberSaveable { mutableStateOf(false) }
+        if (micOn == true && showBottomBar && !locked && !showCapture && clipText == null && !showAssist) {
+            com.lifora.core.ui.FloatingAssistButton(onOpen = { showAssist = true }, onText = { showAssist = true; assist.say(it) }, waiting = assistWaits)
         }
-        voiceText?.let { t ->
-            com.lifora.feature.inbox.CaptureReviewSheet(
-                t, onDismiss = { voiceText = null }, onOpenInbox = { navController.navigateToInbox() },
-                onOpenLinks = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
-                onOpenVault = { navController.navigateToSecrets() },
-                fromVoice = true,
+        if (showAssist && !locked) {
+            com.lifora.feature.inbox.AssistSheet(
+                ways = com.lifora.feature.inbox.AssistWays(
+                    add = { openAdd(navController, it) },
+                    talk = { navController.navigate(AssistantRoute(it.orEmpty())) { launchSingleTop = true } },
+                    inbox = { navController.navigateToInbox() },
+                    links = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
+                    vault = { navController.navigateToSecrets() },
+                ),
+                onHide = { showAssist = false },
+                session = assist,
             )
         }
         // Names and categories the recognizer should lean towards.
@@ -599,6 +604,41 @@ private fun NavHostController.navigateTopLevel(item: TopLevelDestination) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+}
+
+/** Opens the form for something new, chosen from the assistant's "+". */
+private fun openAdd(nav: androidx.navigation.NavController, a: QuickAdd) {
+    fun record(kind: RecordKind) = nav.navigate(com.lifora.feature.life.RecordEditRoute(kind = kind.name))
+    fun health(type: com.lifora.core.model.records.HealthType) = nav.navigate(com.lifora.feature.life.RecordEditRoute(kind = RecordKind.HEALTH.name, healthType = type.name))
+    when (a) {
+        QuickAdd.EXPENSE -> nav.navigate(TxnEditorRoute(type = "EXPENSE"))
+        QuickAdd.INCOME -> nav.navigate(TxnEditorRoute(type = "INCOME"))
+        QuickAdd.TRANSFER -> nav.navigate(TxnEditorRoute(type = "TRANSFER"))
+        QuickAdd.LEND -> nav.navigateToNewDue("RECEIVABLE")
+        QuickAdd.BORROW -> nav.navigateToNewDue("PAYABLE")
+        QuickAdd.RECEIPT -> nav.navigate(com.lifora.feature.finance.ReceiptRoute())
+        QuickAdd.BILL -> nav.navigate(com.lifora.feature.finance.RecurringEditorRoute())
+        QuickAdd.INVOICE -> nav.navigate(com.lifora.feature.finance.DocEditorRoute())
+        QuickAdd.ACCOUNT -> nav.navigate(com.lifora.feature.finance.AccountEditorRoute())
+        QuickAdd.TASK -> record(RecordKind.TASK)
+        QuickAdd.CALL -> nav.navigate(com.lifora.feature.life.RecordEditRoute(kind = RecordKind.TASK.name, call = true))
+        QuickAdd.PROJECT -> record(RecordKind.PROJECT)
+        QuickAdd.GOAL -> nav.navigate(com.lifora.feature.life.GoalsRoute)
+        QuickAdd.HABIT -> nav.navigate(com.lifora.feature.life.HabitsRoute)
+        QuickAdd.CALENDAR -> nav.navigate(com.lifora.feature.life.CalendarRoute)
+        QuickAdd.NOTE -> record(RecordKind.NOTE)
+        QuickAdd.IDEA -> record(RecordKind.IDEA)
+        QuickAdd.JOURNAL -> record(RecordKind.JOURNAL)
+        QuickAdd.DOCUMENT -> record(RecordKind.DOCUMENT)
+        QuickAdd.LINK -> nav.navigate(com.lifora.feature.inbox.LinksRoute)
+        QuickAdd.LOGIN -> nav.navigateToSecrets()
+        QuickAdd.SHOPPING -> nav.navigate(com.lifora.feature.kit.BazarRoute())
+        QuickAdd.MEDICINE -> health(com.lifora.core.model.records.HealthType.MEDICINE)
+        QuickAdd.HEALTH -> health(com.lifora.core.model.records.HealthType.VISIT)
+        QuickAdd.PRICE -> nav.navigate(com.lifora.feature.pricebook.ProductEditRoute())
+        QuickAdd.ASSET -> record(RecordKind.ASSET)
+        QuickAdd.TOOLS -> nav.navigate(com.lifora.feature.kit.ToolsRoute)
     }
 }
 

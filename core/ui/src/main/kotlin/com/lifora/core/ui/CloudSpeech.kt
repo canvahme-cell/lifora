@@ -31,12 +31,19 @@ object CloudSpeech {
  */
 class SpeechGate {
     private var loud = 0
+    private var usual = 0f
     val spoke: Boolean get() = loud >= NEEDED
 
     /** One loudness reading (0..32767, every [VoiceEngine.METER_MS]); true when it is loud enough to be a voice. */
     fun hear(amplitude: Int): Boolean = (amplitude >= VOICE).also { if (it) loud++ }
 
-    fun reset() { loud = 0 }
+    /**
+     * Whether the voice goes on at this reading. A steady noise in the room is louder than silence but much weaker than the
+     * voice before it, so it does not count.
+     */
+    fun goesOn(amplitude: Int): Boolean = (amplitude >= VOICE && amplitude > usual / 3).also { if (it) usual = usual * 0.9f + amplitude * 0.1f }
+
+    fun reset() { loud = 0; usual = 0f }
 
     private companion object {
         const val VOICE = 700

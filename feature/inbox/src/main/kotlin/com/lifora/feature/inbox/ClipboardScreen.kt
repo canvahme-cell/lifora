@@ -285,7 +285,7 @@ fun ClipboardScreen(
             title = { Text(stringResource(R.string.cb_edit)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.cb_text)) }, modifier = Modifier.fillMaxWidth(), maxLines = 8)
+                    OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.clip_text)) }, modifier = Modifier.fillMaxWidth(), maxLines = 8)
                     OutlinedTextField(label, { label = it.take(60) }, label = { Text(stringResource(R.string.cb_label)) }, placeholder = { Text(stringResource(R.string.cb_label_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },

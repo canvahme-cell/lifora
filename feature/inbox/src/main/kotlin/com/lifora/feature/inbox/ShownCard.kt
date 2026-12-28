@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -69,7 +70,6 @@ import com.lifora.core.ui.LocalEntityOpener
 import com.lifora.core.ui.time12
 import java.time.LocalDate
 
-private val Violet = Color(0xFF8B5CF6)
 private val Green = Color(0xFF10B981)
 
 /** What can be done with one line of the talk by pressing it long. */
@@ -180,6 +180,7 @@ internal fun Event(l: TalkLine, menu: LineMenu?) {
         TalkEvent.FORGOT -> Icons.Outlined.Psychology to R.string.talk_ev_forgot
         TalkEvent.CHANGED -> Icons.Outlined.Check to R.string.talk_ev_changed
         TalkEvent.SKILL -> Icons.Outlined.AutoFixHigh to R.string.talk_ev_skill
+        TalkEvent.UNDONE -> Icons.AutoMirrored.Outlined.Undo to R.string.talk_ev_undone
         else -> Icons.Outlined.Check to R.string.talk_ev_saved
     }
     WithMenu(l.items.joinToString("\n"), menu, Modifier.fillMaxWidth().padding(start = 34.dp), Alignment.CenterStart) {

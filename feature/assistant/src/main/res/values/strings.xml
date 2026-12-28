@@ -145,8 +145,8 @@
     <string name="mem_empty">Nothing remembered yet</string>
     <string name="mem_empty_msg">Say “remember this” in the chat, or add it here.</string>
     <string name="sk_info">A skill tells Lifora how you want one kind of work done. Teach it in the chat, or write it here.</string>
-    <string name="sk_new">New skill</string>
-    <string name="sk_edit">Skill</string>
+    <string name="skill_new">New skill</string>
+    <string name="skill_edit">Skill</string>
     <string name="sk_active">In use</string>
     <string name="sk_archive_list">Archive</string>
     <string name="sk_empty">No skills here</string>
@@ -162,6 +162,6 @@
     <string name="sk_unarchive">Bring back</string>
     <string name="sk_versions">Earlier versions</string>
     <string name="sk_no_versions">It has not been changed yet.</string>
-    <string name="sk_delete">Delete skill</string>
+    <string name="skill_delete">Delete skill</string>
     <string name="sk_delete_info">“%1$s” and its earlier versions are deleted for good.</string>
 </resources>

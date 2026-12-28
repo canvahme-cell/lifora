@@ -30,9 +30,11 @@ import com.lifora.app.QuickCaptureActivity
 import com.lifora.app.R
 import com.lifora.app.VOICE_ACTION
 import com.lifora.core.ui.VoicePrefs
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** Opens Lifora's voice sheet over whatever is on screen (widget, tile, shortcut, bubble). */
+/** Opens the assistant's window over whatever is on screen (widget, tile, shortcut, bubble). */
 internal fun voiceIntent(c: Context): Intent =
     Intent(c, QuickCaptureActivity::class.java).setAction(VOICE_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
@@ -63,13 +65,25 @@ object VoiceBubble {
 }
 
 /**
- * The voice bubble over other apps: a small microphone at the side of the screen. Tap it to speak a command (Lifora's
- * voice sheet opens over the app you are in); drag it to move it. It is turned off in Lifora's settings or from its
- * notification. It never listens by itself: the microphone is used only after a tap, inside the voice sheet.
+ * The assistant's button over other apps, at the side of the screen. Tap it to speak or type (its window opens over the app
+ * you are in); drag it to move it. A dot says that something is unfinished there. It is turned off in Lifora's settings or
+ * from its notification. It never listens by itself: the microphone is used only after a tap, inside that window.
  */
 class VoiceBubbleService : Service() {
     private var windows: WindowManager? = null
     private var bubble: View? = null
+    private var dot: View? = null
+    private val scope = kotlinx.coroutines.MainScope()
+
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch {
+            com.lifora.feature.inbox.AssistHost.from(this@VoiceBubbleService).waits.collect { on ->
+                dot?.visibility = if (on) View.VISIBLE else View.GONE
+                bubble?.contentDescription = getString(if (on) com.lifora.core.ui.R.string.assist_fab_waits else R.string.vb_title)
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -100,7 +114,7 @@ class VoiceBubbleService : Service() {
         val off = PendingIntent.getService(this, 42, Intent(this, VoiceBubbleService::class.java).setAction(ACTION_OFF), PendingIntent.FLAG_IMMUTABLE)
         val open = PendingIntent.getActivity(this, 43, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_tile_voice)
+            .setSmallIcon(R.drawable.ic_tile_assist)
             .setContentTitle(getString(R.string.vb_title))
             .setContentText(getString(R.string.vb_text))
             .setOngoing(true).setSilent(true).setContentIntent(open)
@@ -116,14 +130,19 @@ class VoiceBubbleService : Service() {
         val d = resources.displayMetrics.density
         val size = (52 * d).toInt()
         val view = FrameLayout(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFEC4899.toInt(), 0xFF8B5CF6.toInt())).apply { shape = GradientDrawable.OVAL }
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFEC4899.toInt(), 0xFF8B5CF6.toInt(), 0xFF6366F1.toInt())).apply { shape = GradientDrawable.OVAL }
             elevation = 8 * d
             alpha = 0.92f
             contentDescription = getString(R.string.vb_title)
             addView(
-                ImageView(context).apply { setImageResource(R.drawable.ic_tile_voice) },
-                FrameLayout.LayoutParams((26 * d).toInt(), (26 * d).toInt(), Gravity.CENTER),
+                ImageView(context).apply { setImageResource(R.drawable.ic_tile_assist) },
+                FrameLayout.LayoutParams((28 * d).toInt(), (28 * d).toInt(), Gravity.CENTER),
             )
+            dot = View(context).apply {
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFF59E0B.toInt()); setStroke((2 * d).toInt(), android.graphics.Color.WHITE) }
+                visibility = if (com.lifora.feature.inbox.AssistHost.from(context).waits.value) View.VISIBLE else View.GONE
+            }
+            addView(dot, FrameLayout.LayoutParams((14 * d).toInt(), (14 * d).toInt(), Gravity.TOP or Gravity.END))
         }
         val (side, y) = VoicePrefs.micSpot(this)
         val screenH = resources.displayMetrics.heightPixels
@@ -183,6 +202,7 @@ class VoiceBubbleService : Service() {
     override fun onDestroy() {
         bubble?.let { b -> runCatching { windows?.removeView(b) } }
         bubble = null
+        scope.cancel()
         super.onDestroy()
     }
 

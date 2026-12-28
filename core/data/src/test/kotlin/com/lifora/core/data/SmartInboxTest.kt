@@ -213,4 +213,35 @@ class SmartInboxTest {
         assertTrue(p.undecided && !p.confident && p.amountMinor == null)
         assertEquals("a login is still kept away from plain notes", SmartKind.SECRET, smart.analyze("gmail password abcd1234").kind)
     }
+
+    @Test
+    fun whatWasSavedCanBeTakenBackOrPutRight() = runBlocking {
+        finance.ensureSeeded()
+        recordRepo.save(com.lifora.core.model.records.Record("", RecordKind.TASK, title = "আগের কাজ", status = "TODO"))
+        val shop = com.lifora.core.model.smart.SmartProposal(SmartKind.SHOPPING, 1.0, "চাল", "", items = listOf(com.lifora.core.model.smart.BuyItem("চাল", "2")))
+        smart.saveAll(listOf(shop))
+        val first = recordRepo.observeKind(RecordKind.SHOPPING).first().single()
+        val spent = com.lifora.core.model.smart.SmartProposal(SmartKind.EXPENSE, 1.0, "চা", "", amountMinor = 6000)
+        val task = com.lifora.core.model.smart.SmartProposal(SmartKind.TASK, 1.0, "রহিমকে কল", "")
+        val lend = com.lifora.core.model.smart.SmartProposal(SmartKind.LEND, 1.0, "ধার", "", amountMinor = 50000, person = "রহিম")
+        val cards = smart.saveAll(listOf(spent, task, lend, shop.copy(items = listOf(com.lifora.core.model.smart.BuyItem("চাল", "3"), com.lifora.core.model.smart.BuyItem("ডাল", "1")))))
+        assertEquals(4, cards.size)
+        assertTrue(cards.all { it.made.isNotEmpty() && !it.kept })
+        assertNotNull("saved with the account that was filled in", cards[0].p.accountId)
+
+        // Put right: the new amount, once.
+        val right = smart.replace(cards[0], cards[0].p.copy(amountMinor = 7000))
+        assertEquals(7000L, txns.allActive().single { it.type == com.lifora.core.model.finance.TxnType.EXPENSE }.amountMinor)
+        // It was a note after all.
+        val note = smart.replace(cards[1], cards[1].p.copy(kind = SmartKind.NOTE))
+        assertEquals(listOf("আগের কাজ"), recordRepo.observeKind(RecordKind.TASK).first().map { it.title })
+        // Without an amount it cannot be saved: the old one stays.
+        assertEquals(right, smart.replace(right, right.p.copy(amountMinor = null)))
+
+        listOf(right, note, cards[2], cards[3]).forEach { smart.undo(it) }
+        assertTrue(txns.allActive().isEmpty())
+        assertTrue(ledger.dues.first().isEmpty())
+        assertTrue(recordRepo.observeKind(RecordKind.NOTE).first().isEmpty())
+        assertEquals("the list is as it was", listOf(first.title to first.data), recordRepo.observeKind(RecordKind.SHOPPING).first().map { it.title to it.data })
+    }
 }

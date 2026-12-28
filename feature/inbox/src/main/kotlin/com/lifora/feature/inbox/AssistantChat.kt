@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private val Violet = Color(0xFF8B5CF6)
 
 /** The talk as a screen of its own. [recent]: talks to go back to, shown before the first words. */
 @OptIn(ExperimentalLayoutApi::class)

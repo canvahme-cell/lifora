@@ -217,7 +217,7 @@
         <service
             android:name=".voice.VoiceTileService"
             android:exported="true"
-            android:icon="@drawable/ic_tile_voice"
+            android:icon="@drawable/ic_tile_assist"
             android:label="@string/tile_voice"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

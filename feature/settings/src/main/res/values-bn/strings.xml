@@ -227,11 +227,11 @@
     <string name="nf_night_at">সারাংশের সময়</string>
     <string name="nf_today_card">লক স্ক্রিনে আজকের দিন</string>
     <string name="nf_today_card_desc">নামাজের সময় (পরের জামাতসহ) আর আজকের কাজ, ফোন না খুলেই দেখা যাবে</string>
-    <string name="vs_title">ভয়েস</string>
-    <string name="vs_fab">ভাসমান মাইক</string>
-    <string name="vs_fab_desc">মূল স্ক্রিনগুলোতে: চাপ দিয়ে বলুন, ধরে রেখে বলুন, টেনে সরান</string>
-    <string name="vs_bubble">অন্য অ্যাপের ওপর ভয়েস বাবল</string>
-    <string name="vs_bubble_desc">সব অ্যাপে স্ক্রিনের পাশে ছোট একটা মাইক। \"অন্য অ্যাপের ওপরে দেখান\" অনুমতি লাগবে। চাপ দিলেই কেবল শোনে।</string>
+    <string name="vs_title">ভয়েস ও AI বোতাম</string>
+    <string name="vs_fab">ভাসমান AI বোতাম</string>
+    <string name="vs_fab_desc">মূল স্ক্রিনগুলোতে: চাপ দিয়ে খুলুন, ধরে রেখে বলুন, টেনে সরান</string>
+    <string name="vs_bubble">অন্য অ্যাপের ওপর AI বোতাম</string>
+    <string name="vs_bubble_desc">সব অ্যাপে স্ক্রিনের পাশে ছোট একটা বোতাম। \"অন্য অ্যাপের ওপরে দেখান\" অনুমতি লাগবে। চাপ দিলেই কেবল শোনে।</string>
     <string name="vs_quiet">শুরুর শব্দ একবারই</string>
     <string name="vs_quiet_desc">থামার পর আবার শোনা শুরু হলে প্রতিবার বিপ বাজবে না</string>
     <string name="vs_haptics">বলার সময় হালকা কাঁপুনি</string>
@@ -239,7 +239,7 @@
     <string name="vs_read_back">ফলাফল মুখে বলুক</string>
     <string name="vs_read_back_desc">ভয়েস কমান্ড যোগ হলে (\"যোগ হয়েছে: খরচ\"), ফোনের নিজের কণ্ঠে</string>
     <string name="vs_ai">AI নিজে থেকেই বুঝবে</string>
-    <string name="vs_ai_desc">বলা বা লেখা থামালেই আপনার AI বুঝে সাজিয়ে দেখাবে, আপনি নিশ্চিত করবেন। বন্ধ রাখলে শুধু বোতাম চাপলে। পাসওয়ার্ড নিজে থেকে কখনো পাঠানো হয় না।</string>
+    <string name="vs_ai_desc">বলা থামালেই আপনার AI বুঝে নেবে কী বলতে চেয়েছেন। বন্ধ রাখলে শুধু বোতাম চাপলে। পাসওয়ার্ড নিজে থেকে কখনো পাঠানো হয় না।</string>
     <string name="vs_cloud">ক্লাউড ট্রান্সক্রিপশন</string>
     <string name="vs_cloud_desc">Lifora-র সব মাইকে কথা রেকর্ড হয়ে আপনার AI (AI সেটিংস → ভয়েস) লিখে দেবে — মিশ্র বাংলা+ইংরেজিতে ভালো। রেকর্ডিং Google Gemini-তে যায়, মুখে বলা পাসওয়ার্ডও। ভয়েস উইন্ডোর ভেতর থেকেও বদলানো যায়।</string>
     <string name="vs_cloud_none">Gemini key লাগবে: AI সেটিংসে যোগ করুন। তার আগে ফোনের নিজের শোনাই চলবে।</string>
@@ -338,4 +338,11 @@
     <string name="lk_old">ফোন লক করতে Android 9 বা নতুন লাগে।</string>
     <string name="lk_exact">“অ্যালার্ম ও রিমাইন্ডার” অনুমতি ছাড়া লক হতে কয়েক মিনিট দেরি হতে পারে।</string>
     <string name="lk_allow">অনুমতি দিন</string>
+    <string name="vs_save_itself">নিশ্চিত হলে নিজেই সেভ করবে</string>
+    <string name="vs_save_itself_desc">AI উইন্ডোতে আপনার AI যেটায় নিশ্চিত, সেটা সাথে সাথে সেভ হবে; পরে বদলানো বা ফেরানো যাবে। পাসওয়ার্ড, ট্রান্সফার, ফোন লক, আগের জিনিস বদলানো আর নতুন প্রজেক্টে সবসময় আগে জিজ্ঞেস করবে। বন্ধ রাখলে সবকিছু আপনি নিশ্চিত করবেন।</string>
+    <string name="vs_listen_once">খুললেই শুনবে</string>
+    <string name="vs_listen_once_desc">AI বোতামে চাপলেই শোনা শুরু হবে। বন্ধ রাখলে আগে মাইকে চাপতে হবে।</string>
+    <string name="vs_pause">এতক্ষণ চুপ থাকলে বলা শেষ ধরবে</string>
+    <string name="vs_pause_s">%1$s সেকেন্ড</string>
+    <string name="vs_pause_never">শুধু ✓ চাপলে</string>
 </resources>

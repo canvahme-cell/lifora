@@ -1,5 +1,19 @@
 # Changelog
 
+## One window for the AI (version 0.44.0)
+
+- The floating button, inside Lifora and over other apps, is now the AI's: tap to open its window, to speak or type. It
+  listens at once and ends by itself after a silence (Settings → Voice and AI button: 1.5 to 5 s, or never).
+- What the AI is sure of is saved without a tap and shown as "added", with Edit and Undo. A yes is still needed for a
+  password, a transfer, a phone lock, a change to something there, a new project, account or business, a loan to someone
+  not known yet, and whatever the AI marked as unclear. "Save by itself when sure" turns it off.
+- "+" lists everything that can be added, the most used first. The common ones open as a card in the window itself.
+- The history is in the same window: what was just added (with Undo) and the earlier talks.
+- Closing the window loses nothing (`AssistSession`): the AI goes on, words being said become text, cards and questions
+  wait, and a dot on the button says so. If the phone closes Lifora, the talk and the text come back from encrypted
+  storage. A password is only kept in memory, for ten minutes at most.
+- Fixed: two texts of the drawing and clipboard features were replaced by others of the same name in another module.
+
 ## The pop-up for captured money (version 0.43.0)
 
 - Expense, income or transfer, both accounts (or the category), the business and saving: all in the pop-up itself. The way

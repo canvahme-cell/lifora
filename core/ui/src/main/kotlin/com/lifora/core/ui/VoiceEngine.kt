@@ -153,6 +153,9 @@ class VoiceEngine(context: Context) {
         val now = SystemClock.elapsedRealtime()
         if (startedAt == 0L || phase == VoicePhase.STOPPED || phase == VoicePhase.ERROR) startedAt = now
         lastHeard = now
+        heardNow = false
+        main.removeCallbacks(quiet)
+        if (stopAfterMs > 0) main.postDelayed(quiet, 200)
         listen()
     }
 
@@ -184,6 +187,22 @@ class VoiceEngine(context: Context) {
         runCatching { recognizer?.cancel() }
         commitPartial()
         if (phase != VoicePhase.ERROR) settle(VoicePhase.STOPPED)
+    }
+
+    /** Ends listening and forgets what was said. */
+    fun abandon() {
+        keepOn = false
+        waiting?.cancel()
+        main.removeCallbacks(meter)
+        main.removeCallbacks(restart)
+        main.removeCallbacks(finishStop)
+        recorder.cancel()
+        runCatching { recognizer?.cancel() }
+        clear()
+        error = null
+        phase = VoicePhase.STOPPED
+        level = 0f
+        muter.restore()
     }
 
     /** Switches language ("bn", "en" or "auto") and listens again. */
@@ -225,6 +244,25 @@ class VoiceEngine(context: Context) {
         }
         phase = VoicePhase.STOPPED
         start()
+    }
+
+    /** After this much silence (once something was said) listening ends by itself; 0 = only when told to. */
+    var stopAfterMs = 0L
+    /** Listening ended ([VoicePhase.STOPPED] or [VoicePhase.ERROR]) and [text] is complete. */
+    var onEnd: ((VoicePhase) -> Unit)? = null
+    /** Words have come since listening began (the phone's recognizer). */
+    private var heardNow = false
+
+    /** The phone's recognizer has no end of its own here: this watches for the silence. */
+    private val quiet: Runnable = object : Runnable {
+        override fun run() {
+            if (!keepOn || cloud || stopAfterMs <= 0) return
+            val silent = SystemClock.elapsedRealtime() - lastHeard
+            // Still marked as speaking: some recognizers show no words for a while, so wait longer.
+            if (heardNow && silent > stopAfterMs * (if (phase == VoicePhase.HEARING) 2 else 1)) {
+                if (partial.isBlank()) pause() else stop()
+            } else main.postDelayed(this, 200)
+        }
     }
 
     /** The user switched to the phone while recording: listen on once the recording is written down. */
@@ -291,13 +329,15 @@ class VoiceEngine(context: Context) {
             val now = SystemClock.elapsedRealtime()
             val amp = recorder.amplitude()
             pushLevel(kotlin.math.sqrt(amp / 32_767f).coerceIn(0f, 1f))
-            if (gate.hear(amp)) {
+            gate.hear(amp)
+            if (gate.goesOn(amp)) {
                 lastHeard = now
                 phase = VoicePhase.HEARING
             } else if (phase == VoicePhase.HEARING && now - lastHeard > 600) {
                 phase = VoicePhase.LISTENING
             }
             when {
+                stopAfterMs > 0 && gate.spoke && now - lastHeard > stopAfterMs -> finishRecording()
                 now - lastHeard > IDLE_LIMIT_MS -> finishRecording(idle = true)
                 now - startedAt > MAX_RECORDING_MS -> finishRecording()
                 else -> main.postDelayed(this, METER_MS)
@@ -306,7 +346,8 @@ class VoiceEngine(context: Context) {
     }
 
     private fun finishRecording(idle: Boolean = false) {
-        if (!recorder.recording) return
+        // Stopped before the microphone was ready.
+        if (!recorder.recording) { if (phase == VoicePhase.STARTING) { waiting?.cancel(); settle(VoicePhase.STOPPED) }; return }
         keepOn = false
         main.removeCallbacks(meter)
         val audio = recorder.stop()
@@ -443,6 +484,7 @@ class VoiceEngine(context: Context) {
         level = 0f
         partial = ""
         muter.restore()
+        if (p == VoicePhase.STOPPED || p == VoicePhase.ERROR) onEnd?.invoke(p)
     }
 
     private fun fail(res: Int) {
@@ -468,6 +510,7 @@ class VoiceEngine(context: Context) {
         val first = clean(best)
         val others = all.drop(1).map(::clean).filter { it != first }.distinct().take(2)
         segments.add(VoiceSegment(first, others))
+        heardNow = true
         lastHeard = SystemClock.elapsedRealtime()
     }
 
@@ -532,7 +575,7 @@ class VoiceEngine(context: Context) {
         override fun onPartialResults(partialResults: Bundle?) {
             val p = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
             partial = p
-            if (p.isNotBlank()) lastHeard = SystemClock.elapsedRealtime()
+            if (p.isNotBlank()) { lastHeard = SystemClock.elapsedRealtime(); heardNow = true }
         }
 
         override fun onSegmentResults(segmentResults: Bundle) {

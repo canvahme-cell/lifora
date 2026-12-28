@@ -158,7 +158,8 @@
     <string name="section_clipboard_desc">যা কপি করেছেন, পিন করা ক্লিপ, দ্রুত কাজ</string>
     <string name="section_links_desc">কপি বা শেয়ার করা ভিডিও আর ওয়েবসাইট, শিরোনামসহ</string>
     <string name="voice_speak">বলুন</string>
-    <string name="voice_fab">ভয়েস কমান্ড (চাপ দিয়ে বলুন, ধরে রেখে বলুন, টেনে সরান)</string>
+    <string name="voice_fab">Lifora AI (চাপ দিয়ে খুলুন, ধরে রেখে বলুন, টেনে সরান)</string>
+    <string name="assist_fab_waits">Lifora AI: একটা কাজ বাকি আছে, চাপ দিয়ে শেষ করুন</string>
     <string name="section_tools">টুলস</string>
     <string name="section_tools_desc">উৎসবের বাজেট, ভাড়াটিয়া, গাড়ি/বাইক, পড়াশোনা, ঘুম ও পানি, ধার দেওয়া জিনিস, খাবার</string>
     <string name="section_agenda">সামনে কী আছে</string>
