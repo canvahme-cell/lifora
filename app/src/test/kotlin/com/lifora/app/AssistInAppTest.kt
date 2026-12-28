@@ -85,9 +85,9 @@ class AssistInAppTest {
             compose.runOnIdle { SharedIntake.pending.value = Shared.Quick("add-" + a.name) }
             compose.waitUntil("${a.name} was taken", 10_000) { compose.waitForIdle(); SharedIntake.pending.value == null }
             compose.waitForIdle()
-            compose.waitUntil("${a.name} opened nothing", 10_000) { !there("মোট নগদ") }
+            compose.waitUntil("${a.name} opened nothing", 10_000) { !there(HOME) }
             compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
-            compose.waitUntil("back from ${a.name}", 10_000) { there("মোট নগদ") }
+            compose.waitUntil("back from ${a.name}", 10_000) { there(HOME) }
         }
     }
 
@@ -101,5 +101,10 @@ class AssistInAppTest {
         compose.waitUntilAtLeastOneExists(hasText("অ্যাপ লক", substring = true), 10_000)
         compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("নিশ্চিত হলে নিজেই সেভ করবে", substring = true))
         shot("as_25_settings")
+    }
+
+    private companion object {
+        /** Only on Home ("মোট নগদ" alone is also said in the transfer form). */
+        const val HOME = "মোট নগদ · সব অ্যাকাউন্ট"
     }
 }

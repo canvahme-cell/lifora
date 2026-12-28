@@ -156,8 +156,6 @@ internal fun MoneyPopupCard(
         entry.inbox().items.collect { list ->
             if (busy || saved) return@collect
             val it0 = list.firstOrNull { it.id == inboxId } ?: run { done(); return@collect }
-            // The Inbox line changes a moment before the details behind it.
-            if (item != null) delay(300)
             val base = withContext(Dispatchers.IO) { entry.smart().analyzeItem(it0) }
             val r = entry.moneyReconciler().lookup(inboxId)
             // It turned out to be a transfer: that also counts after something was chosen.
@@ -185,7 +183,8 @@ internal fun MoneyPopupCard(
         val other = if (x.kind == SmartKind.INCOME) "other_income" else "other_expense"
         val full = if (x.kind == SmartKind.TRANSFER || x.categoryId != null) x else x.copy(categoryId = k.catalog.categories.firstOrNull { it.systemKey == other }?.id)
         scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { entry.smart().accept(it0, full, corrected = touched) }.getOrNull() }
+            // Whole or not at all: closed in the middle, the money would be saved and its Inbox line still wait.
+            val r = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { runCatching { entry.smart().accept(it0, full, corrected = touched) }.getOrNull() }
             if (r == AcceptResult.SAVED) { saved = true; delay(1_200); done() } else { failed = true; busy = false }
         }
     }

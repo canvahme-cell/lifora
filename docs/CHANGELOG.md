@@ -12,6 +12,7 @@
 - Closing the window loses nothing (`AssistSession`): the AI goes on, words being said become text, cards and questions
   wait, and a dot on the button says so. If the phone closes Lifora, the talk and the text come back from encrypted
   storage. A password is only kept in memory, for ten minutes at most.
+- Fixed: on a slow phone the money pop-up could miss that a second message had made it a transfer.
 - Fixed: two texts of the drawing and clipboard features were replaced by others of the same name in another module.
 
 ## The pop-up for captured money (version 0.43.0)

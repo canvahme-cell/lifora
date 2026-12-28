@@ -117,7 +117,8 @@ class MoneyPopupTest {
             tap("Save transfer")
             assertTrue("cash out goes to cash", saved(2).any { it.accountId == bkash && it.toAccountId == cash && it.amountMinor == 30000L })
         }
-        assertTrue(runBlocking { inbox.items.first().isEmpty() })
+        // The pop-up is closed right after the money was saved: the Inbox lines still go.
+        assertTrue(runBlocking { kotlinx.coroutines.withTimeoutOrNull(10_000) { inbox.items.first { it.isEmpty() } } != null })
     }
 
     @Test

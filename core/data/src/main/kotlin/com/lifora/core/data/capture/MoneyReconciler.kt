@@ -40,8 +40,9 @@ class MoneyReconciler @Inject constructor(
         )
         return when (val d = MoneyReconcile.decide(recent, incoming)) {
             is MoneyReconcile.Decision.Duplicate -> {
-                enrich(d.of, m)
+                // The details first: whoever follows the Inbox line reads them as soon as it changes.
                 save(recent.map { if (it.inboxId == d.of.inboxId) it.enrichedWith(m) else it })
+                enrich(d.of, m)
                 Result(d.of.inboxId, merged = true, flagged = false)
             }
             is MoneyReconcile.Decision.Possible -> {
@@ -67,9 +68,10 @@ class MoneyReconciler @Inject constructor(
         val from = if (!of.incoming) of.provider else incoming.provider
         val to = if (of.incoming) of.provider else incoming.provider
         val ref = of.reference.ifBlank { incoming.reference }
-        runCatching { inbox.updateText(of.inboxId, transferNote(from, to, of.amountMinor, ref)) }
         val merged = of.copy(provider = from, incoming = false, transferTo = to, reference = ref)
+        // The details first, as above.
         save(recent.map { if (it.inboxId == of.inboxId) merged else it })
+        runCatching { inbox.updateText(of.inboxId, transferNote(from, to, of.amountMinor, ref)) }
         return Result(of.inboxId, merged = true, flagged = true)
     }
 
