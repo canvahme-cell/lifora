@@ -200,7 +200,9 @@ internal fun AssistPanel(session: AssistSession, ways: AssistWays, onHide: () ->
     val log by vm.log.collectAsStateWithLifecycle()
     val editing by vm.editing.collectAsStateWithLifecycle()
     // What was typed or worked out while Lifora was open is not shown while it is locked.
-    val sealed = locked && (remember(locked, arrival) { vm.unfinished } || talk.started)
+    // Never remember behind an && or ||: the compiler gives it no place of its own, and all after it shift when that changes.
+    val before = remember(locked, arrival) { vm.unfinished }
+    val sealed = locked && (before || talk.started)
 
     // Said while it was locked: it goes on once the fingerprint has opened it.
     val given by vm.given.collectAsStateWithLifecycle()

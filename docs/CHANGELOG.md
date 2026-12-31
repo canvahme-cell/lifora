@@ -1,5 +1,10 @@
 # Changelog
 
+## The AI window no longer crashes when Lifora unlocks (version 0.44.1)
+
+- Fixed: the AI's window over other apps crashed when Lifora was unlocked, or locked, while it was open. Just after a
+  start it counts as locked for a moment, so this could happen without the app lock too.
+
 ## One window for the AI (version 0.44.0)
 
 - The floating button, inside Lifora and over other apps, is now the AI's: tap to open its window, to speak or type. It

@@ -305,6 +305,49 @@ class AssistWindowTest {
         }
     }
 
+    private fun lockAndUnlock(seen: SemanticsMatcher, whenOpen: SemanticsMatcher) {
+        appears(whenOpen)
+        repeat(2) {
+            compose.runOnIdle { lock.lockNow() }
+            compose.waitUntil("locked", 10_000) { compose.waitForIdle(); !there(whenOpen) && there(seen) }
+            compose.runOnIdle { lock.unlock() }
+            appears(whenOpen)
+        }
+    }
+
+    /** On a phone it crashed here: Lifora opens a moment after its window (the fingerprint, or just starting). */
+    @Test
+    fun itIsLockedAndUnlockedWhileTheWindowIsOpen() {
+        runBlocking { pins.setPin("2580"); settings.setAppLockEnabled(true) }
+        until("waiting") { lock.lockActive.value }
+        lock.unlock()
+        open().use {
+            // Nothing typed, then something typed, then a talk.
+            lockAndUnlock(hasContentDescription("Hide (nothing is lost)"), hasContentDescription("History"))
+            type("a private thought")
+            lockAndUnlock(hasContentDescription("Hide (nothing is lost)"), hasContentDescription("History"))
+            tap(hasContentDescription("Send"))
+            // The amount is not in the words, so it asks for a look instead of saving.
+            appears(hasText("Add now"))
+            assertTrue(spent().isEmpty())
+            lockAndUnlock(hasContentDescription("Hide (nothing is lost)"), hasContentDescription("History"))
+        }
+    }
+
+    @Test
+    fun theCaptureSheetIsLockedAndUnlockedWhileOpen() {
+        runBlocking { pins.setPin("2580"); settings.setAppLockEnabled(true) }
+        until("waiting") { lock.lockActive.value }
+        lock.unlock()
+        ActivityScenario.launch<QuickCaptureActivity>(Intent(app, QuickCaptureActivity::class.java)).use {
+            lockAndUnlock(hasSetTextAction(), hasContentDescription("Chats"))
+            type("Buy rice tomorrow")
+            lockAndUnlock(hasSetTextAction(), hasContentDescription("Chats"))
+            compose.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("mail password: hunter2x9")
+            lockAndUnlock(hasSetTextAction(), hasContentDescription("Chats"))
+        }
+    }
+
     @Test
     @Config(shadows = [ListeningOnly::class])
     fun speakingEndsByItselfAndIsDoneAtOnce() {
