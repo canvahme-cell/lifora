@@ -1,5 +1,19 @@
 # Changelog
 
+## One transaction comes once, and the AI knows the projects (version 0.45.0)
+
+- Captured money: the transaction id (TrxID / TxnID) is now remembered for good (the last 3,000, and those in Finance
+  and the Inbox). The same id never opens the pop-up or an entry again, however late or often the message comes.
+- An SMS, the app's notification and the screen telling of the same payment at the same moment are taken one after the
+  other and become one entry. Without an id, the same words, or the same amount from another source, count as the same.
+- What may be the same but is not certain stays in the Inbox, marked, with a silent notification: no second pop-up.
+- Two different ids of a wallet are two transactions, also with the same person and amount (one was dropped before).
+- Saving checks the id again, so the pop-up, its notification and the Inbox together cannot add it twice.
+- Received money is income, also "Cash In" or when the message advertises "Add Money". Transfer is one tap away.
+- "Ref" typed by the sender is no longer taken for a transaction id, and long bank ids are read whole.
+- The assistant, the Inbox and quick capture know the Projects section: open a project by itself, add tasks, notes and
+  ideas to one, and ask how one stands. A project's name alone no longer brings up the Vault.
+
 ## The AI window no longer crashes when Lifora unlocks (version 0.44.1)
 
 - Fixed: the AI's window over other apps crashed when Lifora was unlocked, or locked, while it was open. Just after a

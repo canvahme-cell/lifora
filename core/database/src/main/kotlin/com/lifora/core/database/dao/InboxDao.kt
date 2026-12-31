@@ -24,6 +24,9 @@ interface InboxDao {
     @Query("SELECT COUNT(*) FROM inbox_item WHERE text LIKE '%' || :needle || '%'")
     suspend fun countContaining(needle: String): Int
 
+    @Query("SELECT text FROM inbox_item WHERE text LIKE '%' || :needle || '%'")
+    suspend fun textsContaining(needle: String): List<String>
+
     @Query("SELECT COUNT(*) FROM inbox_item WHERE deleted_at IS NULL")
     fun observeActiveCount(): Flow<Int>
 

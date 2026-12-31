@@ -14,6 +14,7 @@ import com.lifora.core.data.smart.SmartInboxRepository
 import com.lifora.core.database.LiforaDatabase
 import com.lifora.core.model.records.RecordKind
 import com.lifora.core.model.smart.SmartKind
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -45,7 +46,7 @@ class SmartInboxTest {
         override fun write(text: String) { saved = text }
     }
     private val ledger = com.lifora.core.data.finance.LedgerRepository(db, db.dueDao(), db.txnDao(), clock, searchProvider)
-    private val reconciler = com.lifora.core.data.capture.MoneyReconciler(inbox, clock, context)
+    private val reconciler = com.lifora.core.data.capture.MoneyReconciler(inbox, txns, clock, context)
     private val smart = SmartInboxRepository(androidx.test.core.app.ApplicationProvider.getApplicationContext(), storage, recordRepo, txns, finance, inbox, ledger, reconciler, com.lifora.core.data.records.DailyLogRepository(recordRepo))
 
     @After
@@ -243,5 +244,68 @@ class SmartInboxTest {
         assertTrue(ledger.dues.first().isEmpty())
         assertTrue(recordRepo.observeKind(RecordKind.NOTE).first().isEmpty())
         assertEquals("the list is as it was", listOf(first.title to first.data), recordRepo.observeKind(RecordKind.SHOPPING).first().map { it.title to it.data })
+    }
+
+    private val received = "Money Received. Amount: Tk 500.00 Sender: 01912345678 TxnID: 7A8B9C0D Balance: Tk 900.00"
+    private suspend fun came(text: String, by: com.lifora.core.model.finance.MoneySource = com.lifora.core.model.finance.MoneySource.SMS, r: com.lifora.core.data.capture.MoneyReconciler = reconciler) =
+        r.ingest(com.lifora.core.model.finance.MoneyMessages.parse("com.konasl.nagad", text)!!, text, by)
+
+    @Test
+    fun oneTransactionComesOnceHoweverOftenItIsSeen() = runBlocking {
+        finance.ensureSeeded()
+        // The SMS, the app and the screen at the same moment.
+        val all = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.lifora.core.model.finance.MoneySource.entries.map { by -> async { came(received, by) } }.map { it.await() }
+        }
+        assertEquals(1, all.count { !it.merged })
+        val item = inbox.items.first().single()
+        val p = smart.analyzeItem(item)
+        assertEquals(SmartKind.INCOME, p.kind)
+        val nagad = finance.saveAccount(finance.catalog.first().accounts.first().account.copy(id = "", name = "N", systemKey = null, type = com.lifora.core.model.finance.AccountType.NAGAD))
+        assertEquals(AcceptResult.SAVED, smart.accept(item, p.copy(accountId = nagad), corrected = false))
+        assertEquals("a second tap adds nothing", AcceptResult.ALREADY, smart.accept(item, p.copy(accountId = nagad), corrected = false))
+        assertEquals(1, txns.allActive().size)
+
+        assertTrue("after it was saved", came(received).merged)
+        // Weeks later, when its details are long gone.
+        val later = com.lifora.core.data.capture.MoneyReconciler(inbox, txns, Clock.offset(clock, java.time.Duration.ofDays(40)), context)
+        assertTrue(came(received, r = later).merged)
+        assertTrue(inbox.items.first().isEmpty())
+        val other = came(received.replace("7A8B9C0D", "7A8B9C0E"))
+        assertTrue("another id is another transaction", !other.merged && !other.flagged)
+    }
+
+    @Test
+    fun aTransactionAddedByHandIsKnownToo() = runBlocking {
+        finance.ensureSeeded()
+        val cash = finance.catalog.first().accounts.first().account.id
+        val t = com.lifora.core.model.finance.Transaction(id = "", type = com.lifora.core.model.finance.TxnType.INCOME, amountMinor = 50_000, currency = "BDT", occurredAt = 1, accountId = cash, description = "রহিম, TrxID 7A8B9C0D")
+        val id = txns.save(t)
+        assertTrue(came(received).merged)
+        // Two notes of one message in the Inbox: only one gets into Finance.
+        val note = inbox.items.first { l -> l.none() }.let { inbox.capture(received)!! }
+        val item = inbox.items.first().first { it.id == note }
+        assertEquals(AcceptResult.ALREADY, smart.accept(item, smart.analyze(item.text), corrected = false))
+        assertEquals(listOf(id), txns.allActive().map { it.id })
+    }
+
+    @Test
+    fun theSecondHalfOfAMoveIsNotLostWhenTheFirstIsFiled() = runBlocking {
+        finance.ensureSeeded()
+        val out = "Your A/C 1234 has been debited BDT 500.00. Balance BDT 10.00"
+        val first = reconciler.ingest(com.lifora.core.model.finance.MoneyMessages.parse("", out)!!, out)
+        inbox.moveToTrash(first.inboxId!!)
+        assertTrue(!came(received).merged)
+    }
+
+    @Test
+    fun aProjectIsOpenedByItselfAndOnlyOnce() = runBlocking {
+        fun p(kind: SmartKind, title: String) = com.lifora.core.model.smart.SmartProposal(kind, 0.95, title, "")
+        val saved = smart.saveAll(listOf(p(SmartKind.TASK, "লোগো আঁকা").copy(newProject = "পাখি"), p(SmartKind.PROJECT, "পাখি").copy(body = "পাখির অ্যাপ")))
+        val project = recordRepo.observeKind(RecordKind.PROJECT).first().single()
+        assertEquals("পাখি" to "পাখির অ্যাপ", project.title to project.body)
+        assertEquals(project.id, recordRepo.observeKind(RecordKind.TASK).first().single().projectId)
+        smart.undo(saved[1])
+        assertEquals("only what this card added is taken back", listOf("পাখি" to ""), recordRepo.observeKind(RecordKind.PROJECT).first().map { it.title to it.body })
     }
 }

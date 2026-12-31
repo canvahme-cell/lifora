@@ -20,14 +20,28 @@ import com.lifora.app.MainActivity
 import com.lifora.app.R
 import com.lifora.app.widget.QUICK_ACTION
 import com.lifora.core.data.capture.MoneyCapture
+import com.lifora.core.data.capture.MoneyReconciler
 import com.lifora.core.designsystem.theme.LiforaTheme
 import com.lifora.core.model.ThemeMode
+import com.lifora.core.model.finance.MoneyMessage
 import com.lifora.core.ui.LocalAppFormatter
 import com.lifora.core.ui.rememberAppFormatter
 import dagger.hilt.android.EntryPointAccessors
 
 /** Launches the on-screen capture pop-up when "Display over other apps" is granted; otherwise the caller falls back to a notification. */
 object MoneyPopup {
+    /**
+     * Tells of money that was just read. New: the pop-up, or a heads-up notification where it may not open. Perhaps the
+     * same as one before: only a silent notification, never the pop-up again. The same: nothing.
+     */
+    fun announce(context: Context, m: MoneyMessage, r: MoneyReconciler.Result?) {
+        val id = r?.inboxId ?: return
+        if (r.merged || !r.flagged && show(context, id)) return
+        val amount = java.math.BigDecimal.valueOf(m.amountMinor).movePointLeft(2).stripTrailingZeros().toPlainString()
+        val title = context.getString(if (m.incoming) R.string.a11y_money_in else R.string.a11y_money_out, m.provider.name.lowercase().replaceFirstChar { it.uppercase() }, amount)
+        MoneyNotify.post(context, id, title, context.getString(if (r.flagged) R.string.money_popup_dup else R.string.a11y_money_text), quiet = r.flagged)
+    }
+
     fun show(context: Context, inboxId: String): Boolean {
         if (!MoneyCapture.isPopupEnabled(context) || !Settings.canDrawOverlays(context)) return false
         return runCatching {

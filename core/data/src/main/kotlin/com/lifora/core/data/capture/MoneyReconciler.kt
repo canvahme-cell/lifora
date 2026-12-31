@@ -6,8 +6,11 @@ import com.lifora.core.model.finance.AccountType
 import com.lifora.core.model.finance.MoneyCaptureRecord
 import com.lifora.core.model.finance.MoneyMessage
 import com.lifora.core.model.finance.MoneyReconcile
+import com.lifora.core.model.finance.MoneySource
+import com.lifora.core.model.finance.MoneyText
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import java.math.BigDecimal
 import java.time.Clock
 import javax.inject.Inject
@@ -24,24 +27,42 @@ import javax.inject.Singleton
 @Singleton
 class MoneyReconciler @Inject constructor(
     private val inbox: InboxRepository,
+    private val txns: com.lifora.core.data.finance.TransactionRepository,
     private val clock: Clock,
     @ApplicationContext private val appContext: Context,
 ) {
-    /** What [ingest] did, so the caller knows whether to post a notification (only for a newly added entry). */
+    /**
+     * What [ingest] did, so the caller knows whether to show it: only a newly added entry, and one that is [flagged] as
+     * perhaps the same as another only quietly.
+     */
     data class Result(val inboxId: String?, val merged: Boolean, val flagged: Boolean)
 
-    suspend fun ingest(m: MoneyMessage, rawText: String): Result {
+    /** One after the other: an SMS and the app's notification often come at the same moment. */
+    private val one = kotlinx.coroutines.sync.Mutex()
+
+    suspend fun ingest(m: MoneyMessage, rawText: String, source: MoneySource? = null): Result = one.withLock { take(m, rawText, source) }
+
+    private suspend fun take(m: MoneyMessage, rawText: String, source: MoneySource?): Result {
         val now = clock.millis()
         val recent = load().filter { now - it.at <= KEEP_MS }
         val incoming = MoneyCaptureRecord(
             inboxId = "", at = now, provider = m.provider, amountMinor = m.amountMinor,
             incoming = m.incoming, counterparty = m.counterparty, reference = m.reference,
-            feeMinor = m.feeMinor, kind = m.kind,
+            feeMinor = m.feeMinor, kind = m.kind, sources = setOfNotNull(source), texts = setOf(MoneyText.key(rawText)).filter { it.isNotEmpty() }.toSet(),
         )
-        return when (val d = MoneyReconcile.decide(recent, incoming)) {
+        val d = MoneyReconcile.decide(recent, incoming)
+        // Its id was here before, however long ago: read, added by hand, filed or thrown away. It never comes a second time.
+        if (d !is MoneyReconcile.Decision.Duplicate && m.reference.isNotBlank() && before(m)) return Result(null, merged = true, flagged = false)
+        val r = act(d, m, incoming, recent)
+        if (r.inboxId != null) remember(m)
+        return r
+    }
+
+    private suspend fun act(d: MoneyReconcile.Decision, m: MoneyMessage, incoming: MoneyCaptureRecord, recent: List<MoneyCaptureRecord>): Result =
+        when (d) {
             is MoneyReconcile.Decision.Duplicate -> {
                 // The details first: whoever follows the Inbox line reads them as soon as it changes.
-                save(recent.map { if (it.inboxId == d.of.inboxId) it.enrichedWith(m) else it })
+                save(recent.map { if (it.inboxId == d.of.inboxId) it.enrichedWith(m).copy(sources = it.sources + incoming.sources, texts = it.texts + incoming.texts) else it })
                 enrich(d.of, m)
                 Result(d.of.inboxId, merged = true, flagged = false)
             }
@@ -51,13 +72,30 @@ class MoneyReconciler @Inject constructor(
                 save(recent + incoming.copy(inboxId = id))
                 Result(id, merged = false, flagged = true)
             }
-            is MoneyReconcile.Decision.PossibleTransfer -> mergeTransfer(d.of, incoming, recent)
-            MoneyReconcile.Decision.Create -> {
-                val id = inbox.capture(cleanNote(incoming)) ?: return Result(null, merged = false, flagged = false)
-                save(recent + incoming.copy(inboxId = id))
-                Result(id, merged = false, flagged = false)
-            }
+            // The first half may be filed already; then this half is still to be entered.
+            is MoneyReconcile.Decision.PossibleTransfer -> if (inbox.items.first().any { it.id == d.of.inboxId }) mergeTransfer(d.of, incoming, recent) else create(incoming, recent)
+            MoneyReconcile.Decision.Create -> create(incoming, recent)
         }
+
+    private suspend fun create(incoming: MoneyCaptureRecord, recent: List<MoneyCaptureRecord>): Result {
+        val id = inbox.capture(cleanNote(incoming)) ?: return Result(null, merged = false, flagged = false)
+        save(recent + incoming.copy(inboxId = id))
+        return Result(id, merged = false, flagged = false)
+    }
+
+    // ---- transaction ids: kept long after the details are gone ----
+
+    private fun idOf(m: MoneyMessage) = m.reference.uppercase() + SEP + m.amountMinor
+
+    private suspend fun before(m: MoneyMessage): Boolean =
+        prefs().getStringSet(IDS, emptySet()).orEmpty().any { it.substringAfter(SEP) == idOf(m) } || txns.hasTrxId(m.reference, m.amountMinor) || inbox.hasTrxId(m.reference)
+
+    private fun remember(m: MoneyMessage) {
+        if (m.reference.isBlank()) return
+        val have = prefs().getStringSet(IDS, emptySet()).orEmpty()
+        if (have.any { it.substringAfter(SEP) == idOf(m) }) return
+        val all = have + (clock.millis().toString() + SEP + idOf(m))
+        prefs().edit().putStringSet(IDS, if (all.size <= MAX_IDS) all else all.sortedBy { it.substringBefore(SEP).toLongOrNull() ?: 0 }.takeLast(MAX_IDS).toSet()).apply()
     }
 
     /** The structured capture behind an Inbox item, so the Inbox can propose the right kind without re-parsing text. */
@@ -68,7 +106,7 @@ class MoneyReconciler @Inject constructor(
         val from = if (!of.incoming) of.provider else incoming.provider
         val to = if (of.incoming) of.provider else incoming.provider
         val ref = of.reference.ifBlank { incoming.reference }
-        val merged = of.copy(provider = from, incoming = false, transferTo = to, reference = ref)
+        val merged = of.copy(provider = from, incoming = false, transferTo = to, reference = ref, sources = of.sources + incoming.sources, texts = of.texts + incoming.texts)
         // The details first, as above.
         save(recent.map { if (it.inboxId == of.inboxId) merged else it })
         runCatching { inbox.updateText(of.inboxId, transferNote(from, to, of.amountMinor, ref)) }
@@ -133,6 +171,7 @@ class MoneyReconciler @Inject constructor(
     private fun encode(r: MoneyCaptureRecord) = listOf(
         r.inboxId, r.at.toString(), r.provider.name, r.amountMinor.toString(), r.incoming.toString(),
         r.counterparty.clean(), r.reference.clean(), r.feeMinor.toString(), r.kind.clean(), r.transferTo?.name.orEmpty(),
+        r.sources.joinToString(",") { it.name }, r.texts.joinToString(","),
     ).joinToString(SEP)
 
     private fun decode(s: String): MoneyCaptureRecord? {
@@ -144,6 +183,8 @@ class MoneyReconciler @Inject constructor(
                 amountMinor = p[3].toLong(), incoming = p[4].toBoolean(), counterparty = p[5],
                 reference = p[6], feeMinor = p[7].toLong(), kind = p[8],
                 transferTo = p.getOrNull(9)?.takeIf { it.isNotBlank() }?.let { runCatching { AccountType.valueOf(it) }.getOrNull() },
+                sources = p.getOrNull(10).orEmpty().split(',').mapNotNull { s -> MoneySource.entries.firstOrNull { it.name == s } }.toSet(),
+                texts = p.getOrNull(11).orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
             )
         }.getOrNull()
     }
@@ -153,6 +194,8 @@ class MoneyReconciler @Inject constructor(
     private companion object {
         const val PREFS = "money_capture"
         const val KEY = "recent"
+        const val IDS = "ids"
+        const val MAX_IDS = 3_000
         const val SEP = "\u001f"
         const val MAX = 80
         const val KEEP_MS = 24L * 60 * 60 * 1000

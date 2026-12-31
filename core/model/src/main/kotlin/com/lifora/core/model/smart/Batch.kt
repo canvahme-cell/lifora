@@ -5,12 +5,15 @@ package com.lifora.core.model.smart
  * transaction ID so the same message is never added twice.
  */
 object Batch {
-    private val TRX = Regex("""(?i)\b(?:trx\s*id|txn\s*id|trxid|txnid|transaction\s*id|ট্রানজেকশন\s*আইডি)\s*[:#.]?\s*([A-Z0-9]{6,20})""")
+    private val TRX = Regex("""(?i)\b(?:trx\s*id|txn\s*id|trxid|txnid|transaction\s*id|ট্রানজেকশন\s*আইডি)\s*[:#.]?\s*([A-Z0-9][A-Z0-9-]{4,28}[A-Z0-9])""")
 
     /** Where a new money message starts in pasted text. */
     private val START = Regex(
         """(?im)^(?=\s*(?:you have received|you have sent|cash\s*in|cash\s*out|send money|payment|bill payment|received tk|tk\s*[\d,]+(?:\.\d+)? (?:sent|received|paid)|money received|your a/c|dear customer|আপনি\s|প্রিয় গ্রাহক))""",
     )
+
+    /** Whether [text] has the transaction id [id], whole and not as a part of a longer one. */
+    fun holds(text: String, id: String): Boolean = Regex("(?i)(?<![A-Z0-9-])" + Regex.escape(id) + "(?![A-Z0-9]|-[A-Z0-9])").containsMatchIn(text)
 
     fun trxId(text: String): String? = TRX.find(text)?.groupValues?.get(1)?.uppercase()
 

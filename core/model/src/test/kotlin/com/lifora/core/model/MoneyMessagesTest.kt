@@ -122,4 +122,29 @@ class MoneyMessagesTest {
         val cashIn = MoneyMessages.parse("", "Cash In Tk 1,000.00 from 01700000001 successful. Fee Tk 0.00. Balance Tk 9,947.77. TrxID DKH8LXH0OI at 17/11/2026 21:43")!!
         assertTrue(cashIn.incoming); assertEquals(100_000L, cashIn.amountMinor)
     }
+
+    @Test
+    fun whatIdentifiesATransaction() {
+        fun ref(source: String, t: String) = MoneyMessages.parse(source, t)!!.reference
+        assertEquals("the whole number, not only its day", "2026120808-2-1181810", ref("", "Fund Transfer Successful Transaction ID 2026120808-2-1181810 Amount BDT 10,000.00 PI Banking."))
+        assertEquals("", ref("bKash", "You have received Tk 500.00 from 01712345678. Ref RENT2026. Balance Tk 900.00"))
+        assertEquals("what the sender typed is no id", "BL45ABC123", ref("bKash", "You have received Tk 500.00 from 01712345678. Ref RENT2026. Balance Tk 900.00. TrxID BL45ABC123"))
+        assertEquals("REF998877", ref("DBBL", "Your A/C 1234 has been debited BDT 500.00. Ref No: REF998877"))
+        assertTrue(com.lifora.core.model.smart.Batch.holds("Received • TrxID BL45ABC123", "bl45abc123"))
+        assertFalse(com.lifora.core.model.smart.Batch.holds("TrxID 2026120808-2-1181810", "2026120808"))
+    }
+
+    @Test
+    fun receivedMoneyIsIncome() {
+        val money = com.lifora.core.model.smart.CaughtMoney(emptyList(), com.lifora.core.model.smart.MoneyPlace(emptyList(), emptyList(), com.lifora.core.model.smart.MoneyDefaults(), emptyList()), emptyList())
+        fun kind(source: String, t: String) = MoneyMessages.parse(source, t)!!.let { m ->
+            money.kindOf(com.lifora.core.model.finance.MoneyCaptureRecord("", 0, m.provider, m.amountMinor, m.incoming, m.counterparty, m.reference, kind = m.kind))
+        }
+        val income = com.lifora.core.model.smart.SmartKind.INCOME
+        assertEquals(income, kind("com.konasl.nagad", "Money Received. Amount: Tk 500.00 Sender: 01912345678 TxnID: 7A8B9C0D Balance: Tk 900.00"))
+        assertEquals(income, kind("com.konasl.nagad", "Cash In Received. Amount: Tk 500.00 Uddokta: 01912345678 TxnID: 7A8B9C0D"))
+        assertEquals("an advert in it changes nothing", income, kind("com.konasl.nagad", "Money Received Tk 500.00 from 01912345678. Add Money for free from any card!"))
+        assertEquals(com.lifora.core.model.smart.SmartKind.TRANSFER, kind("com.konasl.nagad", "Add Money from Card successful. Amount: Tk 500.00 TxnID: 7A8B9C0E"))
+        assertEquals(com.lifora.core.model.smart.SmartKind.TRANSFER, kind("com.konasl.nagad", "Cash Out Tk 500.00 successful. TxnID: 7A8B9C0F"))
+    }
 }

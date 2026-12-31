@@ -3,6 +3,8 @@ package com.lifora.core.model
 import com.lifora.core.model.finance.AccountType
 import com.lifora.core.model.finance.MoneyCaptureRecord
 import com.lifora.core.model.finance.MoneyReconcile
+import com.lifora.core.model.finance.MoneySource
+import com.lifora.core.model.finance.MoneyText
 import com.lifora.core.model.finance.MoneyReconcile.Decision
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -78,5 +80,34 @@ class MoneyReconcileTest {
         val bankOut = rec("a", provider = AccountType.BANK, incoming = false, amount = 50_000)
         val d = MoneyReconcile.decide(listOf(bankOut), rec("b", at = t0 + 90_000, provider = AccountType.BKASH, incoming = true, amount = 50_000))
         assertEquals(Decision.PossibleTransfer(bankOut), d)
+    }
+
+    private val min = 60_000L
+    private fun seen(id: String, at: Long, by: MoneySource, text: String, cp: String = "", ref: String = "") =
+        rec(id, at, AccountType.NAGAD, 50_000, true, cp, ref).copy(sources = setOf(by), texts = setOf(MoneyText.key(text)))
+
+    @Test
+    fun twoIdsOfAWalletAreTwoTransactions() {
+        val a = rec("a", cp = "01712345678", ref = "AAAA1111")
+        assertEquals("the same person sent the same amount twice", Decision.Create, MoneyReconcile.decide(listOf(a), rec("b", at = t0 + min, cp = "01712345678", ref = "BBBB2222")))
+    }
+
+    @Test
+    fun theSmsAndTheAppTellOfOneTransaction() {
+        val app = seen("a", t0, MoneySource.NOTIFICATION, "Received Tk 500")
+        assertEquals(Decision.Duplicate(app), MoneyReconcile.decide(listOf(app), seen("b", t0 + min, MoneySource.SMS, "Money Received Tk 500 TxnID 7A8B9C0D", ref = "7A8B9C0D")))
+        assertTrue("a late SMS is only marked", MoneyReconcile.decide(listOf(app), seen("b", t0 + 60 * min, MoneySource.SMS, "Money Received Tk 500 TxnID 7A8B9C0D", ref = "7A8B9C0D")) is Decision.Possible)
+        assertEquals("the app tells of a second one", Decision.Create, MoneyReconcile.decide(listOf(app), seen("b", t0 + 60 * min, MoneySource.NOTIFICATION, "Received Tk 500 again")))
+        val named = seen("a", t0, MoneySource.NOTIFICATION, "x", cp = "01711111111")
+        assertEquals("someone else sent it", Decision.Create, MoneyReconcile.decide(listOf(named), seen("b", t0 + 60 * min, MoneySource.SMS, "y", cp = "01822222222")))
+    }
+
+    @Test
+    fun theSameWordsAgain() {
+        val plain = seen("a", t0, MoneySource.NOTIFICATION, "Received Tk 500")
+        assertEquals("shown again at once", Decision.Duplicate(plain), MoneyReconcile.decide(listOf(plain), seen("b", t0 + min, MoneySource.NOTIFICATION, "Received Tk 500")))
+        assertTrue("later it may be another one", MoneyReconcile.decide(listOf(plain), seen("b", t0 + 60 * min, MoneySource.NOTIFICATION, "Received Tk 500")) is Decision.Possible)
+        val once = seen("a", t0, MoneySource.NOTIFICATION, "Received Tk 500. Balance Tk 900")
+        assertEquals("the balance cannot be the same twice", Decision.Duplicate(once), MoneyReconcile.decide(listOf(once), seen("b", t0 + 300 * min, MoneySource.NOTIFICATION, "Received Tk 500.  Balance Tk 900")))
     }
 }

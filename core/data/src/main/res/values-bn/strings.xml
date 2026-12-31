@@ -63,6 +63,7 @@
     <string name="tr_added">%1$dটি যোগ হয়েছে</string>
     <string name="tr_k_task">কাজ</string>
     <string name="tr_k_note">নোট</string>
+    <string name="tr_k_project">প্রজেক্ট</string>
     <string name="tr_k_idea">আইডিয়া</string>
     <string name="tr_k_expense">খরচ</string>
     <string name="tr_k_income">আয়</string>

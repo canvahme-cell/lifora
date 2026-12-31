@@ -35,12 +35,7 @@ data class VaultOutline(val entries: List<Entry> = emptyList()) {
 
     /** The project that [said] names, by its sound ("লাইফোরার" is Lifora). Loose words in common are not enough. */
     fun namedIn(said: String): Entry? {
-        val words = said.split(Regex("[^\\p{L}\\p{M}\\p{N}]+")).filter { it.isNotEmpty() }
-        return entries.filter { it.project && Names.skeleton(it.title).length >= 3 }.firstOrNull { e ->
-            val n = e.title.trim().split(Regex("\\s+")).size
-            // Speech may also write one name as two words ("লাইফ ওরা").
-            (words.windowed(n) + words.windowed(n + 1)).any { Names.closeness(it.joinToString(" "), e.title) >= 2 }
-        }
+        return entries.firstOrNull { it.project && Names.saidIn(said, it.title) }
     }
 
     /** One line for each entry, for the AI. */

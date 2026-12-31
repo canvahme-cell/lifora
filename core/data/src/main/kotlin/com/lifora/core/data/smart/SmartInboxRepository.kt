@@ -68,7 +68,7 @@ class Made(val type: String, val id: String, val before: Record? = null)
 class SavedCard(val p: SmartProposal, val made: List<Made>, val kept: Boolean = false)
 
 /** What happened when the user accepted a proposal. */
-enum class AcceptResult { SAVED, NEEDS_EDITOR }
+enum class AcceptResult { SAVED, NEEDS_EDITOR, /** This very transaction is in Finance: nothing was added, and its Inbox line is gone. */ ALREADY }
 
 /**
  * The Inbox's on-phone brain: reads each captured note, proposes where it belongs, and learns from what the user accepts
@@ -343,6 +343,20 @@ class SmartInboxRepository @Inject constructor(
     }
 
     suspend fun accept(item: InboxItem, p: SmartProposal, corrected: Boolean, read: SmartProposal? = null): AcceptResult {
+        // One after the other: the pop-up, its notification and the Inbox may all be asked at once.
+        if (p.isMoney) return paying.withLock { if (inFinance(item, p)) AcceptResult.ALREADY.also { inbox.moveToTrash(item.id) } else save(item, p, corrected, read) }
+        return save(item, p, corrected, read)
+    }
+
+    private val paying = Mutex()
+
+    private suspend fun inFinance(item: InboxItem, p: SmartProposal): Boolean {
+        if (inbox.items.first().none { it.id == item.id }) return true
+        val id = reconciler.lookup(item.id)?.reference?.ifBlank { null } ?: com.lifora.core.model.smart.Batch.trxId(item.text) ?: return false
+        return p.amountMinor?.let { txns.hasTrxId(id, it) } == true
+    }
+
+    private suspend fun save(item: InboxItem, p: SmartProposal, corrected: Boolean, read: SmartProposal?): AcceptResult {
         learnNames(listOf(p))
         val filed = file(p, item.text) ?: return AcceptResult.NEEDS_EDITOR
         learn(item.text, p.kind, filed.categoryId, corrected)
@@ -453,6 +467,17 @@ class SmartInboxRepository @Inject constructor(
                 var r = Record(id = "", kind = kind, title = p.title.take(120), body = p.body, status = if (kind == RecordKind.TASK) "TODO" else "", dueAt = due, projectId = p.projectId)
                 if (kind == RecordKind.TASK && due != null) reminder(p)?.let { r = r.withData(TaskData.serializer(), it) }
                 made("record", records.save(r))
+            }
+            SmartKind.PROJECT -> {
+                val name = p.title.trim().take(120)
+                val due = p.date?.let { dueOf(p, zone) }
+                // One of that name may be there, also just opened with something in it: only what it lacks is filled in.
+                val there = records.observeKind(RecordKind.PROJECT).first().firstOrNull { com.lifora.core.model.smart.Names.closeness(name, it.title) == 4 }
+                if (there == null) made("record", records.save(Record("", RecordKind.PROJECT, title = name, body = p.body, status = com.lifora.core.model.records.ProjectStatus.IDEA.name, dueAt = due)))
+                else {
+                    val full = there.copy(body = there.body.ifBlank { p.body }, dueAt = there.dueAt ?: due)
+                    if (full != there) { records.save(full); lastCreated = null; made += Made("record", there.id, there) }
+                }
             }
             SmartKind.SHOPPING -> {
                 val things = p.items.filter { it.name.isNotBlank() }

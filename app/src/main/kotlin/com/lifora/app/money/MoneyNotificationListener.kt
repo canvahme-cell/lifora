@@ -6,6 +6,7 @@ import android.service.notification.StatusBarNotification
 import com.lifora.core.data.capture.MoneyCapture
 import com.lifora.core.model.finance.MoneyApps
 import com.lifora.core.model.finance.MoneyMessages
+import com.lifora.core.model.finance.MoneySource
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,9 +41,8 @@ class MoneyNotificationListener : NotificationListenerService() {
         scope.launch {
             val entry = EntryPointAccessors.fromApplication(app, MoneyCaptureEntry::class.java)
             // The reconciler reconciles this with any SMS / screen capture of the same transaction.
-            val res = runCatching { entry.moneyReconciler().ingest(m, body) }.getOrNull()
-            val id = res?.inboxId
-            if (id != null && !res.merged) MoneyPopup.show(app, id)
+            val res = runCatching { entry.moneyReconciler().ingest(m, body, MoneySource.NOTIFICATION) }.getOrNull()
+            MoneyPopup.announce(app, m, res)
         }
     }
 

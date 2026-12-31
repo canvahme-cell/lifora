@@ -20,6 +20,8 @@ enum class SmartKind {
     SHOPPING,
     /** The phone turns its screen off and locks itself, at a time or after a while. */
     PHONE_LOCK,
+    /** A project of its own in the Projects section, with nothing in it yet. */
+    PROJECT,
     ;
 
     val isMoney: Boolean get() = this == EXPENSE || this == INCOME || this == TRANSFER || this == LEND || this == BORROW

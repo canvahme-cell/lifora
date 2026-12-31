@@ -522,17 +522,9 @@ class LiforaAccessibilityService : AccessibilityService() {
         val m = MoneyMessages.parse(moneyPkg, text) ?: return
         scope.launch {
             // The reconciler reconciles this with any SMS for the same transaction; notify only for a new entry.
-            val res = withContext(Dispatchers.IO) { runCatching { entry.moneyReconciler().ingest(m, text) }.getOrNull() } ?: return@launch
-            val id = res.inboxId
-            if (id != null && !res.merged && !com.lifora.app.money.MoneyPopup.show(this@LiforaAccessibilityService, id)) notifyMoney(m, id)
+            val res = withContext(Dispatchers.IO) { runCatching { entry.moneyReconciler().ingest(m, text, com.lifora.core.model.finance.MoneySource.SCREEN) }.getOrNull() }
+            com.lifora.app.money.MoneyPopup.announce(this@LiforaAccessibilityService, m, res)
         }
-    }
-
-    private fun notifyMoney(m: MoneyMessage, id: String) {
-        val amount = java.math.BigDecimal.valueOf(m.amountMinor).movePointLeft(2).stripTrailingZeros().toPlainString()
-        val provider = m.provider.name.lowercase().replaceFirstChar { it.uppercase() }
-        val title = getString(if (m.incoming) R.string.a11y_money_in else R.string.a11y_money_out, provider, amount)
-        com.lifora.app.money.MoneyNotify.post(this, id, title, getString(R.string.a11y_money_text))
     }
 
     // ---------- the screen's text ----------

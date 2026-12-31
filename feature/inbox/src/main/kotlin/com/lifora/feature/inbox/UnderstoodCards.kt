@@ -258,7 +258,7 @@ private fun Fields(p: SmartProposal, categories: Map<String, Category>, place: M
         return
     }
     if (p.kind == SmartKind.TASK || p.kind == SmartKind.NOTE || p.kind == SmartKind.IDEA) ProjectField(p, lists.projects, onChange)
-    if (p.kind == SmartKind.TASK || p.kind == SmartKind.SHOPPING || p.isMoney) {
+    if (p.kind == SmartKind.TASK || p.kind == SmartKind.PROJECT || p.kind == SmartKind.SHOPPING || p.isMoney) {
         val zone = ZoneId.systemDefault()
         DateRow(
             stringResource(R.string.inbox_f_date), p.date?.atStartOfDay(zone)?.toInstant()?.toEpochMilli(),

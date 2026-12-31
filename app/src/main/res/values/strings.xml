@@ -179,6 +179,7 @@
     <string name="money_popup_swap">Swap from and to</string>
     <string name="money_popup_currency">The two accounts have different currencies. Open it in the Inbox to give both amounts.</string>
     <string name="money_popup_failed">Could not be saved. It is still in your Inbox.</string>
+    <string name="money_popup_already">This transaction was already in Finance</string>
     <string name="money_popup_saved">Added to Finance</string>
     <string name="money_popup_inbox">Open Inbox</string>
     <string name="money_popup_next">%1$d more waiting</string>

@@ -499,4 +499,6 @@
     <string name="qa_price">পণ্যের দাম</string>
     <string name="qa_asset">জিনিসপত্র</string>
     <string name="qa_tools">টুলস</string>
+    <string name="inbox_already">এই লেনদেন আগেই ফাইন্যান্সে আছে</string>
+    <string name="inbox_kind_project">প্রজেক্ট</string>
 </resources>

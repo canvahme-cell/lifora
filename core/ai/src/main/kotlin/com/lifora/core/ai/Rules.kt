@@ -41,7 +41,7 @@ internal enum class Rule(/** What the AI calls it; null for the parts that come 
  * go along. [entry]: something to add.
  */
 internal enum class Sort(val entry: Boolean = false, val rule: Rule? = null) {
-    MONEY(true), SHOPPING(true), TASK(true), NOTE(true),
+    MONEY(true), SHOPPING(true), TASK(true), NOTE(true), PROJECT(true),
     LOGIN(rule = Rule.LOGIN), LOCK(rule = Rule.PHONE_LOCK), ASK(rule = Rule.KNOW), REMEMBER(rule = Rule.KEEP), TALK(rule = Rule.KEEP), TEACH(rule = Rule.TEACH),
     /** Hard to say, or something rare: every rule goes along. */
     OTHER;
@@ -60,6 +60,7 @@ internal enum class Sort(val entry: Boolean = false, val rule: Rule? = null) {
             SmartKind.SHOPPING -> SHOPPING
             SmartKind.TASK -> TASK
             SmartKind.NOTE, SmartKind.IDEA -> NOTE
+            SmartKind.PROJECT -> PROJECT
             else -> null
         }
     }
@@ -86,6 +87,7 @@ internal object Rules {
         Sort.TASK to """- TASK something else to do or be reminded of, an alarm to set, also money still to be paid, sent or put in the bank ("দিতে হবে").""",
         Sort.LOGIN to """- SECRET anything to keep about a login: a username, password, PIN, API key, card or server, for their encrypted Vault. Also when they only tell which account a key came from or what it is used for: that is never a NOTE or TASK. Next to a service "কি" or "কী" is its key ("জেমিনাই কি"). (Changing or finding a password one day is a TASK.)""",
         Sort.NOTE to """- NOTE anything else to keep, with nothing to do about it: a fact, a price they saw, what was done; so also when they only tell you to note it ("নোট রাখো"). IDEA an idea or plan to think about.""",
+        Sort.PROJECT to """- PROJECT a new project of theirs to open in the app's Projects section: title is its name, note what it is about, date by when. Only when they tell you to open one. With things to do or keep in it too: this, and each of those with newProject, the same name. It is never SECRET: a project in the Vault only holds logins.""",
         Sort.LOCK to """- PHONE_LOCK the phone's screen should turn off and lock by itself, after a while or at a time, or that be moved or called off. (Being reminded to put the phone away is a TASK.)""",
     )
     private val KINDS = KIND_LINES.joinToString("\n") { it.second }
@@ -146,13 +148,14 @@ SHOPPING: things still to buy or bring home, needed ("লাগবে") or run o
 TASK: something else to do, a visitor or appointment, a reminder, an alarm, a bill or money still to be paid.
 NOTE: a fact to keep, or told to note it ("নোট করো"): then nothing else; an idea, a wish or a plan to think about, also with a price in it; a price only seen.
 LOGIN: a password, PIN, user name, login or key ("জেমিনাই কি" is its key), or whose account a key is from or what it is used for, also when they say to write it down: then no NOTE. (Changing a password one day is a TASK.)
+PROJECT: a new project is to be opened or started. The app has a section with their projects, each with its tasks, notes and ideas: something for a project that is there is TASK or NOTE, wanting to know or see it is ASK, and naming one is never LOGIN unless a login or key is spoken of.
 LOCK: the phone or its screen is to lock or turn off, now, later or regularly, or that lock is to be moved or called off. (Being reminded to put it away is a TASK.)
 """.trim() + (if (!talking) "" else """
 ASK: they want to know anything that is or was in the app (tasks, money, debts, a day, a login, when the phone locks, what was said before), or change a thing that is there (done, moved).
 REMEMBER: told to remember or forget something about them ("মনে রেখো …"). "মনে করায় দিও" is TASK.
 TEACH: a way of working for later ("যখন বলব …, তখন …").
 TALK: only a greeting, thanks or small talk.""") + """
-OTHER: you cannot tell, a project, account or business is to be opened, or none of these.""" +
+OTHER: you cannot tell, an account or business is to be opened, or none of these.""" +
         (if (skills.isEmpty()) "" else " Also when one of their own ways of working fits: " + skills.joinToString("; ") + ".") + """
 "বাসের ভাড়া ৩০ দিলাম, কাল ছাতা কিনতে হবে" → {"sort":["MONEY","SHOPPING"]}
 "রবিবার কিস্তির টাকা দিতে হবে" → {"sort":["TASK"]}
@@ -182,7 +185,7 @@ What they can want, also several at once:
             "\n\nRules for actions: one for each separate thing. Miss nothing, invent nothing. The fields there are:",
             if (sorts == null) """{"actions":[{"kind":"","title":"","note":"","amount":0,"date":"yyyy-MM-dd","time":"HH:mm","remind":true,"keepReminding":true,"alarm":true,"repeat":"","account":"a1","business":"b1","said":["account"],"category":"c1","person":"","items":[{"name":"","quantity":"","medicine":true}],"unsure":["date"],"names":[""]}]}""" else "{\"actions\":[{\"kind\":\"\",\"title\":\"\"" + listOfNotNull(
                 "\"note\":\"\"", "\"amount\":0".takeIf { money || task }, "\"date\":\"yyyy-MM-dd\",\"time\":\"HH:mm\"", "\"remind\":true,\"keepReminding\":true,\"alarm\":true,\"repeat\":\"\"".takeIf { task || shop },
-                "\"account\":\"a1\",\"business\":\"b1\",\"said\":[\"account\"],\"category\":\"c1\"".takeIf { money }, "\"person\":\"\"", "\"project\":\"\"".takeIf { task || on(Sort.NOTE) },
+                "\"account\":\"a1\",\"business\":\"b1\",\"said\":[\"account\"],\"category\":\"c1\"".takeIf { money }, "\"person\":\"\"", "\"project\":\"\"".takeIf { task || on(Sort.NOTE) }, "\"newProject\":\"\"".takeIf { on(Sort.PROJECT) },
                 "\"items\":[{\"name\":\"\",\"quantity\":\"\",\"medicine\":true}]".takeIf { shop }, "\"unsure\":[\"date\"],\"names\":[\"\"]",
             ).joinToString("") { ",$it" } + "}]}",
             "kind:",
@@ -197,6 +200,7 @@ What they can want, also several at once:
             """category (EXPENSE and INCOME only): the code whose meaning fits best, as they filed the like before. Money given to a family member is family; for anything else what was paid for decides, whoever it is for (a child's school fee is education).""".takeIf { money },
             """person: as in the list when it is the same person, else as said.""",
             """project (TASK, NOTE, IDEA): the code, when it is clearly for that one.""".takeIf { task || on(Sort.NOTE) },
+            """newProject (TASK, NOTE, IDEA): the name of the project that is opened with it; then no project.""".takeIf { sorts != null && Sort.PROJECT in sorts },
             """newProject, newAccount (with newAccountType ${AccountType.entries.joinToString("|") { it.name }}), newBusiness: the name of one to open, only when they told you to or agreed; then leave out the code.""".takeIf { sorts == null },
             """unsure: fields they should check because the message was unclear ("amount", "date", "title"…). Never guess silently.""" + NAMES,
             "Before you answer, check: is everything they mentioned there exactly once, each amount with its own thing, money spent told apart from money still to spend?" +

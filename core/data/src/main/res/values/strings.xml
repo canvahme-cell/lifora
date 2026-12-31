@@ -63,6 +63,7 @@
     <string name="tr_added">Added %1$d items</string>
     <string name="tr_k_task">task</string>
     <string name="tr_k_note">note</string>
+    <string name="tr_k_project">project</string>
     <string name="tr_k_idea">idea</string>
     <string name="tr_k_expense">expense</string>
     <string name="tr_k_income">income</string>

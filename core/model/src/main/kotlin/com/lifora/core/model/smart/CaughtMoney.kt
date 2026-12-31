@@ -16,9 +16,12 @@ class CaughtMoney(accounts: List<Account>, private val place: MoneyPlace, privat
     /** The one account of this sort; null with none or several ("the bank", with two banks). */
     private fun only(type: AccountType?) = type?.let { t -> accounts.filter { it.type == t }.singleOrNull()?.id }
 
-    /** The sort it seems to be: cash taken out, put in or added stays the user's own money. */
+    /**
+     * The sort it seems to be. What came in is income, also a "Cash In": someone may have paid it in at an agent. It is
+     * the user's own money only when both sides were seen, when cash was taken out, or when they added it themselves.
+     */
     fun kindOf(r: MoneyCaptureRecord): SmartKind = when {
-        r.transferTo != null || r.kind in OWN -> SmartKind.TRANSFER
+        r.transferTo != null || r.kind == "cash out" || r.kind == "add money" && r.counterparty.isBlank() -> SmartKind.TRANSFER
         r.incoming -> SmartKind.INCOME
         else -> SmartKind.EXPENSE
     }
@@ -62,8 +65,6 @@ class CaughtMoney(accounts: List<Account>, private val place: MoneyPlace, privat
     }
 
     companion object {
-        private val OWN = setOf("cash out", "cash in", "add money")
-
         /** What is kept as the description; the amount has its own place. */
         fun title(r: MoneyCaptureRecord): String =
             listOf(r.kind.replaceFirstChar { it.uppercase() }, r.counterparty, r.reference.ifBlank { null }?.let { "TrxID $it" }.orEmpty())

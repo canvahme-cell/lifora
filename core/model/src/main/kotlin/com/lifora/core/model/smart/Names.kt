@@ -138,4 +138,13 @@ object Names {
         'অ' to "o", 'আ' to "a", 'ই' to "i", 'ঈ' to "i", 'উ' to "u", 'ঊ' to "u", 'এ' to "e", 'ঐ' to "oi", 'ও' to "o", 'ঔ' to "ou",
         'া' to "a", 'ি' to "i", 'ী' to "i", 'ু' to "u", 'ূ' to "u", 'ে' to "e", 'ৈ' to "oi", 'ো' to "o", 'ৌ' to "ou", '্' to "", 'ঃ' to "",
     )
+
+    /** Whether [said] has the name [name], by its sound ("লাইফোরার" is Lifora). Loose words in common are not enough. */
+    fun saidIn(said: String, name: String): Boolean {
+        if (skeleton(name).length < 3) return false
+        val words = said.split(Regex("[^\\p{L}\\p{M}\\p{N}]+")).filter { it.isNotEmpty() }
+        val n = name.trim().split(Regex("\\s+")).size
+        // Speech may also write one name as two words ("লাইফ ওরা").
+        return (words.windowed(n) + words.windowed(n + 1)).any { closeness(it.joinToString(" "), name) >= 2 }
+    }
 }

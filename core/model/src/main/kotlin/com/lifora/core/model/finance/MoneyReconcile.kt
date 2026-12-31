@@ -19,23 +19,48 @@ data class MoneyCaptureRecord(
     val kind: String = "",
     /** When set, this record is a transfer between the user's own accounts: from [provider] to [transferTo]. */
     val transferTo: AccountType? = null,
+    /** Which ways it was seen: each tells of one transaction once, so another way telling of it is no second one. */
+    val sources: Set<MoneySource> = emptySet(),
+    /** Fingerprints of the texts it was read from ([MoneyText.key]). */
+    val texts: Set<String> = emptySet(),
 )
 
+/** Where money was read. */
+enum class MoneySource { SMS, NOTIFICATION, SCREEN }
+
+object MoneyText {
+    private val ONCE = Regex("balance|\\bbal\\b|bal[.:]|ব্যালেন্স|\\d{1,2}:\\d{2}", RegexOption.IGNORE_CASE)
+
+    /** A fingerprint of a message; it starts with "!" when a second transaction could not read the same (it has a balance or a time). */
+    fun key(text: String): String {
+        val plain = text.lowercase().filter { it.isLetterOrDigit() }
+        if (plain.isEmpty()) return ""
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(plain.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+        return (if (ONCE.containsMatchIn(text)) "!" else "") + hash
+    }
+}
+
 /**
- * Decides whether a freshly parsed money message is a transaction already captured (so the two sources become one
- * entry), a clearly different one, or an uncertain near-match. The rule, in order:
+ * Decides whether a freshly parsed money message is a transaction already captured (so the sources become one entry), a
+ * clearly different one, or an uncertain near-match. The rule, in order:
  *
- * 1. A shared transaction id (TrxID) → the same transaction, for certain.
- * 2. Otherwise, among recent captures with the same provider, amount and direction inside the time window:
+ * 1. A shared transaction id (TrxID) → the same transaction, for certain. Two different ids of a wallet → two transactions.
+ * 2. The very same text again → the same; if nothing in it is unique (no balance, no time) only at once, later uncertain.
+ * 3. Otherwise, among captures with the same provider, amount and direction inside the time window:
  *    - the counterparty (phone / account digits, or name) matches → the same transaction;
  *    - exactly one side names a counterparty → treat as the same (the other source just did not print it), enrich;
  *    - both name a counterparty and they differ → genuinely different transactions, keep both;
- *    - neither names a counterparty → uncertain: keep both but flag as a possible duplicate.
+ *    - neither names one → the same when it came another way (SMS and app each tell of it once), else uncertain.
+ * 4. The same from another way, hours later (a late SMS) → uncertain.
  *
  * Losing a real transaction (a wrong merge) is worse than a rare duplicate, so an uncertain match never drops anything.
  */
 object MoneyReconcile {
     const val WINDOW_MS = 15 * 60 * 1000L
+    /** The same words again so soon are the same message shown again. */
+    private const val AT_ONCE_MS = 2 * 60 * 1000L
+    /** An SMS may come this late. */
+    private const val LATE_MS = 6 * 60 * 60 * 1000L
 
     sealed interface Decision {
         /** No match: a new entry. */
@@ -65,18 +90,25 @@ object MoneyReconcile {
         return a.trim().equals(b.trim(), ignoreCase = true)
     }
 
+    /** A wallet gives every transaction one id. A bank's app and its SMS may each have a number of their own. */
+    private fun twoIds(a: MoneyCaptureRecord, b: MoneyCaptureRecord) =
+        a.provider != AccountType.BANK && a.reference.isNotBlank() && b.reference.isNotBlank() && !a.reference.equals(b.reference, ignoreCase = true)
+
+    private fun otherWay(a: MoneyCaptureRecord, b: MoneyCaptureRecord) = a.sources.isNotEmpty() && b.sources.isNotEmpty() && a.sources.none { it in b.sources }
+
+    private fun otherParty(a: MoneyCaptureRecord, b: MoneyCaptureRecord) = a.counterparty.isNotBlank() && b.counterparty.isNotBlank() && !sameParty(a.counterparty, b.counterparty)
+
     fun decide(recent: List<MoneyCaptureRecord>, incoming: MoneyCaptureRecord, windowMs: Long = WINDOW_MS): Decision {
         if (incoming.reference.isNotBlank()) {
             recent.firstOrNull { it.reference.isNotBlank() && it.reference.equals(incoming.reference, ignoreCase = true) }
                 ?.let { return Decision.Duplicate(it) }
         }
-        val near = recent.filter {
-            it.provider == incoming.provider &&
-                it.amountMinor == incoming.amountMinor &&
-                it.incoming == incoming.incoming &&
-                abs(incoming.at - it.at) <= windowMs
-        }
-        if (near.isEmpty()) return transferOrCreate(recent, incoming, windowMs)
+        val alike = recent.filter { it.provider == incoming.provider && it.amountMinor == incoming.amountMinor && it.incoming == incoming.incoming && !twoIds(it, incoming) }
+        val again = alike.filter { r -> r.texts.any { it.isNotEmpty() && it in incoming.texts } }
+        again.firstOrNull { r -> abs(incoming.at - r.at) <= AT_ONCE_MS || r.texts.any { it.startsWith("!") && it in incoming.texts } }?.let { return Decision.Duplicate(it) }
+        val near = alike.filter { abs(incoming.at - it.at) <= windowMs }
+        val late = again.firstOrNull() ?: alike.firstOrNull { abs(incoming.at - it.at) in (windowMs + 1)..LATE_MS && otherWay(it, incoming) && !otherParty(it, incoming) }
+        if (near.isEmpty()) return late?.let { Decision.Possible(it) } ?: transferOrCreate(recent, incoming, windowMs)
 
         var oneMissing: MoneyCaptureRecord? = null
         var bothMissing: MoneyCaptureRecord? = null
@@ -91,7 +123,8 @@ object MoneyReconcile {
             }
         }
         oneMissing?.let { return Decision.Duplicate(it) }
-        bothMissing?.let { return Decision.Possible(it) }
+        near.firstOrNull { it.counterparty.isBlank() && otherWay(it, incoming) }?.let { return Decision.Duplicate(it) }
+        (bothMissing ?: late)?.let { return Decision.Possible(it) }
         return transferOrCreate(recent, incoming, windowMs) // every near match named a different party
     }
 

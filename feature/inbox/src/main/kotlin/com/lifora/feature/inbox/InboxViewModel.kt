@@ -49,6 +49,8 @@ sealed interface InboxUiState {
 
 sealed interface InboxEvent {
     data class Saved(val kind: SmartKind) : InboxEvent
+    /** That transaction is in Finance already. */
+    data object Already : InboxEvent
     data class SavedMany(val count: Int) : InboxEvent
     data class OpenEditor(val card: InboxCardState) : InboxEvent
     data class MovedToLinks(val count: Int) : InboxEvent
@@ -92,6 +94,7 @@ class InboxViewModel @Inject constructor(
     fun fileTo(card: InboxCardState, d: com.lifora.core.model.smart.Destination, medicinesTitle: String) = viewModelScope.launch {
         when (smart.fileTo(card.item, d, card.proposal, medicinesTitle)) {
             AcceptResult.SAVED -> _events.emit(InboxEvent.Saved(d.kind ?: card.proposal.kind))
+            AcceptResult.ALREADY -> _events.emit(InboxEvent.Already)
             AcceptResult.NEEDS_EDITOR -> if (d.type == com.lifora.core.model.smart.Destination.Type.KIND) edit(card.copy(proposal = card.proposal.copy(kind = d.kind!!)))
         }
     }
@@ -169,6 +172,7 @@ class InboxViewModel @Inject constructor(
                 overrides.update { it - card.item.id }
                 _events.emit(InboxEvent.Saved(card.proposal.kind))
             }
+            AcceptResult.ALREADY -> _events.emit(InboxEvent.Already)
             AcceptResult.NEEDS_EDITOR -> edit(card)
         }
     }
@@ -176,8 +180,8 @@ class InboxViewModel @Inject constructor(
     /** Files every item the brain is sure about. */
     fun acceptAllConfident() = viewModelScope.launch {
         val sure = sureCards()
-        sure.forEach { smart.accept(it.item, it.proposal, it.corrected) }
-        if (sure.isNotEmpty()) _events.emit(InboxEvent.SavedMany(sure.size))
+        val saved = sure.count { smart.accept(it.item, it.proposal, it.corrected) != AcceptResult.ALREADY }
+        if (sure.isNotEmpty()) _events.emit(InboxEvent.SavedMany(saved))
     }
 
     /**

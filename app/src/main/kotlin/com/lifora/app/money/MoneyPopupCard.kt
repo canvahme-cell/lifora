@@ -135,6 +135,7 @@ internal fun MoneyPopupCard(
     var open by remember { mutableStateOf<End?>(null) }
     var busy by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
+    var already by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
 
     /** The end that still has to be chosen, if any. */
@@ -185,7 +186,7 @@ internal fun MoneyPopupCard(
         scope.launch {
             // Whole or not at all: closed in the middle, the money would be saved and its Inbox line still wait.
             val r = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { runCatching { entry.smart().accept(it0, full, corrected = touched) }.getOrNull() }
-            if (r == AcceptResult.SAVED) { saved = true; delay(1_200); done() } else { failed = true; busy = false }
+            if (r == AcceptResult.SAVED || r == AcceptResult.ALREADY) { already = r == AcceptResult.ALREADY; saved = true; delay(1_200); done() } else { failed = true; busy = false }
         }
     }
 
@@ -203,7 +204,7 @@ internal fun MoneyPopupCard(
                 shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp, shadowElevation = 18.dp,
             ) {
                 AnimatedContent(saved, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "saved") { ok ->
-                    if (ok) SavedNote(amount) else Column(
+                    if (ok) SavedNote(amount, already) else Column(
                         Modifier.background(Brush.verticalGradient(0f to tint.copy(alpha = 0.16f), 0.45f to Color.Transparent))
                             .verticalScroll(rememberScrollState()).padding(18.dp).animateContentSize(),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -431,11 +432,11 @@ private fun Notice(text: String) = Text(
 )
 
 @Composable
-private fun SavedNote(amount: String) {
+private fun SavedNote(amount: String, already: Boolean) {
     val c = LiforaThemeExtras.colors.income
     Column(Modifier.fillMaxWidth().padding(28.dp).semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         GradientIcon(Icons.Outlined.Check, listOf(c, c.copy(alpha = 0.7f)), size = 60.dp, iconSize = 32.dp, shape = CircleShape)
         Text(amount, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.money_popup_saved), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(if (already) R.string.money_popup_already else R.string.money_popup_saved), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -100,7 +100,7 @@ sealed interface CapturePhase {
     data object Editing : CapturePhase
     data object Saving : CapturePhase
     data class Saved(val item: InboxItem, val proposal: SmartProposal) : CapturePhase
-    data class Added(val kind: SmartKind) : CapturePhase
+    data class Added(val kind: SmartKind, /** That transaction was in Finance before; nothing was added. */ val already: Boolean = false) : CapturePhase
     /** Several messages pasted at once were saved as [added] items; [skipped] were already in Lifora. */
     data class Many(val added: Int, val skipped: Int) : CapturePhase
     /** Everything the AI understood was filed: [saved] entries; [kept] wait in the Inbox because they need the editor. */
@@ -312,7 +312,7 @@ class CaptureFlowViewModel @Inject constructor(
      * opened, a person not known yet, and whatever the AI marked as unclear or asks about.
      */
     private fun sure(p: SmartProposal): Boolean = p.fromAi && p.missing == null && p.unsure.isEmpty() && p.names.isEmpty() &&
-        p.kind != SmartKind.SECRET && p.kind != SmartKind.TRANSFER && p.kind != SmartKind.PHONE_LOCK &&
+        p.kind != SmartKind.SECRET && p.kind != SmartKind.TRANSFER && p.kind != SmartKind.PHONE_LOCK && p.kind != SmartKind.PROJECT &&
         p.newProject == null && p.newAccount == null && p.newBusiness == null &&
         (p.person.isNullOrBlank() || (p.kind != SmartKind.LEND && p.kind != SmartKind.BORROW) || people.value.any { com.lifora.core.model.smart.Names.same(it, p.person!!) })
 
@@ -617,6 +617,7 @@ class CaptureFlowViewModel @Inject constructor(
             val p = proposalFor(t)
             phase.value = when (smart.fileTo(item, dest, p, medicinesTitle)) {
                 AcceptResult.SAVED -> CapturePhase.Added(dest.kind ?: p.kind)
+                AcceptResult.ALREADY -> CapturePhase.Added(dest.kind ?: p.kind, already = true)
                 AcceptResult.NEEDS_EDITOR -> CapturePhase.Saved(item, p.copy(kind = dest.kind ?: p.kind))
             }
             chosen.value = null
@@ -718,6 +719,7 @@ class CaptureFlowViewModel @Inject constructor(
             )
             phase.value = when (smart.accept(saved.item, prop, corrected = edited != null)) {
                 AcceptResult.SAVED -> CapturePhase.Added(prop.kind)
+                AcceptResult.ALREADY -> CapturePhase.Added(prop.kind, already = true)
                 AcceptResult.NEEDS_EDITOR -> saved
             }
         }
@@ -868,7 +870,7 @@ internal fun CaptureResult(
     var confirming by remember { mutableStateOf(false) }
     val haptic = rememberConfirmHaptic()
     val context = androidx.compose.ui.platform.LocalContext.current
-    val spoken = (phase as? CapturePhase.Added)?.let { stringResource(R.string.inbox_saved_as, kindLabel(it.kind)) }
+    val spoken = (phase as? CapturePhase.Added)?.let { if (it.already) stringResource(R.string.inbox_already) else stringResource(R.string.inbox_saved_as, kindLabel(it.kind)) }
         ?: (phase as? CapturePhase.AddedAll)?.let { stringResource(R.string.cap_added_all, it.saved) }
     LaunchedEffect(phase) {
         haptic()
@@ -879,7 +881,7 @@ internal fun CaptureResult(
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SuccessTick()
         when (phase) {
-            is CapturePhase.Added -> Text(stringResource(R.string.inbox_saved_as, kindLabel(phase.kind)), style = MaterialTheme.typography.titleMedium)
+            is CapturePhase.Added -> Text(spoken.orEmpty(), style = MaterialTheme.typography.titleMedium)
             is CapturePhase.AddedAll -> {
                 Text(stringResource(R.string.cap_added_all, phase.saved), style = MaterialTheme.typography.titleMedium)
                 if (phase.kept > 0) {

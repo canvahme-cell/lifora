@@ -134,4 +134,47 @@ class MoneyPopupTest {
             assertEquals(listOf(TxnType.TRANSFER, bkash), listOf(t.type, t.accountId))
         }
     }
+
+    @Test
+    fun itOpensOnceAndAPerhapsIsOnlyToldQuietly() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true)
+        val posted = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        fun came(ref: String, text: String) {
+            val m = MoneyMessage(AccountType.NAGAD, true, 50000, reference = ref, kind = "received")
+            com.lifora.app.money.MoneyPopup.announce(app, m, runBlocking { reconciler.ingest(m, text, com.lifora.core.model.finance.MoneySource.NOTIFICATION) })
+        }
+        fun opened() = org.robolectric.Shadows.shadowOf(app).nextStartedActivity?.component?.className
+        came("NAG12345", "one"); assertEquals(MoneyPopupActivity::class.java.name, opened())
+        came("NAG12345", "two"); assertEquals("the same one", null, opened())
+        assertEquals(0, posted.size())
+        came("", "three"); assertEquals("perhaps the same one", null, opened())
+        assertEquals(1, posted.size())
+    }
+
+    @Test
+    fun receivedMoneyIsIncomeAlsoWhenPaidInAtAnAgent() {
+        ActivityScenario.launch<MoneyPopupActivity>(intent(catch(AccountType.BKASH, true, 50000, "cash in", "EEE1"))).use {
+            see("My bKash"); tap("Add income")
+            assertEquals(TxnType.INCOME, saved(1).single().type)
+        }
+    }
+
+    @Inject lateinit var tools: com.lifora.core.ai.AssistantTools
+    @Inject lateinit var records: com.lifora.core.data.records.RecordRepository
+
+    @Test
+    fun theAssistantSeesAProjectWithAllInIt() = runBlocking {
+        fun r(kind: com.lifora.core.model.records.RecordKind, title: String, project: String? = null) = com.lifora.core.model.records.Record("", kind, title = title, projectId = project)
+        val id = records.save(r(com.lifora.core.model.records.RecordKind.PROJECT, "Garden"))
+        records.save(r(com.lifora.core.model.records.RecordKind.PROJECT, "Shop"))
+        records.save(r(com.lifora.core.model.records.RecordKind.TASK, "Buy seeds", id))
+        records.save(r(com.lifora.core.model.records.RecordKind.IDEA, "Roof plants", id))
+        val one = tools.run("project", """{"name":"গার্ডেন"}""")
+        assertTrue(one, "Garden" in one && "Buy seeds" in one && "Roof plants" in one && "Shop" !in one)
+        val all = tools.run("project", "{}")
+        assertTrue(all, "2 projects" in all && "Garden" in all && "Shop" in all)
+        assertTrue("Garden" in tools.run("project", """{"name":"zzzz"}"""))
+    }
 }

@@ -84,6 +84,10 @@ class TransactionRepository @Inject constructor(
 
     suspend fun allActive(): List<Transaction> = dao.allActive().map { it.toModel() }.sortedBy { it.occurredAt }
 
+    /** Whether this transaction id of a bank or wallet is already in Finance, with this amount. */
+    suspend fun hasTrxId(id: String, amountMinor: Long): Boolean =
+        id.isNotBlank() && dao.describedWith(id, amountMinor).any { com.lifora.core.model.smart.Batch.holds(it.description, id) }
+
     /** Creates or updates a transaction. Ledger-generated rows are edited through the ledger instead. */
     suspend fun save(txn: Transaction): String {
         require(txn.amountMinor > 0) { "Amount must be positive" }

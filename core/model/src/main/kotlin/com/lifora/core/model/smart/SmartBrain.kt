@@ -274,8 +274,8 @@ class SmartBrain(var state: BrainState = BrainState()) {
 
     /** The user accepted [kind] (and maybe a category) for [text]: learn from it. Corrections count double. */
     fun learn(text: String, kind: SmartKind, categoryId: String? = null, corrected: Boolean = false) {
-        // Only the AI hears an order to lock the phone; the word memory never guesses one.
-        if (kind == SmartKind.PHONE_LOCK) return
+        // Only the AI hears an order to lock the phone or to open a project; the word memory never guesses one.
+        if (kind == SmartKind.PHONE_LOCK || kind == SmartKind.PROJECT) return
         state.kinds.learn(text, kind.name, if (corrected) 2.0 else 1.0)
         if (categoryId != null) state.categories.learn(text, categoryId, if (corrected) 2.0 else 1.0)
         val key = Phrase.phraseOf(text) ?: return

@@ -56,6 +56,7 @@ class AssistantTools @Inject constructor(
             "list_habits" -> habitList()
             "list_prayers" -> prayerList(date(arg("from")), date(arg("to")))
             "list_records" -> recordList(arg("kind").orEmpty(), arg("project"))
+            "project" -> project(arg("name"))
             "list_bills" -> bills()
             "list_medicines" -> medicines(arg("person"))
             "list_bazar" -> bazar()
@@ -275,11 +276,39 @@ class AssistantTools @Inject constructor(
         }
     }
 
+    /** The project called [q], in any spelling; those that merely hold its words when none is. */
+    private fun called(q: String, names: Map<String, String>): Set<String> {
+        val best = names.mapValues { com.lifora.core.model.smart.Names.closeness(it.value, q) }.filterValues { it >= 2 }
+        val top = best.values.maxOrNull()
+        return if (top != null) best.filterValues { it == top }.keys else names.filterValues { it.contains(q.trim(), true) || com.lifora.core.model.smart.Names.saidIn(q, it) }.keys
+    }
+
+    /** One project with what is in it, or how each of them stands. */
+    private suspend fun project(name: String?): String {
+        val now = System.currentTimeMillis()
+        val all = records.observeKind(RecordKind.PROJECT).first().filter { !it.hidden }
+        if (all.isEmpty()) return "They have no projects."
+        val names = all.associate { it.id to it.title }
+        val tasks = records.observeKind(RecordKind.TASK).first()
+        fun head(p: Record) = tasks.filter { it.projectId == p.id }.let { t -> p.line() + " · ${p.status.ifBlank { "no status" }}" + (p.dueAt?.let { " · due ${day(it)}" } ?: "") + " · ${t.count { it.finished() }} of ${t.size} tasks finished" }
+        val kept = listOf(RecordKind.NOTE, RecordKind.IDEA).associateWith { k -> records.observeKind(k).first().filter { !it.hidden }.sortedByDescending { it.updatedAt } }
+        val hit = name?.let { called(it, names) }
+        if (hit == null) return "${all.size} projects.\n" + all.sortedByDescending { it.updatedAt }.take(40).joinToString("\n") { head(it) }
+        if (hit.isEmpty()) return "No project called \"$name\". Their projects: ${names.values.take(40).joinToString("; ")}"
+        return all.filter { it.id in hit }.take(3).joinToString("\n\n") { p ->
+            val mine = tasks.filter { it.projectId == p.id }
+            head(p) + (if (p.body.isBlank()) "" else "\nAbout: " + SecretDetect.veil(p.body.take(600))) +
+                "\nOpen tasks:" + mine.filter { !it.finished() }.sortedBy { it.dueAt ?: Long.MAX_VALUE }.take(25).joinToString("") { "\n" + task(it, now, emptyMap()) }.ifEmpty { " none" } +
+                "\nFinished lately:" + mine.filter { it.finished() }.sortedByDescending { it.doneAt }.take(8).joinToString("") { "\n" + task(it, now, emptyMap()) }.ifEmpty { " none" } +
+                kept.mapValues { (_, l) -> l.filter { it.projectId == p.id } }.entries.joinToString("") { (k, l) -> "\n${k.name}: ${l.size}" + l.take(12).joinToString("") { "\n" + it.line() + if (it.body.isBlank()) "" else " · " + SecretDetect.veil(it.body.replace('\n', ' ').take(120)) } }
+        }
+    }
+
     private suspend fun recordList(kind: String, project: String?): String {
         val k = RecordKind.entries.firstOrNull { it.name == kind.trim().uppercase() } ?: return "Unknown kind."
         val now = System.currentTimeMillis()
         val names = projects()
-        val ids = project?.let { q -> names.filterValues { it.equals(q.trim(), true) || it.contains(q.trim(), true) }.keys }
+        val ids = project?.let { q -> called(q, names) }
         if (ids != null && ids.isEmpty()) return "No project called \"$project\"."
         val list = records.observeKind(k).first().filter { ids == null || it.projectId in ids }.sortedByDescending { it.updatedAt }
         return "${list.size} found." + list.take(30).joinToString("") { r ->
@@ -359,7 +388,7 @@ class AssistantTools @Inject constructor(
         private const val FEW = 5
 
         /** The same by their names only, for the short rules. */
-        const val SHORT = """search(query); finance_overview(period: this_month|last_month|this_year): also cash, debts; list_transactions(from, to, type?); list_dues(); day_report(date): all of one day; list_tasks(filter: today|overdue|upcoming|all|done, from?, to?); list_habits(); list_prayers(from?, to?); list_medicines(); list_bazar(); list_phone_locks(); list_records(kind: NOTE|IDEA|PROJECT|GOAL|JOURNAL|LINK|DOCUMENT|ASSET, project?); list_bills(); get_item(ref); list_vault(): names in their Vault; past_talk(words?, from?, to?): what was said earlier"""
+        const val SHORT = """search(query); finance_overview(period: this_month|last_month|this_year): also cash, debts; list_transactions(from, to, type?); list_dues(); day_report(date): all of one day; list_tasks(filter: today|overdue|upcoming|all|done, from?, to?); list_habits(); list_prayers(from?, to?); list_medicines(); list_bazar(); list_phone_locks(); project(name?): one of their projects with all in it, or all projects; list_records(kind: NOTE|IDEA|GOAL|JOURNAL|LINK|DOCUMENT|ASSET, project?); list_bills(); get_item(ref); list_vault(): names in their Vault; past_talk(words?, from?, to?): what was said earlier"""
 
         /** The tools in as few words as they need, for the instructions of the AI. */
         const val INDEX = """search(query): anything saved, in Bangla or English
@@ -369,10 +398,11 @@ list_dues(): who owes whom, until when
 day_report(date?): all about one day (tasks, money, prayers, habits, notes)
 list_tasks(filter: today|overdue|upcoming|all|done, from?, to?): all: every open one; from, to only with done
 list_habits(); list_prayers(from?, to?); list_medicines(person?); list_bazar(); list_phone_locks()
-list_records(kind: NOTE|IDEA|PROJECT|GOAL|JOURNAL|LINK|TASK|DOCUMENT|ASSET, project?)
+project(name?): one of their projects, how it stands and its tasks, notes, ideas; without name all projects
+list_records(kind: NOTE|IDEA|GOAL|JOURNAL|LINK|TASK|DOCUMENT|ASSET, project?)
 list_bills(): recurring bills, budgets; one bill to pay may be a task: look at both
 get_item(ref): all about one found item, by its code
-list_vault(): names and open facts in their Vault"""
+list_vault(): names and open facts of the logins in their Vault"""
 
         val FIVE = with(com.lifora.core.model.prayer.Prayer.entries) { filter { it != com.lifora.core.model.prayer.Prayer.SUNRISE } }
     }

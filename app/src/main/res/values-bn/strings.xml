@@ -179,6 +179,7 @@
     <string name="money_popup_swap">দিক উল্টান</string>
     <string name="money_popup_currency">দুই অ্যাকাউন্টের মুদ্রা আলাদা। দুটো পরিমাণ দিতে ইনবক্সে খুলুন।</string>
     <string name="money_popup_failed">সেভ করা যায়নি। এটা ইনবক্সেই আছে।</string>
+    <string name="money_popup_already">এই লেনদেন আগেই ফাইন্যান্সে আছে</string>
     <string name="money_popup_saved">ফাইন্যান্সে যোগ হয়েছে</string>
     <string name="money_popup_inbox">ইনবক্সে খুলুন</string>
     <string name="money_popup_next">আরও %1$dটি বাকি</string>

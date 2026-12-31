@@ -18,7 +18,13 @@ object MoneyMessages {
 
     private val amountRe = Regex("""(?:tk\.?|bdt|৳|taka|টাকা)\s*:?\s*([\d,]+(?:\.\d{1,2})?)|([\d,]+(?:\.\d{1,2})?)\s*(?:tk|taka|bdt|টাকা)""", RegexOption.IGNORE_CASE)
     private val feeRe = Regex("""(?:fee|charge|চার্জ)\s*:?\s*(?:tk\.?|bdt|৳)?\s*([\d,]+(?:\.\d{1,2})?)""", RegexOption.IGNORE_CASE)
-    private val refRe = Regex("""(?:trxid|txnid|trx id|txn id|tr id|transaction id|ref(?:erence)?(?: no)?)\s*[:.]?\s*([A-Z0-9]{6,})""", RegexOption.IGNORE_CASE)
+    /** The number the provider gives a transaction, whole ("2026120808-2-1181810"): by it the same one is known again. */
+    private val idRe = Regex("""(?:trxid|txnid|trx id|txn id|tr id|transaction id)\s*[:.]?\s*([A-Z0-9][A-Z0-9-]{4,}[A-Z0-9])""", RegexOption.IGNORE_CASE)
+    // A bank's own number. With a wallet, "Ref" is what the sender typed ("RENT2026"), which comes back every month.
+    private val bankRefRe = Regex("""\bref(?:erence)?(?: no)?\s*[:.]?\s*((?=[A-Z-]*\d)[A-Z0-9][A-Z0-9-]{4,}[A-Z0-9])""", RegexOption.IGNORE_CASE)
+    private val OUT_KINDS = listOf("cash out", "send money", "payment", "recharge", "debited")
+    // Money that came in is named as such first: a message about it may also speak of "Add Money" or "Cash In".
+    private val IN_KINDS = listOf("received", "cash in", "add money", "credited")
     // A standalone BD mobile number. The digit boundaries stop it matching a 10-digit run inside a long account or Tr Id.
     private val phoneRe = Regex("""(?<!\d)(?:\+?88)?0?1[3-9]\d{8}(?!\d)""")
     // A labelled amount with no currency word, e.g. CellFin's "Amount: 6000.00". Used only when no Tk-tagged amount is found.
@@ -77,7 +83,8 @@ object MoneyMessages {
         val amount = amounts.firstOrNull()
             ?: labeledAmountRe.find(t)?.groupValues?.get(1)?.let(::minor)?.takeIf { it > 0 }
             ?: return null
-        val kind = listOf("cash out", "cash in", "send money", "payment", "recharge", "add money", "received", "debited", "credited").firstOrNull { it in low }.orEmpty()
-        return MoneyMessage(p, incoming, amount, fee, phoneRe.find(t)?.value.orEmpty(), refRe.find(t)?.groupValues?.get(1).orEmpty(), kind)
+        val kind = (if (incoming) IN_KINDS else OUT_KINDS).firstOrNull { it in low }.orEmpty()
+        val id = idRe.find(t) ?: if (p == AccountType.BANK) bankRefRe.find(t) else null
+        return MoneyMessage(p, incoming, amount, fee, phoneRe.find(t)?.value.orEmpty(), id?.groupValues?.get(1).orEmpty(), kind)
     }
 }

@@ -15,7 +15,7 @@ object MoneyNotify {
     const val CHANNEL = "money_heads_up"
 
     /** Posts the heads-up: tapping it re-opens the pop-up; Expense / Income add in one tap. */
-    fun post(context: Context, inboxId: String, title: String, text: String) {
+    fun post(context: Context, inboxId: String, title: String, text: String, /** Without sound and without coming down over the screen. */ quiet: Boolean = false) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.a11y_money_channel), NotificationManager.IMPORTANCE_HIGH))
@@ -32,6 +32,7 @@ object MoneyNotify {
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setSilent(quiet)
             .addAction(action(context, inboxId, "EXPENSE", context.getString(R.string.money_act_expense)))
             .addAction(action(context, inboxId, "INCOME", context.getString(R.string.money_act_income)))
             .setContentIntent(reopen).setAutoCancel(true).build()

@@ -85,6 +85,7 @@ class InboxTriageWorker @AssistedInject constructor(
                 SmartKind.TASK -> R.string.tr_k_task
                 SmartKind.NOTE -> R.string.tr_k_note
                 SmartKind.IDEA -> R.string.tr_k_idea
+                SmartKind.PROJECT -> R.string.tr_k_project
                 SmartKind.EXPENSE -> R.string.tr_k_expense
                 SmartKind.INCOME -> R.string.tr_k_income
                 SmartKind.TRANSFER -> R.string.tr_k_transfer

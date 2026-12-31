@@ -307,7 +307,10 @@ class Understanding @Inject constructor(
             val known = (listOf(text) + talk.cards.mapNotNull { (_, p) -> p.amountMinor?.let { BigDecimal.valueOf(it).movePointLeft(2).stripTrailingZeros().toPlainString() } } + talk.lines.filter { it.mine }.map { it.text }).joinToString("\n")
             val named = vault?.namedIn(text) ?: vault?.namedIn(talk.lines.filter { it.mine }.joinToString("\n") { it.text })
             fun lost(r: AiReading?) = new.hidden.keys - r?.actions.orEmpty().filter { it.smartKind == SmartKind.SECRET }.flatMap { a -> a.login?.fields.orEmpty().flatMap { masked.marksIn(it.value) } }.toSet()
-            val found = named?.let { "\n\n(The phone looked in the Vault. This is there: ${VaultOutline(listOf(it)).lines().single()})" }.orEmpty()
+            // Only about a login: told every time, it made a project they merely named look like something of the Vault.
+            fun found() = if (Rule.LOGIN !in told.open) "" else named?.let { "\n\n(The phone looked in the Vault. This is there: ${VaultOutline(listOf(it)).lines().single()})" }.orEmpty()
+            val theirs = lists.projects.entries.filter { com.lifora.core.model.smart.Names.saidIn(text, it.value.name) }.take(3)
+            val projects = if (theirs.isEmpty()) "" else "\n\n(In their Projects section: ${theirs.joinToString("; ") { "${it.key} = ${it.value.name}" }})"
             // What the phone looked up, with short codes in place of the long ids.
             val codes = LinkedHashMap<String, Found>()
             fun code(f: Found): String = codes.entries.firstOrNull { it.value.type == f.type && it.value.id == f.id }?.key ?: "r${codes.size + 1}".also { codes[it] = f }
@@ -352,16 +355,16 @@ class Understanding @Inject constructor(
                 if (talk.waiting.isNotEmpty()) append("Waiting for their yes (give it again, changed, if they correct it; \"save\":true when they agree):\n").append(talk.waiting.joinToString("\n") { "- $it" }).append("\n\n")
                 append("Now they say:\n")
             }
-            val message = before + text + found + (if (digits == BanglaLatin.digitsToAscii(text)) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters. A name or number said right after them belongs to the same value: \"এম কে হাসান\" is mkhasan)")
+            fun message() = before + text + projects + found() + (if (digits == BanglaLatin.digitsToAscii(text)) "" else "\n\n(The same with its numbers as digits: $digits)") + (if (letters.isEmpty()) "" else "\n\n(Letters said one by one: $letters. A name or number said right after them belongs to the same value: \"এম কে হাসান\" is mkhasan)")
             suspend fun open(skill: String) = hands?.skill(skill)?.let { findings.append("\n\nThe skill $skill, which you follow now:\n").append(it) }
-            fun withFindings(end: String) = (if (given.isEmpty() || told.sorts != null && Rule.KNOW !in told.open) "" else "${AiShare.APP_NOW}$given${AiShare.THEY_SAY}") + message + (if (findings.isEmpty()) "" else "\n\n---\nThe phone looked for you:$findings\n\n$end")
+            fun withFindings(end: String) = (if (given.isEmpty() || told.sorts != null && Rule.KNOW !in told.open) "" else "${AiShare.APP_NOW}$given${AiShare.THEY_SAY}") + message() + (if (findings.isEmpty()) "" else "\n\n---\nThe phone looked for you:$findings\n\n$end")
             if (follow != null) open(follow)
             val opened = mutableSetOf(follow)
             // First the AI sorts it, in a very small request; what is about the cards or things on the screen needs all of it anyway.
             if (told.sortFirst && follow == null && talk.cards.isEmpty() && talk.seen.isEmpty() && talk.waiting.isEmpty()) {
                 told.sorting = true
                 told.step = AiStep.SORT
-                val sorts = Sort.read(ask(message, false))?.filter { talking || it.entry || it.rule?.kind != null }?.toSet()?.takeIf { it.isNotEmpty() }
+                val sorts = Sort.read(ask(message(), false))?.filter { talking || it.entry || it.rule?.kind != null }?.toSet()?.takeIf { it.isNotEmpty() }
                 told.sorting = false
                 told.step = AiStep.UNDERSTAND
                 if (sorts != null) {
@@ -420,7 +423,7 @@ class Understanding @Inject constructor(
                     continue
                 }
                 // An answer about their data without having looked is a guess, unless it says itself that it is not about that.
-                if (hands != null && r != null && r.onlyTalks && r.stray.isEmpty() && told.open.none { it in wanted } && !r.chat && told.sorts?.all { it == Sort.TALK || it == Sort.REMEMBER || it == Sort.LOCK } != true && !fromNow(r) && looks == 0 && named == null && !doubted) {
+                if (hands != null && r != null && r.onlyTalks && r.stray.isEmpty() && told.open.none { it in wanted } && !r.chat && told.sorts?.all { it == Sort.TALK || it == Sort.REMEMBER || it == Sort.LOCK } != true && !fromNow(r) && looks == 0 && (named == null || Rule.LOGIN !in told.open) && !doubted) {
                     doubted = true
                     told.step = AiStep.CHECK
                     reply = ask("${withFindings("")}\n\n---\nYour earlier answer:\n${reply.take(2_500)}\n\nYou have looked nothing up. If this answer says anything about what is in the app (tasks, money, a day, what was or was not done…) or about something said earlier that you do not have, or they asked for it, give a look now. If they told of something to keep, spend, buy or do, give its actions. If neither, give the same answer again with \"chat\":true.", true)
@@ -646,7 +649,7 @@ class Understanding @Inject constructor(
 Accounts: ${lists.accounts.lines()}
 Businesses: ${lists.businesses.lines()}
 Categories for EXPENSE: ${(lists.categories - income.keys).short()}
-Categories for INCOME: ${income.short()}""") + (if (somePeople != null) "" else "\nPeople: ${lists.people.joinToString(", ").ifEmpty { "(none)" }}") + (if (someProjects != null || !told.has(Sort.TASK) && !told.has(Sort.NOTE)) "" else "\nProjects: ${lists.projects.lines()}")) +
+Categories for INCOME: ${income.short()}""") + (if (somePeople != null) "" else "\nPeople: ${lists.people.joinToString(", ").ifEmpty { "(none)" }}") + (if (someProjects != null || !told.has(Sort.TASK) && !told.has(Sort.NOTE) && !told.has(Sort.PROJECT)) "" else "\nProjects: ${lists.projects.lines()}")) +
                 (if (!everyday && !login || more.isEmpty() || someNames != null) "" else "\n${if (everyday) "More names" else "Names"} they use: ${more.joinToString(", ")}") +
                 (if (login) "\n\nWhat is in the Vault (names and open facts; filled places hold something you may not see):\n" + vaultLines(vault, vaultWaiting) else "") +
                 (if (everyday) list("The user's own standing rules, which come first:", rules) else "") +
@@ -655,7 +658,7 @@ Categories for INCOME: ${income.short()}""") + (if (somePeople != null) "" else 
             // Chosen for these words, or true only now.
             val picked = listOfNotNull(
                 somePeople?.let { "People (${it.size} of ${lists.people.size}): ${it.joinToString(", ").ifEmpty { "-" }}" },
-                someProjects?.takeIf { told.has(Sort.TASK) || told.has(Sort.NOTE) }?.let { "Projects (${it.size} of ${lists.projects.size}): ${it.joinToString("; ") { (c, n) -> "$c = ${n.name}" }.ifEmpty { "-" }}" },
+                someProjects?.takeIf { told.has(Sort.TASK) || told.has(Sort.NOTE) || told.has(Sort.PROJECT) }?.let { "Projects (${it.size} of ${lists.projects.size}): ${it.joinToString("; ") { (c, n) -> "$c = ${n.name}" }.ifEmpty { "-" }}" },
                 someNames?.let { "Names (${it.size} of ${more.size}): ${it.joinToString(", ").ifEmpty { "-" }}" },
             )
             val chosen =

@@ -177,6 +177,9 @@ interface TxnDao {
     @Query("SELECT * FROM txn WHERE deleted_at IS NULL")
     suspend fun allActive(): List<TxnEntity>
 
+    @Query("SELECT * FROM txn WHERE deleted_at IS NULL AND amount_minor = :amountMinor AND description LIKE '%' || :needle || '%'")
+    suspend fun describedWith(needle: String, amountMinor: Long): List<TxnEntity>
+
     /** Every row, in Trash or not (the health check and Undo). */
     @Query("SELECT * FROM txn")
     suspend fun everything(): List<TxnEntity>

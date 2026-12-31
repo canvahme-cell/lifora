@@ -87,8 +87,19 @@ class TalkTest {
             """{"actions":[{"kind":"SECRET","title":"Voice API (Gemini)","login":{"template":"API_KEY","project":"Lifora","service":"Gemini","fields":[]}}]}""", vault = vault,
         )
         assertTrue("told what was wrong", "names \"Lifora\"" in sent.last())
-        assertTrue("told what the phone found", "The phone looked in the Vault. This is there: \"Lifora\"" in sent.first())
+        assertTrue("only once it is about a login", "The phone looked in the Vault" !in sent.first() && "The phone looked in the Vault. This is there: \"Lifora\"" in sent[1])
         assertEquals("Lifora", h.cards.single().second.secret!!.project)
         assertEquals(SmartKind.SECRET, h.cards.single().second.kind)
+    }
+
+    @Test
+    fun aProjectIsNotTheVault() {
+        val vault = VaultOutline(listOf(VaultOutline.Entry("Garden", "APP_PROJECT")))
+        val h = hear("গার্ডেন প্রজেক্টে একটা কাজ, লোগো বানাতে হবে", Understanding.Talk(), """{"actions":[{"kind":"TASK","title":"লোগো বানানো","project":"p1"}]}""", vault = vault)
+        assertEquals("prj", h.cards.single().second.projectId)
+        assertTrue(sent.last(), sent.none { "Vault" in it } && "(In their Projects section: p1 = Garden)" in sent.last())
+        val new = hear("পাখি নামে একটা প্রজেক্ট খোলো", Understanding.Talk(), """{"actions":[{"kind":"PROJECT","title":"পাখি"}]}""", vault = vault).cards.single().second
+        assertEquals(SmartKind.PROJECT to "পাখি", new.kind to new.title)
+        assertEquals(null, new.missing)
     }
 }

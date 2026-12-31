@@ -66,6 +66,9 @@ class InboxRepository @Inject constructor(
         return BatchResult(ids, skipped)
     }
 
+    /** Whether a message with this transaction id was ever here, also one that was filed or thrown away. */
+    suspend fun hasTrxId(id: String): Boolean = id.isNotBlank() && dao.textsContaining(id).any { com.lifora.core.model.smart.Batch.holds(it, id) }
+
     suspend fun updateText(id: String, text: String) {
         val trimmed = text.trim()
         if (trimmed.isNotEmpty()) {

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockClock
@@ -127,6 +128,7 @@ fun InboxScreen(
     val undo = stringResource(UiR.string.action_undo)
     val savedLabels = SmartKind.entries.associateWith { kindLabel(it) }
     val savedMsg = stringResource(R.string.inbox_saved_as)
+    val alreadyMsg = stringResource(R.string.inbox_already)
     val savedManyMsg = stringResource(R.string.inbox_saved_many)
     val movedLinksMsg = stringResource(R.string.inbox_moved_links)
     val openLinksLabel = stringResource(R.string.cap_view_links)
@@ -135,6 +137,7 @@ fun InboxScreen(
         viewModel.events.collect { e ->
             when (e) {
                 is InboxEvent.Saved -> scope.launch { snackbar.showSnackbar(savedMsg.format(savedLabels[e.kind]), duration = SnackbarDuration.Short) }
+                InboxEvent.Already -> scope.launch { snackbar.showSnackbar(alreadyMsg, duration = SnackbarDuration.Short) }
                 is InboxEvent.SavedMany -> scope.launch { snackbar.showSnackbar(savedManyMsg.format(e.count), duration = SnackbarDuration.Short) }
                 is InboxEvent.MovedToLinks -> scope.launch {
                     val r = snackbar.showSnackbar(movedLinksMsg.format(e.count), actionLabel = openLinksLabel, duration = SnackbarDuration.Short)
@@ -323,6 +326,7 @@ internal fun kindIcon(k: SmartKind) = when (k) {
     SmartKind.TASK -> Icons.Outlined.CheckCircle
     SmartKind.NOTE -> Icons.Outlined.EditNote
     SmartKind.IDEA -> Icons.Outlined.Lightbulb
+    SmartKind.PROJECT -> Icons.Outlined.AccountTree
     SmartKind.EXPENSE -> Icons.Outlined.Payments
     SmartKind.INCOME -> Icons.Outlined.Savings
     SmartKind.TRANSFER -> Icons.Outlined.SwapHoriz
@@ -337,6 +341,7 @@ internal fun kindColors(k: SmartKind): List<Color> = when (k) {
     SmartKind.TASK -> listOf(Color(0xFF6366F1), Color(0xFF8B5CF6))
     SmartKind.NOTE -> listOf(Color(0xFFF59E0B), Color(0xFFEAB308))
     SmartKind.IDEA -> listOf(Color(0xFFA855F7), Color(0xFFEC4899))
+    SmartKind.PROJECT -> listOf(Color(0xFF8B5CF6), Color(0xFF6366F1))
     SmartKind.EXPENSE -> listOf(Color(0xFFF43F5E), Color(0xFFF97316))
     SmartKind.INCOME -> listOf(Color(0xFF10B981), Color(0xFF06B6D4))
     SmartKind.TRANSFER -> listOf(Color(0xFF0EA5E9), Color(0xFF6366F1))
@@ -353,6 +358,7 @@ internal fun kindLabel(k: SmartKind): String = stringResource(
         SmartKind.TASK -> R.string.inbox_to_task
         SmartKind.NOTE -> R.string.inbox_to_note
         SmartKind.IDEA -> R.string.inbox_to_idea
+        SmartKind.PROJECT -> R.string.inbox_kind_project
         SmartKind.EXPENSE -> R.string.inbox_ai_expense
         SmartKind.INCOME -> R.string.inbox_ai_income
         SmartKind.TRANSFER -> R.string.inbox_kind_transfer
