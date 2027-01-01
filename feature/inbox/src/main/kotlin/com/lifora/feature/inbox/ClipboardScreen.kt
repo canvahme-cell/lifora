@@ -316,6 +316,8 @@ internal fun kindLabel(k: ClipKind): String = stringResource(
     },
 )
 
+private fun linkOf(text: String): String = text.trim().let { if (it.startsWith("http", ignoreCase = true)) it else "https://$it" }
+
 private fun kindIcon(k: ClipKind): String = when (k) {
     ClipKind.LINK -> "🔗"; ClipKind.PHONE -> "📞"; ClipKind.EMAIL -> "✉️"; ClipKind.OTP -> "🔐"; ClipKind.AMOUNT -> "৳"
     ClipKind.CODE -> "</>"; ClipKind.ADDRESS -> "📍"; ClipKind.TEXT -> "📝"
@@ -372,6 +374,8 @@ private fun ClipRow(
                 Column(Modifier.weight(1f)) {
                     if (c.label.isNotBlank()) Text(c.label, style = MaterialTheme.typography.titleSmall)
                     Text(c.text, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    // A copied video: what it is, not only its address.
+                    if (c.kind == ClipKind.LINK) LinkPreviewCard(linkOf(c.text))
                     val left = c.expiresAt?.let { ((it - now) / 1_000).coerceAtLeast(0) }
                     Text(
                         listOfNotNull(
@@ -406,8 +410,8 @@ private fun QuickButtons(c: Clip, vm: ClipboardViewModel, onMoney: (String, Stri
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         when (c.kind) {
             ClipKind.LINK -> {
-                AssistChip({ vm.toLinks(c.text.trim().let { if (it.startsWith("http")) it else "https://$it" }); said() }, { Text(stringResource(R.string.cb_to_links)) })
-                AssistChip({ open(c.text.trim().let { if (it.startsWith("http")) it else "https://$it" }) }, { Text(stringResource(R.string.cb_open)) })
+                AssistChip({ vm.toLinks(linkOf(c.text)); said() }, { Text(stringResource(R.string.cb_to_links)) })
+                AssistChip({ open(linkOf(c.text)) }, { Text(stringResource(R.string.cb_open)) })
             }
             ClipKind.PHONE -> {
                 val n = c.text.filter { it.isDigit() || it == '+' }

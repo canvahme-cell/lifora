@@ -17,6 +17,7 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -95,9 +96,14 @@ class LinkDetailViewModel @Inject constructor(savedState: SavedStateHandle, priv
 
     init { load() }
 
-    private fun load() = viewModelScope.launch { record.value = repo.link(id)?.also { repo.markOpened(it) } }
+    private fun load() = viewModelScope.launch {
+        repo.link(id)?.let { repo.markOpened(it) }
+        // Shown as it is saved: the title and picture appear when the page has been read, without opening it again.
+        launch { runCatching { repo.fillIfNeeded(id) } }
+        repo.observe(id).collect { record.value = it }
+    }
 
-    fun save(title: String, description: String) = viewModelScope.launch { repo.edit(id, title, description); load() }
+    fun save(title: String, description: String) = viewModelScope.launch { repo.edit(id, title, description) }
 
     fun summarize() = viewModelScope.launch {
         state.value = "ai"
@@ -163,8 +169,9 @@ fun LinkDetailScreen(onBack: () -> Unit, onOpenLink: (String) -> Unit = {}, view
     LaunchedEffect(closed) { if (closed) onBack() }
     val rec = r
     val d = rec?.let { runCatching { it.typed<LinkData>() }.getOrNull() }
-    var title by rememberSaveable(rec?.updatedAt) { mutableStateOf(rec?.title.orEmpty()) }
-    var desc by rememberSaveable(rec?.updatedAt) { mutableStateOf(rec?.body.orEmpty()) }
+    // Kept while you type: the record also changes as the video plays (its position).
+    var title by rememberSaveable(rec?.title) { mutableStateOf(rec?.title.orEmpty()) }
+    var desc by rememberSaveable(rec?.body) { mutableStateOf(rec?.body.orEmpty()) }
     var deleting by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         LiforaTopBar(stringResource(R.string.ln_detail), onBack = onBack, backDescription = stringResource(R.string.ln_back), actions = {
@@ -178,14 +185,18 @@ fun LinkDetailScreen(onBack: () -> Unit, onOpenLink: (String) -> Unit = {}, view
         if (rec == null || d == null) return@Column
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             var failed by rememberSaveable(d.url) { mutableStateOf(false) }
-            if ((LinkTools.embedUrl(d.url) != null || LinkTools.isDirectMedia(d.url)) && !failed) {
+            val openSite = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit }
+            if (LinkTools.playable(d) && !failed) {
                 // Goes on from where it was left; the place is kept as it plays, and 90% counts as watched.
-                VideoPlayer(rec.id, rec.title, d.url, startAt = d.positionSec) { failed = true }
+                VideoPlayer(rec.id, rec.title, d, startAt = d.positionSec) { failed = true }
                 Text(stringResource(R.string.ln_player_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else if (failed) {
-                Text(stringResource(if (LinkTools.isYouTube(d.url)) R.string.ln_player_yt_failed else R.string.ln_player_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                androidx.compose.material3.TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) {
-                    Text(stringResource(R.string.ln_open_in_site, d.site.ifBlank { LinkTools.siteName(d.url) }))
+            } else {
+                // Not playing here (a post, a page, or a video that may not): at least its picture.
+                val openIn = stringResource(R.string.ln_open_in_site, d.site.ifBlank { LinkTools.siteName(d.url) })
+                LinkPicture(d, openIn, openSite)
+                if (failed) {
+                    Text(stringResource(if (LinkTools.isYouTube(d.url)) R.string.ln_player_yt_failed else R.string.ln_player_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    androidx.compose.material3.TextButton(onClick = openSite) { Text(openIn) }
                 }
             }
             Text(d.url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 2)
@@ -254,7 +265,7 @@ fun LinkDetailScreen(onBack: () -> Unit, onOpenLink: (String) -> Unit = {}, view
                     androidx.compose.material3.TextButton(onClick = { viewModel.parts(d.parts + 1, d.partsDone) }) { Text("+ " + stringResource(R.string.ln_add_part)) }
                 }
             }
-            var tagText by rememberSaveable(rec.updatedAt) { mutableStateOf(rec.tags.joinToString(", ")) }
+            var tagText by rememberSaveable(rec.tags.joinToString()) { mutableStateOf(rec.tags.joinToString(", ")) }
             LiforaTextField(tagText, { tagText = it }, stringResource(R.string.ln_tags), supporting = stringResource(R.string.ln_tags_hint),
                 trailing = { if (tagText != rec.tags.joinToString(", ")) androidx.compose.material3.TextButton(onClick = { viewModel.tags(tagText) }) { Text(stringResource(R.string.ln_save)) } })
             LiforaTextField(title, { title = it }, stringResource(R.string.ln_f_title), singleLine = false)
@@ -318,7 +329,8 @@ fun LinkDetailScreen(onBack: () -> Unit, onOpenLink: (String) -> Unit = {}, view
  * its player API (speed, skip, next in a playlist, where you were); a media file plays in Lifora's own player.
  */
 @Composable
-private fun VideoPlayer(id: String, title: String, url: String, startAt: Long, onFail: () -> Unit) {
+private fun VideoPlayer(id: String, title: String, d: LinkData, startAt: Long, onFail: () -> Unit) {
+    val url = d.url
     val context = LocalContext.current
     val host = com.lifora.feature.inbox.player.PlayerHost
     LaunchedEffect(id) { host.play(context, id, title, url, startAt) }
@@ -332,11 +344,16 @@ private fun VideoPlayer(id: String, title: String, url: String, startAt: Long, o
     val audio = LinkTools.isAudio(url)
     Box(Modifier.fillMaxWidth().aspectRatio(if (audio) 4f else 16f / 9f).clip(RoundedCornerShape(16.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
         com.lifora.feature.inbox.player.PlayerSlot("detail", Modifier.fillMaxSize())
-        if (loading) CircularProgressIndicator(color = Color.White)
+        if (loading) {
+            // The video's picture until it can play.
+            rememberLinkPicture(d.image, d.url, maxPx = 900)?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+            CircularProgressIndicator(color = Color.White)
+        }
     }
     var speed by remember { mutableStateOf(1f) }
     val ytList = remember(url) { if (LinkTools.isYouTube(url)) Regex("[?&]list=([A-Za-z0-9_-]+)").find(url)?.groupValues?.get(1) else null }
-    if (LinkTools.isYouTube(url) || LinkTools.isDirectMedia(url)) {
+    val now by host.now.collectAsStateWithLifecycle()
+    if (LinkTools.isYouTube(url) || now?.file == true) {
         // Speed, 10 seconds back / forward, next in a playlist.
         Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.TextButton(onClick = { host.seekBy(-10) }) { Text("⏪ 10s") }

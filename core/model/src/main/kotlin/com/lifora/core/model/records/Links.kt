@@ -38,7 +38,15 @@ data class LinkData(
     val queue: Int = 0,
     /** The page's readable text, kept for reading offline (at most 20 KB). */
     val readerText: String = "",
-)
+    /** The real address behind a share link (facebook.com/share/…, fb.watch/…), once it is known. */
+    val canonical: String = "",
+    /** How often reading the page found nothing, and when it was last tried ([LinkTools.needsDetails]). */
+    val tries: Int = 0,
+    val triedAt: Long = 0,
+) {
+    /** The address to play or read: the real one when the saved one only points to it. */
+    val target: String get() = canonical.ifBlank { url }
+}
 
 /** A folder of links (a LINK_FOLDER record: its title is the name; [Record.parentId] = the folder above). */
 @Serializable
@@ -64,8 +72,24 @@ enum class LinkKind { YOUTUBE, FACEBOOK, VIDEO, ARTICLE, PDF, SHOPPING, CODE, DO
 @Serializable
 data class LinkRule(val host: String, val folderId: String)
 
-/** What a page says about itself. */
-data class LinkMeta(val title: String = "", val description: String = "", val site: String = "", val image: String = "", val seconds: Long = 0)
+/**
+ * What a page says about itself. [canonical] is the page's real address when it differs from the one asked for;
+ * [stream] and [streamSmall] are a Facebook video's own files (HD and SD), good for a few hours only.
+ */
+@Serializable
+data class LinkMeta(
+    val title: String = "", val description: String = "", val site: String = "", val image: String = "", val seconds: Long = 0,
+    val canonical: String = "", val stream: String = "", val streamSmall: String = "",
+    /** The page says it is a video (a Facebook post's address does not tell). */
+    val video: Boolean = false,
+) {
+    /** This, with what it lacks taken from [o]. */
+    fun or(o: LinkMeta) = LinkMeta(
+        title.ifBlank { o.title }, description.ifBlank { o.description }, site.ifBlank { o.site }, image.ifBlank { o.image },
+        if (seconds > 0) seconds else o.seconds, canonical.ifBlank { o.canonical }, stream.ifBlank { o.stream }, streamSmall.ifBlank { o.streamSmall },
+        video || o.video,
+    )
+}
 
 object LinkTools {
     private val URL = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
@@ -93,6 +117,35 @@ object LinkTools {
     }
 
     fun isYouTube(url: String): Boolean = host(url).let { it == "youtu.be" || it.endsWith("youtube.com") }
+
+    /** The id of a YouTube video (any form of its link), or null for channels and playlists. */
+    fun youTubeId(url: String): String? = if (isYouTube(url)) normalize(url).takeIf { it.startsWith("youtube.com/watch?v=") }?.substringAfter("v=") else null
+
+    fun isFacebook(url: String): Boolean = host(url).lowercase().let { it == "fb.watch" || it == "fb.com" || it == "facebook.com" || it.endsWith(".facebook.com") }
+
+    /** A link Lifora plays itself or in the site's own player. */
+    fun playable(d: LinkData): Boolean = isDirectMedia(d.target) || embedUrl(d.target) != null || embedUrl(d.url) != null || (d.video && isFacebook(d.url))
+
+    /**
+     * Whether a saved link still lacks its own title or picture and is worth reading again now: after a minute the
+     * first time, then ever longer (up to a day), and no more after eight tries. Your own title is left alone.
+     */
+    fun needsDetails(title: String, d: LinkData, now: Long): Boolean {
+        if (d.edited) return false
+        val lacking = meaningless(title) || title == siteName(d.url) || title.contains("&#") || (d.image.isBlank() && isFacebook(d.url))
+        if (!lacking || d.tries >= 8) return false
+        val wait = if (d.tries <= 0) 0L else minOf(DAY, 60_000L shl (2 * (d.tries - 1)))
+        return now - d.triedAt >= wait
+    }
+
+    private const val DAY = 86_400_000L
+
+    /** A picture or video address that says it is no longer good (fbcdn's oe=, others' expire=). */
+    fun expired(mediaUrl: String, now: Long): Boolean {
+        val q = runCatching { query(java.net.URI(entities(mediaUrl))) }.getOrNull() ?: return false
+        val until = q["oe"]?.toLongOrNull(16) ?: q["expire"]?.toLongOrNull() ?: return false
+        return now / 1000 >= until
+    }
 
     private val TRACKING = Regex("^(utm_.*|fbclid|gclid|dclid|msclkid|igshid|igsh|si|feature|mibextid|ref|ref_src|_ga|mc_cid|mc_eid|share_source)$", RegexOption.IGNORE_CASE)
     private val YT_PATH = Regex("/(?:shorts|embed|live|v)/([A-Za-z0-9_-]+)")
@@ -190,24 +243,42 @@ object LinkTools {
         else -> host(url)
     }
 
-    /** Reads <title>, Open Graph / Twitter tags and the description meta from a page's HTML head. */
+    private val META = Regex("""<meta\b(?:[^>"']++|"[^"]*"|'[^']*')*+>""", RegexOption.IGNORE_CASE)
+    private val LINK_TAG = Regex("""<link\b(?:[^>"']++|"[^"]*"|'[^']*')*+>""", RegexOption.IGNORE_CASE)
+    private val ATTR = Regex("""([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""")
+    private val TITLE = Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
+    private fun attributes(tag: String): Map<String, String> =
+        ATTR.findAll(tag).associate { m -> m.groupValues[1].lowercase() to m.groupValues.drop(2).firstOrNull { it.isNotEmpty() }.orEmpty() }
+
+    /** Reads <title>, Open Graph / Twitter tags and the description meta from a page's HTML. */
     fun parse(html: String): LinkMeta {
-        val head = html.take(400_000)
-        fun meta(vararg keys: String): String = keys.firstNotNullOfOrNull { k ->
-            Regex("""<meta[^>]+(?:property|name)\s*=\s*["']$k["'][^>]*>""", RegexOption.IGNORE_CASE).find(head)?.value?.let { tag ->
-                Regex("""content\s*=\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(1)
-            }?.takeIf { it.isNotBlank() }
-        }.orEmpty()
-        val title = meta("og:title", "twitter:title").ifBlank {
-            Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(head)?.groupValues?.get(1).orEmpty()
+        val tags = HashMap<String, String>()
+        META.findAll(html).forEach { m ->
+            val a = attributes(m.value)
+            val content = a["content"]?.takeIf { it.isNotBlank() } ?: return@forEach
+            listOfNotNull(a["property"], a["name"]).forEach { tags.putIfAbsent(it.lowercase(), content) }
         }
-        return LinkMeta(clean(title), clean(meta("og:description", "twitter:description", "description")), clean(meta("og:site_name")), meta("og:image", "twitter:image"))
+        fun meta(vararg keys: String): String = keys.firstNotNullOfOrNull { tags[it] }.orEmpty()
+        val title = meta("og:title", "twitter:title").ifBlank { TITLE.find(html)?.groupValues?.get(1).orEmpty() }
+        return LinkMeta(
+            clean(title), clean(meta("og:description", "twitter:description", "description")), clean(meta("og:site_name")),
+            // The address as the browser would use it: "&amp;" in it breaks signed pictures (Facebook's).
+            entities(unJson(meta("og:image", "twitter:image"))).trim(),
+        )
     }
 
-    /** Titles that only say "log in" (Facebook, Instagram) carry no meaning. */
-    fun meaningless(title: String): Boolean = title.isBlank() || title.lowercase().let { t ->
-        t == "facebook" || t == "instagram" || t.startsWith("log in") || t.contains("log into facebook") || t == "youtube" || t == "tiktok - make your day"
+    /** Titles that only say "log in" or name the site (Facebook, Instagram) carry no meaning. */
+    fun meaningless(title: String): Boolean {
+        val t = title.trim().lowercase()
+        return t.isBlank() || t in EMPTY_TITLES || LOGIN.containsMatchIn(t)
     }
+
+    private val EMPTY_TITLES = setOf(
+        "facebook", "facebook watch", "video", "watch", "watch | facebook", "reels", "reels | facebook", "video | facebook", "videos | facebook", "error", "error facebook",
+        "instagram", "youtube", "- youtube", "tiktok - make your day", "before you continue to youtube", "content not found", "page not found",
+    )
+    private val LOGIN = Regex("""^log in\b|log in or sign up|log into facebook|^facebook\s*[-–—]\s*log|content isn.?t available|^redirecting""")
 
     /** A video's length from its page: YouTube's lengthSeconds, or the og:video:duration / itemprop duration tags. */
     fun durationSeconds(html: String): Long {
@@ -307,8 +378,129 @@ object LinkTools {
             .replace(Regex("\n{3,}"), "\n\n").trim().take(max)
     }
 
-    fun clean(s: String): String = s.replace(Regex("<[^>]+>"), "")
-        .replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&#x27;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
-        .replace(Regex("&#(\\d+);")) { m -> m.groupValues[1].toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value }
-        .replace(Regex("\\s+"), " ").trim().take(300)
+    private val ENTITY = Regex("""&(?:#[xX]([0-9a-fA-F]{1,6})|#(\d{1,7})|(amp|quot|apos|lt|gt|nbsp));""")
+
+    /** HTML's &amp; &#39; &#x9ac; … as the characters they stand for (each once: "&amp;lt;" is "&lt;"). */
+    fun entities(s: String): String = if ('&' !in s) s else ENTITY.replace(s) { m ->
+        val code = m.groupValues[1].toIntOrNull(16) ?: m.groupValues[2].toIntOrNull()
+        when {
+            code != null -> if (code > 0 && Character.isValidCodePoint(code)) String(Character.toChars(code)) else ""
+            else -> when (m.groupValues[3]) { "amp" -> "&"; "quot" -> "\""; "apos" -> "'"; "lt" -> "<"; "gt" -> ">"; else -> " " }
+        }
+    }
+
+    private val JSON_ESCAPE = Regex("""\\(?:u([0-9a-fA-F]{4})|(.))""")
+
+    /** A text taken out of a page's JSON: \/ \" \n \u09ac as the characters they stand for. */
+    internal fun unJson(s: String): String = if ('\\' !in s) s else JSON_ESCAPE.replace(s) { m ->
+        m.groupValues[1].toIntOrNull(16)?.toChar()?.toString() ?: when (val c = m.groupValues[2]) { "n", "r", "t" -> " "; "b", "f" -> ""; else -> c }
+    }
+
+    fun clean(s: String): String = entities(s.replace(Regex("<[^>]+>"), "")).replace(Regex("\\s+"), " ").trim().take(300)
+
+    // ---------------------------------------------------------------- Facebook (the way BackTune reads it)
+
+    private val FB_HD = listOf("browser_native_hd_url", "playable_url_quality_hd", "hd_src").map(::jsonText)
+    private val FB_SD = listOf("browser_native_sd_url", "playable_url", "sd_src").map(::jsonText)
+    private val FB_OWNER = listOf("owner", "owning_profile", "video_owner").map { Regex(""""$it"\s*:\s*\{[^{}]*?"name"\s*:\s*"((?:[^"\\]|\\.)+)"""") }
+    private val FB_THUMB = Regex(""""preferred_thumbnail"\s*:\s*\{[^{}]*"image"\s*:\s*\{[^{}]*"uri"\s*:\s*"((?:[^"\\]|\\.)+)"""")
+    private val FB_LENGTH = Regex(""""playable_duration_in_ms"\s*:\s*(\d+)""")
+    private val FB_COUNTS = Regex("""^[\d.,]+\s*[KMB]?\s+(?:views?|reactions?|likes?|comments?|shares?)\b[^|]*\|\s*""", RegexOption.IGNORE_CASE)
+    /** Comes just before a video's files and names the video; a reel's page carries the next reels too. */
+    private val FB_MARK = Regex("""dash_mpd_debug\.mpd\?v=(\d+)""")
+    private val FB_ID = Regex("""/(?:reel|videos(?:/[^/?]+)*)/(\d+)/?(?:\?|$)|[?&]v=(\d+)""")
+    /** The embed player's own heading: the video's title, then the page it is from. */
+    private val FB_EMBED_TITLE = Regex("""<a\b[^>]*\bhref="[^"]*\bref=embed_video&amp;v=\d+"[^>]*>([^<]+)</a>""")
+    private val FB_EMBED_OWNER = Regex("""<a\b[^>]*\btitle="([^"]+)"[^>]*\bhref="[^"]*\?ref=embed_video"""")
+    private val FB_KEEP = setOf("v", "story_fbid", "id", "fbid", "set")
+
+    private fun jsonText(key: String) = Regex(""""$key"\s*:\s*"((?:[^"\\]|\\.)+)"""")
+
+    /** Only Facebook's own servers are played from (the address comes out of a web page). */
+    private fun facebookMedia(url: String): Boolean {
+        val u = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+        val h = u.host?.lowercase() ?: return false
+        return u.scheme.equals("https", true) && listOf("fbcdn.net", "facebook.com", "fbsbx.com").any { h == it || h.endsWith(".$it") }
+    }
+
+    /** The full site's address of a Facebook link (m., web. and mbasic. show less about a video). */
+    fun facebookDesktop(url: String): String = url.trim().replaceFirst(Regex("^https?://(?:m|web|mbasic|touch)\\.facebook\\.com", RegexOption.IGNORE_CASE), "https://www.facebook.com")
+
+    /**
+     * The real address of a Facebook page reached through a share link, without what only tracks; a login page names
+     * the page behind it (next=…). Null when [url] is not a page of its own.
+     */
+    fun facebookPage(url: String): String? {
+        val u = runCatching { java.net.URI(entities(url.trim())) }.getOrNull() ?: return null
+        if (!isFacebook(url) || host(url) == "fb.watch") return null
+        val path = u.path.orEmpty()
+        val q = query(u)
+        if (path.startsWith("/login")) return q["next"]?.takeIf { !it.contains("/login") }?.let(::facebookPage)
+        if (path.trim('/').isEmpty() || listOf("/share", "/checkpoint", "/plugins", "/l.php", "/unsupportedbrowser").any { path.startsWith(it) }) return null
+        val kept = q.filterKeys { it in FB_KEEP }.entries.joinToString("&") { (k, v) -> "$k=" + java.net.URLEncoder.encode(v, "UTF-8") }
+        return "https://www.facebook.com" + u.rawPath + if (kept.isNotEmpty()) "?$kept" else ""
+    }
+
+    /**
+     * A Facebook video, reel or post from its page's HTML: title, page name, picture, length and the video's files.
+     * Pages also carry other people's videos (the next reels, suggestions), and a page that is gone carries only those:
+     * nothing is taken from them.
+     */
+    fun parseFacebook(html: String, finalUrl: String = ""): LinkMeta {
+        val page = parse(html)
+        val metas = META.findAll(html).map { attributes(it.value) }.toList()
+        fun tag(key: String) = metas.firstOrNull { it["property"] == key }?.get("content").orEmpty()
+        val canonical = facebookPage(tag("og:url"))
+            ?: LINK_TAG.findAll(html).map { attributes(it.value) }.firstOrNull { it["rel"].equals("canonical", true) }?.get("href")?.let(::facebookPage)
+            ?: facebookPage(finalUrl)
+        // "1.2M views · 13K reactions | The title | The page": only the title is kept.
+        val heading = page.title.replace(FB_COUNTS, "")
+        val embedTitle = FB_EMBED_TITLE.find(html)?.groupValues?.get(1)?.let(::clean).orEmpty()
+        val marks = FB_MARK.findAll(html).toList()
+        val id = canonical?.let { FB_ID.find(it) }?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
+        val mark = marks.indexOfFirst { it.groupValues[1] == id }
+        // Is this page about the thing asked for, or does it only suggest others?
+        val about = mark >= 0 || embedTitle.isNotBlank() || tag("og:title").isNotBlank() || tag("og:url").isNotBlank()
+        val files = when {
+            mark >= 0 -> html.substring(marks[mark].range.first, marks.getOrNull(mark + 1)?.range?.first ?: html.length)
+            // Not named: everything from the first name on is another video's.
+            about || finalUrl.isBlank() -> html.substring(0, marks.firstOrNull()?.range?.first ?: html.length)
+            else -> ""
+        }
+        fun first(l: List<Regex>, from: String) = l.firstNotNullOfOrNull { it.find(from)?.groupValues?.get(1) }?.let { entities(unJson(it)) }.orEmpty()
+        val stream = first(FB_HD, files).takeIf(::facebookMedia).orEmpty()
+        val small = first(FB_SD, files).takeIf(::facebookMedia).orEmpty()
+        // A post's page is headed "Who - What they wrote…", and its og:title is only who.
+        val post = clean(TITLE.find(html)?.groupValues?.get(1).orEmpty()).startsWith("$heading - ") && heading.isNotBlank()
+        val owner = when {
+            post -> heading
+            heading != page.title && " | " in heading -> heading.substringAfterLast(" | ")
+            about -> FB_EMBED_OWNER.find(html)?.groupValues?.get(1)?.let(::clean) ?: clean(first(FB_OWNER, html))
+            else -> ""
+        }
+        val title = heading.removeSuffix(" | Facebook").let { t -> if (owner.isNotBlank()) t.removeSuffix(" | $owner").removeSuffix(" | $owner") else t }.trim()
+        val text = page.description.takeUnless { meaningless(it) || it.startsWith("Log into Facebook", true) }.orEmpty()
+        val headline = (if (post || meaningless(title)) embedTitle.ifBlank { headline(text) } else title).ifBlank { if (owner.isBlank()) "" else "$owner · Facebook" }
+        // A video's length stands before its files, in the same entry.
+        val length = when {
+            mark >= 0 -> FB_LENGTH.findAll(html.substring(0, marks[mark].range.first)).lastOrNull() ?: FB_LENGTH.find(files)
+            stream.isNotBlank() || small.isNotBlank() -> FB_LENGTH.find(files)
+            else -> null
+        }
+        return LinkMeta(
+            title = headline,
+            // Who it is from, and what the title leaves out.
+            description = listOf(owner, text.takeUnless { headline.startsWith(it.trimEnd('.', '…', ' ')) }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+            site = "Facebook",
+            image = page.image.ifBlank { FB_THUMB.find(files)?.groupValues?.get(1)?.let { entities(unJson(it)) }.orEmpty() },
+            seconds = length?.groupValues?.get(1)?.toLongOrNull()?.div(1000) ?: durationSeconds(html),
+            canonical = canonical.orEmpty(), stream = stream, streamSmall = small,
+            // Not og:type: Facebook says "video.other" of written posts as well.
+            video = stream.isNotBlank() || small.isNotBlank() || tag("og:video").isNotBlank() || tag("og:video:url").isNotBlank(),
+        )
+    }
+
+    /** The start of a text as a title: 120 letters at most, ending at a word. */
+    private fun headline(text: String): String =
+        if (text.length <= 120) text else text.take(120).let { it.substringBeforeLast(' ', it) }.trimEnd(',', '.', ';', ':', ' ') + "…"
 }
