@@ -5,6 +5,7 @@ import com.lifora.core.data.inbox.InboxRepository
 import com.lifora.core.model.finance.AccountType
 import com.lifora.core.model.finance.MoneyCaptureRecord
 import com.lifora.core.model.finance.MoneyMessage
+import com.lifora.core.model.finance.MoneyMessages
 import com.lifora.core.model.finance.MoneyReconcile
 import com.lifora.core.model.finance.MoneySource
 import com.lifora.core.model.finance.MoneyText
@@ -48,7 +49,7 @@ class MoneyReconciler @Inject constructor(
         val incoming = MoneyCaptureRecord(
             inboxId = "", at = now, provider = m.provider, amountMinor = m.amountMinor,
             incoming = m.incoming, counterparty = m.counterparty, reference = m.reference,
-            feeMinor = m.feeMinor, kind = m.kind, sources = setOfNotNull(source), texts = setOf(MoneyText.key(rawText)).filter { it.isNotEmpty() }.toSet(),
+            feeMinor = m.feeMinor, kind = m.kind, sources = setOfNotNull(source), texts = setOf(MoneyText.key(rawText)).filter { it.isNotEmpty() }.toSet(), payee = m.payee,
         )
         val d = MoneyReconcile.decide(recent, incoming)
         // Its id was here before, however long ago: read, added by hand, filed or thrown away. It never comes a second time.
@@ -126,7 +127,10 @@ class MoneyReconciler @Inject constructor(
         counterparty = counterparty.ifBlank { m.counterparty },
         reference = reference.ifBlank { m.reference },
         feeMinor = if (feeMinor > 0) feeMinor else m.feeMinor,
-        kind = kind.ifBlank { m.kind },
+        // "Recharge" says more than "payment"; and the wallet knows what the phone company did not.
+        kind = if (kind.isBlank() || kind == "payment" && m.kind in listOf(MoneyMessages.RECHARGE, MoneyMessages.PACK)) m.kind else kind,
+        provider = if (provider == AccountType.OTHER) m.provider else provider,
+        payee = payee.ifBlank { m.payee },
     )
 
     // ---- clean, human notes (short; the structured fields live in the record, not the text) ----
@@ -138,6 +142,7 @@ class MoneyReconciler @Inject constructor(
         AccountType.NAGAD -> "নগদ"
         AccountType.ROCKET -> "Rocket"
         AccountType.BANK -> "ব্যাংক"
+        AccountType.OTHER -> "SIM"
         else -> "Cash"
     }
 
@@ -147,6 +152,7 @@ class MoneyReconciler @Inject constructor(
         if (r.provider == AccountType.BANK) sb.append("A/C ").append(if (r.incoming) "credited" else "debited")
         else sb.append(r.kind.ifBlank { if (r.incoming) "received" else "sent" })
         sb.append(' ').append(amount(r.amountMinor))
+        if (r.payee.isNotBlank()) sb.append(" • ").append(r.payee.clean())
         if (r.counterparty.isNotBlank()) sb.append(" • ").append(r.counterparty.clean())
         if (r.reference.isNotBlank()) sb.append(" • TrxID ").append(r.reference.clean())
         return sb.toString()
@@ -171,7 +177,7 @@ class MoneyReconciler @Inject constructor(
     private fun encode(r: MoneyCaptureRecord) = listOf(
         r.inboxId, r.at.toString(), r.provider.name, r.amountMinor.toString(), r.incoming.toString(),
         r.counterparty.clean(), r.reference.clean(), r.feeMinor.toString(), r.kind.clean(), r.transferTo?.name.orEmpty(),
-        r.sources.joinToString(",") { it.name }, r.texts.joinToString(","),
+        r.sources.joinToString(",") { it.name }, r.texts.joinToString(","), r.payee.clean(),
     ).joinToString(SEP)
 
     private fun decode(s: String): MoneyCaptureRecord? {
@@ -185,6 +191,7 @@ class MoneyReconciler @Inject constructor(
                 transferTo = p.getOrNull(9)?.takeIf { it.isNotBlank() }?.let { runCatching { AccountType.valueOf(it) }.getOrNull() },
                 sources = p.getOrNull(10).orEmpty().split(',').mapNotNull { s -> MoneySource.entries.firstOrNull { it.name == s } }.toSet(),
                 texts = p.getOrNull(11).orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
+                payee = p.getOrNull(12).orEmpty(),
             )
         }.getOrNull()
     }

@@ -28,10 +28,11 @@ object MoneyCapture {
         "💳 ${m.provider.name} · ${if (m.incoming) "IN" else "OUT"} · ${BigDecimal.valueOf(m.amountMinor).movePointLeft(2).toPlainString()}" +
             (if (m.feeMinor > 0) " · fee ${BigDecimal.valueOf(m.feeMinor).movePointLeft(2).toPlainString()}" else "") +
             (m.kind.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "") +
+            (m.payee.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "") +
             (m.counterparty.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "") +
             (m.reference.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")
 
-    private val HEADER = Regex("""^💳 (BKASH|NAGAD|ROCKET|BANK) · (IN|OUT) · ([0-9.]+)(.*)$""")
+    private val HEADER = Regex("""^💳 (BKASH|NAGAD|ROCKET|BANK|OTHER) · (IN|OUT) · ([0-9.]+)(.*)$""")
 
     /** (provider, transaction type, amount text, note) for an Inbox item made by [header], else null. */
     fun read(text: String): Triple<String, String, String>? {

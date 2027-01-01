@@ -243,6 +243,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                 is Shared.Image -> navController.navigate(com.lifora.feature.finance.ReceiptRoute(item.uri.toString()))
                 Shared.ClipOffer -> clipOffer = true
                 is Shared.Open -> opener(item.ref)
+                is Shared.Existing -> openExisting(navController, item.what, item.id, item.edit)
                 is Shared.Talk -> navController.navigate(AssistantRoute(item.thread)) { popUpTo<AssistantRoute> { inclusive = true } }
                 is Shared.Quick -> when (item.what) {
                     "expense" -> navController.navigate(TxnEditorRoute(type = "EXPENSE"))
@@ -464,6 +465,7 @@ private fun MainShell(locked: Boolean, openPinSetup: Boolean, onPinSetupOpened: 
                     inbox = { navController.navigateToInbox() },
                     links = { navController.navigate(com.lifora.feature.inbox.LinksRoute) },
                     vault = { navController.navigateToSecrets() },
+                    open = { what, id, edit -> openExisting(navController, what, id, edit) },
                 ),
                 onHide = { showAssist = false },
                 session = assist,
@@ -639,6 +641,29 @@ private fun openAdd(nav: androidx.navigation.NavController, a: QuickAdd) {
         QuickAdd.PRICE -> nav.navigate(com.lifora.feature.pricebook.ProductEditRoute())
         QuickAdd.ASSET -> record(RecordKind.ASSET)
         QuickAdd.TOOLS -> nav.navigate(com.lifora.feature.kit.ToolsRoute)
+    }
+}
+
+/** Opens what the user has of [a], by its [id]: the form that changes it, or its page. */
+private fun openExisting(nav: androidx.navigation.NavController, a: QuickAdd, id: String, edit: Boolean) {
+    fun record(kind: RecordKind) = if (edit) nav.navigate(com.lifora.feature.life.RecordEditRoute(id = id, kind = kind.name)) else nav.openRecord(id, kind.name)
+    when (a) {
+        QuickAdd.EXPENSE, QuickAdd.INCOME, QuickAdd.TRANSFER -> if (edit) nav.navigate(TxnEditorRoute(id = id)) else nav.navigate(com.lifora.feature.finance.TxnDetailRoute(id))
+        QuickAdd.INVOICE -> nav.navigate(com.lifora.feature.finance.TxnDetailRoute(id))
+        QuickAdd.LEND, QuickAdd.BORROW -> if (edit) nav.navigate(com.lifora.feature.finance.DueEditorRoute(id = id)) else nav.navigate(DueDetailRoute(id))
+        QuickAdd.BILL -> nav.navigate(com.lifora.feature.finance.RecurringEditorRoute(id = id))
+        QuickAdd.ACCOUNT -> if (edit) nav.navigate(com.lifora.feature.finance.AccountEditorRoute(id = id)) else nav.navigate(com.lifora.feature.finance.AccountRoute(id))
+        QuickAdd.TASK, QuickAdd.CALL -> record(RecordKind.TASK)
+        QuickAdd.PROJECT -> record(RecordKind.PROJECT)
+        QuickAdd.NOTE -> record(RecordKind.NOTE)
+        QuickAdd.IDEA -> record(RecordKind.IDEA)
+        QuickAdd.JOURNAL -> record(RecordKind.JOURNAL)
+        QuickAdd.DOCUMENT -> record(RecordKind.DOCUMENT)
+        QuickAdd.ASSET -> record(RecordKind.ASSET)
+        QuickAdd.MEDICINE, QuickAdd.HEALTH -> record(RecordKind.HEALTH)
+        QuickAdd.PRICE -> if (edit) nav.navigate(com.lifora.feature.pricebook.ProductEditRoute(id)) else nav.navigate(ProductRoute(id))
+        // Their own pages show what there is.
+        else -> openAdd(nav, a)
     }
 }
 

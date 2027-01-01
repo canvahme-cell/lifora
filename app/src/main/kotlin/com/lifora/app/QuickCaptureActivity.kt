@@ -91,6 +91,7 @@ class QuickCaptureActivity : androidx.fragment.app.FragmentActivity() { // the f
                         ways = com.lifora.feature.inbox.AssistWays(
                             add = { openApp("quick/add-" + it.name) }, talk = { openApp("quick/assistant?thread=${it.orEmpty()}") },
                             inbox = { openApp("quick/inbox") }, links = { openApp("quick/links") }, vault = { openApp("quick/vault") },
+                            open = { what, id, edit -> openApp("have/${what.name}/${android.net.Uri.encode(id)}?edit=$edit") },
                         ),
                         onHide = { finish() }, locked = lockState != LockState.UNLOCKED, onUnlock = unlock, arrival = arrival,
                     ) else androidx.compose.runtime.key(arrival) { FloatingCapture(

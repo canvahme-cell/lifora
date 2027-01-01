@@ -154,6 +154,34 @@ class MoneyPopupTest {
     }
 
     @Test
+    fun aPackFromThePhoneCompanysAppAndItsBkashMessageAreOneExpense() {
+        fun came(source: String, text: String) = runBlocking {
+            reconciler.ingest(com.lifora.core.model.finance.MoneyMessages.parse(source, text)!!, text, com.lifora.core.model.finance.MoneySource.NOTIFICATION)
+        }
+        val first = came("com.portonics.mygp", "Payment successful. 1 GB 7 Days pack ৳49")
+        ActivityScenario.launch<MoneyPopupActivity>(intent(first.inboxId!!)).use {
+            see("Choose the account first"); shot("8_sim")
+            val second = came("bKash", "Payment Tk 49.00 to Grameenphone Ltd-RM123 successful. Balance Tk 451.00. TrxID DLA1BCDEFJ at 01/01/2027 10:00")
+            assertEquals(first.inboxId to true, second.inboxId to second.merged)
+            see("Add expense"); shot("9_sim_paid")
+            tap("Add expense")
+            val t = saved(1).single()
+            val recharge = runBlocking { finance.catalog.first().categories.first { it.systemKey == "mobile_recharge" }.id }
+            assertEquals(listOf(TxnType.EXPENSE, bkash, recharge, 4900L), listOf(t.type, t.accountId, t.categoryId, t.amountMinor))
+            assertEquals("Mobile pack • Grameenphone • TrxID DLA1BCDEFJ", t.description)
+        }
+    }
+
+    @Test
+    fun aPackBoughtWithTheSimsOwnBalanceIsLeftOut() {
+        val text = "You have successfully purchased 1GB 3 days pack at Tk 38"
+        val id = runBlocking { reconciler.ingest(com.lifora.core.model.finance.MoneyMessages.parse("Banglalink", text)!!, text, com.lifora.core.model.finance.MoneySource.SMS).inboxId!! }
+        ActivityScenario.launch<MoneyPopupActivity>(intent(id)).use { tap("From SIM balance, do not count") }
+        assertTrue(runBlocking { kotlinx.coroutines.withTimeoutOrNull(10_000) { inbox.items.first { it.isEmpty() } } != null })
+        assertTrue(runBlocking { txns.allActive().isEmpty() })
+    }
+
+    @Test
     fun receivedMoneyIsIncomeAlsoWhenPaidInAtAnAgent() {
         ActivityScenario.launch<MoneyPopupActivity>(intent(catch(AccountType.BKASH, true, 50000, "cash in", "EEE1"))).use {
             see("My bKash"); tap("Add income")

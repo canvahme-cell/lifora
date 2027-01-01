@@ -164,7 +164,12 @@ class SmartInboxRepository @Inject constructor(
      * a receipt becomes income, etc. without re-parsing the clean note). Any other item uses the text brain.
      */
     suspend fun analyzeItem(item: InboxItem, today: LocalDate = LocalDate.now()): SmartProposal =
-        reconciler.lookup(item.id)?.let { proposalFromRecord(it, item) } ?: analyze(item.text, today)
+        reconciler.lookup(item.id)?.let { r ->
+            val p = proposalFromRecord(r, item)
+            // What it was for, when the message tells: a phone, or what the shop's or biller's name says.
+            val key = if (p.kind != SmartKind.EXPENSE) null else if (r.forPhone) "mobile_recharge" else r.payee.ifBlank { null }?.let { com.lifora.core.model.smart.SmartRules.categoryOf(it) }
+            if (key == null) p else p.copy(categoryId = finance.catalog.first().categories.firstOrNull { it.systemKey == key && it.kind == CategoryKind.EXPENSE && !it.archived }?.id)
+        } ?: analyze(item.text, today)
 
     private fun proposalFromRecord(r: com.lifora.core.model.finance.MoneyCaptureRecord, item: InboxItem): SmartProposal {
         val kind = when {
@@ -178,7 +183,7 @@ class SmartInboxRepository @Inject constructor(
             title = item.text.lineSequence().firstOrNull()?.take(80).orEmpty(),
             body = "",
             amountMinor = r.amountMinor,
-            accountType = r.provider.name,
+            accountType = r.provider.name.takeIf { r.provider != com.lifora.core.model.finance.AccountType.OTHER },
             incoming = r.incoming,
             reasons = listOf(com.lifora.core.model.smart.Reason(com.lifora.core.model.smart.ReasonCode.MONEY_SMS, r.provider.name)),
         )

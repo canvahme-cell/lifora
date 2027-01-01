@@ -23,7 +23,12 @@ data class MoneyCaptureRecord(
     val sources: Set<MoneySource> = emptySet(),
     /** Fingerprints of the texts it was read from ([MoneyText.key]). */
     val texts: Set<String> = emptySet(),
-)
+    /** Who was paid, by name. */
+    val payee: String = "",
+) {
+    /** A recharge or a pack for a phone, or a payment to a phone company. */
+    val forPhone: Boolean get() = !incoming && (kind == MoneyMessages.RECHARGE || kind == MoneyMessages.PACK || payee.isNotBlank() && MoneyMessages.operator(payee) != null)
+}
 
 /** Where money was read. */
 enum class MoneySource { SMS, NOTIFICATION, SCREEN }
@@ -51,6 +56,7 @@ object MoneyText {
  *    - exactly one side names a counterparty → treat as the same (the other source just did not print it), enrich;
  *    - both name a counterparty and they differ → genuinely different transactions, keep both;
  *    - neither names one → the same when it came another way (SMS and app each tell of it once), else uncertain.
+ *    A recharge or pack told of by the phone company and the payment in the wallet are one purchase.
  * 4. The same from another way, hours later (a late SMS) → uncertain.
  *
  * Losing a real transaction (a wrong merge) is worse than a rare duplicate, so an uncertain match never drops anything.
@@ -98,17 +104,26 @@ object MoneyReconcile {
 
     private fun otherParty(a: MoneyCaptureRecord, b: MoneyCaptureRecord) = a.counterparty.isNotBlank() && b.counterparty.isNotBlank() && !sameParty(a.counterparty, b.counterparty)
 
+    /** One is the phone company's word of a purchase, the other the wallet's or the bank's word of paying it. */
+    private fun twoTellers(a: MoneyCaptureRecord, b: MoneyCaptureRecord): Boolean {
+        if (a.incoming || b.incoming || (a.provider == AccountType.OTHER) == (b.provider == AccountType.OTHER)) return false
+        val payer = if (a.provider == AccountType.OTHER) b else a
+        return payer.transferTo == null && payer.kind != "send money" && payer.kind != "cash out" && !otherParty(a, b)
+    }
+
     fun decide(recent: List<MoneyCaptureRecord>, incoming: MoneyCaptureRecord, windowMs: Long = WINDOW_MS): Decision {
         if (incoming.reference.isNotBlank()) {
             recent.firstOrNull { it.reference.isNotBlank() && it.reference.equals(incoming.reference, ignoreCase = true) }
                 ?.let { return Decision.Duplicate(it) }
         }
-        val alike = recent.filter { it.provider == incoming.provider && it.amountMinor == incoming.amountMinor && it.incoming == incoming.incoming && !twoIds(it, incoming) }
+        val alike = recent.filter { it.amountMinor == incoming.amountMinor && it.incoming == incoming.incoming && (it.provider == incoming.provider && !twoIds(it, incoming) || twoTellers(it, incoming)) }
         val again = alike.filter { r -> r.texts.any { it.isNotEmpty() && it in incoming.texts } }
         again.firstOrNull { r -> abs(incoming.at - r.at) <= AT_ONCE_MS || r.texts.any { it.startsWith("!") && it in incoming.texts } }?.let { return Decision.Duplicate(it) }
         val near = alike.filter { abs(incoming.at - it.at) <= windowMs }
         val late = again.firstOrNull() ?: alike.firstOrNull { abs(incoming.at - it.at) in (windowMs + 1)..LATE_MS && otherWay(it, incoming) && !otherParty(it, incoming) }
         if (near.isEmpty()) return late?.let { Decision.Possible(it) } ?: transferOrCreate(recent, incoming, windowMs)
+
+        near.filter { twoTellers(it, incoming) }.minByOrNull { abs(incoming.at - it.at) }?.let { return Decision.Duplicate(it) }
 
         var oneMissing: MoneyCaptureRecord? = null
         var bothMissing: MoneyCaptureRecord? = null
@@ -130,8 +145,8 @@ object MoneyReconcile {
 
     /** With no same-direction duplicate, check for the opposite leg of a self-transfer; otherwise it is a new entry. */
     private fun transferOrCreate(recent: List<MoneyCaptureRecord>, incoming: MoneyCaptureRecord, windowMs: Long): Decision {
-        recent.firstOrNull {
-            it.amountMinor == incoming.amountMinor &&
+        if (incoming.provider != AccountType.OTHER && !incoming.forPhone) recent.firstOrNull {
+            it.provider != AccountType.OTHER && !it.forPhone && it.amountMinor == incoming.amountMinor &&
                 it.incoming != incoming.incoming &&
                 it.provider != incoming.provider &&
                 abs(incoming.at - it.at) <= windowMs

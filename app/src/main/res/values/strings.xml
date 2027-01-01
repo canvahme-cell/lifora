@@ -178,6 +178,8 @@
     <string name="money_popup_other">Other</string>
     <string name="money_popup_business">Business</string>
     <string name="money_popup_fee">Fee %1$s</string>
+    <string name="money_popup_sim">Told by the phone company; it does not say what you paid with. Choose the account. Bought with the balance on your SIM? That was already counted when you recharged.</string>
+    <string name="money_popup_sim_no">From SIM balance, do not count</string>
     <string name="money_popup_dup">This may already be captured once. Check before adding.</string>
     <string name="money_popup_add_expense">Add expense</string>
     <string name="money_popup_add_income">Add income</string>

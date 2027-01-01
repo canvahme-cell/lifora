@@ -13,6 +13,8 @@ sealed interface Shared {
     data class Quick(val what: String) : Shared
     /** One of the user's things, tapped in the floating chat. */
     data class Open(val ref: com.lifora.core.ui.EntityRef) : Shared
+    /** Something the user has, chosen from the assistant's "+": its page, or the form that changes it. */
+    data class Existing(val what: com.lifora.feature.inbox.QuickAdd, val id: String, val edit: Boolean) : Shared
     /** The AI section, at this talk ("" = a new one). */
     data class Talk(val thread: String) : Shared
     /** New text was copied in another app: ask whether to bring it to the Inbox (not read yet). */
@@ -37,6 +39,8 @@ object SharedIntake {
             val last = uri.lastPathSegment ?: return
             pending.value = when {
                 uri.host == "open" && uri.pathSegments.size == 2 -> Shared.Open(com.lifora.core.ui.EntityRef(uri.pathSegments[0], last, uri.getQueryParameter("kind").orEmpty()))
+                uri.host == "have" && uri.pathSegments.size == 2 ->
+                    Shared.Existing(com.lifora.feature.inbox.QuickAdd.entries.firstOrNull { it.name == uri.pathSegments[0] } ?: return, last, uri.getQueryParameter("edit") == "true")
                 last == "assistant" -> Shared.Talk(uri.getQueryParameter("thread").orEmpty())
                 else -> Shared.Quick(last)
             }

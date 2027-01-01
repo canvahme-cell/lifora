@@ -120,6 +120,8 @@ class AssistWays(
     /** The whole assistant, at a talk or (null) at its beginning. */
     val talk: (String?) -> Unit,
     val inbox: () -> Unit, val links: () -> Unit, val vault: () -> Unit,
+    /** One of the things there are, by its id: its page, or the form that changes it. */
+    val open: (what: QuickAdd, id: String, edit: Boolean) -> Unit,
 )
 
 /** The assistant's window inside Lifora. */
@@ -219,6 +221,9 @@ internal fun AssistPanel(session: AssistSession, ways: AssistWays, onHide: () ->
         if (leaving) { left.animateTo(0f, tween(LEAVES_MS, easing = LinearEasing)); hide() }
     }
 
+    /** An empty card here, or the form in the app. */
+    fun begin(a: QuickAdd) { if (a.kind != null) session.add(a.kind) else { session.page = AssistSession.Page.TALK; onHide(); ways.add(a) } }
+
     Column(
         Modifier.animateContentSize().pointerInput(session.fresh) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); touched = true } },
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -229,8 +234,15 @@ internal fun AssistPanel(session: AssistSession, ways: AssistWays, onHide: () ->
                 sealed -> LockedTalk(onUnlock, ways.inbox)
                 session.page == AssistSession.Page.ADD && !locked -> AddMenu({ a ->
                     QuickAdd.used(context, a)
-                    if (a.kind != null) session.add(a.kind) else { session.page = AssistSession.Page.TALK; onHide(); ways.add(a) }
+                    if (a.asksFirst) session.choose(a) else begin(a)
                 })
+                session.page == AssistSession.Page.CHOOSE && !locked -> session.choosing.let { a ->
+                    ExistingPage(
+                        vm, a, onBack = { session.page = AssistSession.Page.ADD }, onNew = { begin(a) },
+                        onInside = { kind, h -> if (a == QuickAdd.PROJECT) session.add(kind, projectId = h.id) else session.add(kind, person = h.title) },
+                        onOpen = { h, edit -> session.page = AssistSession.Page.TALK; onHide(); ways.open(a, h.id, edit) },
+                    )
+                }
                 session.page == AssistSession.Page.HISTORY && !locked -> HistoryList(session, log) { onHide(); ways.talk(it) }
                 phase != CapturePhase.Editing && phase != CapturePhase.Saving -> CaptureResult(
                     phase, emptyMap(), canAddNow = false, onAddNow = {}, onOpenInbox = { onHide(); ways.inbox() }, onMore = vm::shownResult, onDone = vm::shownResult, onOpenLinks = { onHide(); ways.links() },
@@ -240,10 +252,13 @@ internal fun AssistPanel(session: AssistSession, ways: AssistWays, onHide: () ->
                         TalkScreen(vm, { onHide(); ways.vault() }, after = {
                             val new = log.filter { it.batch == session.fresh }
                             if (new.isNotEmpty()) SuccessCard(vm, new, left.value.takeIf { leaving })
-                            val own = talk.cards.singleOrNull()?.p?.takeIf { !it.fromAi && it.title.isBlank() }
+                            val own = talk.cards.singleOrNull()?.p?.takeIf { !it.fromAi && it.title.isBlank() && it.projectId == null && it.person == null }
                             val form = QuickAdd.entries.firstOrNull { it.kind == own?.kind }
                             if (own != null && form != null) TextButton(onClick = { vm.removeCard(talk.cards.single().id); onHide(); ways.add(form) }) {
                                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(16.dp)); Text(" " + stringResource(R.string.aw_full_form))
+                            }
+                            if (own != null && form != null && form.hasEarlier) TextButton(onClick = { vm.removeCard(talk.cards.single().id); session.choose(form) }) {
+                                Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp)); Text(" " + stringResource(R.string.ex_earlier))
                             }
                         }, composer = {})
                     }
@@ -281,7 +296,7 @@ private fun Header(session: AssistSession, started: Boolean, locked: Boolean, bu
     Row(verticalAlignment = Alignment.CenterVertically) {
         Orb(38.dp, busy)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(stringResource(when (session.page) { AssistSession.Page.ADD -> R.string.aw_add; AssistSession.Page.HISTORY -> R.string.aw_history; else -> R.string.talk_hello }), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(when (session.page) { AssistSession.Page.ADD -> R.string.aw_add; AssistSession.Page.CHOOSE -> session.choosing.label; AssistSession.Page.HISTORY -> R.string.aw_history; else -> R.string.talk_hello }), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (!locked) {
             if (started && session.page == AssistSession.Page.TALK && !session.vm.hasLogin) ActionIcon(Icons.Outlined.AddComment, stringResource(R.string.aw_new), session::startNew)

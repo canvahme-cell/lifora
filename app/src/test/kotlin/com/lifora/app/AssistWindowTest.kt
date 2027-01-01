@@ -68,6 +68,7 @@ class AssistWindowTest {
     @Inject lateinit var txns: com.lifora.core.data.finance.TransactionRepository
     @Inject lateinit var finance: com.lifora.core.data.finance.FinanceRepository
     @Inject lateinit var records: com.lifora.core.data.records.RecordRepository
+    @Inject lateinit var ledger: com.lifora.core.data.finance.LedgerRepository
     @Inject lateinit var lock: com.lifora.core.data.lock.AppLockManager
 
     @Inject lateinit var pins: com.lifora.core.security.PinStore
@@ -273,6 +274,84 @@ class AssistWindowTest {
             compose.onNode(hasText("Habit").and(hasClickAction())).performScrollTo().performClick()
             val next = shadowOf(app).nextStartedActivity
             assertEquals("lifora://quick/add-HABIT", next.data.toString())
+        }
+    }
+
+    private fun pick(tile: String) {
+        appears(hasContentDescription("Add something"))
+        if (!there(hasText("Scan receipt"))) tap(hasContentDescription("Add something"))
+        appears(hasText("Scan receipt"))
+        compose.onNode(hasText(tile).and(hasClickAction())).performScrollTo().performClick()
+    }
+
+    private fun press(t: String) = compose.onNode(hasText(t).and(hasClickAction())).performScrollTo().performClick()
+
+    @Test
+    fun aProjectThereIsCanBeGoneOnWith() {
+        val garden = runBlocking {
+            records.save(com.lifora.core.model.records.Record("", RecordKind.PROJECT, "Old one", status = "DONE"))
+            records.save(com.lifora.core.model.records.Record("", RecordKind.PROJECT, "Garden", "Roses first", status = "IDEA"))
+        }
+        open().use {
+            pick("Project")
+            appears(hasText("New: Project"))
+            appears(hasText("Garden"))
+            press("Garden"); appears(hasText("Task in it"))
+            shot("as_30_project")
+            press("Add to it")
+            compose.onNode(hasSetTextAction().and(hasText("What to add?"))).performScrollTo().performTextInput("Then the fence")
+            press("Add")
+            appears(hasText("Added to “Garden”"))
+            shot("as_31_added")
+            assertEquals("Roses first\nThen the fence", runBlocking { records.get(garden)!!.body })
+            press("Undo")
+            until("taken back") { runBlocking { records.get(garden)!!.body == "Roses first" } }
+            press("Garden"); appears(hasText("Task in it")); press("Task in it")
+            appears(hasText("Garden", substring = true))
+            shot("as_32_task_in_it")
+            compose.onAllNodes(hasSetTextAction()).onFirst().performScrollTo().performTextInput("Buy seeds")
+            compose.onNode(hasText("Add now")).performScrollTo().performClick()
+            until("saved in it") { runBlocking { records.observeProject(garden).first().map { it.kind to it.title } } == listOf(RecordKind.TASK to "Buy seeds") }
+        }
+    }
+
+    @Test
+    fun theNewOneAndTheChangeOpenInTheApp() {
+        val garden = runBlocking { records.save(com.lifora.core.model.records.Record("", RecordKind.PROJECT, "Garden", status = "IDEA")) }
+        open().use {
+            pick("Project"); appears(hasText("New: Project")); press("New: Project")
+            assertEquals("lifora://quick/add-PROJECT", shadowOf(app).nextStartedActivity.data.toString())
+        }
+        open().use {
+            pick("Project"); appears(hasText("Garden")); press("Garden"); appears(hasText("Change")); press("Change")
+            val i = shadowOf(app).nextStartedActivity
+            assertEquals("lifora://have/PROJECT/$garden?edit=true", i.data.toString())
+            SharedIntake.pending.value = null
+            SharedIntake.accept(i)
+            assertEquals(Shared.Existing(com.lifora.feature.inbox.QuickAdd.PROJECT, garden, true), SharedIntake.pending.value)
+            SharedIntake.pending.value = null
+        }
+    }
+
+    @Test
+    fun aTaskIsTickedOffAndALoanIsGoneOnWith() {
+        val task = runBlocking {
+            val rahim = finance.savePerson(com.lifora.core.model.finance.Person("", "Rahim"))
+            val cash = finance.catalog.first().accounts.first().account
+            ledger.saveDue(com.lifora.core.model.finance.Due("", rahim, null, com.lifora.core.model.finance.DueDirection.RECEIVABLE, 50_000, cash.currency, 1_700_000_000_000, null), null)
+            records.save(com.lifora.core.model.records.Record("", RecordKind.TASK, "Call the bank", status = "TODO"))
+        }
+        open().use {
+            pick("Task"); appears(hasText("Call the bank")); press("Call the bank"); appears(hasText("Done")); press("Done")
+            appears(hasText("“Call the bank” is done"))
+            assertEquals("DONE", runBlocking { records.get(task)!!.status })
+            press("Undo")
+            until("open again") { runBlocking { records.get(task)!!.status == "TODO" } }
+            tap(hasContentDescription("Add something"))
+            pick("Lent (to collect)"); appears(hasText("Rahim")); press("Rahim"); appears(hasText("Lent more"))
+            shot("as_33_loan")
+            press("Lent more")
+            appears(hasText("Rahim", substring = true))
         }
     }
 

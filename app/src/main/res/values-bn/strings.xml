@@ -178,6 +178,8 @@
     <string name="money_popup_other">অন্যান্য</string>
     <string name="money_popup_business">ব্যবসা</string>
     <string name="money_popup_fee">চার্জ %1$s</string>
+    <string name="money_popup_sim">সিম কোম্পানি জানিয়েছে, কিন্তু কী দিয়ে টাকা দিয়েছেন তা বলেনি। অ্যাকাউন্টটা বেছে নিন। সিমের ব্যালেন্স থেকে কিনলে সেটা রিচার্জের সময়ই হিসাবে এসেছে।</string>
+    <string name="money_popup_sim_no">সিমের ব্যালেন্স থেকে, হিসাবে ধরবেন না</string>
     <string name="money_popup_dup">এটা হয়তো আগেই একবার ধরা পড়েছে। যোগ করার আগে দেখে নিন।</string>
     <string name="money_popup_add_expense">খরচ যোগ করুন</string>
     <string name="money_popup_add_income">আয় যোগ করুন</string>

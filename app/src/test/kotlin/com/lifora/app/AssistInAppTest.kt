@@ -92,6 +92,20 @@ class AssistInAppTest {
     }
 
     @Test
+    fun whatThereIsOpensToBeReadOrChanged() {
+        home()
+        QuickAdd.entries.filter { it.name !in setOf("RECEIPT", "TRANSFER") }.forEach { a ->
+            listOf(true, false).forEach { edit ->
+                compose.runOnIdle { SharedIntake.pending.value = Shared.Existing(a, "gone", edit) }
+                compose.waitUntil("${a.name} was taken", 10_000) { compose.waitForIdle(); SharedIntake.pending.value == null }
+                compose.waitUntil("${a.name} opened nothing", 10_000) { compose.waitForIdle(); !there(HOME) }
+                compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+                compose.waitUntil("back from ${a.name}", 10_000) { there(HOME) }
+            }
+        }
+    }
+
+    @Test
     fun itsSettings() {
         home()
         compose.onNode(hasText("আরও").and(hasClickAction())).performClick()

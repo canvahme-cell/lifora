@@ -84,6 +84,7 @@ import com.lifora.core.designsystem.component.GradientIcon
 import com.lifora.core.designsystem.component.springClick
 import com.lifora.core.designsystem.theme.LiforaThemeExtras
 import com.lifora.core.model.InboxItem
+import com.lifora.core.model.finance.AccountType
 import com.lifora.core.model.finance.CategoryKind
 import com.lifora.core.model.finance.MoneyCaptureRecord
 import com.lifora.core.model.smart.CaughtMoney
@@ -212,6 +213,11 @@ internal fun MoneyPopupCard(
                         KindSwitch(x.kind) { kind -> if (kind != x.kind) set(record?.let { k.money.asKind(x, it, kind) } ?: k.place.fill(x.copy(kind = kind, categoryId = null, toAccountId = null))) }
                         Headline(amount, x, record, tint, more)
                         if ("possible duplicate" in item?.text.orEmpty()) Notice(stringResource(R.string.money_popup_dup))
+                        if (x.kind == SmartKind.EXPENSE && record?.provider == AccountType.OTHER) {
+                            Notice(stringResource(R.string.money_popup_sim))
+                            // Gone from the Inbox (it can be brought back from the trash); the card then closes by itself.
+                            TextButton(onClick = { scope.launch(Dispatchers.IO) { entry.inbox().moveToTrash(inboxId) } }, enabled = !busy) { Text(stringResource(R.string.money_popup_sim_no)) }
+                        }
                         Way(k, x, tint, open, onOpen = { open = if (open == it) null else it }) { set(x.copy(accountId = x.toAccountId, toAccountId = x.accountId, accountFrom = PlaceFrom.PICKED)) }
                         open?.let { end -> Choices(k, x, end) { set(it) } }
                         if (x.kind != SmartKind.TRANSFER && k.catalog.businessUnits.count { !it.archived } > 1) BusinessChoice(k, x) { set(k.place.pickBusiness(x, it).keep(x)) }
@@ -269,7 +275,7 @@ private fun Headline(amount: String, p: SmartProposal, r: MoneyCaptureRecord?, t
         val sign = when (p.kind) { SmartKind.INCOME -> "+ "; SmartKind.TRANSFER -> ""; else -> "− " }
         Text(sign + amount, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = tint, textAlign = TextAlign.Center)
         val facts = listOfNotNull(
-            r?.let { stringResource(it.provider.labelRes()) }, (r?.let(CaughtMoney::title) ?: p.title).takeIf { it.isNotBlank() },
+            r?.takeIf { it.provider != AccountType.OTHER }?.let { stringResource(it.provider.labelRes()) }, (r?.let(CaughtMoney::title) ?: p.title).takeIf { it.isNotBlank() },
             r?.feeMinor?.takeIf { it > 0 }?.let { stringResource(R.string.money_popup_fee, LocalAppFormatter.current.money(it)) },
         )
         Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)

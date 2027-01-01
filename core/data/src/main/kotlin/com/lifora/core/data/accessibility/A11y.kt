@@ -95,7 +95,7 @@ object A11yRules {
     /** A mobile-money screen that says the payment went through. */
     fun isSuccess(text: String): Boolean {
         val t = text.lowercase()
-        return "successful" in t || "সফল" in t || "success" in t || "npsb transfer" in t
+        return Regex("""(?<!un)(?<!not )success|সফল(?! হয়নি)|সম্পন্ন|has been (?:purchased|activated|recharged)|npsb transfer""").containsMatchIn(t)
     }
 
     /**

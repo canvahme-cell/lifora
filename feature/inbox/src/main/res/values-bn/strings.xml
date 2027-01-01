@@ -501,4 +501,27 @@
     <string name="qa_tools">টুলস</string>
     <string name="inbox_already">এই লেনদেন আগেই ফাইন্যান্সে আছে</string>
     <string name="inbox_kind_project">প্রজেক্ট</string>
+    <string name="ex_back">সবকিছু</string>
+    <string name="ex_new">নতুন %1$s</string>
+    <string name="ex_new_hint">একেবারে শুরু থেকে</string>
+    <string name="ex_or_one">অথবা আগের একটায় কিছু করুন</string>
+    <string name="ex_search">নাম দিয়ে খুঁজুন</string>
+    <string name="ex_holds">ভেতরে %1$sটা</string>
+    <string name="ex_more">আরও %1$sটা আছে, নাম দিয়ে খুঁজুন।</string>
+    <string name="ex_in_task">এতে কাজ</string>
+    <string name="ex_in_note">এতে নোট</string>
+    <string name="ex_in_idea">এতে আইডিয়া</string>
+    <string name="ex_finish">হয়ে গেছে</string>
+    <string name="ex_lend_more">আরও দিলাম</string>
+    <string name="ex_borrow_more">আরও নিলাম</string>
+    <string name="ex_got_back">টাকা ফেরত পেলাম</string>
+    <string name="ex_paid_back">কিছু শোধ দিলাম</string>
+    <string name="ex_add_text">এতে যোগ করুন</string>
+    <string name="ex_change">বদলান</string>
+    <string name="ex_open">খুলুন</string>
+    <string name="ex_add_what">কী যোগ করবেন?</string>
+    <string name="ex_add_save">যোগ করুন</string>
+    <string name="ex_text_added">“%1$s”-এ যোগ হয়েছে</string>
+    <string name="ex_finished">“%1$s” হয়ে গেছে</string>
+    <string name="ex_earlier">আগের একটা বদলান</string>
 </resources>

@@ -27,6 +27,18 @@ object MoneyApps {
         "bd.com.sonalibank.sw" to AccountType.BANK, // Sonali e-Wallet (Sonali Bank)
     )
 
+    /**
+     * The phone companies' own apps, where recharges and packs are bought. They hold no money of the user's: what was paid
+     * with is read from the text, and asked when it is not said. Airtel's name could not be checked; Teletalk's and Skitto's
+     * are not known, so those are read from their SMS and the wallet's message.
+     */
+    val OPERATORS: Map<String, String> = mapOf(
+        "com.portonics.mygp" to "Grameenphone", // MyGP
+        "com.arena.banglalinkmela.app" to "Banglalink", // MyBL
+        "net.omobio.robisc" to "Robi", // My Robi
+        "net.omobio.airtelsc" to "Airtel", // My Airtel
+    )
+
     /** Packages whose screens/notifications may be read. */
-    val PACKAGE_NAMES: Set<String> = PACKAGES.keys
+    val PACKAGE_NAMES: Set<String> = PACKAGES.keys + OPERATORS.keys
 }

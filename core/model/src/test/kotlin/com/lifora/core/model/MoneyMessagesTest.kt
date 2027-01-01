@@ -147,4 +147,56 @@ class MoneyMessagesTest {
         assertEquals(com.lifora.core.model.smart.SmartKind.TRANSFER, kind("com.konasl.nagad", "Add Money from Card successful. Amount: Tk 500.00 TxnID: 7A8B9C0E"))
         assertEquals(com.lifora.core.model.smart.SmartKind.TRANSFER, kind("com.konasl.nagad", "Cash Out Tk 500.00 successful. TxnID: 7A8B9C0F"))
     }
+
+    private fun line(source: String, t: String) = MoneyMessages.parse(source, t)?.let { "${it.provider} ${if (it.incoming) "+" else "-"}${it.amountMinor} ${it.kind} [${it.payee}] ${it.counterparty}".trim() }
+
+    @Test
+    fun rechargesPaidWithAWallet() {
+        assertEquals("BKASH -4900 recharge [] 01700000000", line("bKash", "Mobile Recharge of Tk 49.00 for 01700000000 is successful. Fee Tk 0.00. Balance Tk 500.00. TrxID DLA1BCDEFG at 01/01/2027 10:00"))
+        assertEquals("money spent, not income", "BKASH -4900 recharge [] 01700000000", line("bKash", "Your recharge request of Tk 49.00 for 01700000000 has been received. Balance Tk 500.00. TrxID DLA1BCDEFH"))
+        assertEquals("BKASH -5000 recharge [] 01700000000", line("16247", "Recharge Tk 50 to 01700000000 successful. TrxID DLA1BCDEFX"))
+        assertEquals("NAGAD -5000 recharge [Grameenphone] 01700000000", line("NAGAD", "Mobile Recharge Successful. Amount: Tk 50.00 Operator: GP MSISDN: 01700000000 TxnID: 7A8B9C0D Balance: Tk 900.00"))
+        assertEquals("ROCKET -5000 recharge [] 01700000000", line("16216", "Tk50.00 TopUp to 01700000000 successful. Fee:Tk.00 Balance:Tk100.00 TxnId:1234567890"))
+        assertEquals("BKASH -5000 recharge [] 01700000000", line("com.bKash.customerapp", "মোবাইল রিচার্জ সফল হয়েছে ০১৭০০০০০০০০ পরিমাণ ৳৫০.০০ চার্জ ৳০.০০ TrxID DLA1BCDEFY"))
+        assertEquals("a footer changes nothing", "BKASH +50000 received [] 01700000000", line("bKash", "You have received Tk 500.00 from 01700000000. TrxID DLA1BCDEFZ. Recharge from bKash and get a bonus!"))
+    }
+
+    @Test
+    fun paymentsNameWhoWasPaid() {
+        assertEquals("BKASH -4900 payment [Grameenphone]", line("bKash", "Payment Tk 49.00 to Grameenphone Ltd-RM123 successful. Ref 1. Fee Tk 0.00. Balance Tk 451.00. TrxID DLA1BCDEFJ at 01/01/2027 10:00"))
+        assertEquals("BKASH -79000 payment [Example Mart]", line("bKash", "Payment of Tk 790.00 to Example Mart is successful. Balance Tk 123.55. TrxID DLE5STFTGX at 14/12/2026 08:39"))
+        assertEquals("BKASH -50000 payment [DPDC Prepaid]", line("bKash", "Bill successfully paid. Biller: DPDC Prepaid Amount: Tk 500.00 Fee: Tk 0.00 TrxID DLA1BCDEFK"))
+        assertEquals("BANK -4900 payment [SSLCOMMERZ]", line("CityBank", "BDT 49.00 spent on your card ending 1234 at SSLCOMMERZ. Avl limit BDT 9,000.00"))
+        assertEquals("BANK -4900 payment [Banglalink]", line("EBL", "Purchase of BDT 49.00 with card 1234 at BANGLALINK is approved"))
+    }
+
+    @Test
+    fun thePhoneCompanysOwnWord() {
+        assertEquals("OTHER -5000 recharge [Grameenphone]", line("GP", "Recharge of Tk 50 is successful. Your new balance is Tk 62.30"))
+        assertEquals("OTHER -5000 recharge [Robi]", line("Robi", "You have received Tk 50 recharge successfully. Dial *1# for balance."))
+        assertEquals("BKASH -4900 mobile pack [Grameenphone]", line("com.portonics.mygp", "Payment Successful 1 GB 7 Days ৳49 Paid with bKash"))
+        assertEquals("OTHER -3800 mobile pack [Banglalink]", line("Banglalink", "You have successfully purchased 1GB 3 days pack at Tk 38"))
+        assertEquals("OTHER -9900 mobile pack [Robi]", line("net.omobio.robisc", "সফল! ১৫০ মিনিট প্যাক কেনা হয়েছে ৯৯ টাকা"))
+        assertEquals("a card", "BANK -4900 mobile pack [Grameenphone]", line("com.portonics.mygp", "Payment Successful 1 GB 7 Days ৳49 Visa card"))
+    }
+
+    @Test
+    fun whatMovedNoMoneyIsLeftAlone() {
+        assertNull(line("GP", "Recharge Tk 50 and get 2GB free! Dial *121#"))
+        assertNull(line("Banglalink", "Enjoy 1GB at Tk 38 on successful recharge. Offer till Friday"))
+        assertNull(line("GP", "1GB pack has been activated successfully. Tk 38 was deducted from your main balance."))
+        assertNull("a list of old ones", line("com.portonics.mygp", "History Recharge successful ৳50 1GB pack successful ৳38 Recharge successful ৳100"))
+        assertNull(line("com.portonics.mygp", "1GB 7 days ৳49 Buy now"))
+        assertNull(line("bKash", "Get Tk 50 cashback on Payment of Tk 500 at Example Mart! Offer till 31 Dec"))
+        assertNull(line("bKash", "Payment of Tk 500.00 to Example Mart failed. Try again."))
+        assertNull(line("GP", "Your recharge of Tk 50 was unsuccessful."))
+        assertEquals("BKASH +2000 received []", line("com.bKash.customerapp", "You received Tk 20 cashback for your payment of Tk 200."))
+        assertNull(line("com.whatsapp", "Robi: recharge korecho? 50 tk dio"))
+    }
+
+    @Test
+    fun recordsKnowWhatWasForAPhone() {
+        assertEquals("internet" to "electricity", com.lifora.core.model.smart.SmartRules.categoryOf("Example Broadband") to com.lifora.core.model.smart.SmartRules.categoryOf("DPDC Prepaid"))
+        assertNull(com.lifora.core.model.smart.SmartRules.categoryOf("Example Mart"))
+    }
 }

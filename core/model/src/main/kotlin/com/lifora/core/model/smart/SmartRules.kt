@@ -244,6 +244,9 @@ object SmartRules {
         return TaskDraft(d, tm, repeat(text))
     }
 
+    /** The category the words of [name] (a shop, a biller) stand for, by its key. */
+    fun categoryOf(name: String): String? = name.lowercase().let { n -> CATEGORY_WORDS.entries.firstOrNull { (_, words) -> words.any { it in n } }?.key }
+
     fun extract(text: String, today: LocalDate): Extracted {
         val t = latinDigits(text).lowercase()
         val reasons = ArrayList<Reason>()
@@ -260,6 +263,7 @@ object SmartRules {
             return Extracted(
                 amountMinor = money.amountMinor, money = money, cues = mapOf(kind to 1.0),
                 reasons = listOf(Reason(ReasonCode.MONEY_SMS, money.provider.name)), date = date(text, today, true), time = time(text),
+                categoryKey = if (kind != SmartKind.EXPENSE) null else if (money.kind == MoneyMessages.RECHARGE || money.kind == MoneyMessages.PACK || MoneyMessages.operator(money.payee) != null) "mobile_recharge" else money.payee.ifBlank { null }?.let(::categoryOf),
             )
         }
 

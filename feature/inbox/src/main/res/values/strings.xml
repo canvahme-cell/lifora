@@ -501,4 +501,27 @@
     <string name="qa_tools">Tools</string>
     <string name="inbox_already">This transaction was already in Finance</string>
     <string name="inbox_kind_project">Project</string>
+    <string name="ex_back">Everything</string>
+    <string name="ex_new">New: %1$s</string>
+    <string name="ex_new_hint">Start from the beginning</string>
+    <string name="ex_or_one">Or go on with one you have</string>
+    <string name="ex_search">Search by name</string>
+    <string name="ex_holds">%1$s inside</string>
+    <string name="ex_more">%1$s more. Search to find them.</string>
+    <string name="ex_in_task">Task in it</string>
+    <string name="ex_in_note">Note in it</string>
+    <string name="ex_in_idea">Idea in it</string>
+    <string name="ex_finish">Done</string>
+    <string name="ex_lend_more">Lent more</string>
+    <string name="ex_borrow_more">Borrowed more</string>
+    <string name="ex_got_back">Got money back</string>
+    <string name="ex_paid_back">Paid some back</string>
+    <string name="ex_add_text">Add to it</string>
+    <string name="ex_change">Change</string>
+    <string name="ex_open">Open</string>
+    <string name="ex_add_what">What to add?</string>
+    <string name="ex_add_save">Add</string>
+    <string name="ex_text_added">Added to “%1$s”</string>
+    <string name="ex_finished">“%1$s” is done</string>
+    <string name="ex_earlier">Change an earlier one</string>
 </resources>

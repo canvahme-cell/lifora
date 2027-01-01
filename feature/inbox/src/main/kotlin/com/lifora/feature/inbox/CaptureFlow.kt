@@ -130,6 +130,8 @@ class CaptureFlowViewModel @Inject constructor(
     private val store: com.lifora.core.ai.TalkStore,
     private val agent: com.lifora.core.ai.AgentRepository,
     private val found: com.lifora.core.ai.FoundItems,
+    /** What the user already has, for the "+". */
+    internal val things: ExistingThings,
     assistant: com.lifora.core.ai.AssistantRepository,
 ) : ViewModel() {
     val text = MutableStateFlow("")
@@ -283,9 +285,9 @@ class CaptureFlowViewModel @Inject constructor(
         return t
     }
 
-    /** An empty card to fill in by hand, right here. */
-    fun addBlank(kind: SmartKind) {
-        val p = SmartProposal(kind, 1.0, "", "").let { place.value?.fill(it) ?: it }
+    /** An empty card to fill in by hand, right here; in project [projectId] or with [person] when it goes on from something there is. */
+    fun addBlank(kind: SmartKind, projectId: String? = null, person: String? = null) {
+        val p = SmartProposal(kind, 1.0, "", "", projectId = projectId, person = person).let { place.value?.fill(it) ?: it }
         talk.value = talk.value.let { t -> t.copy(cards = t.cards + Understood(t.next, p), next = t.next + 1) }
     }
 

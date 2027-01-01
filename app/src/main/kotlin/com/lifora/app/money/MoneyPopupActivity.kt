@@ -38,7 +38,7 @@ object MoneyPopup {
         val id = r?.inboxId ?: return
         if (r.merged || !r.flagged && show(context, id)) return
         val amount = java.math.BigDecimal.valueOf(m.amountMinor).movePointLeft(2).stripTrailingZeros().toPlainString()
-        val title = context.getString(if (m.incoming) R.string.a11y_money_in else R.string.a11y_money_out, m.provider.name.lowercase().replaceFirstChar { it.uppercase() }, amount)
+        val title = context.getString(if (m.incoming) R.string.a11y_money_in else R.string.a11y_money_out, if (m.provider == com.lifora.core.model.finance.AccountType.OTHER) m.payee else m.provider.name.lowercase().replaceFirstChar { it.uppercase() }, amount)
         MoneyNotify.post(context, id, title, context.getString(if (r.flagged) R.string.money_popup_dup else R.string.a11y_money_text), quiet = r.flagged)
     }
 

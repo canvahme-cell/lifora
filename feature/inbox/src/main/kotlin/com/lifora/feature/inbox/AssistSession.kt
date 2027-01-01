@@ -84,10 +84,12 @@ fun rememberAssist(): AssistSession {
  * come back from the encrypted store. A password is only ever in memory, and for [LOGIN_WAITS_MS] at most.
  */
 class AssistSession internal constructor(private val context: Context, val vm: CaptureFlowViewModel, private val cipher: KeystoreCipher, private val waits: MutableStateFlow<Boolean>) {
-    enum class Page { TALK, ADD, HISTORY }
+    enum class Page { TALK, ADD, CHOOSE, HISTORY }
 
     internal val ear = VoiceEngine(context)
     internal var page by mutableStateOf(Page.TALK)
+    /** On [Page.CHOOSE]: what is being added, a new one or to one there is. */
+    internal var choosing by mutableStateOf(QuickAdd.PROJECT)
     /** What was saved while the window is open; shown as the success card. */
     internal var fresh by mutableStateOf<Long?>(null)
     internal var locked = false
@@ -228,7 +230,10 @@ class AssistSession internal constructor(private val context: Context, val vm: C
     internal fun startNew() { page = Page.TALK; fresh = null; vm.reset() }
 
     /** An empty card for [kind], here in the window. */
-    internal fun add(kind: com.lifora.core.model.smart.SmartKind) { page = Page.TALK; vm.addBlank(kind) }
+    internal fun add(kind: com.lifora.core.model.smart.SmartKind, projectId: String? = null, person: String? = null) { page = Page.TALK; vm.addBlank(kind, projectId, person) }
+
+    /** "A new one, or one you have?" */
+    internal fun choose(a: QuickAdd) { choosing = a; page = Page.CHOOSE }
 
     // ---------------------------------------------------------------- when the phone closes Lifora
 

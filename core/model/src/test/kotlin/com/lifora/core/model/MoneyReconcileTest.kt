@@ -110,4 +110,16 @@ class MoneyReconcileTest {
         val once = seen("a", t0, MoneySource.NOTIFICATION, "Received Tk 500. Balance Tk 900")
         assertEquals("the balance cannot be the same twice", Decision.Duplicate(once), MoneyReconcile.decide(listOf(once), seen("b", t0 + 300 * min, MoneySource.NOTIFICATION, "Received Tk 500.  Balance Tk 900")))
     }
+
+    @Test
+    fun thePhoneCompanyAndTheWalletTellOfOnePurchase() {
+        val told = rec("a", provider = AccountType.OTHER, amount = 4_900).copy(kind = "mobile pack", payee = "Grameenphone", sources = setOf(MoneySource.NOTIFICATION))
+        val paid = rec("b", at = t0 + 20_000, amount = 4_900, ref = "DLA1BCDEFJ").copy(kind = "payment", sources = setOf(MoneySource.NOTIFICATION))
+        assertEquals(Decision.Duplicate(told), MoneyReconcile.decide(listOf(told), paid))
+        assertEquals("either first", Decision.Duplicate(paid), MoneyReconcile.decide(listOf(paid), told))
+        assertEquals("money sent to someone is another thing", Decision.Create, MoneyReconcile.decide(listOf(paid.copy(kind = "send money")), told))
+        assertEquals("another phone", Decision.Create, MoneyReconcile.decide(listOf(paid.copy(kind = "recharge", counterparty = "01711111111")), told.copy(counterparty = "01822222222")))
+        assertEquals("money that came in is no half of it", Decision.Create, MoneyReconcile.decide(listOf(rec("c", amount = 4_900, incoming = true)), told))
+        assertEquals("nor for the wallet's word", Decision.Create, MoneyReconcile.decide(listOf(rec("c", amount = 4_900, incoming = true, provider = AccountType.NAGAD)), paid.copy(kind = "recharge")))
+    }
 }

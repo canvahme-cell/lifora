@@ -27,7 +27,8 @@ class CaughtMoney(accounts: List<Account>, private val place: MoneyPlace, privat
     }
 
     fun asKind(base: SmartProposal, r: MoneyCaptureRecord, kind: SmartKind): SmartProposal {
-        val mine = only(r.provider)
+        // The phone company does not know what it was paid with.
+        val mine = only(r.provider.takeIf { it != AccountType.OTHER })
         val p = base.copy(
             kind = kind, title = title(r), accountType = null, incoming = kind == SmartKind.INCOME, accountId = null, accountFrom = null, toAccountId = null,
             categoryId = base.categoryId.takeIf { base.kind == kind }, unsure = emptyList(),
@@ -67,7 +68,7 @@ class CaughtMoney(accounts: List<Account>, private val place: MoneyPlace, privat
     companion object {
         /** What is kept as the description; the amount has its own place. */
         fun title(r: MoneyCaptureRecord): String =
-            listOf(r.kind.replaceFirstChar { it.uppercase() }, r.counterparty, r.reference.ifBlank { null }?.let { "TrxID $it" }.orEmpty())
+            listOf(r.kind.replaceFirstChar { it.uppercase() }, r.payee, r.counterparty, r.reference.ifBlank { null }?.let { "TrxID $it" }.orEmpty())
                 .filter { it.isNotBlank() }.joinToString(" • ").ifBlank { r.provider.name.lowercase().replaceFirstChar { it.uppercase() } }
     }
 }

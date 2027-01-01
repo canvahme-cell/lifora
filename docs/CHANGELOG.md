@@ -1,5 +1,20 @@
 # Changelog
 
+## A new one, or one you have; recharges and packs (version 0.47.0)
+
+- The assistant's "+" asks for a project, task, call, note, idea, journal, document, belonging, medicine, health record,
+  product, loan, bill, invoice or account: a new one, or one there is? An existing project takes a task, a note or an idea;
+  text can be added to a record (with Undo), a task ticked off, more lent to the same person, and anything opened or
+  changed. With nothing there yet it goes straight to a new one. Expense, income and transfer open their card at once, with
+  "Change an earlier one" under it.
+- Fixed: a mobile recharge paid with bKash was not caught ("recharge" was read as a "charge", a fee), and "your recharge
+  request has been received" counted as income.
+- Recharges and packs are also read from the phone companies' apps (MyGP, MyBL, My Robi, My Airtel) and their SMS, card
+  purchases from the bank's SMS. The company's word and the wallet's message of the same payment are one entry.
+- When the company does not say what was paid with, the pop-up asks; a pack bought with the SIM's own balance can be left out.
+- A payment shows who was paid, and recharges, packs and known billers get their category.
+- Adverts and failed payments are no longer taken for money that moved.
+
 ## Done for good (version 0.46.0)
 
 - The alarm card of a task that keeps reminding or repeats, and of a medicine, has "Done for good". After a second
