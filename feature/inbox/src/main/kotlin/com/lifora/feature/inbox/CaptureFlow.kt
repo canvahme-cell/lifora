@@ -106,7 +106,7 @@ sealed interface CapturePhase {
     /** Everything the AI understood was filed: [saved] entries; [kept] wait in the Inbox because they need the editor. */
     data class AddedAll(val saved: Int, val kept: Int) : CapturePhase
     /** Just a link: kept in the Links section with its title (not the Inbox). */
-    data class LinkSaved(val title: String, val again: Boolean = false) : CapturePhase
+    data class LinkSaved(val id: String, val title: String, val again: Boolean = false) : CapturePhase
 }
 
 /** One thing the AI understood, being checked by the user. */
@@ -677,7 +677,7 @@ class CaptureFlowViewModel @Inject constructor(
             // Only a link (copied, shared or typed): it goes to Links at once; its title is read in the background.
             com.lifora.core.model.records.LinkTools.onlyLink(t)?.let { (url, hint) ->
                 val (id, again) = links.saveWithStatus(url, hint)
-                show(gen, CapturePhase.LinkSaved(records2.get(id)?.title ?: url, again))
+                show(gen, CapturePhase.LinkSaved(id, records2.get(id)?.title ?: url, again))
                 return@launch
             }
             if (com.lifora.core.model.smart.Batch.split(t).size > 1 || com.lifora.core.model.smart.Batch.trxId(t) != null) {
@@ -801,6 +801,8 @@ internal fun LinkHint(text: String) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
         )
     }
+    // Its title and picture before it is saved (YouTube and Facebook).
+    link?.first?.let { LinkPreviewCard(it) }
 }
 
 /** "This is 2 entries: … · Save separately" — for a sentence with several things in it. */
@@ -893,7 +895,7 @@ internal fun CaptureResult(
             }
             is CapturePhase.LinkSaved -> {
                 Text(stringResource(if (phase.again) R.string.ln_saved_again else R.string.cap_link_saved), style = MaterialTheme.typography.titleMedium)
-                Text(phase.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                SavedLinkPreview(phase.id, phase.title)
                 if (onOpenLinks != null) GlassButton(stringResource(R.string.cap_view_links), { touched = true; onOpenLinks() })
             }
             is CapturePhase.Many -> {

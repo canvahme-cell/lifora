@@ -61,6 +61,7 @@ import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.PlayerView
 import com.lifora.core.ai.LinkRepository
+import com.lifora.core.ai.LinkStream
 import com.lifora.core.common.ApplicationScope
 import com.lifora.core.model.records.LinkTools
 import com.lifora.core.designsystem.component.GlassCard
@@ -71,20 +72,23 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** What is playing: a site's player (web) or a media file (Lifora's own player). */
-data class NowPlaying(val linkId: String, val title: String, val url: String, val file: Boolean, val audio: Boolean)
+/** What is playing: a site's player (web) or a media file (Lifora's own player); not [ready] while that is being found out. */
+data class NowPlaying(val linkId: String, val title: String, val url: String, val file: Boolean, val audio: Boolean, val ready: Boolean = true)
 
 /**
  * The one player of the app. A video keeps playing when you leave its page: it moves to a small player above the
  * bottom bar, and into picture-in-picture when you leave Lifora while it plays. A site's player is one web view
  * (YouTube through its player API: errors, position, speed); a media file (mp4, mp3, m3u8) plays in ExoPlayer with
- * notification controls (and keeps playing in the background). YouTube is never played with the screen off: its
+ * notification controls (and keeps playing in the background), and so does a Facebook video when its page names its
+ * file (Facebook's own embed player often shows only a login page). YouTube is never played with the screen off: its
  * page pauses when Lifora is hidden (picture-in-picture excepted), as YouTube's terms ask.
  */
 @SuppressLint("StaticFieldLeak")
@@ -129,8 +133,35 @@ object PlayerHost {
         close(context)
         failed.value = null
         val file = LinkTools.isDirectMedia(url)
-        now.value = NowPlaying(id, title, url, file, file && LinkTools.isAudio(url))
-        if (file) playFile(context, url, title, startAt) else playWeb(context, id, url, startAt)
+        val facebook = LinkTools.isFacebook(url)
+        now.value = NowPlaying(id, title, url, file, file && LinkTools.isAudio(url), ready = !facebook)
+        when {
+            file -> playFile(context, url, title, startAt)
+            facebook -> playFacebook(context.applicationContext, id, url, title, startAt)
+            else -> playWeb(context, id, url, startAt)
+        }
+    }
+
+    /** A Facebook video: its own file in Lifora's player; without one, or when that fails, Facebook's embed player. */
+    private fun playFacebook(app: Context, id: String, url: String, title: String, startAt: Long) {
+        loading.value = true
+        ticker = access(app).scope().launch(Dispatchers.Main) {
+            val s = withTimeoutOrNull(20_000) { access(app).links().facebookStream(url) } ?: LinkStream(url)
+            if (now.value?.linkId != id) return@launch
+            val embed = {
+                playWeb(app, id, s.page, startAt)
+                now.value = now.value?.copy(file = false, ready = true)
+            }
+            if (s.file.isNotBlank()) {
+                playFile(app, s.file, title, startAt) {
+                    // Not inside the player's own callback, which it is still running.
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        if (now.value?.linkId == id) { now.value = now.value?.copy(ready = false); stopFile(app); embed() }
+                    }
+                }
+                now.value = now.value?.copy(file = true, ready = true)
+            } else embed()
+        }
     }
 
     fun toggle() {
@@ -146,9 +177,15 @@ object PlayerHost {
         ticker?.cancel(); ticker = null
         web?.let { w -> (w.parent as? ViewGroup)?.removeView(w); w.stopLoading(); w.destroy() }
         web = null; webContext = null; api = false
+        stopFile(context)
+        now.value = null; full.value = null; loading.value = false
+    }
+
+    private fun stopFile(context: Context) {
+        ticker?.cancel(); ticker = null
         controller?.release(); controller = null
         exo?.release(); exo = null
-        now.value = null; playing.value = false; full.value = null; loading.value = false
+        playing.value = false
         runCatching { context.stopService(Intent(context, LinkMediaService::class.java)) }
     }
 
@@ -162,7 +199,7 @@ object PlayerHost {
     // ------------------------------------------------------------ media files
 
     @OptIn(UnstableApi::class)
-    private fun playFile(context: Context, url: String, title: String, startAt: Long) {
+    private fun playFile(context: Context, url: String, title: String, startAt: Long, onError: () -> Unit = { failed.value = now.value?.linkId }) {
         val app = context.applicationContext
         val p = ExoPlayer.Builder(app).build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
@@ -171,7 +208,7 @@ object PlayerHost {
             if (startAt > 0) seekTo(startAt * 1000)
             addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) { playing.value = isPlaying; if (!isPlaying) report(app) }
-                override fun onPlayerError(error: androidx.media3.common.PlaybackException) { failed.value = now.value?.linkId }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) { onError() }
                 override fun onPlaybackStateChanged(state: Int) { loading.value = state == Player.STATE_BUFFERING; if (state == Player.STATE_ENDED) report(app) }
             })
             prepare(); play()
@@ -304,7 +341,7 @@ fun PlayerSlot(slot: String, modifier: Modifier = Modifier) {
     val np = n ?: return
     val active = PlayerHost.slot(pip, detail, np) == slot
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
-        if (!active) return@Box
+        if (!active || !np.ready) return@Box
         if (np.file) {
             if (np.audio) Icon(Icons.Outlined.MusicNote, null, tint = Color.White, modifier = Modifier.size(40.dp))
             else AndroidView(

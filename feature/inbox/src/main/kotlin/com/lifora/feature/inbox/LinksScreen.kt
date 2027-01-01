@@ -63,7 +63,6 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -84,7 +83,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.lifora.core.ai.LinkRepository
-import com.lifora.core.ai.LinkThumbs
 import com.lifora.core.data.capture.ClipboardHub
 import com.lifora.core.designsystem.component.ActionIcon
 import com.lifora.core.designsystem.component.EmptyState
@@ -115,7 +113,13 @@ class LinksViewModel @Inject constructor(val repo: LinkRepository, private val r
     val folders: StateFlow<List<Record>> = repo.folders.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val busy = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
 
-    init { viewModelScope.launch { runCatching { repo.ensureKeys() } } }
+    init {
+        viewModelScope.launch {
+            runCatching { repo.ensureKeys() }
+            // Links saved offline, or before Lifora could read Facebook, get their title and picture now.
+            runCatching { repo.fillMissing() }
+        }
+    }
 
     fun refresh(id: String) = viewModelScope.launch {
         busy.value = busy.value + id
@@ -295,7 +299,7 @@ fun LinksScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, viewModel: Li
                                 onLater = { viewModel.later(r.id, !d.later) },
                                 onDelete = { delete(setOf(r.id)) },
                                 onPin = { viewModel.pin(r.id, !d.pinned) },
-                                onPlay = if (d.video || LinkTools.isDirectMedia(d.url)) ({ com.lifora.feature.inbox.player.PlayerHost.play(context, r.id, r.title, d.url, d.positionSec) }) else null,
+                                onPlay = if (d.video || LinkTools.playable(d)) ({ com.lifora.feature.inbox.player.PlayerHost.play(context, r.id, r.title, d.url, d.positionSec) }) else null,
                                 onOpenApp = { viewModel.opened(r); runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(d.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
                                 onCopy = { ClipboardHub.copy(context, "link", d.url) },
                                 onShare = { ClipboardHub.share(context, r.title + "\n" + d.url + (r.body.takeIf { it.isNotBlank() }?.let { "\n\n" + it } ?: ""), r.title) },
@@ -419,6 +423,8 @@ private fun LinkRow(
     SwipeToDismissBox(
         state, enableDismissFromStartToEnd = !selecting, enableDismissFromEndToStart = !selecting,
         backgroundContent = {
+            // Only while swiping: the label would show through the translucent card.
+            if (state.dismissDirection == SwipeToDismissBoxValue.Settled) return@SwipeToDismissBox
             val left = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
             Row(
                 Modifier.fillMaxSize().background(if (left) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp)).padding(horizontal = 20.dp),
@@ -484,10 +490,7 @@ private fun LinkRow(
 /** The link's picture (page image or a video's thumbnail), or its kind's icon. */
 @Composable
 private fun Thumb(d: LinkData) {
-    val context = LocalContext.current
-    val src = d.image.ifBlank { LinkThumbs.fallback(d.url).orEmpty() }
-    val bmp by produceState<android.graphics.Bitmap?>(null, src) { value = if (src.isBlank()) null else LinkThumbs.load(context, src) }
-    val b = bmp
+    val b = rememberLinkPicture(d.image, d.url)
     if (b != null) {
         Box(contentAlignment = Alignment.Center) {
             Image(b.asImageBitmap(), null, Modifier.size(width = 72.dp, height = 48.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)

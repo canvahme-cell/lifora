@@ -10,30 +10,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** What to play for a link: the video's own [file] when its page names one, else [page] in the site's own player. */
+data class LinkStream(val page: String, val file: String = "")
+
 /**
- * The Links section: a copied or shared link is kept with the page's own title and description (YouTube through its
- * public oEmbed). Nothing is guessed. An AI summary is written only when you ask, from the page's real text.
- * Offline, the link is kept and filled in later.
+ * The Links section: a copied or shared link is kept with the page's own title and description ([LinkPages]). Nothing
+ * is guessed. An AI summary is written only when you ask, from the page's real text. Offline, the link is kept and
+ * filled in later ([LinkFillWorker]).
  */
 @Singleton
 class LinkRepository @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val records: RecordRepository,
-    private val assistant: AssistantRepository,
+    private val assistant: javax.inject.Provider<AssistantRepository>,
+    private val pages: LinkPages,
     @com.lifora.core.common.ApplicationScope private val appScope: kotlinx.coroutines.CoroutineScope,
 ) {
-    private val http = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).followRedirects(true).build()
+    private val previews = LinkPreviews(context)
+    /** Pages read at once (a Facebook page is a megabyte or two). */
+    private val reading = Semaphore(3)
     private val json = Json { ignoreUnknownKeys = true }
 
     val links: Flow<List<Record>> = records.observeKind(RecordKind.LINK)
@@ -60,7 +63,12 @@ class LinkRepository @Inject constructor(
         val data = LinkData(url, LinkTools.siteName(url), LinkTools.isVideo(url), key = key, addedAt = now)
         val folder = LinkTools.folderFor(url, rules())
         val id = records.save(Record("", RecordKind.LINK, title = hint.ifBlank { LinkTools.siteName(url) }.take(200), parentId = folder).withData(LinkData.serializer(), data))
-        appScope.launch { runCatching { fill(id) } }
+        appScope.launch {
+            // Its title is already known when the copy was shown with a preview.
+            previews.get(url)?.let { runCatching { apply(id, it) } }
+            runCatching { fill(id) }
+        }
+        LinkFillWorker.enqueue(context)
         return id to false
     }
 
@@ -152,28 +160,121 @@ class LinkRepository @Inject constructor(
         val r = records.get(id) ?: return null
         val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return null
         if (d.readerText.isNotBlank()) return d.readerText
-        val text = withContext(Dispatchers.IO) { runCatching { get(d.url) }.getOrNull()?.let { LinkTools.readable(it) } }?.takeIf { it.length > 40 } ?: return null
+        val text = withContext(Dispatchers.IO) { runCatching { pages.html(d.target) }.getOrNull()?.let { LinkTools.readable(it) } }?.takeIf { it.length > 40 } ?: return null
         records.save(r.withData(LinkData.serializer(), d.copy(readerText = text.take(20_000))))
         return text
     }
     suspend fun setRating(id: String, stars: Int) = update(id) { it.copy(rating = stars.coerceIn(0, 5)) }
 
     /**
-     * Reads the page's own title and description and updates the saved link. Nothing is guessed: when the page says
-     * nothing, the description stays empty. Text you edited by hand is never replaced.
+     * Reads the page's own title, description and picture and updates the saved link; true when it has a title of its
+     * own now. Nothing is guessed: what the page does not say stays as it was. Text you edited by hand is never
+     * replaced.
      */
-    suspend fun fill(id: String) {
+    suspend fun fill(id: String): Boolean {
+        val url = records.get(id)?.let { r -> runCatching { r.typed<LinkData>() }.getOrNull()?.url } ?: return false
+        reading.withPermit {
+            // The quick answer first: the title is there even if the page itself is slow or Android stops us.
+            runInterruptible(Dispatchers.IO) { runCatching { pages.card(url) }.getOrNull() }?.let { apply(id, it) }
+            runInterruptible(Dispatchers.IO) { runCatching { pages.read(url) }.getOrNull() }?.let { apply(id, it, details = true) }
+        }
+        val r = records.get(id) ?: return false
+        val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return false
+        val now = System.currentTimeMillis()
+        val lacking = LinkTools.needsDetails(r.title, d.copy(tries = 0), now)
+        // Offline is not the page's fault: it does not count as a try.
+        val next = if (!lacking) d.copy(tries = 0, triedAt = now) else if (online()) d.copy(tries = d.tries + 1, triedAt = now) else d
+        if (next != d) records.save(r.withData(LinkData.serializer(), next), keepVersion = false)
+        return !lacking
+    }
+
+    /**
+     * Puts what the page said into the saved link, as it is now (it may have been pinned or moved while the page was
+     * read). [details]: the page itself answered, so its description replaces the quick answer's channel name.
+     */
+    private suspend fun apply(id: String, meta: LinkMeta, details: Boolean = false) {
         val r = records.get(id) ?: return
         val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return
-        val meta = withContext(Dispatchers.IO) { runCatching { fetch(d.url) }.getOrNull() } ?: LinkMeta()
-        val title = if (d.edited) r.title else meta.title.takeIf { !LinkTools.meaningless(it) } ?: r.title
-        val desc = if (d.edited) r.body else meta.description
-        val source = when {
-            d.edited -> d.source
-            meta.title.isNotBlank() || meta.description.isNotBlank() -> "page"
-            else -> ""
+        val title = if (d.edited || LinkTools.meaningless(meta.title)) r.title else meta.title
+        val desc = if (d.edited || meta.description.isBlank() || (!details && r.body.isNotBlank())) r.body else meta.description
+        val next = d.copy(
+            site = meta.site.ifBlank { d.site }, image = meta.image.ifBlank { d.image }, seconds = meta.seconds.takeIf { it > 0 } ?: d.seconds,
+            canonical = meta.canonical.ifBlank { d.canonical }, video = d.video || meta.video || LinkTools.isVideo(meta.canonical),
+            source = if (!d.edited && (meta.title.isNotBlank() || meta.description.isNotBlank())) "page" else d.source,
+        )
+        val saved = r.copy(title = title.take(200), body = desc.take(600)).withData(LinkData.serializer(), next)
+        if (saved != r) records.save(saved, keepVersion = false)
+    }
+
+    /**
+     * Reads again the links that still have no title or picture of their own (saved offline, or behind a login page
+     * before). Returns true when some still lack them and may be tried later.
+     */
+    suspend fun fillMissing(): Boolean {
+        val now = System.currentTimeMillis()
+        var left = false
+        records.observeKind(RecordKind.LINK).first().forEach { r ->
+            val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return@forEach
+            val picture = LinkTools.expired(d.image, now) && !LinkThumbs.kept(context, d.image)
+            if (LinkTools.needsDetails(r.title, d, now) || (picture && now - d.triedAt > 86_400_000L)) {
+                if (!online()) return true
+                if (!runCatching { fill(r.id) }.getOrDefault(false)) left = true
+            } else if (d.tries in 1..4 && LinkTools.needsDetails(r.title, d.copy(tries = 0), now)) left = true // not its turn yet
         }
-        records.save(r.copy(title = title.take(200), body = desc.take(600)).withData(LinkData.serializer(), d.copy(site = meta.site.ifBlank { d.site }, image = meta.image, source = source, seconds = meta.seconds.takeIf { it > 0 } ?: d.seconds)))
+        return left
+    }
+
+    /** One link as it is saved, also while its title is still being read. */
+    fun observe(id: String): Flow<Record?> = records.observe(id)
+
+    /** [fill], when the link lacks its title or picture. */
+    suspend fun fillIfNeeded(id: String) {
+        val r = records.get(id) ?: return
+        val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return
+        if (LinkTools.needsDetails(r.title, d, System.currentTimeMillis())) fill(id)
+    }
+
+    private fun online(): Boolean = runCatching { context.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork != null }.getOrDefault(true)
+
+    // ---------------------------------------------------------------- previews of copied links
+
+    /**
+     * Title and picture of a YouTube or Facebook link that was only copied or typed (not saved), or null. Only these
+     * two: another site's link may be private or work once (a password reset), so it is never opened by itself.
+     */
+    suspend fun preview(url: String): LinkMeta? {
+        if (!LinkTools.isYouTube(url) && !LinkTools.isFacebook(url)) return null
+        return withContext(Dispatchers.IO) { previews.get(url) } ?: run {
+            savedMeta(url)?.let { return it }
+            if (previews.isSilent(url)) return null
+            val meta = reading.withPermit {
+                runInterruptible(Dispatchers.IO) { runCatching { pages.card(url) ?: pages.read(url) }.getOrNull() }
+            }?.takeIf { !LinkTools.meaningless(it.title) }
+            if (meta == null) { if (online()) previews.silence(url) } else withContext(Dispatchers.IO) { previews.put(url, meta) }
+            meta
+        }
+    }
+
+    /** What is known about [url] because it is already in Links. */
+    private suspend fun savedMeta(url: String): LinkMeta? {
+        val key = LinkTools.normalize(url)
+        return records.observeKind(RecordKind.LINK).first().firstNotNullOfOrNull { r ->
+            val d = runCatching { r.typed<LinkData>() }.getOrNull()?.takeIf { it.key == key } ?: return@firstNotNullOfOrNull null
+            if (LinkTools.meaningless(r.title) || r.title == LinkTools.siteName(url)) null else LinkMeta(r.title, r.body, d.site, d.image, d.seconds, video = d.video)
+        }
+    }
+
+    // ---------------------------------------------------------------- what to play
+
+    /**
+     * What plays a Facebook video: its own file (HD on Wi-Fi, SD on mobile data), which Lifora's player shows without
+     * the login page Facebook's embed often is; else the real address behind a share link for that embed.
+     */
+    suspend fun facebookStream(url: String): LinkStream {
+        val m = runInterruptible(Dispatchers.IO) { runCatching { pages.read(url) }.getOrNull() } ?: return LinkStream(url)
+        val metered = runCatching { context.getSystemService(android.net.ConnectivityManager::class.java).isActiveNetworkMetered }.getOrDefault(true)
+        val file = if (metered) m.streamSmall.ifBlank { m.stream } else m.stream.ifBlank { m.streamSmall }
+        return LinkStream(m.canonical.ifBlank { url }, file)
     }
 
     /** Your own title and description; reading the page again will not change them. */
@@ -191,8 +292,8 @@ class LinkRepository @Inject constructor(
         val r = records.get(id) ?: return null
         val d = runCatching { r.typed<LinkData>() }.getOrNull() ?: return null
         val text = withContext(Dispatchers.IO) {
-            val html = runCatching { get(d.url) }.getOrNull().orEmpty()
-            val meta = runCatching { fetch(d.url) }.getOrNull() ?: LinkMeta()
+            val html = runCatching { pages.html(d.target) }.getOrNull().orEmpty()
+            val meta = runCatching { (pages.card(d.url) ?: LinkMeta()).or(pages.read(d.url)) }.getOrNull() ?: LinkMeta()
             listOf(meta.title, meta.description, LinkTools.pageText(html)).filter { it.isNotBlank() }.joinToString("\n")
         }
         if (text.length < 40) return null
@@ -202,7 +303,7 @@ class LinkRepository @Inject constructor(
             If the text does not say what the page or video is about (for example only a login wall), reply exactly: UNKNOWN
             Write in Bangla if the page is mostly Bangla, otherwise English.
         """.trimIndent()
-        val reply = assistant.complete(system, "Link: ${d.url}\nPage text:\n$text").trim().removeSurrounding("\"")
+        val reply = assistant.get().complete(system, "Link: ${d.url}\nPage text:\n$text").trim().removeSurrounding("\"")
         if (reply.isBlank() || reply.contains("UNKNOWN")) return null
         records.save(r.copy(body = reply.take(600)).withData(LinkData.serializer(), d.copy(source = "ai", edited = true)))
         return reply
@@ -221,37 +322,12 @@ class LinkRepository @Inject constructor(
         val system = """
             You sort saved links into the user's folders. Reply with only the number of the best folder, or 0 if none fits.
         """.trimIndent()
-        val reply = runCatching { assistant.complete(system, "Folders:\n$list\n\nLink: ${d.url}\nSite: ${d.site}\nTitle: ${r.title}\nAbout: ${r.body.take(300)}") }.getOrNull() ?: return null
+        val reply = runCatching { assistant.get().complete(system, "Folders:\n$list\n\nLink: ${d.url}\nSite: ${d.site}\nTitle: ${r.title}\nAbout: ${r.body.take(300)}") }.getOrNull() ?: return null
         val n = Regex("\\d+").find(reply)?.value?.toIntOrNull() ?: return null
         return folders.getOrNull(n - 1)?.id
     }
 
     suspend fun link(id: String): Record? = records.get(id)
-
-    private fun get(url: String): String? {
-        val req = Request.Builder().url(url)
-            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36")
-            .header("Accept-Language", "bn,en;q=0.8").build()
-        http.newCall(req).execute().use { res ->
-            if (!res.isSuccessful) return null
-            val body = res.body ?: return null
-            return body.source().let { src -> src.request(600_000); src.buffer.readUtf8(minOf(src.buffer.size, 600_000)) }
-        }
-    }
-
-    private fun fetch(url: String): LinkMeta {
-        if (LinkTools.isYouTube(url)) {
-            get("https://www.youtube.com/oembed?format=json&url=" + java.net.URLEncoder.encode(url, "UTF-8"))?.let { text ->
-                val o = json.parseToJsonElement(text).jsonObject
-                val title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                val author = o["author_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                val html = runCatching { get(url) }.getOrNull().orEmpty()
-                val page = LinkTools.parse(html)
-                return LinkMeta(title, page.description.takeIf { it.isNotBlank() } ?: author.let { if (it.isBlank()) "" else "YouTube · $it" }, "YouTube", o["thumbnail_url"]?.jsonPrimitive?.contentOrNull.orEmpty(), LinkTools.durationSeconds(html))
-            }
-        }
-        return get(url)?.let { html -> LinkTools.parse(html).copy(seconds = LinkTools.durationSeconds(html)) } ?: LinkMeta()
-    }
 
     /** Puts a link on (or off) the watch-later list. */
     suspend fun setLater(id: String, on: Boolean) = update(id) { it.copy(later = on, watched = if (on) false else it.watched) }

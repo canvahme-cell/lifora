@@ -1,5 +1,42 @@
 # Changelog
 
+## YouTube and Facebook links: real titles, pictures and videos in the app (version 0.48.0)
+
+### What was fixed
+- **Facebook links get their title, page name and picture.** Facebook shows a phone browser only its login page, so
+  Lifora now reads it the way BackTune does (as a desktop browser) and, when a page still hides behind the login, asks
+  Facebook's public embed player. Share links (facebook.com/share/…, fb.watch) are followed to the real video or post.
+- **Facebook videos play in Lifora's own player** (HD on Wi-Fi, SD on mobile data), with speed, ±10 seconds and "goes on
+  from where you left it". When Facebook gives no video file, its embed player opens; then "Open in Facebook".
+- **Only the video you copied:** a reel's page also carries the next reels, and a deleted video's page only other people's.
+  Title, length, picture and file are taken from the one that was asked for, or left empty. A written post is named by its
+  first words, with who wrote it below.
+- **Bangla titles** from Facebook showed as codes (&#x9ac;…), titles were cut at an apostrophe ("Don't miss" → "Don"),
+  "Facebook – log in or sign up" was taken for a title, and Facebook's pictures never loaded (a wrong address). Fixed.
+- **A title that could not be read is read later:** saved offline, or Android stopped Lifora as the share sheet closed.
+  It is tried again once there is internet, a few times more if the site fails, and when you open Links. Links saved
+  earlier without a title or picture are repaired the same way. Your own titles are never changed.
+- "Read details again" without internet no longer wipes the picture and description, and a link pinned or moved while its
+  page is being read keeps that.
+
+### What was added
+- **Preview of a copied link:** the clipboard, the capture sheet and "Saved to Links" show a YouTube or Facebook link's
+  title and picture. Only these two sites are asked; other links are never opened by themselves (they may be private or
+  work only once).
+- A link that does not play here (a post, a page) shows its picture large on its page; tap it to open the site.
+
+### Still not possible
+- Private, friends-only and some group posts, photos, and the front page of a profile, page or group: Facebook shows them
+  only to people who are logged in.
+- A few public Facebook videos and posts come without a picture: the title shows, with an icon in place of the picture.
+- YouTube videos whose owner does not allow playing inside other apps: title and picture show, and "Open in YouTube".
+
+### How to test
+1. Share a public Facebook reel to Lifora: "Saved to Links" shows its title and picture. Open it: it plays here.
+2. Copy a YouTube link, open Clipboard: its title and picture are under the address.
+3. Turn the internet off, share a YouTube link, turn it on again: within a minute or two the title is there.
+4. Open Links: older Facebook links without a title or picture get theirs.
+
 ## A new one, or one you have; recharges and packs (version 0.47.0)
 
 - The assistant's "+" asks for a project, task, call, note, idea, journal, document, belonging, medicine, health record,

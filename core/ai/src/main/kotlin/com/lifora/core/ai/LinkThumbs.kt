@@ -26,12 +26,19 @@ object LinkThumbs {
     fun fallback(url: String): String? = com.lifora.core.model.records.LinkTools.normalize(url).takeIf { it.startsWith("youtube.com/watch?v=") }
         ?.substringAfter("v=")?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
 
-    suspend fun load(context: Context, imageUrl: String, maxPx: Int = 360): Bitmap? {
-        if (!imageUrl.startsWith("http")) return null
+    private fun file(context: Context, imageUrl: String) =
+        File(File(context.cacheDir, "link_thumbs"), MessageDigest.getInstance("SHA-1").digest(imageUrl.toByteArray()).joinToString("") { "%02x".format(it) } + ".img")
+
+    /** Whether the picture is already on the phone (its address may have stopped working since). */
+    fun kept(context: Context, savedUrl: String): Boolean = file(context, com.lifora.core.model.records.LinkTools.entities(savedUrl)).exists()
+
+    suspend fun load(context: Context, savedUrl: String, maxPx: Int = 360): Bitmap? {
+        if (!savedUrl.startsWith("http")) return null
+        // Links saved before 0.37 kept "&amp;" in the address, which Facebook's pictures refuse.
+        val imageUrl = com.lifora.core.model.records.LinkTools.entities(savedUrl)
         memory.get(imageUrl)?.let { return it }
         return withContext(Dispatchers.IO) {
-            val dir = File(context.cacheDir, "link_thumbs").apply { mkdirs() }
-            val file = File(dir, MessageDigest.getInstance("SHA-1").digest(imageUrl.toByteArray()).joinToString("") { "%02x".format(it) } + ".img")
+            val file = file(context, imageUrl).apply { parentFile?.mkdirs() }
             val bytes = if (file.exists()) file.readBytes() else runCatching {
                 http.newCall(Request.Builder().url(imageUrl).header("User-Agent", "Mozilla/5.0 (Android) Lifora").build()).execute().use { r ->
                     if (!r.isSuccessful) null else r.body?.bytes()?.takeIf { it.size in 1..4_000_000 }
