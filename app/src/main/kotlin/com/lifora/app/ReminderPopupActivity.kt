@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.outlined.AlarmOff
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.Mosque
 import androidx.compose.material.icons.outlined.Repeat
@@ -113,9 +115,13 @@ private data class CardAlarm(val id: Int, val key: String, val title: String, va
  * is answered: Back and touching outside do nothing, so a tap can no longer hide it and force an unlock first. When the
  * phone is unlocked, Back and touching outside still only put the card away (the alarm goes on until it is answered
  * here, in its notification or in Lifora's banner). When several alarms ring at once, the card says so and shows the
- * next one after each answer.
+ * next one after each answer. What comes back by itself (keeps reminding, repeats, a medicine) can also be finished for
+ * good here, after a second question.
  */
+@dagger.hilt.android.AndroidEntryPoint
 class ReminderPopupActivity : ComponentActivity() {
+    @javax.inject.Inject lateinit var scheduler: ReminderScheduler
+
     private val shown = mutableStateOf(CardAlarm(0, "", "", ""))
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
 
@@ -189,6 +195,9 @@ class ReminderPopupActivity : ComponentActivity() {
         val phone = if (kind == "call") Regex("""\+?\d[\d\s-]{5,}\d""").find(text)?.value?.filter { it.isDigit() || it == '+' } else null
         val haptics = LocalHapticFeedback.current
         val onLock = remember { locked() }
+        // Only what comes back by itself can be finished for good.
+        val ending by androidx.compose.runtime.produceState<ReminderScheduler.Ending?>(null, key) { value = runCatching { scheduler.ending(key) }.getOrNull() }
+        var asking by remember { mutableStateOf(false) }
         var shownCard by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { shownCard = true }
 
@@ -273,6 +282,14 @@ class ReminderPopupActivity : ComponentActivity() {
                         GradientButton(stringResource(R.string.pop_stop), onClick = stop, icon = Icons.Outlined.AlarmOff, modifier = Modifier.fillMaxWidth())
                     }
 
+                    if (ending != null) {
+                        TextButton(onClick = { asking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(LiforaThemeExtras.colors.income.copy(alpha = 0.10f))) {
+                            Icon(Icons.Outlined.DoneAll, null, Modifier.size(20.dp), tint = LiforaThemeExtras.colors.income)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.pop_finish), style = MaterialTheme.typography.labelLarge, color = LiforaThemeExtras.colors.income, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+
                     LaterStrip { m -> snooze(a, m) }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -285,6 +302,49 @@ class ReminderPopupActivity : ComponentActivity() {
                         }) { Text(stringResource(R.string.pop_open), style = MaterialTheme.typography.labelLarge) }
                     }
                 }
+            }
+            val what = ending
+            if (asking && what != null) {
+                BackHandler { asking = false }
+                FinishQuestion(title, what, onNo = { asking = false }) {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    asking = false
+                    answer(ReminderScheduler.ACTION_FINISH, a)
+                }
+            }
+        }
+    }
+
+    /** The second question, over the card (also on the lock screen): what ends, and that nothing is deleted. */
+    @Composable
+    private fun FinishQuestion(title: String, what: ReminderScheduler.Ending, onNo: () -> Unit, onYes: () -> Unit) {
+        Box(
+            Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f)).clickable(remember { MutableInteractionSource() }, null, onClick = onNo),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                Modifier.padding(horizontal = 28.dp, vertical = 12.dp).widthIn(max = 360.dp).fillMaxWidth().testTag("finish_card")
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(28.dp))
+                    .clickable(remember { MutableInteractionSource() }, null) {}
+                    .verticalScroll(rememberScrollState()).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                GradientIcon(Icons.Outlined.DoneAll, LiforaThemeExtras.colors.accentGradient, size = 52.dp, iconSize = 26.dp, shape = CircleShape)
+                Text(stringResource(R.string.pop_finish_ask), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    stringResource(
+                        when (what) {
+                            ReminderScheduler.Ending.INSISTING_TASK -> R.string.pop_finish_task
+                            ReminderScheduler.Ending.REPEATING_TASK -> R.string.pop_finish_repeat
+                            ReminderScheduler.Ending.MEDICINE -> R.string.pop_finish_med
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.size(2.dp))
+                GradientButton(stringResource(R.string.pop_finish_yes), onClick = onYes, icon = Icons.Outlined.DoneAll, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = onNo, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.pop_finish_no)) }
             }
         }
     }

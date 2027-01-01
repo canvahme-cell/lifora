@@ -230,6 +230,7 @@ class ReminderScheduler @Inject constructor(
         val am = context.getSystemService(AlarmManager::class.java) ?: return@withLock
         // The phone mode first: whatever was missed (app stopped, phone off, time changed) is put right now.
         runCatching { PhoneModeRunner.run(context, prayers) }
+        runCatching { settle() }
         // The new plan is made before the old alarms go: if planning fails, the alarms already set stay.
         val plan = runCatching { plan(System.currentTimeMillis()) }.getOrElse { return@withLock }
         val old = prefs.getStringSet(KEYS, emptySet()).orEmpty()
@@ -291,6 +292,7 @@ class ReminderScheduler @Inject constructor(
         val at = System.currentTimeMillis() + minutes.coerceIn(1, 24 * 60) * 60_000L
         val active = insist.get(base)
         cancelNag(base)
+        prefs.edit().putStringSet(SNOOZED, snoozed() + base).apply()
         if (active != null) insist.put(com.lifora.core.model.records.Insist.snoozed(active, at))
         val code = ("snooze:$base").hashCode()
         val i = Intent(context, ReminderReceiver::class.java).setAction(ACTION)
@@ -300,6 +302,83 @@ class ReminderScheduler @Inject constructor(
     }
 
     private val insist = InsistStore(context)
+
+    /** What [finish] would end; null when this reminder does not come back by itself. */
+    enum class Ending { INSISTING_TASK, REPEATING_TASK, MEDICINE }
+
+    suspend fun ending(key: String): Ending? {
+        val (kind, id) = parts(key)
+        return when (kind) {
+            "task", "call" -> records.live(id)?.takeIf { it.doneAt == null }?.let { t ->
+                val d = runCatching { t.typed<TaskData>() }.getOrDefault(TaskData())
+                if (d.repeat != com.lifora.core.model.records.Repeat.NONE) Ending.REPEATING_TASK else if (d.insist) Ending.INSISTING_TASK else null
+            }
+            "med" -> medicine(key)?.takeIf { it.remind }?.let { Ending.MEDICINE }
+            else -> null
+        }
+    }
+
+    /** Done for good: the task is done with no next one, or the medicine reminds no more. Nothing is deleted. */
+    suspend fun finish(key: String) {
+        val (kind, id) = parts(key)
+        when (kind) {
+            "task", "call" -> records.finishTask(id)
+            "med" -> {
+                val m = medicine(key) ?: return
+                val r = records.live(id) ?: return
+                val d = r.typed<HealthData>()
+                records.save(r.withData(HealthData.serializer(), d.copy(medicines = d.medicines.map { if (it.name == m.name) it.copy(remind = false) else it })))
+            }
+        }
+        stopInsist(key)
+    }
+
+    private fun parts(key: String): Pair<String, String> = key.removePrefix("snooze:").split(':').let { it[0] to it.getOrNull(1).orEmpty() }
+
+    /** The medicine a reminder "med:<record>:<name>:<time>:<at>" is about. */
+    private suspend fun medicine(key: String): com.lifora.core.model.records.Medicine? {
+        val base = key.removePrefix("snooze:")
+        val id = parts(key).second
+        val d = records.live(id)?.let { runCatching { it.typed<HealthData>() }.getOrNull() } ?: return null
+        return d.medicines.filter { base.startsWith("med:$id:${it.name}:") }.maxByOrNull { it.name.length }
+    }
+
+    /** A "later" has come: it is no longer waited for. */
+    fun snoozeCame(key: String) {
+        val base = key.removePrefix("snooze:")
+        if (base != key && base in snoozed()) prefs.edit().putStringSet(SNOOZED, snoozed() - base).apply()
+    }
+
+    private fun snoozed(): Set<String> = prefs.getStringSet(SNOOZED, emptySet()).orEmpty()
+
+    /**
+     * What was done, deleted or switched off inside Lifora is silent at once: no repeats, no "later" and no ringing
+     * that waits for an answer nobody owes any more. Anything that cannot be read keeps reminding.
+     */
+    internal suspend fun settle() {
+        val waiting = insist.all().map { it.key }.toSet()
+        val ringing = RingingStore.all(context)
+        (waiting + snoozed() + ringing.map { it.key.removePrefix("snooze:") }).forEach { base ->
+            val (kind, id) = parts(base)
+            val (open, insists) = runCatching {
+                when (kind) {
+                    "task", "call" -> records.live(id)?.takeIf { it.doneAt == null }.let { t -> (t != null) to (t != null && runCatching { t.typed<TaskData>().insist }.getOrDefault(true)) }
+                    "med" -> medicine(base).let { m -> (m?.remind == true) to (m?.insist == true) }
+                    else -> true to true
+                }
+            }.getOrDefault(true to true)
+            if (!open) {
+                stopInsist(base)
+                ringing.filter { it.key.removePrefix("snooze:") == base }.forEach { AlarmService.stop(context, it.id) }
+                val shown = androidx.core.app.NotificationManagerCompat.from(context)
+                shown.cancel(base.hashCode())
+                shown.cancel("snooze:$base".hashCode())
+            } else if (!insists && base in waiting) {
+                insist.remove(base)
+                cancelNag(base)
+            }
+        }
+    }
 
     /** A one-off notification at [at] (e.g. "focus time is over"), outside the regular plan. */
     fun notifyAt(key: String, title: String, text: String, at: Long) {
@@ -352,11 +431,15 @@ class ReminderScheduler @Inject constructor(
         }
     }
 
-    /** Done / taken: no more repeats. */
+    /** Done / taken: no more repeats, and no "later" still to come. */
     fun stopInsist(key: String) {
         val base = key.removePrefix("snooze:")
         insist.remove(base)
         cancelNag(base)
+        if (base in snoozed()) {
+            cancelNotifyAt("snooze:$base")
+            prefs.edit().putStringSet(SNOOZED, snoozed() - base).apply()
+        }
     }
 
     private fun nagIntent(base: String): PendingIntent = PendingIntent.getBroadcast(
@@ -397,6 +480,8 @@ class ReminderScheduler @Inject constructor(
         const val EXTRA_MODE = "mode"
         const val EXTRA_KEY = "key"
         const val ACTION_DONE = "com.lifora.REMINDER_DONE"
+        /** Done for good: also no next time. */
+        const val ACTION_FINISH = "com.lifora.REMINDER_FINISH"
         const val ACTION_SNOOZE = "com.lifora.REMINDER_SNOOZE"
         const val ACTION_NAG = "com.lifora.REMINDER_NAG"
         const val EXTRA_INSIST = "insist"
@@ -448,6 +533,7 @@ class ReminderScheduler @Inject constructor(
         const val ACTION_MODE_OFF = "com.lifora.MODE_OFF"
 
         private const val KEYS = "codes"
+        private const val SNOOZED = "snoozed"
         const val CHANNEL = "reminders"
 
         /** Shows a reminder through the notification center, with Done (tasks, habits) and Snooze buttons. */
@@ -567,11 +653,12 @@ class ReminderReceiver : BroadcastReceiver() {
             }
         }
         if (intent.action == ReminderScheduler.ACTION) {
+            scheduler.snoozeCame(key)
             ReminderScheduler.show(context, id, title, text, key, insisting = insisting, alert = alert)
             if (insisting) scheduler.startInsist(key, title, text, alert)
         }
         // An answer stops that alarm only; others keep ringing.
-        if (intent.action in setOf(ReminderScheduler.ACTION_DONE, ReminderScheduler.ACTION_SNOOZE, ReminderScheduler.ACTION_STOP_SOUND)) {
+        if (intent.action in setOf(ReminderScheduler.ACTION_DONE, ReminderScheduler.ACTION_FINISH, ReminderScheduler.ACTION_SNOOZE, ReminderScheduler.ACTION_STOP_SOUND)) {
             AlarmService.stop(context, id)
             androidx.core.app.NotificationManagerCompat.from(context).cancel(id)
         }
@@ -584,13 +671,14 @@ class ReminderReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 when (intent.action) {
-                    ReminderScheduler.ACTION_DONE -> {
+                    ReminderScheduler.ACTION_DONE, ReminderScheduler.ACTION_FINISH -> {
+                        val forGood = intent.action == ReminderScheduler.ACTION_FINISH
                         androidx.core.app.NotificationManagerCompat.from(context).cancel(id)
                         scheduler.stopInsist(key)
                         val base = key.removePrefix("snooze:")
                         val parts = base.split(':')
                         when (parts.firstOrNull()) {
-                            "task", "call" -> parts.getOrNull(1)?.let { records.setTaskDone(it, true) }.also { refreshTodayWidget(context) }
+                            "task", "call" -> parts.getOrNull(1)?.let { if (forGood) scheduler.finish(key) else records.setTaskDone(it, true) }.also { refreshTodayWidget(context) }
                             "habit" -> parts.getOrNull(1)?.let { h -> if (!habits.isDone(h)) habits.toggle(h) }
                             // "med:<record>:<name>:<time>:<at>" and "prayer:<PRAYER>:<date>": kept in the daily log.
                             "med" -> parts.getOrNull(2)?.let { name ->
@@ -609,6 +697,8 @@ class ReminderReceiver : BroadcastReceiver() {
                             }
                             "prayer", "jamaat" -> parts.getOrNull(1)?.let { log.prayed(it, title.ifBlank { "🕌 $it" }) }
                         }
+                        // After the dose is counted, so the medicine is saved with its new stock.
+                        if (forGood && parts.firstOrNull() == "med") scheduler.finish(key)
                     }
                     ReminderScheduler.ACTION_SNOOZE -> {
                         androidx.core.app.NotificationManagerCompat.from(context).cancel(id)

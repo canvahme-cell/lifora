@@ -158,4 +158,59 @@ class RecordsTest {
         }
         assertTrue(scheduler.plan(now, java.time.ZoneOffset.UTC).none { it.title.contains("Walk") })
     }
+
+    private fun scheduler() = com.lifora.core.data.reminders.ReminderScheduler(
+        context, records, com.lifora.core.data.records.HabitRepository(db.habitDao(), clock), com.lifora.core.data.reminders.PrayerSettings(context),
+    )
+
+    @Test
+    fun aRepeatingTaskIsFinishedForGood() = runBlocking {
+        val s = scheduler()
+        val id = records.save(Record("", RecordKind.TASK, title = "Rent", dueAt = clock.millis() + 3_600_000).withData(TaskData.serializer(), TaskData(Repeat.MONTHLY, remindAtTime = true, insist = true)))
+        assertEquals(com.lifora.core.data.reminders.ReminderScheduler.Ending.REPEATING_TASK, s.ending("snooze:task:$id"))
+        s.startInsist("task:$id", "Rent", "")
+        s.finish("snooze:task:$id")
+        val only = records.observeKind(RecordKind.TASK).first().single()
+        assertTrue(only.doneAt != null && only.status == TaskStatus.DONE.name)
+        assertEquals(Repeat.NONE, only.typed<TaskData>().repeat)
+        assertTrue("no more repeats", !s.nag("task:$id"))
+        assertEquals(null, s.ending("task:$id"))
+        // A plain task is done by "Done"; there is nothing more to end.
+        val plain = records.save(Record("", RecordKind.TASK, title = "Once", dueAt = clock.millis()))
+        assertEquals(null, s.ending("task:$plain"))
+    }
+
+    @Test
+    fun aMedicineIsFinishedAloneAndKept() = runBlocking {
+        val s = scheduler()
+        fun m(n: String) = com.lifora.core.model.records.Medicine(n, times = listOf("08:00"), remind = true)
+        val id = records.save(Record("", RecordKind.HEALTH, title = "Fever").withData(com.lifora.core.model.records.HealthData.serializer(), com.lifora.core.model.records.HealthData(medicines = listOf(m("Napa"), m("Napa Extra")))))
+        assertEquals(com.lifora.core.data.reminders.ReminderScheduler.Ending.MEDICINE, s.ending("med:$id:Napa Extra:08:00:5"))
+        s.finish("med:$id:Napa Extra:08:00:5")
+        val left = records.get(id)!!.typed<com.lifora.core.model.records.HealthData>().medicines
+        assertEquals(listOf("Napa" to true, "Napa Extra" to false), left.map { it.name to it.remind })
+        assertEquals(null, s.ending("med:$id:Napa Extra:08:00:5"))
+    }
+
+    @Test
+    fun whatIsDoneOrDeletedInLiforaIsSilentAtOnce() = runBlocking {
+        val s = scheduler()
+        fun task(t: String) = runBlocking { records.save(Record("", RecordKind.TASK, title = t, dueAt = clock.millis()).withData(TaskData.serializer(), TaskData(remindAtTime = true, insist = true))) }
+        val open = task("Open"); val done = task("Done"); val gone = task("Gone"); val later = task("Later")
+        listOf(open, done, gone).forEach { s.startInsist("task:$it", "t", "") }
+        s.snooze("task:$later", "t", "", 10)
+        com.lifora.core.data.reminders.RingingStore.ring(context, 9, "task:$done", "t", "", "", clock.millis(), 60_000)
+        fun alarms() = org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms
+            .mapNotNull { org.robolectric.Shadows.shadowOf(it.operation).savedIntent.getStringExtra("key") }
+        assertTrue("snooze:task:$later" in alarms())
+        records.setTaskDone(done, true); records.setTaskDone(later, true)
+        var replanned = 0
+        records.onTimedChange = { replanned++ }
+        records.moveToTrash(gone)
+        assertEquals("deleting plans again", 1, replanned)
+        s.settle()
+        assertTrue("snooze:task:$later" !in alarms())
+        assertTrue(com.lifora.core.data.reminders.RingingStore.all(context).none { it.id == 9 })
+        assertEquals(listOf(true, false, false), listOf(open, done, gone).map { s.nag("task:$it") })
+    }
 }

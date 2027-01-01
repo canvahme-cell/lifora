@@ -1,5 +1,12 @@
 # Changelog
 
+## Done for good (version 0.46.0)
+
+- The alarm card of a task that keeps reminding or repeats, and of a medicine, has "Done for good". After a second
+  question the task is done with no next one, or the medicine reminds no more. Nothing is deleted.
+- A task done, deleted or switched off inside Lifora is silent at once: its repeats, its "later" and its ringing stop.
+- More places like the crash of 0.44.0 (something remembered behind an "and") are gone from the capture window.
+
 ## One transaction comes once, and the AI knows the projects (version 0.45.0)
 
 - Captured money: the transaction id (TrxID / TxnID) is now remembered for good (the last 3,000, and those in Finance

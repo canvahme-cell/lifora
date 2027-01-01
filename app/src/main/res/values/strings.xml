@@ -156,6 +156,13 @@
     <string name="a11y_ai_failed">Couldn\'t get an answer. Is AI set up in Lifora settings?</string>
     <string name="a11y_ai_copy">Copy</string>
     <string name="pop_later_minutes">Later, in minutes</string>
+    <string name="pop_finish">Done for good</string>
+    <string name="pop_finish_ask">Done for good?</string>
+    <string name="pop_finish_task">It is marked done and will not remind you again. It stays in your finished tasks.</string>
+    <string name="pop_finish_repeat">It is marked done and will not come back next time. It stays in your finished tasks.</string>
+    <string name="pop_finish_med">This dose counts as taken, and this medicine will not remind you again at any time of day. It stays in your health records.</string>
+    <string name="pop_finish_yes">Yes, done for good</string>
+    <string name="pop_finish_no">No, go back</string>
     <string name="pop_less">Less</string>
     <string name="pop_more">More</string>
     <string name="pop_custom">Another time</string>

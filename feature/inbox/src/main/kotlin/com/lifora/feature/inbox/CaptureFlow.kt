@@ -1003,10 +1003,12 @@ internal fun CaptureReview(
                 val projects by vm.projects.collectAsStateWithLifecycle()
                 val chosen by vm.chosen.collectAsStateWithLifecycle()
                 val place by vm.whereTo.collectAsStateWithLifecycle()
-                if (canAddNow && cards == null && !vm.looksSecret.collectAsStateWithLifecycle().value && text.isNotBlank() && com.lifora.core.model.records.LinkTools.onlyLink(text) == null) PlaceChip(chosen ?: place, projects) { vm.chosen.value = it }
-                if (lockedHint && onUnlock != null && vm.aiReady.collectAsStateWithLifecycle().value) LockedTalk(onUnlock, null)
+                // Read before any && or ||: what is remembered behind one gets no place of its own, and the window crashes when it changes.
+                val looksSecret by vm.looksSecret.collectAsStateWithLifecycle()
+                if (canAddNow && cards == null && !looksSecret && text.isNotBlank() && com.lifora.core.model.records.LinkTools.onlyLink(text) == null) PlaceChip(chosen ?: place, projects) { vm.chosen.value = it }
+                if (lockedHint && onUnlock != null && aiReady) LockedTalk(onUnlock, null)
                 else if (lockedHint) Text(stringResource(R.string.cap_locked_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val isSecret = cards == null && vm.looksSecret.collectAsStateWithLifecycle().value
+                val isSecret = cards == null && looksSecret
                 if (isSecret && !(aiReady && canAddNow)) Text(stringResource(R.string.cap_vault_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onOpenApp != null) com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.Inbox, stringResource(R.string.cap_open_app), onOpenApp)
@@ -1021,9 +1023,9 @@ internal fun CaptureReview(
                         GlassButton(stringResource(if (isLink) R.string.cap_save_link else R.string.cap_keep_inbox), { vm.save() })
                     }
                     val s = suggestion
-                    val target = vm.chosen.collectAsStateWithLifecycle().value ?: vm.whereTo.collectAsStateWithLifecycle().value
+                    val target = chosen ?: place
                     val direct = target != null && target.type != com.lifora.core.model.smart.Destination.Type.KIND
-                    if (!isSecret && !isLink && canAddNow && cards == null && (s != null || vm.chosen.collectAsStateWithLifecycle().value != null) && (direct || s?.kind != SmartKind.TRANSFER) && target?.type != com.lifora.core.model.smart.Destination.Type.INBOX) {
+                    if (!isSecret && !isLink && canAddNow && cards == null && (s != null || chosen != null) && (direct || s?.kind != SmartKind.TRANSFER) && target?.type != com.lifora.core.model.smart.Destination.Type.INBOX) {
                         GradientButton(stringResource(R.string.cap_add_now), { confirming = true }, enabled = text.isNotBlank(), icon = Icons.Outlined.Check)
                     }
                     if (confirming && direct) {
@@ -1039,7 +1041,7 @@ internal fun CaptureReview(
                     }
                 }
                 val s = suggestion
-                val target = vm.chosen.collectAsStateWithLifecycle().value ?: vm.whereTo.collectAsStateWithLifecycle().value
+                val target = chosen ?: place
                 if (confirming && s != null && (target == null || target.type == com.lifora.core.model.smart.Destination.Type.KIND)) {
                     val now = System.currentTimeMillis()
                     val kind = target?.kind ?: s.kind
@@ -1149,8 +1151,9 @@ fun FloatingCapture(
                     Spacer(Modifier.width(10.dp))
                     Text(stringResource(R.string.cap_floating_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     val open = vm.talk.collectAsStateWithLifecycle().value
+                    val ready by vm.aiReady.collectAsStateWithLifecycle()
                     // A login that waits here lives in this window only.
-                    if (onOpenTalk != null && canAddNow && open.cards.none { it.p.kind == SmartKind.SECRET } && vm.aiReady.collectAsStateWithLifecycle().value) {
+                    if (onOpenTalk != null && canAddNow && open.cards.none { it.p.kind == SmartKind.SECRET } && ready) {
                         com.lifora.core.designsystem.component.ActionIcon(Icons.Outlined.History, stringResource(R.string.talk_history), { onOpenTalk(vm.handOver()) })
                     }
                 }
@@ -1166,7 +1169,8 @@ fun FloatingCapture(
                     Spacer(Modifier.height(8.dp))
                 }
                 val phaseNow by vm.phase.collectAsStateWithLifecycle()
-                if (current.isEmpty() && !vm.talk.collectAsStateWithLifecycle().value.started && recentClips.isNotEmpty() && phaseNow == CapturePhase.Editing) {
+                val talking by vm.talk.collectAsStateWithLifecycle()
+                if (current.isEmpty() && !talking.started && recentClips.isNotEmpty() && phaseNow == CapturePhase.Editing) {
                     Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                         recentClips.forEach { t ->
                             androidx.compose.material3.AssistChip(

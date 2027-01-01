@@ -156,6 +156,13 @@
     <string name="a11y_ai_failed">উত্তর পাওয়া গেল না। Lifora সেটিংসে AI সেট করা আছে?</string>
     <string name="a11y_ai_copy">কপি</string>
     <string name="pop_later_minutes">কত মিনিট পরে?</string>
+    <string name="pop_finish">একেবারে শেষ করুন</string>
+    <string name="pop_finish_ask">একেবারে শেষ করবেন?</string>
+    <string name="pop_finish_task">কাজটা শেষ বলে ধরা হবে, আর মনে করাবে না। মুছবে না, শেষ হওয়া কাজের তালিকায় থাকবে।</string>
+    <string name="pop_finish_repeat">কাজটা শেষ বলে ধরা হবে, পরের বারও আর আসবে না। মুছবে না, শেষ হওয়া কাজের তালিকায় থাকবে।</string>
+    <string name="pop_finish_med">এই ডোজটা নেওয়া হয়েছে ধরা হবে, আর এই ওষুধ কোনো বেলাতেই আর মনে করাবে না। স্বাস্থ্যের তালিকায় ওষুধটা থাকবে।</string>
+    <string name="pop_finish_yes">হ্যাঁ, একেবারে শেষ</string>
+    <string name="pop_finish_no">না, ফিরে যান</string>
     <string name="pop_less">কমান</string>
     <string name="pop_more">বাড়ান</string>
     <string name="pop_custom">অন্য সময়</string>

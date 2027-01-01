@@ -52,6 +52,8 @@ class RecordRepository @Inject constructor(
     }
 
     suspend fun get(id: String): Record? = dao.get(id)?.toModel()
+    /** The record, unless it is gone or in the trash. */
+    suspend fun live(id: String): Record? = dao.get(id)?.takeIf { it.deletedAt == null }?.toModel()
     suspend fun getMany(ids: List<String>): List<Record> = if (ids.isEmpty()) emptyList() else dao.getMany(ids).map { it.toModel() }
 
     /**
@@ -99,6 +101,13 @@ class RecordRepository @Inject constructor(
         }
     }
 
+    /** Done for good: a repeating task makes no next copy, and it no longer keeps reminding. The task itself stays, as done. */
+    suspend fun finishTask(id: String) {
+        val t = live(id) ?: return
+        val data = runCatching { t.typed<TaskData>() }.getOrDefault(TaskData())
+        save(t.copy(status = TaskStatus.DONE.name, doneAt = t.doneAt ?: clock.millis()).withData(TaskData.serializer(), data.copy(repeat = Repeat.NONE, insist = false)))
+    }
+
     suspend fun setTaskStatus(id: String, status: TaskStatus) {
         if (status == TaskStatus.DONE) setTaskDone(id, true) else get(id)?.let { save(it.copy(status = status.name, doneAt = null)) }
     }
@@ -107,6 +116,12 @@ class RecordRepository @Inject constructor(
         val now = clock.millis()
         dao.setDeleted(id, now, now)
         indexer.remove(EntityTypes.RECORD, id)
+        timedChanged(id)
+    }
+
+    /** In the trash or back from it: its reminders go or come with it. */
+    private suspend fun timedChanged(id: String) {
+        if (dao.get(id)?.toModel()?.kind in TIMED_KINDS) onTimedChange?.invoke()
     }
 
     private suspend fun index(r: Record) {
@@ -135,6 +150,7 @@ class RecordRepository @Inject constructor(
     override suspend fun restore(id: String) {
         dao.setDeleted(id, null, clock.millis())
         get(id)?.let { index(it) }
+        timedChanged(id)
     }
     override suspend fun deleteForever(id: String) = dao.deleteForever(id)
     override suspend fun purgeTrashedBefore(cutoff: Long): Int = dao.purge(cutoff)
